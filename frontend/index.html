@@ -5,7 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fiscaliza Jundiaí | Painel público</title>
     <meta name="description" content="Painel público para acompanhar documentos oficiais de Jundiaí/SP.">
-    <link rel="stylesheet" href="index.css?v=20260518-1">
+    <link rel="stylesheet" href="index.css?v=20260521-1">
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -37,7 +37,6 @@
                     <p class="eyebrow">Pesquisa cidadã</p>
                     <h2 id="ask-title">Pergunte sobre os dados de Jundiaí</h2>
                 </div>
-                <span class="ask-badge">Fontes oficiais</span>
             </div>
             <form class="ask-form" id="ask-form">
                 <label class="ask-field" for="ask-input">
@@ -60,10 +59,14 @@
                     <p class="eyebrow">Portal da Transparência</p>
                     <h2 id="finance-title">Arrecadação e gastos observados do município</h2>
                 </div>
-                <span class="finance-year" id="finance-year">Ano atual</span>
+                <div class="finance-year-controls">
+                    <select class="finance-year" id="finance-year-select" aria-label="Seleção de ano">
+                        <option value="">Carregando...</option>
+                    </select>
+                </div>
             </div>
 
-            <div class="finance-grid">
+            <div class="finance-grid finance-grid-pair">
                 <article class="finance-card finance-revenue">
                     <span class="finance-label">Valor coletado (arrecadação)</span>
                     <strong id="finance-revenue">Carregando...</strong>
@@ -74,33 +77,21 @@
                     <strong id="finance-paid">Carregando...</strong>
                     <small id="finance-expense-note">Despesas por secretaria</small>
                 </article>
-                <article class="finance-card finance-balance">
+                <article class="finance-card finance-balance finance-card-hidden" aria-hidden="true">
                     <span class="finance-label">Execução financeira observada</span>
                     <strong id="finance-balance">Carregando...</strong>
                     <small id="finance-balance-note">Diferença entre valores coletados</small>
                 </article>
             </div>
             <div class="quality-warning" id="finance-quality-warning" hidden></div>
-
-            <div class="charts-row">
-                <div class="chart-container">
-                    <p class="eyebrow">Distribuição por Secretaria</p>
-                    <canvas id="chart-prefeitura-expenses"></canvas>
-                </div>
-                <div class="chart-container">
-                    <p class="eyebrow">Arrecadação vs Gasto</p>
-                    <canvas id="chart-prefeitura-comparison"></canvas>
-                </div>
-            </div>
-
             <div class="finance-details">
                 <div class="finance-kpis">
                     <div>
-                        <span>Empenhado</span>
+                        <span>Reservado (empenhado)</span>
                         <strong id="finance-committed">--</strong>
                     </div>
                     <div>
-                        <span>Liquidado</span>
+                        <span>Confirmado (liquidado)</span>
                         <strong id="finance-liquidated">--</strong>
                     </div>
                     <div class="finance-health finance-health-kpi finance-health-unknown" id="finance-health-card">
@@ -128,10 +119,14 @@
                     <p class="eyebrow">Transparência da Câmara</p>
                     <h2 id="camara-finance-title">Receitas e gastos observados da Câmara Municipal</h2>
                 </div>
-                <span class="finance-year camara-year" id="camara-finance-year">Ano atual</span>
+                <div class="finance-year-controls">
+                    <select class="finance-year camara-year" id="camara-finance-year-select" aria-label="Seleção de ano da Câmara">
+                        <option value="">Carregando...</option>
+                    </select>
+                </div>
             </div>
 
-            <div class="finance-grid">
+            <div class="finance-grid finance-grid-pair">
                 <article class="finance-card finance-revenue">
                     <span class="finance-label">Valor coletado (receita)</span>
                     <strong id="camara-finance-revenue">Carregando...</strong>
@@ -142,21 +137,13 @@
                     <strong id="camara-finance-paid">Carregando...</strong>
                     <small id="camara-finance-expense-note">Despesas por ação</small>
                 </article>
-                <article class="finance-card finance-balance">
+                <article class="finance-card finance-balance finance-card-hidden" aria-hidden="true">
                     <span class="finance-label">Execução financeira observada</span>
                     <strong id="camara-finance-balance">Carregando...</strong>
                     <small id="camara-finance-balance-note">Diferença entre valores coletados</small>
                 </article>
             </div>
             <div class="quality-warning" id="camara-finance-quality-warning" hidden></div>
-
-            <div class="charts-row single">
-                <div class="chart-container">
-                    <p class="eyebrow">Distribuição por Ação Orçamentária</p>
-                    <canvas id="chart-camara-expenses"></canvas>
-                </div>
-            </div>
-
             <div class="finance-details">
                 <div class="finance-kpis">
                     <div>
@@ -164,11 +151,11 @@
                         <strong id="camara-finance-budget">--</strong>
                     </div>
                     <div>
-                        <span>Empenhado</span>
+                        <span>Reservado (empenhado)</span>
                         <strong id="camara-finance-committed">--</strong>
                     </div>
                     <div>
-                        <span>Liquidado</span>
+                        <span>Confirmado (liquidado)</span>
                         <strong id="camara-finance-liquidated">--</strong>
                     </div>
                     <div class="finance-health finance-health-kpi finance-health-unknown" id="camara-finance-health-card">
@@ -250,7 +237,7 @@
         <p>Dados extraídos de fontes oficiais. A fonte primária continua sendo o órgão público responsável.</p>
     </footer>
 
-    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="app.js?v=20260518-1"></script>
+    <script src="app.js?v=20260521-3"></script>
 </body>
 </html>
+

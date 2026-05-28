@@ -6,13 +6,17 @@ import logging
 import os
 import traceback
 import time
-from datetime import datetime
+from calendar import monthrange
+from datetime import date, datetime
 from urllib.parse import urlencode
 
 import requests
 from bs4 import BeautifulSoup
 
+from app.collectors.portal_source_catalog import PORTAL_SOURCE_CATALOG
+from app.collectors.portal_source_validation import validate_portal_response
 from app.database.database import SessionLocal
+from app.ingestion.downloader import Downloader
 from app.models import models
 
 logger = logging.getLogger(__name__)
@@ -54,6 +58,11 @@ class PortalTransparenciaCollector:
         "receita_classificacao": ("rubrica_receita", "descricao"),
         "remuneracao_servidores": ("nome", "secretaria", "valor_total_mes"),
     }
+    MODULE_VISUAL_URLS = {
+        item["modulo"]: item["url_visual"]
+        for item in PORTAL_SOURCE_CATALOG
+        if item.get("url_visual")
+    }
 
     def __init__(self):
         os.makedirs(self.STORAGE_PATH, exist_ok=True)
@@ -77,6 +86,145 @@ class PortalTransparenciaCollector:
                 clean.append(text)
         return clean
 
+    def _period_label(self, period):
+        year = int(period.get("ano"))
+        if period.get("granularidade") == "mensal" and period.get("mes"):
+            return f"{year}/{int(period['mes']):02d}"
+        return str(year)
+
+    def _period_month_bounds(self, period):
+        if period.get("granularidade") == "mensal" and period.get("mes"):
+            month = int(period["mes"])
+            return month, month
+        return 1, 12
+
+    def _period_bounds(self, year, month=None):
+        if month is None:
+            return date(year, 1, 1), date(year, 12, 31)
+        last_day = monthrange(year, month)[1]
+        return date(year, month, 1), date(year, month, last_day)
+
+    def _resolve_period_metadata(self, config, year, *, supports_month=False, fixed_month=None):
+        if fixed_month is not None:
+            start, end = self._period_bounds(year, fixed_month)
+            return {
+                "ano": year,
+                "mes": fixed_month,
+                "data_inicio": start,
+                "data_fim": end,
+                "granularidade": "mensal",
+            }
+
+        if supports_month and str(config.get("granularidade", "anual")).lower() == "mensal":
+            month = int(config.get("mes") or 1)
+            start, end = self._period_bounds(year, month)
+            return {
+                "ano": year,
+                "mes": month,
+                "data_inicio": start,
+                "data_fim": end,
+                "granularidade": "mensal",
+            }
+
+        start, end = self._period_bounds(year, None)
+        return {
+            "ano": year,
+            "mes": None,
+            "data_inicio": start,
+            "data_fim": end,
+            "granularidade": "anual",
+        }
+
+    def _save_raw_portal_response(
+        self,
+        db,
+        *,
+        modulo,
+        url_visual,
+        url_real,
+        metodo,
+        params,
+        response,
+        ano=None,
+        mes=None,
+        data_inicio=None,
+        data_fim=None,
+        granularidade="anual",
+        endpoint_pendente_descoberta=False,
+        observacoes=None,
+    ):
+        try:
+            payload_bytes = response.content if response is not None else b""
+            status_http = response.status_code if response is not None else None
+            content_type = response.headers.get("Content-Type", "") if response is not None else ""
+            hash_conteudo = hashlib.sha256(payload_bytes).hexdigest() if payload_bytes else None
+
+            extension = Downloader.infer_extension(response.url if response is not None else url_real, content_type)
+            raw_dir = os.path.join(self.STORAGE_PATH, "raw_responses", modulo)
+            os.makedirs(raw_dir, exist_ok=True)
+            filename = f"{hash_conteudo or 'sem_hash'}.{extension}"
+            file_path = os.path.join(raw_dir, filename)
+            if payload_bytes and not os.path.exists(file_path):
+                with open(file_path, "wb") as raw_file:
+                    raw_file.write(payload_bytes)
+
+            validation = validate_portal_response(
+                modulo=modulo,
+                url_real=url_real,
+                status_http=status_http,
+                content_type=content_type,
+                payload_bytes=payload_bytes,
+                endpoint_pendente_descoberta=endpoint_pendente_descoberta,
+            )
+            validation_observacoes = list(validation.get("observacoes") or [])
+            if observacoes:
+                validation_observacoes.extend(str(obs).strip() for obs in observacoes if str(obs).strip())
+
+            raw_entry = models.RawPortalResponse(
+                fonte="portal_transparencia",
+                modulo=modulo,
+                url_visual=url_visual,
+                url_real=url_real,
+                metodo=(metodo or "GET").upper(),
+                parametros_json=self._json_dump(params or {}),
+                ano=ano,
+                mes=mes,
+                data_inicio=data_inicio,
+                data_fim=data_fim,
+                granularidade=granularidade,
+                status_http=status_http,
+                content_type=content_type,
+                tamanho_bytes=len(payload_bytes or b""),
+                hash_conteudo=hash_conteudo,
+                caminho_arquivo=file_path if payload_bytes else None,
+                conteudo_texto=payload_bytes[:12000].decode("utf-8", errors="replace") if payload_bytes else None,
+                data_coleta=datetime.utcnow(),
+                passou_validacao=bool(validation.get("fonte_valida")),
+                status_validacao=validation.get("status"),
+                motivo_rejeicao=None if validation.get("fonte_valida") else "; ".join(validation_observacoes)[:2000],
+                tem_template_html=bool(validation.get("tem_template_html")),
+                tem_dados_tabulares=bool(validation.get("tem_dados_tabulares")),
+                tem_total_geral=bool(validation.get("tem_total_geral")),
+                possui_hierarquia=bool(validation.get("possui_hierarquia")),
+                seguro_para_indicador=bool(validation.get("seguro_para_indicador")),
+                observacoes="; ".join(validation_observacoes)[:3000] if validation_observacoes else None,
+            )
+            db.add(raw_entry)
+            db.commit()
+            return raw_entry, validation
+        except Exception as raw_error:
+            db.rollback()
+            logger.warning(
+                "Falha ao registrar RAW/Bronze para modulo %s: %s",
+                modulo,
+                raw_error,
+            )
+            return None, {
+                "status": "fonte_invalida",
+                "fonte_valida": False,
+                "observacoes": [f"erro_ao_salvar_raw={raw_error}"],
+            }
+
     def _record_snapshot(
         self,
         db,
@@ -97,12 +245,20 @@ class PortalTransparenciaCollector:
         coleta_completa=False,
         nivel_confiabilidade="parcial",
         observacoes=None,
+        mes=None,
+        data_inicio=None,
+        data_fim=None,
+        granularidade="anual",
     ):
         snapshot = models.ColetaSnapshot(
             fonte="portal_transparencia",
             categoria=categoria,
             tipo_documento=tipo_documento,
             ano=ano,
+            mes=mes,
+            data_inicio=data_inicio,
+            data_fim=data_fim,
+            granularidade=granularidade,
             endpoint=endpoint,
             parametros=self._json_dump(params or {}),
             status_code=status_code,
@@ -115,6 +271,7 @@ class PortalTransparenciaCollector:
             total_itens_informado=total_itens_informado,
             hash_conteudo=hash_conteudo,
             nivel_confiabilidade=nivel_confiabilidade,
+            motivo_incompletude="; ".join(self._normalize_snapshot_observations(observacoes)),
             observacoes=self._json_dump(self._normalize_snapshot_observations(observacoes)),
             criado_em=datetime.utcnow(),
         )
@@ -304,6 +461,9 @@ class PortalTransparenciaCollector:
         mes_final = self._env_int("PORTAL_TRANSPARENCIA_MES_FINAL", mes_padrao, 1, 12)
         if mes_inicial > mes_final:
             mes_inicial, mes_final = mes_final, mes_inicial
+        granularidade = str(os.getenv("PORTAL_TRANSPARENCIA_GRANULARIDADE", "anual")).strip().lower()
+        if granularidade not in {"anual", "mensal"}:
+            granularidade = "anual"
 
         return {
             "ano": ano_base,
@@ -318,6 +478,7 @@ class PortalTransparenciaCollector:
                 or self._env_is_set("PORTAL_TRANSPARENCIA_MES_INICIAL")
                 or self._env_is_set("PORTAL_TRANSPARENCIA_MES_FINAL")
             ),
+            "granularidade": granularidade,
             "limit": self._env_int("PORTAL_TRANSPARENCIA_LIMIT", self.DEFAULT_LIMIT, 1, self.MAX_LIMIT),
             "page_size": self._env_int(
                 "PORTAL_TRANSPARENCIA_PAGE_SIZE",
@@ -595,18 +756,33 @@ class PortalTransparenciaCollector:
             status_code,
             content_hash,
         )
-        return "salvo"
+        return "atualizado"
 
-    def _fetch_licitacoes_pages(self, config):
+    def _fetch_licitacoes_pages(self, db, config):
         fetched = []
         requests_info = []
         total_items = None
         page = 0
+        period = self._resolve_period_metadata(config, int(config["ano"]), supports_month=False)
 
         while len(fetched) < config["limit"]:
             per_page = config["page_size"]
             params = self._licitacoes_params(config["ano"], page, per_page)
             response = self._fetch(self.LICITACOES_API_URL, params=params)
+            self._save_raw_portal_response(
+                db,
+                modulo="licitacao",
+                url_visual=self.LICITACOES_PAGE_URL,
+                url_real=self.LICITACOES_API_URL,
+                metodo="GET",
+                params=params,
+                response=response,
+                ano=period["ano"],
+                mes=period["mes"],
+                data_inicio=period["data_inicio"],
+                data_fim=period["data_fim"],
+                granularidade=period["granularidade"],
+            )
             data = response.json()
             if not isinstance(data, dict):
                 raise ValueError("Resposta inesperada do endpoint de licitacoes: payload nao e objeto JSON")
@@ -647,10 +823,13 @@ class PortalTransparenciaCollector:
         return fetched, total_items, requests_info
 
     def _fetch_expense_summary_csv(self, config):
+        period = self._resolve_period_metadata(config, int(config["ano"]), supports_month=True)
+        start_month = period["mes"] if period["granularidade"] == "mensal" else 1
+        end_month = period["mes"] if period["granularidade"] == "mensal" else 12
         params = {
             "ano": str(config["ano"]),
-            "data_inicial": "1",
-            "data_final": "12",
+            "data_inicial": str(start_month),
+            "data_final": str(end_month),
             "tipo": "1",
             "executaConsulta": "true",
             "per_page": "1000000",
@@ -1075,11 +1254,16 @@ class PortalTransparenciaCollector:
         }
 
     def _collect_expense_summaries(self, db, config):
+        period = self._resolve_period_metadata(config, int(config["ano"]), supports_month=True)
+        period_label = self._period_label(period)
+        start_month, end_month = self._period_month_bounds(period)
         stats = {
             "salvo": 0,
+            "atualizado": 0,
             "hash": 0,
             "chave_composta": 0,
             "erro": 0,
+            "fonte_invalida": 0,
             "encontrado": 0,
             "endpoint": None,
             "params": None,
@@ -1103,8 +1287,8 @@ class PortalTransparenciaCollector:
                 )
                 params = {
                     "ano": str(config["ano"]),
-                    "data_inicial": "1",
-                    "data_final": "12",
+                    "data_inicial": str(start_month),
+                    "data_final": str(end_month),
                     "tipo": "1",
                     "page": "1",
                 }
@@ -1114,6 +1298,29 @@ class PortalTransparenciaCollector:
                 self._validate_records_shape("despesa_secretaria", records)
                 endpoint = self.DESPESAS_CLASSIFICACAO_API_URL
                 using_csv = False
+            _, validation = self._save_raw_portal_response(
+                db,
+                modulo="despesa_secretaria",
+                url_visual=self.DESPESAS_CLASSIFICACAO_PAGE_URL,
+                url_real=endpoint,
+                metodo="GET",
+                params=params,
+                response=response,
+                ano=period["ano"],
+                mes=period["mes"],
+                data_inicio=period["data_inicio"],
+                data_fim=period["data_fim"],
+                granularidade=period["granularidade"],
+            )
+            if not validation.get("fonte_valida"):
+                stats["fonte_invalida"] += 1
+                stats["erro"] += 1
+                logger.warning(
+                    "Fonte invalida em despesa_secretaria; processamento bloqueado. status=%s observacoes=%s",
+                    validation.get("status"),
+                    validation.get("observacoes"),
+                )
+                return stats
             stats["endpoint"] = endpoint
             stats["params"] = params.copy()
             stats["status_code"] = response.status_code
@@ -1122,12 +1329,16 @@ class PortalTransparenciaCollector:
             for record in records[:config["despesas_secretaria_limit"]]:
                 secretaria = record.get("descricao") or record.get("descricao_secretaria") or "Secretaria nao informada"
                 code = record.get("secretaria") or record.get("codigo_secretaria") or "0"
-                title = f"Despesa {config['ano']} - {secretaria}"
+                title = f"Despesa {period_label} - {secretaria}"
                 public_url = (
                     f"{self.DESPESAS_CLASSIFICACAO_PAGE_URL}?"
-                    f"{urlencode({'ano': config['ano'], 'data_inicial': 1, 'data_final': 12, 'tipo': 1, 'secretaria': code})}"
+                    f"{urlencode({'ano': period['ano'], 'data_inicial': start_month, 'data_final': end_month, 'tipo': 1, 'secretaria': code, 'granularidade': period['granularidade']})}"
                 )
-                normalized = self._normalize_expense_summary(record, config["ano"], title, public_url)
+                normalized = self._normalize_expense_summary(record, period["ano"], title, public_url)
+                normalized["mes"] = period["mes"]
+                normalized["data_inicio"] = period["data_inicio"].isoformat() if period.get("data_inicio") else None
+                normalized["data_fim"] = period["data_fim"].isoformat() if period.get("data_fim") else None
+                normalized["granularidade"] = period["granularidade"]
                 if using_csv:
                     result = self._save_portal_csv_row_document(
                         db,
@@ -1162,11 +1373,14 @@ class PortalTransparenciaCollector:
         return stats
 
     def _collect_contracts(self, db, config):
+        period = self._resolve_period_metadata(config, int(config["ano"]), supports_month=False)
         stats = {
             "salvo": 0,
+            "atualizado": 0,
             "hash": 0,
             "chave_composta": 0,
             "erro": 0,
+            "fonte_invalida": 0,
             "encontrado": 0,
             "endpoint": self.CONTRATOS_API_URL,
             "params": None,
@@ -1187,6 +1401,29 @@ class PortalTransparenciaCollector:
         }
         try:
             response = self._fetch(self.CONTRATOS_API_URL, params=params)
+            _, validation = self._save_raw_portal_response(
+                db,
+                modulo="contrato",
+                url_visual=self.CONTRATOS_PAGE_URL,
+                url_real=self.CONTRATOS_API_URL,
+                metodo="GET",
+                params=params,
+                response=response,
+                ano=period["ano"],
+                mes=period["mes"],
+                data_inicio=period["data_inicio"],
+                data_fim=period["data_fim"],
+                granularidade=period["granularidade"],
+            )
+            if not validation.get("fonte_valida"):
+                stats["fonte_invalida"] += 1
+                stats["erro"] += 1
+                logger.warning(
+                    "Fonte invalida em contrato; processamento bloqueado. status=%s observacoes=%s",
+                    validation.get("status"),
+                    validation.get("observacoes"),
+                )
+                return stats
             stats["params"] = params.copy()
             stats["status_code"] = response.status_code
             data = response.json()
@@ -1224,11 +1461,17 @@ class PortalTransparenciaCollector:
         return stats
 
     def _collect_revenues(self, db, config):
+        period = self._resolve_period_metadata(config, int(config["ano"]), supports_month=True)
+        period_label = self._period_label(period)
+        start_month = period["mes"] if period["granularidade"] == "mensal" else 1
+        end_month = period["mes"] if period["granularidade"] == "mensal" else 12
         stats = {
             "salvo": 0,
+            "atualizado": 0,
             "hash": 0,
             "chave_composta": 0,
             "erro": 0,
+            "fonte_invalida": 0,
             "encontrado": 0,
             "endpoint": self.RECEITAS_CLASSIFICACAO_API_URL,
             "params": None,
@@ -1237,11 +1480,34 @@ class PortalTransparenciaCollector:
         }
         params = {
             "ano": str(config["ano"]),
-            "mes_inicial": "1",
-            "mes_final": "12",
+            "mes_inicial": str(start_month),
+            "mes_final": str(end_month),
         }
         try:
             response = self._fetch(self.RECEITAS_CLASSIFICACAO_API_URL, params=params)
+            _, validation = self._save_raw_portal_response(
+                db,
+                modulo="receita_classificacao",
+                url_visual=self.RECEITAS_CLASSIFICACAO_PAGE_URL,
+                url_real=self.RECEITAS_CLASSIFICACAO_API_URL,
+                metodo="GET",
+                params=params,
+                response=response,
+                ano=period["ano"],
+                mes=period["mes"],
+                data_inicio=period["data_inicio"],
+                data_fim=period["data_fim"],
+                granularidade=period["granularidade"],
+            )
+            if not validation.get("fonte_valida"):
+                stats["fonte_invalida"] += 1
+                stats["erro"] += 1
+                logger.warning(
+                    "Fonte invalida em receita_classificacao; processamento bloqueado. status=%s observacoes=%s",
+                    validation.get("status"),
+                    validation.get("observacoes"),
+                )
+                return stats
             stats["params"] = params.copy()
             stats["status_code"] = response.status_code
             records = response.json()
@@ -1252,12 +1518,16 @@ class PortalTransparenciaCollector:
             for record in records[:config["receitas_limit"]]:
                 rubric = record.get("rubrica_receita") or "sem-rubrica"
                 descricao = (record.get("descricao") or "Receita sem descricao").strip()
-                title = f"Receita {config['ano']} - {descricao}"[:255]
+                title = f"Receita {period_label} - {descricao}"[:255]
                 public_url = (
                     f"{self.RECEITAS_CLASSIFICACAO_PAGE_URL}?"
-                    f"{urlencode({'ano': config['ano'], 'mes_inicial': 1, 'mes_final': 12, 'rubrica': rubric})}"
+                    f"{urlencode({'ano': period['ano'], 'mes_inicial': start_month, 'mes_final': end_month, 'rubrica': rubric, 'granularidade': period['granularidade']})}"
                 )
-                normalized = self._normalize_revenue(record, config["ano"], title, public_url)
+                normalized = self._normalize_revenue(record, period["ano"], title, public_url)
+                normalized["mes"] = period["mes"]
+                normalized["data_inicio"] = period["data_inicio"].isoformat() if period.get("data_inicio") else None
+                normalized["data_fim"] = period["data_fim"].isoformat() if period.get("data_fim") else None
+                normalized["granularidade"] = period["granularidade"]
                 result = self._save_portal_document(
                     db,
                     "receita_classificacao",
@@ -1280,9 +1550,11 @@ class PortalTransparenciaCollector:
     def _collect_remuneration(self, db, config):
         stats = {
             "salvo": 0,
+            "atualizado": 0,
             "hash": 0,
             "chave_composta": 0,
             "erro": 0,
+            "fonte_invalida": 0,
             "encontrado": 0,
             "endpoint": self.REMUNERACAO_PAGE_URL,
             "params": [],
@@ -1306,6 +1578,36 @@ class PortalTransparenciaCollector:
             }
             try:
                 response = self._fetch(self.REMUNERACAO_PAGE_URL, params=params)
+                monthly_period = self._resolve_period_metadata(
+                    config,
+                    int(config["ano"]),
+                    supports_month=True,
+                    fixed_month=int(mes),
+                )
+                _, validation = self._save_raw_portal_response(
+                    db,
+                    modulo="remuneracao_servidores",
+                    url_visual=self.REMUNERACAO_PAGE_URL,
+                    url_real=self.REMUNERACAO_PAGE_URL,
+                    metodo="GET",
+                    params=params,
+                    response=response,
+                    ano=monthly_period["ano"],
+                    mes=monthly_period["mes"],
+                    data_inicio=monthly_period["data_inicio"],
+                    data_fim=monthly_period["data_fim"],
+                    granularidade=monthly_period["granularidade"],
+                )
+                if not validation.get("fonte_valida"):
+                    stats["fonte_invalida"] += 1
+                    stats["erro"] += 1
+                    logger.warning(
+                        "Fonte invalida em remuneracao_servidores (mes=%s); processamento bloqueado. status=%s observacoes=%s",
+                        mes,
+                        validation.get("status"),
+                        validation.get("observacoes"),
+                    )
+                    continue
                 stats["params"].append(params.copy())
                 stats["status_code"] = response.status_code
                 stable_csv, rows = self._stable_csv_bytes(response.content)
@@ -1377,6 +1679,7 @@ class PortalTransparenciaCollector:
         started_at = time.monotonic()
         db = SessionLocal()
         new_count = 0
+        updated_count = 0
         duplicate_hash_count = 0
         duplicate_composite_count = 0
         ignored_count = 0
@@ -1407,7 +1710,9 @@ class PortalTransparenciaCollector:
             for year in years:
                 year_config = dict(config)
                 year_config["ano"] = year
-                fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(year_config)
+                year_period_annual = self._resolve_period_metadata(year_config, int(year), supports_month=False)
+                year_period_financial = self._resolve_period_metadata(year_config, int(year), supports_month=True)
+                fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(db, year_config)
                 total_licitacoes_found += len(fetched_records)
                 any_record_found = any_record_found or bool(fetched_records)
                 licit_saved = 0
@@ -1548,6 +1853,10 @@ class PortalTransparenciaCollector:
                     categoria="licitacao",
                     tipo_documento="licitacao",
                     ano=year,
+                    mes=year_period_annual["mes"],
+                    data_inicio=year_period_annual["data_inicio"],
+                    data_fim=year_period_annual["data_fim"],
+                    granularidade=year_period_annual["granularidade"],
                     endpoint=self.LICITACOES_API_URL,
                     params={
                         "ano": year,
@@ -1573,20 +1882,26 @@ class PortalTransparenciaCollector:
                     found = stats.get("encontrado", 0)
                     any_record_found = any_record_found or found > 0
                     new_count += stats.get("salvo", 0)
+                    updated_count += stats.get("atualizado", 0)
                     duplicate_hash_count += stats.get("hash", 0)
                     duplicate_composite_count += stats.get("chave_composta", 0)
                     error_count += stats.get("erro", 0)
                     details.append(
                         f"categoria={category}; ano_consultado={year}; registros_encontrados={found}; "
-                        f"registros_salvos={stats.get('salvo', 0)}; duplicados_por_hash={stats.get('hash', 0)}; "
-                        f"duplicados_por_chave_composta={stats.get('chave_composta', 0)}; erros={stats.get('erro', 0)}"
+                        f"registros_salvos={stats.get('salvo', 0)}; registros_atualizados={stats.get('atualizado', 0)}; "
+                        f"duplicados_por_hash={stats.get('hash', 0)}; duplicados_por_chave_composta={stats.get('chave_composta', 0)}; erros={stats.get('erro', 0)}"
                     )
                     limit_aplicado = stats.get("limite_aplicado")
                     limit_hit_category = bool(limit_aplicado) and int(found or 0) >= int(limit_aplicado)
                     if category == "remuneracao_servidores":
                         limit_hit_category = limit_hit_category or int(stats.get("meses_com_limite", 0)) > 0
-                    category_complete = stats.get("erro", 0) == 0 and found > 0 and not limit_hit_category
-                    category_conf = "consolidado" if category_complete else "parcial"
+                    
+                    # Regra conservadora de consolidado
+                    category_complete = False
+                    category_conf = "parcial"
+                    if category == "receita_classificacao":
+                        category_conf = "inseguro_para_soma"
+                    
                     observations = []
                     if limit_hit_category:
                         observations.append(
@@ -1616,13 +1931,19 @@ class PortalTransparenciaCollector:
                         categoria=category,
                         tipo_documento=category,
                         ano=year,
+                        mes=year_period_financial["mes"] if category in {"despesa_secretaria", "receita_classificacao"} else None,
+                        data_inicio=year_period_financial["data_inicio"] if category in {"despesa_secretaria", "receita_classificacao"} else year_period_annual["data_inicio"],
+                        data_fim=year_period_financial["data_fim"] if category in {"despesa_secretaria", "receita_classificacao"} else year_period_annual["data_fim"],
+                        granularidade=year_period_financial["granularidade"] if category in {"despesa_secretaria", "receita_classificacao"} else (
+                            "mensal" if category == "remuneracao_servidores" and stats.get("meses_consultados", 0) == 1 else "anual"
+                        ),
                         endpoint=stats.get("endpoint"),
                         params=stats.get("params") or {},
                         status_code=stats.get("status_code"),
                         registros_encontrados=found,
                         registros_coletados=found,
                         registros_novos=stats.get("salvo", 0),
-                        registros_atualizados=0,
+                        registros_atualizados=stats.get("atualizado", 0),
                         limite_aplicado=limit_aplicado,
                         total_itens_informado=None,
                         hash_conteudo=snapshot_hash,
@@ -1636,7 +1957,7 @@ class PortalTransparenciaCollector:
 
             elapsed_seconds = time.monotonic() - started_at
             details.append(
-                f"registros_salvos={new_count}; duplicados_por_hash={duplicate_hash_count}; "
+                f"registros_salvos={new_count}; registros_atualizados={updated_count}; duplicados_por_hash={duplicate_hash_count}; "
                 f"duplicados_por_chave_composta={duplicate_composite_count}; ignorados={ignored_count}; "
                 f"erros={error_count}; tempo_total_segundos={elapsed_seconds:.2f}"
             )
@@ -1648,17 +1969,18 @@ class PortalTransparenciaCollector:
             db.commit()
             logger.info(
                 "Coleta Portal da Transparencia finalizada: anos=%s; licitacoes_encontradas=%s; "
-                "registros_novos_salvos=%s; duplicados_por_hash=%s; duplicados_por_chave_composta=%s; "
+                "registros_novos_salvos=%s; registros_atualizados=%s; duplicados_por_hash=%s; duplicados_por_chave_composta=%s; "
                 "erros=%s; tempo_total=%.2fs",
                 years,
                 total_licitacoes_found,
                 new_count,
+                updated_count,
                 duplicate_hash_count,
                 duplicate_composite_count,
                 error_count,
                 elapsed_seconds,
             )
-            return new_count
+            return new_count + updated_count
         except Exception as error:
             db.rollback()
             full_error = traceback.format_exc()
@@ -1699,7 +2021,7 @@ class PortalTransparenciaCollector:
             details.extend(self._investigate_sources())
 
             config = self._collect_config()
-            fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(config)
+            fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(db, config)
 
             details.append(
                 f"categoria_coletada=licitacao; ano_consultado={config['ano']}; "

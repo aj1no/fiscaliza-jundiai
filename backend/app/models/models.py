@@ -1,4 +1,4 @@
-from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Float, Date, Boolean, Numeric
+from sqlalchemy import Column, Integer, String, Text, DateTime, ForeignKey, Float, Date, Boolean, Numeric, Index
 from sqlalchemy.orm import relationship, declarative_base
 from datetime import datetime
 import enum
@@ -202,6 +202,10 @@ class ColetaSnapshot(Base):
     categoria = Column(String(100), index=True, nullable=False)
     tipo_documento = Column(String(100), index=True)
     ano = Column(Integer, index=True)
+    mes = Column(Integer, index=True)
+    data_inicio = Column(Date)
+    data_fim = Column(Date)
+    granularidade = Column(String(20), default="anual")
     endpoint = Column(String(500))
     parametros = Column(Text)
     status_code = Column(Integer)
@@ -214,5 +218,172 @@ class ColetaSnapshot(Base):
     total_itens_informado = Column(Integer)
     hash_conteudo = Column(String(64), index=True)
     nivel_confiabilidade = Column(String(40), default="parcial")
+    motivo_incompletude = Column(Text)
     observacoes = Column(Text)
     criado_em = Column(DateTime, default=datetime.utcnow, index=True)
+
+
+class RawPortalResponse(Base):
+    __tablename__ = "raw_portal_responses"
+    id = Column(Integer, primary_key=True, index=True)
+    fonte = Column(String(100), default="portal_transparencia", index=True, nullable=False)
+    modulo = Column(String(120), index=True, nullable=False)
+    url_visual = Column(String(500))
+    url_real = Column(String(500))
+    metodo = Column(String(10))
+    parametros_json = Column(Text)
+    ano = Column(Integer, index=True)
+    mes = Column(Integer, index=True)
+    mes_inicial = Column(Integer)
+    mes_final = Column(Integer)
+    data_inicio = Column(Date)
+    data_fim = Column(Date)
+    granularidade = Column(String(20), default="anual")
+    status_http = Column(Integer)
+    content_type = Column(String(120))
+    tamanho_bytes = Column(Integer)
+    hash_conteudo = Column(String(64), index=True)
+    caminho_arquivo = Column(String(500))
+    conteudo_texto = Column(Text)
+    data_coleta = Column(DateTime, default=datetime.utcnow, index=True)
+    passou_validacao = Column(Boolean, default=False)
+    status_validacao = Column(String(80))
+    motivo_rejeicao = Column(Text)
+    tem_template_html = Column(Boolean, default=False)
+    tem_dados_tabulares = Column(Boolean, default=False)
+    tem_total_geral = Column(Boolean, default=False)
+    possui_hierarquia = Column(Boolean, default=False)
+    seguro_para_indicador = Column(Boolean, default=False)
+    observacoes = Column(Text)
+
+    __table_args__ = (
+        Index('ix_raw_portal_responses_ano_mes', 'ano', 'mes'),
+    )
+
+
+class DespesaNormalizada(Base):
+    __tablename__ = "despesas_normalizadas"
+    id = Column(Integer, primary_key=True, index=True)
+    raw_response_id = Column(Integer, ForeignKey("raw_portal_responses.id"), index=True)
+    ano = Column(Integer, index=True)
+    mes = Column(Integer, index=True)
+    mes_inicial = Column(Integer)
+    mes_final = Column(Integer)
+    data_inicio = Column(Date)
+    data_fim = Column(Date)
+    granularidade = Column(String(20), default="mensal")
+    secretaria = Column(String(255), index=True)
+    funcao = Column(String(120))
+    subfuncao = Column(String(120))
+    programa = Column(String(120))
+    projeto = Column(String(120))
+    elemento = Column(String(120))
+    fonte_recurso = Column(String(120))
+    fornecedor = Column(String(255))
+    valor_empenhado = Column(Numeric(18, 2))
+    valor_liquidado = Column(Numeric(18, 2))
+    valor_pago = Column(Numeric(18, 2))
+    data_referencia = Column(DateTime)
+    fonte_url = Column(String(500))
+    hash_registro = Column(String(64), index=True)
+    nivel_confiabilidade = Column(String(40), default="parcial")
+    observacoes = Column(Text)
+    criado_em = Column(DateTime, default=datetime.utcnow)
+
+    raw_response = relationship("RawPortalResponse")
+
+    __table_args__ = (
+        Index('ix_despesas_normalizadas_ano_mes', 'ano', 'mes'),
+    )
+
+
+class ReceitaNormalizada(Base):
+    __tablename__ = "receitas_normalizadas"
+    id = Column(Integer, primary_key=True, index=True)
+    raw_response_id = Column(Integer, ForeignKey("raw_portal_responses.id"), index=True)
+    ano = Column(Integer, index=True)
+    mes = Column(Integer, index=True)
+    mes_inicial = Column(Integer)
+    mes_final = Column(Integer)
+    data_inicio = Column(Date)
+    data_fim = Column(Date)
+    granularidade = Column(String(20), default="mensal")
+    categoria = Column(String(120))
+    origem = Column(String(120))
+    especie = Column(String(120))
+    rubrica = Column(String(120), index=True)
+    descricao = Column(Text)
+    valor_previsto = Column(Numeric(18, 2))
+    valor_arrecadado = Column(Numeric(18, 2))
+    data_referencia = Column(DateTime)
+    fonte_url = Column(String(500))
+    hash_registro = Column(String(64), index=True)
+    possui_total_geral = Column(Boolean, default=False)
+    nivel_confiabilidade = Column(String(40), default="parcial")
+    observacoes = Column(Text)
+    criado_em = Column(DateTime, default=datetime.utcnow)
+
+    raw_response = relationship("RawPortalResponse")
+
+    __table_args__ = (
+        Index('ix_receitas_normalizadas_ano_mes', 'ano', 'mes'),
+    )
+
+
+class IndicadorFinanceiroMensal(Base):
+    __tablename__ = "indicadores_financeiros_mensais"
+    id = Column(Integer, primary_key=True, index=True)
+    ano = Column(Integer, index=True, nullable=False)
+    mes = Column(Integer, index=True, nullable=False)
+    mes_inicial = Column(Integer)
+    mes_final = Column(Integer)
+    data_inicio = Column(Date)
+    data_fim = Column(Date)
+    granularidade = Column(String(20), default="mensal")
+    modulo = Column(String(120), index=True, nullable=False)
+    secretaria = Column(String(255), index=True)
+    valor_empenhado_coletado = Column(Numeric(18, 2))
+    valor_liquidado_coletado = Column(Numeric(18, 2))
+    valor_pago_coletado = Column(Numeric(18, 2))
+    valor_previsto_coletado = Column(Numeric(18, 2))
+    valor_arrecadado_coletado = Column(Numeric(18, 2))
+    total_empenhado = Column(Numeric(18, 2))
+    total_liquidado = Column(Numeric(18, 2))
+    total_pago = Column(Numeric(18, 2))
+    total_arrecadado = Column(Numeric(18, 2))
+    totais_consolidados = Column(Boolean, default=False)
+    nivel_confiabilidade = Column(String(40), default="parcial")
+    fonte_snapshot_id = Column(Integer, ForeignKey("coleta_snapshots.id"), index=True)
+    observacoes = Column(Text)
+    data_atualizacao = Column(DateTime, default=datetime.utcnow)
+
+    fonte_snapshot = relationship("ColetaSnapshot")
+
+    __table_args__ = (
+        Index('ix_indicadores_financeiros_mensais_ano_mes_modulo', 'ano', 'mes', 'modulo'),
+    )
+
+
+class ReconciliacaoFinanceira(Base):
+    __tablename__ = "reconciliacao_financeira"
+    id = Column(Integer, primary_key=True, index=True)
+    ano = Column(Integer, index=True, nullable=False)
+    mes = Column(Integer, index=True)
+    mes_inicial = Column(Integer)
+    mes_final = Column(Integer)
+    data_inicio = Column(Date)
+    data_fim = Column(Date)
+    granularidade = Column(String(20), default="anual")
+    modulo = Column(String(120), index=True, nullable=False)
+    valor_mensal_coletado = Column(Numeric(18, 2))
+    valor_anual_por_soma_mensal = Column(Numeric(18, 2))
+    valor_total_oficial = Column(Numeric(18, 2))
+    diferenca_absoluta = Column(Numeric(18, 2))
+    diferenca_percentual = Column(Numeric(12, 6))
+    status = Column(String(40), index=True)
+    observacoes = Column(Text)
+    data_reconciliacao = Column(DateTime, default=datetime.utcnow)
+
+    __table_args__ = (
+        Index('ix_reconciliacao_financeira_ano_mes_modulo', 'ano', 'mes', 'modulo'),
+    )

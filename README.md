@@ -1,246 +1,190 @@
-# Fiscaliza Jundiai
+# Fiscaliza Jundiaí
 
 *[Ler em Português](README.pt-br.md)*
 
-Public dashboard to collect, organize, search, and analyze official data from Jundiai/SP (Brazil).
+[![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
+[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
+[![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io/)
+[![Celery](https://img.shields.io/badge/Celery-Worker-37814A?style=flat-square&logo=celery&logoColor=white)](https://docs.celeryq.dev/)
+[![License MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/aj1no/fiscaliza-jundiai/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/aj1no/fiscaliza-jundiai/actions)
 
-The project started as a document collector and evolved into a simple analytical dashboard, with full-text search, financial indicators, and traceability to official sources.
+A public transparency dashboard and data pipeline to collect, organize, search, and analyze official data from Jundiaí/SP (Brazil).
 
-> Disclaimer: This is an independent citizen-interest project, with no official institutional ties to the City Hall or City Council.
+> **Disclaimer**: This is an independent citizen-interest project with no official institutional ties to the City Hall or City Council.
 
-## Project Status
+---
 
-Functional MVP running on Docker:
+## The Problem We Solve
 
-- Static frontend served by Nginx.
-- FastAPI backend.
-- PostgreSQL for persistence.
-- Redis + Celery for background collections and processing.
-- Real data collection from the Official Gazette (Imprensa Oficial), City Council (Câmara/SAPL), and Transparency Portal.
-- Processing of PDF, HTML, JSON, and CSV files.
-- Unified full-text search.
-- Financial dashboard with reliability metadata (consolidated, partial, inseguro_para_soma).
+Accessing public accounts and official publications at the municipal level is often a fragmented and tedious process:
+- Official gazettes (Imprensa Oficial) are distributed as raw, unindexed PDFs.
+- Financial figures from the Transparency Portal are divided into separate portals, paginated lists, or nested structures that make overall aggregation highly complex.
+- Calculating simple totals (like total revenue vs. total department expenses) can lead to double-counting errors due to hierarchical budget classification codes.
 
-## Data Sources
+**Fiscaliza Jundiaí** solves this by providing an automated pipeline that ingests, cleans, validates, and consolidates municipal documents and financial data, displaying them in a unified analytical dashboard.
 
-| Source | Content | Formats |
-| --- | --- | --- |
-| Official Gazette of Jundiai | Official publications, notices, and administrative acts | PDF |
-| City Council / SAPL | Summaries of plenary sessions | HTML |
-| Transparency Portal | Biddings, contracts, revenues, and expenses by department | JSON and CSV |
+---
 
-All screens keep links to the official source whenever available.
+## Core Features
 
-## Features
+- **Document Collection**: Automated and manual indexing of official gazettes, plenary session summaries, and transparency records.
+- **Unified Text Search**: Full-text search engine across PDF, HTML, JSON, and CSV records.
+- **Reliability Checks**: Strict data classification rules (`consolidado`, `parcial`, `inseguro_para_soma`) to prevent displaying partial collections as consolidated annual totals.
+- **Financial Reconciliation**: Automated reconciliation job verifying monthly sum aggregates against official yearly balance statements.
+- **Citizen Search & RAG**: Contextual answering engine powered by Google Gemini API allowing users to ask natural language questions about public spending and municipal themes.
 
-- Manual and scheduled collection of official documents.
-- Deduplication by hash and composite key, with updates to live financial data when content changes.
-- Text extraction for search in PDF, HTML, JSON, and CSV.
-- Search by title, source, document type, and extracted text.
-- Public dashboard with source and type filters.
-- Document pagination by source.
-- Transparency indicators:
-  - collected revenue value;
-  - collected paid expense value;
-  - observed financial execution;
-  - collected committed value;
-  - collected liquidated value;
-  - complete ranking of expenses by department.
-- Analytical endpoints for questions about expenses, revenues, themes, neighborhoods, and councilors.
+---
 
-## How to run
+## Dashboard Preview
 
-### 1. Create the environment file
+Here are some screenshots of the dashboard interface (available in [docs/assets/](docs/assets/)):
 
-PowerShell:
+| Financial Overview | Department Rankings | Data Reliability Status |
+| :---: | :---: | :---: |
+| ![Financial Dashboard](docs/assets/dashboard-financeiro.png) | ![Ranking Secretarias](docs/assets/ranking-secretarias.png) | ![Reliability Summary](docs/assets/resumo-confiabilidade.png) |
 
-```powershell
-Copy-Item .env.example .env
+---
+
+## Data Architecture
+
+The system processes public records through a highly structured, auditable **Layered Data Architecture**:
+
+```
+[RAW / Bronze] ──► [Silver / Prata] ──► [Gold / Ouro] ──► [Reconciliation] ──► [Dashboard]
 ```
 
-Bash:
+1. **RAW / Bronze Layer**: Stores raw API responses and downloaded documents in `raw_portal_responses` with metadata (HTTP status, hash, file path) before any modification. This ensures full auditing capabilities.
+2. **Silver / Prata Layer**: Cleans, parses, and normalizes raw structures into normalized relational tables (`despesas_normalizadas`, `receitas_normalizadas`).
+3. **Gold / Ouro Layer**: Computes monthly and annual financial metrics, keeping observed values separated from official total indicators.
+4. **Reconciliation**: Automatically compares monthly aggregated sums against official annual totals, computing accuracy statuses (`reconciliado`, `divergente`, `parcial`).
 
-```bash
-cp .env.example .env
-```
+---
 
-### 2. Start the containers
+## Tech Stack
 
+- **Backend**: Python 3.11, FastAPI, SQLAlchemy, Alembic (migrations pending)
+- **Frontend**: Vanilla HTML5, CSS3, JavaScript (Nginx static serving)
+- **Database**: PostgreSQL (Persistence), Redis (Broker & Cache)
+- **Asynchronous Tasks**: Celery (Worker & Beat Scheduler)
+- **AI Integration**: Google GenAI (Gemini fallback model pool)
+
+---
+
+## How to Run
+
+### 1. Environment Setup
+Copy the environment template file:
+- **PowerShell**:
+  ```powershell
+  Copy-Item .env.example .env
+  ```
+- **Bash**:
+  ```bash
+  cp .env.example .env
+  ```
+Configure the variables inside `.env` (such as `ADMIN_TOKEN` and `GEMINI_API_KEY`).
+
+### 2. Start Services
+Build and launch the containers:
 ```bash
 docker compose up --build -d
 ```
 
-### 3. Check API health
-
-PowerShell:
-
-```powershell
-Invoke-RestMethod -Uri http://localhost:8000/health
-```
-
-Bash:
-
+### 3. Check Health
+Verify if the API and database are running correctly:
 ```bash
 curl http://localhost:8000/health
 ```
 
-### 4. Access
+### 4. Port Access
+- **Frontend**: [http://localhost:8080](http://localhost:8080)
+- **Backend API**: [http://localhost:8000](http://localhost:8000)
+- **Swagger Documentation**: [http://localhost:8000/docs](http://localhost:8000/docs)
 
-- Frontend: http://localhost:8080
-- API: http://localhost:8000
-- Swagger: http://localhost:8000/docs
+---
 
-## Manual Collection
+## Running Tests
 
-Administrative endpoints require a token in the `X-Admin-Token` header.
+Unit tests are written using the standard `unittest` library and run on an in-memory SQLite database to avoid side-effects.
 
-PowerShell:
-
-```powershell
-Invoke-RestMethod -Method Post -Uri http://localhost:8000/collect/manual -Headers @{ "X-Admin-Token" = "YOUR_TOKEN" }
+### Inside Docker (Recommended)
+```bash
+docker compose exec backend python -m compileall -q app tests
+docker compose exec backend python -m unittest discover -s tests
 ```
 
-Bash:
+### Locally (Backend folder)
+```bash
+python -m compileall -q app tests
+python -m unittest discover -s tests
+```
 
+---
+
+## Administrative Operations & Data Ingestion
+
+Administrative endpoints require the `X-Admin-Token` header containing your configured `ADMIN_TOKEN`.
+
+### 1. Manual Collection
+Trigger collection of official sources:
 ```bash
 curl -X POST http://localhost:8000/collect/manual -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-Then monitor the logs:
-
+### 2. Silver Normalization
+Run the normalization job to parse Bronze data into Silver tables:
 ```bash
-docker compose logs -f worker
+curl -X POST "http://localhost:8000/admin/normalizar/silver?limit=500" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-## Useful Endpoints
-
-### Documents
-
-```text
-GET /documents?fonte=portal_transparencia&limit=5
-GET /documents?fonte=camara_sessoes&limit=5
-GET /documents?fonte=imprensa_oficial&limit=5
-GET /search?q=educacao
-GET /search?q=licitacao
-```
-
-### Analytics
-
-```text
-GET /analytics/receitas?ano=2026
-GET /analytics/gastos/secretarias?ano=2026
-GET /analytics/gastos/secretaria?nome=Saude&ano=2026
-GET /analytics/gastos/termo?termo=Festa%20da%20Uva&ano=2026
-GET /analytics/temas
-GET /analytics/bairros
-GET /analytics/secretarias
-GET /analytics/vereadores/{nome}
-GET /ask?q=quanto%20foi%20gasto%20com%20saude
-GET /rag?q=contratos%20da%20cultura
-```
-
-Financial endpoints return quality metadata, for example:
-
-```json
-{
-  "metadados": {
-    "coleta_completa": false,
-    "registros_encontrados": 150,
-    "limite_aplicado": 150,
-    "nivel_confiabilidade": "parcial"
-  }
-}
-```
-
-### Administration (token required)
-
-```text
-POST /collect/manual
-POST /analytics/process
-POST /rag/index
-GET /tasks/{task_id}
-```
-
-## Environment Variables
-
-Main configurations are in `.env.example`.
-
-| Variable | Usage |
-| --- | --- |
-| `POSTGRES_USER` | PostgreSQL user |
-| `POSTGRES_PASSWORD` | PostgreSQL local password |
-| `POSTGRES_DB` | Database used by the application |
-| `DATABASE_URL` | SQLAlchemy URL used by backend and worker |
-| `REDIS_URL` | Redis used by the application |
-| `CELERY_BROKER_URL` | Celery Broker |
-| `CELERY_RESULT_BACKEND` | Celery Result Backend |
-| `ADMIN_TOKEN` | Access token for administrative endpoints |
-| `ADMIN_RATE_WINDOW_SECONDS` | Rate limit window (seconds) for admin endpoints |
-| `ADMIN_RATE_LIMIT_COLLECT` | Max `/collect/manual` calls per window and IP |
-| `ADMIN_RATE_LIMIT_ANALYTICS` | Max `/analytics/process` calls per window and IP |
-| `ADMIN_RATE_LIMIT_RAG` | Max `/rag/index` calls per window and IP |
-| `PORTAL_TRANSPARENCIA_ANO` | Fiscal year queried in the Transparency Portal |
-| `PORTAL_TRANSPARENCIA_LIMIT` | Bidding limit per collection |
-| `PORTAL_TRANSPARENCIA_PAGE_SIZE` | Fixed page size for biddings |
-| `PORTAL_TRANSPARENCIA_DESPESAS_SECRETARIA_LIMIT` | Expense limit per department |
-| `PORTAL_TRANSPARENCIA_CONTRATOS_LIMIT` | Contract limit |
-| `PORTAL_TRANSPARENCIA_RECEITAS_LIMIT` | Revenue limit |
-| `FINANCE_DATA_STALE_HOURS` | Window to alert stale collection on the dashboard and analytics |
-
-Never push the `.env` file to GitHub. Use only `.env.example`.
-
-## Project Structure
-
-```text
-backend/
-  app/
-    analytics/      # entity extraction and analytical queries
-    collectors/     # official source collectors
-    models/         # SQLAlchemy models
-    tasks/          # Celery worker, beat and processing
-frontend/
-  index.html
-  index.css
-  app.js
-docs/
-  arquitetura.md
-  fontes_de_dados.md
-  portal_transparencia.md
-docker-compose.yml
-```
-
-## Development Routine
-
+### 3. Gold Indicators & Reconciliation
+Compute Gold metrics and verify reconciliation status:
 ```bash
-docker compose ps
-docker compose logs -f backend worker scheduler
-docker compose restart backend worker
-docker compose restart frontend
-docker compose down
+# Generate monthly indicators
+curl -X POST "http://localhost:8000/admin/gerar/gold-mensal?ano=2026&mes=1" -H "X-Admin-Token: YOUR_TOKEN"
+
+# Reconcile department expenses
+curl -X POST "http://localhost:8000/admin/gerar/reconciliacao?ano=2026&mes=1&modulo=despesa_secretaria" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-To restart from scratch by deleting local volumes:
-
+### 4. Importing New Years via CSV Ingestion
+If you have a downloaded classification CSV for a previous year (e.g. 2025):
 ```bash
-docker compose down -v
-docker compose up --build -d
+# Ingest raw CSV
+curl -X POST "http://localhost:8000/admin/importar/receita-classificacao-csv?ano=2025&mes_inicial=1&mes_final=12&granularidade=anual" \
+  -H "X-Admin-Token: YOUR_TOKEN" \
+  -F "file=@path/to/receitas-2025.csv"
+
+# Batch process Silver -> Gold -> Reconciliation for that year
+curl -X POST "http://localhost:8000/admin/processar/ano?ano=2025" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-Use `down -v` carefully, as this deletes local PostgreSQL data.
+---
 
-## Precautions and Limits
+## Data Reliability Levels
 
-- The system does not create simulated data.
-- If a real collection fails, the error must be logged.
-- Anonymized or masked data by the official source must be preserved as received.
-- Financial values depend on the public endpoints available in the Transparency Portal.
-- If an active collection limit is set, values are treated as partial.
-- The `/ask` endpoint performs simple rule-based interpretation and local search; it does not replace formal auditing.
+To prevent misinterpreting incomplete datasets:
+- **`consolidado`**: Complete collection matching official yearly total.
+- **`parcial`**: Ongoing collection. Totais are displayed as "coletado" values, warning the user it's an incomplete period.
+- **`inseguro_para_soma`**: Data source uses classifications that cannot be safely summed without risking double counting.
+
+*Null values are rendered as `Sem dado` in the interface, avoiding automatic fallback to `R$ 0,00`.*
+
+---
 
 ## Roadmap
 
-- Analytical detailing of the City Council by councilor.
-- Improvements in interpretive search.
-- Historical comparisons by year.
-- Export queries to CSV.
-- Automated tests for critical collectors and endpoints.
+- [ ] Interactive councilor expenditure detail tracker (Câmara Municipal).
+- [ ] Export query results directly to CSV format.
+- [ ] Database migration tracking using Alembic.
+- [ ] Refined natural language query parsing.
+
+---
+
+## License
+
+Distributed under the **MIT License**. See `LICENSE` for details.
+Copyright (c) 2026 Rodolfo Vinicius Cima Takemoto.

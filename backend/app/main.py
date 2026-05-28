@@ -1,7 +1,7 @@
 from collections import defaultdict, deque
 from threading import Lock
 from time import monotonic
-from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request
+from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import os
@@ -13,6 +13,9 @@ from app.schemas import schemas
 from app.tasks import worker
 from app.analytics import service as analytics_service
 from app.analytics.entity_extractor import seed_reference_data
+from app.analytics import silver_normalizer
+from app.analytics import gold_indicators
+from app.analytics import reconciliation as reconciliation_service
 from fastapi.middleware.cors import CORSMiddleware
 
 # Garantir que as tabelas sejam criadas ao iniciar (se o banco estiver pronto)
@@ -47,6 +50,92 @@ def apply_runtime_schema_fixes() -> None:
                     """
                 )
             )
+
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS registros_novos INTEGER DEFAULT 0
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS registros_atualizados INTEGER DEFAULT 0
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS mes INTEGER
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS data_inicio DATE
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS data_fim DATE
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS granularidade VARCHAR(20) DEFAULT 'anual'
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS coleta_snapshots
+                    ADD COLUMN IF NOT EXISTS motivo_incompletude TEXT
+                    """
+                )
+            )
+            conn.execute(
+                text(
+                    """
+                    ALTER TABLE IF EXISTS indicadores_financeiros_mensais
+                    ADD COLUMN IF NOT EXISTS valor_previsto_coletado numeric(18,2)
+                    """
+                )
+            )
+
+            # Novas colunas de periodo
+            conn.execute(text("ALTER TABLE IF EXISTS raw_portal_responses ADD COLUMN IF NOT EXISTS mes_inicial INTEGER"))
+            conn.execute(text("ALTER TABLE IF EXISTS raw_portal_responses ADD COLUMN IF NOT EXISTS mes_final INTEGER"))
+
+            for tbl in ["despesas_normalizadas", "receitas_normalizadas", "indicadores_financeiros_mensais", "reconciliacao_financeira"]:
+                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS mes_inicial INTEGER"))
+                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS mes_final INTEGER"))
+                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS data_inicio DATE"))
+                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS data_fim DATE"))
+                if tbl == "reconciliacao_financeira":
+                    conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS granularidade VARCHAR(20) DEFAULT 'anual'"))
+                else:
+                    conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS granularidade VARCHAR(20) DEFAULT 'mensal'"))
+
+            # Criacao de indices compostos
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_raw_portal_responses_ano_mes ON raw_portal_responses (ano, mes)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_despesas_normalizadas_ano_mes ON despesas_normalizadas (ano, mes)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_receitas_normalizadas_ano_mes ON receitas_normalizadas (ano, mes)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_indicadores_financeiros_mensais_ano_mes_modulo ON indicadores_financeiros_mensais (ano, mes, modulo)"))
+            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reconciliacao_financeira_ano_mes_modulo ON reconciliacao_financeira (ano, mes, modulo)"))
 
             numeric_alters = [
                 (
@@ -302,6 +391,144 @@ def trigger_analytics_processing(
     return {"message": "Processamento analitico iniciado", "task_id": task.id}
 
 
+@app.post("/admin/normalizar/silver")
+def trigger_silver_normalization(
+    limit: int = Query(500, ge=1, le=5000),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    return silver_normalizer.normalizar_silver_pendentes(db, raw_limit=limit)
+
+
+@app.post("/admin/silver/deduplicar")
+def trigger_silver_deduplication(
+    ano: int = Query(..., ge=2000, le=2100),
+    modulo: Optional[str] = Query(default=None),
+    mes_inicial: Optional[int] = Query(default=None, ge=1, le=12),
+    mes_final: Optional[int] = Query(default=None, ge=1, le=12),
+    granularidade: Optional[str] = Query(default=None),
+    dry_run: bool = Query(default=True),
+    regerar_gold: bool = Query(default=False),
+    regerar_reconciliacao: bool = Query(default=False),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    if modulo and modulo not in silver_normalizer.SUPPORTED_MODULES:
+        raise HTTPException(
+            status_code=400,
+            detail=f"Modulo nao suportado para deduplicacao Silver: {modulo}",
+        )
+    if (mes_inicial is None) ^ (mes_final is None):
+        raise HTTPException(
+            status_code=400,
+            detail="Para filtro por periodo, informe mes_inicial e mes_final juntos.",
+        )
+    if mes_inicial is not None and mes_final is not None and mes_final < mes_inicial:
+        raise HTTPException(
+            status_code=400,
+            detail="mes_final nao pode ser menor que mes_inicial.",
+        )
+
+    dedupe_stats = silver_normalizer.deduplicar_silver(
+        db,
+        target_year=ano,
+        modulo=modulo,
+        mes_inicial=mes_inicial,
+        mes_final=mes_final,
+        granularidade=granularidade,
+        dry_run=dry_run,
+    )
+    dedupe_stats.update({
+        "ano": ano,
+        "modulo": modulo or "todos",
+        "dry_run": bool(dry_run),
+        "raw_preservado": True,
+        "regerado_gold": False,
+        "regerado_reconciliacao": False,
+    })
+
+    observacoes = list(dedupe_stats.get("observacoes") or [])
+    if dry_run:
+        if regerar_gold or regerar_reconciliacao:
+            observacoes.append(
+                "dry_run=true: nenhum dado foi alterado e nenhuma re-geracao de Gold/Reconciliacao foi executada."
+            )
+        dedupe_stats["observacoes"] = observacoes
+        return dedupe_stats
+
+    mes_ref = None
+    if mes_inicial is not None and mes_final is not None and mes_inicial == mes_final:
+        mes_ref = mes_inicial
+
+    if regerar_gold:
+        dedupe_stats["gold"] = gold_indicators.gerar_indicadores_mensais(
+            db,
+            ano=ano,
+            mes=mes_ref,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade,
+        )
+        dedupe_stats["regerado_gold"] = True
+    if regerar_reconciliacao:
+        dedupe_stats["reconciliacao"] = reconciliation_service.gerar_reconciliacao_financeira(
+            db,
+            ano=ano,
+            mes=mes_ref,
+            modulo=modulo,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade,
+        )
+        dedupe_stats["regerado_reconciliacao"] = True
+    if not regerar_gold and not regerar_reconciliacao:
+        observacoes.append(
+            "Execute /admin/processar/ano para atualizar Gold/Reconciliacao apos a deduplicacao."
+        )
+    dedupe_stats["observacoes"] = observacoes
+    return dedupe_stats
+
+
+@app.post("/admin/gerar/gold-mensal")
+def trigger_gold_monthly_generation(
+    ano: Optional[int] = Query(default=None, ge=2000, le=2100),
+    mes: Optional[int] = Query(default=None, ge=1, le=12),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    return gold_indicators.gerar_indicadores_mensais(db, ano=ano, mes=mes)
+
+
+@app.post("/admin/reprocess/receita-classificacao")
+def trigger_reprocess_receita_classificacao(
+    ano: int = Query(..., ge=2000, le=2100),
+    mes: Optional[int] = Query(default=None, ge=1, le=12),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    return gold_indicators.reprocessar_receita_classificacao(
+        db,
+        ano=ano,
+        mes=mes,
+    )
+
+
+@app.post("/admin/gerar/reconciliacao")
+def trigger_reconciliation_generation(
+    ano: Optional[int] = Query(default=None, ge=2000, le=2100),
+    mes: Optional[int] = Query(default=None, ge=1, le=12),
+    modulo: Optional[str] = Query(default=None),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    return reconciliation_service.gerar_reconciliacao_financeira(
+        db,
+        ano=ano,
+        mes=mes,
+        modulo=modulo,
+    )
+
+
 @app.get("/analytics/vereadores/{nome}")
 def analytics_vereador(nome: str, db: Session = Depends(get_db)):
     seed_reference_data(db)
@@ -376,6 +603,31 @@ def analytics_camara_financeiro(ano: Optional[int] = None):
     return analytics_service.camara_financeiro(ano)
 
 
+@app.get("/analytics/camara/anos-disponiveis")
+def get_camara_anos_disponiveis():
+    return analytics_service.get_camara_anos_disponiveis()
+
+
+@app.get("/analytics/gold/anos-disponiveis")
+def get_anos_disponiveis(db: Session = Depends(get_db)):
+    return analytics_service.get_anos_disponiveis(db)
+
+
+@app.get("/analytics/gold/financeiro")
+def analytics_gold_financeiro(
+    ano: Optional[int] = Query(default=None, ge=2000, le=2100),
+    mes: Optional[int] = Query(default=None, ge=1, le=12),
+    include_legacy_fallback: bool = Query(default=True),
+    db: Session = Depends(get_db),
+):
+    return analytics_service.dashboard_financeiro_gold(
+        db,
+        ano=ano,
+        mes=mes,
+        include_legacy_fallback=include_legacy_fallback,
+    )
+
+
 @app.get("/analytics/temas")
 def analytics_temas(limit: int = Query(20, ge=1, le=200), db: Session = Depends(get_db)):
     return analytics_service.temas_frequentes(db, limit=limit)
@@ -435,3 +687,195 @@ def rag_status(db: Session = Depends(get_db)):
         "embedding_model": "local-hash-v1",
         "qdrant": qdrant_status(),
     }
+
+
+@app.post("/admin/importar/receita-classificacao-csv")
+async def importar_receita_classificacao_csv(
+    file: UploadFile = File(...),
+    ano: int = Query(..., description="Ano correspondente aos dados"),
+    mes_inicial: int = Query(..., description="Mês inicial do período"),
+    mes_final: int = Query(..., description="Mês final do período"),
+    granularidade: Optional[str] = Query(default=None, description="Granularidade temporal (opcional)"),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    contents = await file.read()
+    csv_text = ""
+    for encoding in ("utf-8-sig", "cp1252", "latin-1"):
+        try:
+            csv_text = contents.decode(encoding)
+            break
+        except UnicodeDecodeError:
+            continue
+    if not csv_text:
+        csv_text = contents.decode("utf-8", errors="replace")
+
+    try:
+        from app.analytics import admin_importer
+        granularidade_resolvida = admin_importer.infer_granularidade(
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade,
+        )
+        periodo_label = admin_importer.build_periodo_label(
+            ano=ano,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade_resolvida,
+        )
+        raw_response = admin_importer.salvar_raw_receitas_csv(
+            db=db,
+            csv_text=csv_text,
+            ano=ano,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade_resolvida,
+            url_origem=file.filename,
+        )
+        return {
+            "status": "sucesso",
+            "mensagem": "Arquivo CSV importado e salvo com sucesso na camada RAW/Bronze",
+            "raw_response_id": raw_response.id,
+            "hash": raw_response.hash_conteudo,
+            "periodo": {
+                "ano": ano,
+                "mes_inicial": mes_inicial,
+                "mes_final": mes_final,
+                "granularidade": granularidade_resolvida,
+                "label": periodo_label,
+            },
+            "tem_total_geral": raw_response.tem_total_geral,
+            "seguro_para_indicador": raw_response.seguro_para_indicador,
+        }
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro interno de processamento: {str(e)}")
+
+
+@app.post("/admin/processar/ano")
+def processar_ano_pipeline(
+    ano: int = Query(..., description="Ano a ser processado pelas camadas Silver, Gold e Reconciliacao"),
+    mes_inicial: Optional[int] = Query(default=None, ge=1, le=12),
+    mes_final: Optional[int] = Query(default=None, ge=1, le=12),
+    granularidade: Optional[str] = Query(default=None),
+    _: None = Depends(admin_analytics_guard),
+    db: Session = Depends(get_db),
+):
+    try:
+        from app.analytics import silver_normalizer, gold_indicators, admin_importer
+        from app.analytics import reconciliation as reconciliation_svc
+
+        if (mes_inicial is None) ^ (mes_final is None):
+            raise HTTPException(
+                status_code=400,
+                detail="Para processamento por periodo, informe mes_inicial e mes_final juntos.",
+            )
+
+        granularidade_resolvida: Optional[str] = None
+        periodo_label = f"Ano {ano} (todos os periodos coletados)"
+        if mes_inicial is not None and mes_final is not None:
+            _, mes_inicial, mes_final = admin_importer.validar_periodo(ano, mes_inicial, mes_final)
+            granularidade_resolvida = admin_importer.infer_granularidade(
+                mes_inicial=mes_inicial,
+                mes_final=mes_final,
+                granularidade=granularidade,
+            )
+            periodo_label = admin_importer.build_periodo_label(
+                ano=ano,
+                mes_inicial=mes_inicial,
+                mes_final=mes_final,
+                granularidade=granularidade_resolvida,
+            )
+
+        raw_query = db.query(models.RawPortalResponse).filter(
+            models.RawPortalResponse.fonte == "portal_transparencia",
+            models.RawPortalResponse.ano == ano,
+            models.RawPortalResponse.passou_validacao.is_(True),
+            or_(models.RawPortalResponse.motivo_rejeicao.is_(None), models.RawPortalResponse.motivo_rejeicao == ""),
+            models.RawPortalResponse.status_http >= 200,
+            models.RawPortalResponse.status_http < 300,
+            models.RawPortalResponse.modulo.in_(["receita_classificacao", "despesa_secretaria"]),
+        )
+        if mes_inicial is not None and mes_final is not None:
+            raw_query = raw_query.filter(
+                models.RawPortalResponse.mes_inicial == mes_inicial,
+                models.RawPortalResponse.mes_final == mes_final,
+            )
+            if granularidade_resolvida:
+                raw_query = raw_query.filter(models.RawPortalResponse.granularidade == granularidade_resolvida)
+        raw_validos = raw_query.all()
+        if not raw_validos:
+            raise HTTPException(
+                status_code=400,
+                detail="Nao ha dados RAW validos para processar este ano/periodo.",
+            )
+
+        mes_referencia = None
+        if granularidade_resolvida == "mensal" and mes_inicial is not None:
+            mes_referencia = mes_inicial
+
+        silver_stats = silver_normalizer.normalizar_silver_pendentes(
+            db,
+            target_year=ano,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade_resolvida,
+        )
+        gold_stats = gold_indicators.gerar_indicadores_mensais(
+            db,
+            ano=ano,
+            mes=mes_referencia,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade_resolvida,
+        )
+        reconcile_stats = reconciliation_svc.gerar_reconciliacao_financeira(
+            db,
+            ano=ano,
+            mes=mes_referencia,
+            mes_inicial=mes_inicial,
+            mes_final=mes_final,
+            granularidade=granularidade_resolvida,
+        )
+
+        indicador_existente = db.query(models.IndicadorFinanceiroMensal).filter(
+            models.IndicadorFinanceiroMensal.ano == ano,
+            or_(
+                models.IndicadorFinanceiroMensal.valor_arrecadado_coletado.is_not(None),
+                models.IndicadorFinanceiroMensal.valor_pago_coletado.is_not(None),
+                models.IndicadorFinanceiroMensal.total_arrecadado.is_not(None),
+                models.IndicadorFinanceiroMensal.total_pago.is_not(None),
+            ),
+        )
+        if mes_referencia is not None:
+            indicador_existente = indicador_existente.filter(
+                models.IndicadorFinanceiroMensal.mes == mes_referencia
+            )
+        ano_disponivel = indicador_existente.first() is not None
+
+        return {
+            "status": "sucesso",
+            "ano": ano,
+            "mes_inicial": mes_inicial,
+            "mes_final": mes_final,
+            "granularidade": granularidade_resolvida,
+            "label": periodo_label,
+            "raws_validos": len(raw_validos),
+            "silver": silver_stats,
+            "gold": gold_stats,
+            "reconciliacao": reconcile_stats,
+            "ano_disponivel": ano_disponivel,
+            "observacoes": [],
+            "etapas": {
+                "silver": silver_stats,
+                "gold": gold_stats,
+                "reconciliacao": reconcile_stats,
+            }
+        }
+    except HTTPException:
+        raise
+    except ValueError as e:
+        raise HTTPException(status_code=400, detail=str(e))
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Erro ao processar pipeline do ano {ano}: {str(e)}")

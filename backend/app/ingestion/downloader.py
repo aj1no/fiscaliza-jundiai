@@ -3,6 +3,8 @@ import os
 import requests
 import logging
 from datetime import datetime
+from pathlib import Path
+from urllib.parse import urlparse
 
 logger = logging.getLogger(__name__)
 
@@ -12,6 +14,30 @@ class Downloader:
     def __init__(self):
         os.makedirs(self.STORAGE_PATH, exist_ok=True)
 
+    @staticmethod
+    def infer_extension(url, content_type=None):
+        path = urlparse(url or "").path
+        suffix = Path(path).suffix.lower().lstrip(".")
+        allowed = {"pdf", "html", "htm", "json", "csv", "txt", "xml"}
+
+        invalid_chars = {"/", "\\", "?", "&", "=", ":"}
+        if suffix and all(char not in suffix for char in invalid_chars) and suffix in allowed:
+            return suffix
+
+        normalized_content_type = (content_type or "").lower()
+        if "application/pdf" in normalized_content_type:
+            return "pdf"
+        if "text/html" in normalized_content_type:
+            return "html"
+        if "application/json" in normalized_content_type:
+            return "json"
+        if "text/csv" in normalized_content_type:
+            return "csv"
+        if "xml" in normalized_content_type:
+            return "xml"
+
+        return "html"
+
     def download_file(self, url, subfolder=""):
         try:
             response = requests.get(url, stream=True, timeout=30)
@@ -20,8 +46,8 @@ class Downloader:
             content = response.content
             file_hash = hashlib.sha256(content).hexdigest()
             
-            # Determine extension
-            ext = url.split('.')[-1].split('?')[0] if '.' in url else 'html'
+            content_type = response.headers.get("Content-Type")
+            ext = self.infer_extension(url, content_type=content_type)
             filename = f"{file_hash}.{ext}"
             
             dest_dir = os.path.join(self.STORAGE_PATH, subfolder)

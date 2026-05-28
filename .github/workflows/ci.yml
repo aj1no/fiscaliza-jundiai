@@ -1,0 +1,51 @@
+name: Python CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-latest
+
+    env:
+      DATABASE_URL: "sqlite:///:memory:"
+      REDIS_URL: "redis://localhost:6379/0"
+      CELERY_BROKER_URL: "redis://localhost:6379/0"
+      CELERY_RESULT_BACKEND: "redis://localhost:6379/0"
+      ADMIN_TOKEN: "ci_test_token_secure_value_placeholder"
+      GEMINI_API_KEY: "mock_gemini_api_key_for_testing"
+      PORTAL_TRANSPARENCIA_ANO: "2026"
+      PORTAL_TRANSPARENCIA_LIMIT: "100"
+      FINANCE_DATA_STALE_HOURS: "24"
+      CAMARA_FINANCE_START_YEAR: "2025"
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v4
+
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: '3.11'
+        cache: 'pip'
+
+    - name: Install system dependencies
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y libmagic1
+
+    - name: Install Python dependencies
+      run: |
+        python -m pip install --upgrade pip
+        if [ -f backend/requirements.txt ]; then pip install -r backend/requirements.txt; fi
+
+    - name: Compile Python files
+      run: |
+        python -m compileall backend/app backend/tests
+
+    - name: Run tests
+      run: |
+        python -m unittest discover -s backend/tests

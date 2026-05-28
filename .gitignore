@@ -10,6 +10,10 @@ __pycache__/
 
 storage/raw/
 storage/processed/
+backend/storage/raw/
+backend/storage/processed/
+backend/storage/raw_portal/
+backend/storage/**/raw_responses/
 *.log
 
 venv/
@@ -17,11 +21,13 @@ venv/
 env/
 
 *.sqlite3
+*.sqlite
 *.db
 
 node_modules/
 dist/
 build/
+scratch/
 
 .pytest_cache/
 .mypy_cache/
@@ -33,6 +39,3 @@ htmlcov/
 .DS_Store
 Thumbs.db
 celerybeat-schedule
-
-# Arquivo de estudo local encontrado fora do escopo da aplicacao
-backend/app/analytics/import pandas as pd.py

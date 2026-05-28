@@ -8,6 +8,19 @@ logger = logging.getLogger(__name__)
 # Configuração da API do Gemini
 # O usuário deve adicionar GEMINI_API_KEY no arquivo .env
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY")
+_configured_models = [
+    model.strip()
+    for model in os.getenv("GEMINI_MODELS", "").split(",")
+    if model.strip()
+]
+_default_model = os.getenv("GEMINI_MODEL", "gemini-2.0-flash").strip() or "gemini-2.0-flash"
+
+MODEL_CANDIDATES = _configured_models or [
+    _default_model,
+    "gemini-2.0-flash",
+    "gemini-2.0-flash-lite",
+    "gemini-1.5-flash",
+]
 
 if GEMINI_API_KEY:
     genai.configure(api_key=GEMINI_API_KEY)
@@ -59,10 +72,22 @@ TRECHOS DE DOCUMENTOS OFICIAIS (CONTEXTO):
 RESPOSTA PARA O CIDADÃO:
 """
 
-    try:
-        model = genai.GenerativeModel('gemini-1.5-flash-latest')
-        response = model.generate_content(prompt)
-        return response.text.strip()
-    except Exception as e:
-        logger.error(f"Erro ao chamar Gemini API: {str(e)}")
-        return "Ocorreu um erro ao processar a resposta com IA. Por favor, verifique os trechos oficiais abaixo."
+    tried = set()
+    last_error = None
+    for model_name in MODEL_CANDIDATES:
+        if model_name in tried:
+            continue
+        tried.add(model_name)
+        try:
+            model = genai.GenerativeModel(model_name)
+            response = model.generate_content(prompt)
+            text = (getattr(response, "text", None) or "").strip()
+            if text:
+                return text
+        except Exception as e:
+            last_error = e
+            logger.warning("Falha ao chamar Gemini com modelo %s: %s", model_name, e)
+
+    if last_error:
+        logger.error(f"Erro ao chamar Gemini API: {str(last_error)}")
+    return "Ocorreu um erro ao processar a resposta com IA. Por favor, verifique os trechos oficiais abaixo."

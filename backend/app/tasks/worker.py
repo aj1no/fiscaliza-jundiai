@@ -82,8 +82,9 @@ def collect_portal_transparencia():
     try:
         collector = PortalTransparenciaCollector()
         count = collector.collect()
-        if count:
-            process_unprocessed_documents.delay()
+        # A coleta pode atualizar documentos dinâmicos sem criar novos registros.
+        # Nesses casos, os artefatos são resetados e precisam ser reprocessados.
+        process_unprocessed_documents.delay()
         return f"Sucesso: {count} registros coletados"
     except Exception as e:
         logger.error("Erro em collect_portal_transparencia: %s", e)

@@ -1,4 +1,5 @@
 from collections import Counter
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timedelta
 import json
 import logging
@@ -23,6 +24,37 @@ CAMARA_DESPESAS_URL = (
 CAMARA_RECEITAS_URL = (
     "https://transparencia.jundiai.sp.leg.br/receita/por-classificacao-orcamentaria/"
 )
+
+MESES_PT = {
+    1: "Janeiro",
+    2: "Fevereiro",
+    3: "Marco",
+    4: "Abril",
+    5: "Maio",
+    6: "Junho",
+    7: "Julho",
+    8: "Agosto",
+    9: "Setembro",
+    10: "Outubro",
+    11: "Novembro",
+    12: "Dezembro",
+}
+
+
+def _periodo_label(ano, mes_inicial, mes_final, granularidade):
+    try:
+        year = int(ano) if ano is not None else None
+    except Exception:
+        year = None
+    if year is None:
+        return None
+    if granularidade == "mensal" and mes_inicial and mes_final and int(mes_inicial) == int(mes_final):
+        return f"{MESES_PT.get(int(mes_inicial), mes_inicial)} de {year}"
+    if granularidade == "anual" and mes_inicial == 1 and mes_final == 12:
+        return f"Ano {year}"
+    if mes_inicial and mes_final:
+        return f"{MESES_PT.get(int(mes_inicial), mes_inicial)} a {MESES_PT.get(int(mes_final), mes_final)} de {year}"
+    return f"Ano {year}"
 
 
 def _document_payload(doc):
@@ -220,6 +252,10 @@ def _snapshot_metadata(
         return {
             "fonte": source_label,
             "ano": snapshot.ano if snapshot.ano is not None else ano,
+            "mes": getattr(snapshot, "mes", None),
+            "data_inicio": getattr(snapshot, "data_inicio", None),
+            "data_fim": getattr(snapshot, "data_fim", None),
+            "granularidade": getattr(snapshot, "granularidade", "anual") or "anual",
             "data_ultima_coleta": snapshot.criado_em,
             "coleta_completa": bool(snapshot.coleta_completa),
             "registros_encontrados": snapshot.registros_encontrados or 0,
@@ -232,11 +268,16 @@ def _snapshot_metadata(
             "status_code": snapshot.status_code,
             "hash_conteudo": snapshot.hash_conteudo,
             "nivel_confiabilidade": snapshot.nivel_confiabilidade or default_level,
+            "motivo_incompletude": getattr(snapshot, "motivo_incompletude", None),
             "observacoes": observations,
         }
     return {
         "fonte": source_label,
         "ano": ano,
+        "mes": None,
+        "data_inicio": None,
+        "data_fim": None,
+        "granularidade": "anual",
         "data_ultima_coleta": None,
         "coleta_completa": False,
         "registros_encontrados": 0,
@@ -249,6 +290,7 @@ def _snapshot_metadata(
         "status_code": None,
         "hash_conteudo": None,
         "nivel_confiabilidade": default_level,
+        "motivo_incompletude": None,
         "observacoes": ["nao ha snapshot recente para esta categoria"] + observations,
     }
 
@@ -310,6 +352,10 @@ def _normalize_finance_metadata(metadata, *, default_level="parcial"):
     return {
         "fonte": base.get("fonte"),
         "ano": base.get("ano"),
+        "mes": base.get("mes"),
+        "data_inicio": base.get("data_inicio"),
+        "data_fim": base.get("data_fim"),
+        "granularidade": base.get("granularidade") or "anual",
         "data_ultima_coleta": base.get("data_ultima_coleta"),
         "coleta_completa": coleta_completa,
         "registros_encontrados": registros_encontrados,
@@ -322,6 +368,8 @@ def _normalize_finance_metadata(metadata, *, default_level="parcial"):
         "status_code": status_code,
         "hash_conteudo": base.get("hash_conteudo"),
         "nivel_confiabilidade": level,
+        "totais_consolidados": level == "consolidado",
+        "motivo_incompletude": base.get("motivo_incompletude"),
         "observacoes": observations,
     }
 
@@ -705,15 +753,18 @@ def gastos_por_secretarias(db, ano=None):
         {
             "secretaria": row.secretaria,
             "ano": row.ano,
-            "total_empenhado": _to_float(row.valor_empenhado),
-            "total_liquidado": _to_float(row.valor_liquidado),
-            "total_pago": _to_float(row.valor_pago),
+            "total_empenhado": None,
+            "total_liquidado": None,
+            "total_pago": None,
+            "valor_empenhado_coletado": _to_float(row.valor_empenhado),
+            "valor_liquidado_coletado": _to_float(row.valor_liquidado),
+            "valor_pago_coletado": _to_float(row.valor_pago),
             "url_origem": row.url_origem,
             "documento_id": row.fonte_documento_id,
         }
         for row in rows
     ]
-    result.sort(key=lambda item: item.get("total_pago") or item.get("total_empenhado") or 0, reverse=True)
+    result.sort(key=lambda item: item.get("valor_pago_coletado") or item.get("valor_empenhado_coletado") or 0, reverse=True)
     metadata = _snapshot_metadata(
         db,
         category="despesa_secretaria",
@@ -1125,47 +1176,51 @@ def camara_financeiro(ano=None):
         "mes_final": 12,
     }
 
-    try:
-        despesa_total_payload = _camara_get_json(
-            "Despesas/GetDespesasPorClassificacao",
-            despesa_total_params,
-        )
-    except Exception as exc:
-        logger.exception("Falha ao buscar despesas totais da Camara")
-        erros.append({
-            "categoria": "despesa_total",
-            "url": f"{CAMARA_TRANSPARENCIA_BASE_URL}/Despesas/GetDespesasPorClassificacao",
+    jobs = {
+        "despesa_total": {
+            "path": "Despesas/GetDespesasPorClassificacao",
             "params": despesa_total_params,
-            "erro": str(exc),
-        })
-
-    try:
-        despesa_acoes_payload = _camara_get_json(
-            "Despesas/GetDespesasPorClassificacao",
-            despesa_acoes_params,
-        )
-    except Exception as exc:
-        logger.exception("Falha ao buscar despesas por acao da Camara")
-        erros.append({
-            "categoria": "despesa_acoes",
             "url": f"{CAMARA_TRANSPARENCIA_BASE_URL}/Despesas/GetDespesasPorClassificacao",
+            "erro_log": "Falha ao buscar despesas totais da Camara",
+        },
+        "despesa_acoes": {
+            "path": "Despesas/GetDespesasPorClassificacao",
             "params": despesa_acoes_params,
-            "erro": str(exc),
-        })
-
-    try:
-        receita_payload = _camara_get_json(
-            "Receitas/GetReceitasPorClassificacao",
-            receita_params,
-        )
-    except Exception as exc:
-        logger.exception("Falha ao buscar receitas da Camara")
-        erros.append({
-            "categoria": "receita",
-            "url": f"{CAMARA_TRANSPARENCIA_BASE_URL}/Receitas/GetReceitasPorClassificacao",
+            "url": f"{CAMARA_TRANSPARENCIA_BASE_URL}/Despesas/GetDespesasPorClassificacao",
+            "erro_log": "Falha ao buscar despesas por acao da Camara",
+        },
+        "receita": {
+            "path": "Receitas/GetReceitasPorClassificacao",
             "params": receita_params,
-            "erro": str(exc),
-        })
+            "url": f"{CAMARA_TRANSPARENCIA_BASE_URL}/Receitas/GetReceitasPorClassificacao",
+            "erro_log": "Falha ao buscar receitas da Camara",
+        },
+    }
+
+    with ThreadPoolExecutor(max_workers=3) as executor:
+        future_map = {
+            executor.submit(_camara_get_json, config["path"], config["params"]): category
+            for category, config in jobs.items()
+        }
+        for future in as_completed(future_map):
+            category = future_map[future]
+            config = jobs[category]
+            try:
+                payload = future.result()
+                if category == "despesa_total":
+                    despesa_total_payload = payload
+                elif category == "despesa_acoes":
+                    despesa_acoes_payload = payload
+                elif category == "receita":
+                    receita_payload = payload
+            except Exception as exc:
+                logger.exception(config["erro_log"])
+                erros.append({
+                    "categoria": category,
+                    "url": config["url"],
+                    "params": config["params"],
+                    "erro": str(exc),
+                })
 
     despesa_total_rows = _camara_extract_rows(despesa_total_payload or {})
     despesa_acoes_rows = _camara_extract_rows(despesa_acoes_payload or {})
@@ -1196,14 +1251,20 @@ def camara_financeiro(ano=None):
         }
 
     # Os endpoints atuais da Camara nao expõem total oficial de paginas/itens para
-    # confirmacao formal de completude; por seguranca, tratamos como parcial.
+    # confirmacao formal de completude; por seguranca, tratamos como parcial ou inseguro.
     camara_complete = False
-    camara_level = "parcial" if (despesa_total or receita_uso) else "inseguro_para_soma"
+    
+    # Se nao tiver receita geral oficial, e inseguro somar as receitas
+    if not receita_total_row:
+        camara_level = "inseguro_para_soma"
+    else:
+        camara_level = "parcial"
+        
     camara_observacoes = []
     if erros:
         camara_observacoes.append(f"falhas_em_endpoints={len(erros)}")
     if not receita_total_row and receita_rows:
-        camara_observacoes.append("receita sem linha Total Geral; valor agregado a partir dos registros retornados")
+        camara_observacoes.append("receita sem linha Total Geral; valor agregado a partir dos registros retornados exibido apenas como coletado")
     camara_observacoes.append(
         "completude nao confirmada formalmente pelos endpoints da Camara; valores exibidos como observados"
     )
@@ -1257,9 +1318,10 @@ def camara_financeiro(ano=None):
         "receita": {
             "descricao": receita_uso.get("descricao") if receita_uso else None,
             "situacao": receita_uso.get("situacao") if receita_uso else None,
-            "total_orcado": _to_float(receita_uso.get("orcado")) if receita_uso else None,
-            "total_arrecadado": _to_float(receita_uso.get("arrecadado")) if receita_uso else None,
-            "percentual": _to_float(receita_uso.get("percentual")) if receita_uso else None,
+            "total_orcado": _to_float(receita_uso.get("orcado")) if receita_uso and receita_total_row else None,
+            "total_arrecadado": _to_float(receita_uso.get("arrecadado")) if receita_uso and receita_total_row else None,
+            "valor_arrecadado_coletado": _to_float(receita_uso.get("arrecadado")) if receita_uso else None,
+            "percentual": _to_float(receita_uso.get("percentual")) if receita_uso and receita_total_row else None,
             "url_origem": CAMARA_RECEITAS_URL,
             "endpoint": receita_payload.get("url") if receita_payload else None,
             "status_code": receita_payload.get("status_code") if receita_payload else None,
@@ -1341,6 +1403,467 @@ def _format_brl(value):
     if parsed is None:
         return None
     return f"R$ {parsed:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+
+
+def _merge_confidence_levels(levels):
+    normalized = [str(level or "").strip().lower() for level in levels if str(level or "").strip()]
+    if not normalized:
+        return "parcial"
+    if "inseguro_para_soma" in normalized:
+        return "inseguro_para_soma"
+    if "parcial" in normalized:
+        return "parcial"
+    return "consolidado"
+
+
+def _parse_observation_text(raw_value):
+    if not raw_value:
+        return []
+    if isinstance(raw_value, list):
+        values = raw_value
+    else:
+        values = str(raw_value).replace("\n", ";").split(";")
+    observations = []
+    for item in values:
+        text = str(item or "").strip()
+        if text:
+            observations.append(text)
+    return observations
+
+
+def _unique_texts(items):
+    unique = []
+    seen = set()
+    for item in items:
+        text = str(item or "").strip()
+        if not text:
+            continue
+        key = normalize_text(text)
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(text)
+    return unique
+
+
+def _sum_indicator_field(rows, field_name):
+    total = 0.0
+    found = False
+    for row in rows:
+        parsed = _to_float(getattr(row, field_name, None))
+        if parsed is None:
+            continue
+        total += parsed
+        found = True
+    return total if found else None
+
+
+def _latest_indicator_update(rows):
+    timestamps = [getattr(row, "data_atualizacao", None) for row in rows if getattr(row, "data_atualizacao", None)]
+    if not timestamps:
+        return None
+    return max(timestamps)
+
+
+def _format_reconciliation_status(status):
+    labels = {
+        "reconciliado": "reconciliado",
+        "divergente": "divergente",
+        "parcial": "parcial",
+        "sem_total_oficial": "sem_total_oficial",
+        "inseguro_para_soma": "inseguro_para_soma",
+    }
+    return labels.get(status, None)
+
+
+def _build_legacy_financial_dashboard(db, ano, mes=None):
+    receitas = receitas_analytics(db, ano=ano, termo=None, limit=2000)
+    despesas = gastos_por_secretarias(db, ano=ano)
+
+    secretarias = []
+    for item in despesas.get("secretarias", []):
+        secretarias.append(
+            {
+                "secretaria": item.get("secretaria"),
+                "valor_empenhado_coletado": _to_float(item.get("valor_empenhado_coletado")),
+                "valor_liquidado_coletado": _to_float(item.get("valor_liquidado_coletado")),
+                "valor_pago_coletado": _to_float(item.get("valor_pago_coletado")),
+                "total_empenhado": _to_float(item.get("total_empenhado")),
+                "total_liquidado": _to_float(item.get("total_liquidado")),
+                "total_pago": _to_float(item.get("total_pago")),
+                "nivel_confiabilidade": str(
+                    despesas.get("metadados", {}).get("nivel_confiabilidade") or "parcial"
+                ),
+                "url_origem": item.get("url_origem"),
+            }
+        )
+
+    despesas_observacoes = list(despesas.get("metadados", {}).get("observacoes") or [])
+    receitas_observacoes = list(receitas.get("metadados", {}).get("observacoes") or [])
+    despesas_level = str(despesas.get("metadados", {}).get("nivel_confiabilidade") or "parcial")
+    receitas_level = str(receitas.get("metadados", {}).get("nivel_confiabilidade") or "parcial")
+
+    total_empenhado_legacy = _sum_numeric(
+        item.get("total_empenhado") for item in secretarias
+    ) if despesas_level == "consolidado" else None
+    total_liquidado_legacy = _sum_numeric(
+        item.get("total_liquidado") for item in secretarias
+    ) if despesas_level == "consolidado" else None
+    total_pago_legacy = _sum_numeric(
+        item.get("total_pago") for item in secretarias
+    ) if despesas_level == "consolidado" else None
+    despesas_totais_consolidados = bool(
+        despesas_level == "consolidado"
+        and (total_pago_legacy is not None or total_liquidado_legacy is not None or total_empenhado_legacy is not None)
+    )
+
+    despesa_payload = {
+        "valor_empenhado_coletado": _sum_numeric(
+            item.get("valor_empenhado_coletado") for item in secretarias
+        ),
+        "valor_liquidado_coletado": _sum_numeric(
+            item.get("valor_liquidado_coletado") for item in secretarias
+        ),
+        "valor_pago_coletado": _sum_numeric(
+            item.get("valor_pago_coletado") for item in secretarias
+        ),
+        "total_empenhado": total_empenhado_legacy,
+        "total_liquidado": total_liquidado_legacy,
+        "total_pago": total_pago_legacy,
+        "totais_consolidados": despesas_totais_consolidados,
+        "nivel_confiabilidade": despesas_level,
+        "status_reconciliacao": None,
+        "observacoes": _unique_texts(despesas_observacoes),
+    }
+
+    total_arrecadado_legacy = _to_float(receitas.get("total_arrecadado"))
+    receitas_totais_consolidados = bool(
+        receitas_level == "consolidado"
+        and total_arrecadado_legacy is not None
+    )
+
+    receita_payload = {
+        "valor_previsto_coletado": _to_float(receitas.get("valor_orcado_coletado")),
+        "valor_arrecadado_coletado": _to_float(receitas.get("valor_arrecadado_coletado")),
+        "total_arrecadado": total_arrecadado_legacy if receitas_totais_consolidados else None,
+        "totais_consolidados": receitas_totais_consolidados,
+        "nivel_confiabilidade": receitas_level,
+        "status_reconciliacao": None,
+        "observacoes": _unique_texts(receitas_observacoes),
+    }
+
+    generated_at = max(
+        [ts for ts in [
+            despesas.get("metadados", {}).get("data_ultima_coleta"),
+            receitas.get("metadados", {}).get("data_ultima_coleta"),
+        ] if ts],
+        default=None,
+    )
+
+    return {
+        "ano": ano,
+        "mes": mes,
+        "despesas": despesa_payload,
+        "receitas": receita_payload,
+        "secretarias": secretarias,
+        "metadados": {
+            "fonte": "legacy",
+            "dados_disponiveis": False,
+            "gerado_em": generated_at or datetime.utcnow(),
+            "aviso": "Dados obtidos do fluxo antigo; usar com cautela.",
+            "avisos": [
+                "Ainda nao ha indicadores Gold gerados para este periodo.",
+                "Dados obtidos do fluxo antigo; usar com cautela.",
+            ],
+        },
+    }
+
+
+def dashboard_financeiro_gold(db, ano=None, mes=None, include_legacy_fallback=True):
+    target_year = int(ano or datetime.utcnow().year)
+
+    base_query = db.query(models.IndicadorFinanceiroMensal).filter(
+        models.IndicadorFinanceiroMensal.ano == target_year
+    )
+    if mes is not None:
+        base_query = base_query.filter(models.IndicadorFinanceiroMensal.mes == int(mes))
+    rows = base_query.all()
+
+    if not rows:
+        if include_legacy_fallback:
+            return _build_legacy_financial_dashboard(db, target_year, mes=int(mes) if mes is not None else None)
+        return {
+            "ano": target_year,
+            "mes": int(mes) if mes is not None else None,
+            "despesas": {
+                "valor_empenhado_coletado": None,
+                "valor_liquidado_coletado": None,
+                "valor_pago_coletado": None,
+                "total_empenhado": None,
+                "total_liquidado": None,
+                "total_pago": None,
+                "totais_consolidados": False,
+                "nivel_confiabilidade": "parcial",
+                "status_reconciliacao": None,
+                "observacoes": [],
+            },
+            "receitas": {
+                "valor_previsto_coletado": None,
+                "valor_arrecadado_coletado": None,
+                "total_arrecadado": None,
+                "totais_consolidados": False,
+                "nivel_confiabilidade": "parcial",
+                "status_reconciliacao": None,
+                "observacoes": [],
+            },
+            "secretarias": [],
+            "metadados": {
+                "fonte": "Gold/Reconciliacao",
+                "dados_disponiveis": False,
+                "ano": target_year,
+                "periodo_label": _periodo_label(target_year, int(mes) if mes is not None else None, int(mes) if mes is not None else None, "mensal" if mes is not None else "anual"),
+                "gerado_em": datetime.utcnow(),
+                "avisos": ["Ainda nao ha indicadores Gold gerados para este periodo."],
+            },
+        }
+
+    despesa_pool = [item for item in rows if item.modulo == "despesa_secretaria"]
+    receita_pool = [item for item in rows if item.modulo == "receita_classificacao"]
+
+    if mes is None:
+        despesa_months = [int(item.mes) for item in despesa_pool if item.mes is not None]
+        receita_months = [int(item.mes) for item in receita_pool if item.mes is not None]
+        despesa_selected_month = max(despesa_months) if despesa_months else None
+        receita_selected_month = max(receita_months) if receita_months else None
+    else:
+        despesa_selected_month = int(mes)
+        receita_selected_month = int(mes)
+
+    def _rows_for_month(module_rows, month_ref):
+        if month_ref is None:
+            return [item for item in module_rows if item.mes is None]
+        return [item for item in module_rows if item.mes is not None and int(item.mes) == int(month_ref)]
+
+    despesa_rows = _rows_for_month(despesa_pool, despesa_selected_month)
+    receita_rows = _rows_for_month(receita_pool, receita_selected_month)
+
+    selected_month = int(mes) if mes is not None else max(
+        [ref for ref in [despesa_selected_month, receita_selected_month] if ref is not None],
+        default=None,
+    )
+
+    def _latest_reconciliation(modulo, month_ref):
+        recon_query = db.query(models.ReconciliacaoFinanceira).filter(
+            models.ReconciliacaoFinanceira.ano == target_year,
+            models.ReconciliacaoFinanceira.modulo == modulo,
+        )
+        if month_ref is None:
+            recon_query = recon_query.filter(models.ReconciliacaoFinanceira.mes.is_(None))
+        else:
+            recon_query = recon_query.filter(models.ReconciliacaoFinanceira.mes == int(month_ref))
+        return recon_query.order_by(models.ReconciliacaoFinanceira.data_reconciliacao.desc()).first()
+
+    despesa_recon = _latest_reconciliation("despesa_secretaria", despesa_selected_month)
+    receita_recon = _latest_reconciliation("receita_classificacao", receita_selected_month)
+
+    def _is_despesa_total_row(row):
+        secretaria_token = normalize_text(getattr(row, "secretaria", None) or "")
+        if "total" not in secretaria_token:
+            return False
+        return any(marker in secretaria_token for marker in ("despesa", "pago", "geral"))
+
+    despesa_total_rows = [item for item in despesa_rows if _is_despesa_total_row(item)]
+    despesa_rows_for_summary = [item for item in despesa_rows if not _is_despesa_total_row(item)] or despesa_rows
+    despesa_total_oficial_row = None
+    if despesa_total_rows:
+        despesa_total_oficial_row = sorted(
+            despesa_total_rows,
+            key=lambda row: (
+                getattr(row, "data_atualizacao", None) or datetime.min,
+                getattr(row, "id", 0),
+            ),
+            reverse=True,
+        )[0]
+
+    despesa_level = _merge_confidence_levels(
+        [getattr(item, "nivel_confiabilidade", None) for item in despesa_rows_for_summary]
+    )
+    receita_level = _merge_confidence_levels(
+        [getattr(item, "nivel_confiabilidade", None) for item in receita_rows]
+    )
+
+    despesa_totals_consolidated = bool(
+        despesa_total_oficial_row
+        and (
+            getattr(despesa_total_oficial_row, "total_pago", None) is not None
+            or getattr(despesa_total_oficial_row, "valor_pago_coletado", None) is not None
+        )
+    ) or bool(
+        despesa_rows_for_summary
+        and all(bool(item.totais_consolidados) for item in despesa_rows_for_summary)
+        and any(getattr(item, "total_pago", None) is not None for item in despesa_rows_for_summary)
+    )
+    receita_totals_consolidated = bool(
+        receita_rows
+        and all(bool(item.totais_consolidados) for item in receita_rows)
+        and any(getattr(item, "total_arrecadado", None) is not None for item in receita_rows)
+    )
+
+    secretarias = []
+    for item in sorted(
+        despesa_rows_for_summary,
+        key=lambda row: _to_float(row.valor_pago_coletado) or _to_float(row.valor_empenhado_coletado) or 0,
+        reverse=True,
+    ):
+        secretarias.append(
+            {
+                "secretaria": item.secretaria,
+                "valor_empenhado_coletado": _to_float(item.valor_empenhado_coletado),
+                "valor_liquidado_coletado": _to_float(item.valor_liquidado_coletado),
+                "valor_pago_coletado": _to_float(item.valor_pago_coletado),
+                "total_empenhado": _to_float(item.total_empenhado) if item.totais_consolidados else None,
+                "total_liquidado": _to_float(item.total_liquidado) if item.totais_consolidados else None,
+                "total_pago": _to_float(item.total_pago) if item.totais_consolidados else None,
+                "nivel_confiabilidade": str(item.nivel_confiabilidade or "parcial"),
+                "url_origem": None,
+            }
+        )
+
+    despesa_observacoes = _unique_texts(
+        [
+            note
+            for item in despesa_rows_for_summary
+            for note in _parse_observation_text(getattr(item, "observacoes", None))
+        ]
+        + _parse_observation_text(getattr(despesa_recon, "observacoes", None))
+    )
+    if despesa_total_oficial_row:
+        despesa_observacoes = _unique_texts(
+            despesa_observacoes + ["total oficial de despesa identificado por linha de TOTAL"]
+        )
+    receita_observacoes = _unique_texts(
+        [
+            note
+            for item in receita_rows
+            for note in _parse_observation_text(getattr(item, "observacoes", None))
+        ]
+        + _parse_observation_text(getattr(receita_recon, "observacoes", None))
+    )
+
+    total_empenhado_despesa = None
+    total_liquidado_despesa = None
+    total_pago_despesa = None
+    if despesa_totals_consolidated:
+        if despesa_total_oficial_row is not None:
+            total_empenhado_despesa = _to_float(
+                getattr(despesa_total_oficial_row, "total_empenhado", None)
+                or getattr(despesa_total_oficial_row, "valor_empenhado_coletado", None)
+            )
+            total_liquidado_despesa = _to_float(
+                getattr(despesa_total_oficial_row, "total_liquidado", None)
+                or getattr(despesa_total_oficial_row, "valor_liquidado_coletado", None)
+            )
+            total_pago_despesa = _to_float(
+                getattr(despesa_total_oficial_row, "total_pago", None)
+                or getattr(despesa_total_oficial_row, "valor_pago_coletado", None)
+            )
+        else:
+            total_empenhado_despesa = _sum_indicator_field(despesa_rows_for_summary, "total_empenhado")
+            total_liquidado_despesa = _sum_indicator_field(despesa_rows_for_summary, "total_liquidado")
+            total_pago_despesa = _sum_indicator_field(despesa_rows_for_summary, "total_pago")
+
+    despesas_payload = {
+        "valor_empenhado_coletado": _sum_indicator_field(despesa_rows_for_summary, "valor_empenhado_coletado"),
+        "valor_liquidado_coletado": _sum_indicator_field(despesa_rows_for_summary, "valor_liquidado_coletado"),
+        "valor_pago_coletado": _sum_indicator_field(despesa_rows_for_summary, "valor_pago_coletado"),
+        "total_empenhado": total_empenhado_despesa,
+        "total_liquidado": total_liquidado_despesa,
+        "total_pago": total_pago_despesa,
+        "totais_consolidados": despesa_totals_consolidated,
+        "nivel_confiabilidade": despesa_level,
+        "status_reconciliacao": _format_reconciliation_status(getattr(despesa_recon, "status", None)),
+        "observacoes": despesa_observacoes,
+    }
+    receitas_payload = {
+        "valor_previsto_coletado": _sum_indicator_field(receita_rows, "valor_previsto_coletado"),
+        "valor_arrecadado_coletado": _sum_indicator_field(receita_rows, "valor_arrecadado_coletado"),
+        "total_arrecadado": _sum_indicator_field(receita_rows, "total_arrecadado") if receita_totals_consolidated else None,
+        "totais_consolidados": receita_totals_consolidated,
+        "nivel_confiabilidade": receita_level,
+        "status_reconciliacao": _format_reconciliation_status(getattr(receita_recon, "status", None)),
+        "observacoes": receita_observacoes,
+    }
+
+    comparacao_oficial_habilitada = bool(receita_totals_consolidated and despesa_totals_consolidated)
+    aviso_comparacao = None
+    if not comparacao_oficial_habilitada:
+        if receita_totals_consolidated and not despesa_totals_consolidated:
+            aviso_comparacao = (
+                "A despesa paga ainda e um valor observado nos dados coletados e nao deve ser comparada "
+                "diretamente a receita consolidada como resultado fiscal oficial."
+            )
+        elif despesa_totals_consolidated and not receita_totals_consolidated:
+            aviso_comparacao = (
+                "A receita ainda e um valor observado nos dados coletados e nao deve ser comparada "
+                "diretamente a despesa consolidada como resultado fiscal oficial."
+            )
+
+    # Pegar metadados do período a partir dos rows retornados
+    mes_inicial = next((item.mes_inicial for item in rows if item.mes_inicial is not None), None)
+    mes_final = next((item.mes_final for item in rows if item.mes_final is not None), None)
+    granularidade = next((item.granularidade for item in rows if item.granularidade is not None), "mensal")
+    data_inicio = next((item.data_inicio for item in rows if item.data_inicio is not None), None)
+    data_fim = next((item.data_fim for item in rows if item.data_fim is not None), None)
+    periodo_label = _periodo_label(target_year, mes_inicial, mes_final, granularidade)
+
+    last_update = _latest_indicator_update(rows) or datetime.utcnow()
+    payload = {
+        "ano": target_year,
+        "mes": selected_month,
+        "despesas": despesas_payload,
+        "receitas": receitas_payload,
+        "secretarias": secretarias,
+        "comparacao_oficial_habilitada": comparacao_oficial_habilitada,
+        "aviso_comparacao": aviso_comparacao,
+        "metadados": {
+            "fonte": "Gold/Reconciliacao",
+            "dados_disponiveis": True,
+            "gerado_em": last_update,
+            "avisos": [],
+            "mes_inicial": mes_inicial,
+            "mes_final": mes_final,
+            "granularidade": granularidade,
+            "periodo_label": periodo_label,
+            "data_inicio": data_inicio.isoformat() if hasattr(data_inicio, "isoformat") else None,
+            "data_fim": data_fim.isoformat() if hasattr(data_fim, "isoformat") else None,
+            "mes_referencia": {
+                "despesas": despesa_selected_month,
+                "receitas": receita_selected_month,
+            },
+        },
+    }
+
+    if despesa_level in {"parcial", "inseguro_para_soma"}:
+        payload["metadados"]["avisos"].append(
+            f"despesas com confiabilidade {despesa_level}"
+        )
+    if receita_level in {"parcial", "inseguro_para_soma"}:
+        payload["metadados"]["avisos"].append(
+            f"receitas com confiabilidade {receita_level}"
+        )
+    if despesas_payload["status_reconciliacao"] in {"divergente", "sem_total_oficial", "inseguro_para_soma", "parcial"}:
+        payload["metadados"]["avisos"].append(
+            f"reconciliacao de despesa: {despesas_payload['status_reconciliacao']}"
+        )
+    if receitas_payload["status_reconciliacao"] in {"divergente", "sem_total_oficial", "inseguro_para_soma", "parcial"}:
+        payload["metadados"]["avisos"].append(
+            f"reconciliacao de receita: {receitas_payload['status_reconciliacao']}"
+        )
+    if aviso_comparacao:
+        payload["metadados"]["avisos"].append(aviso_comparacao)
+
+    payload["metadados"]["avisos"] = _unique_texts(payload["metadados"]["avisos"])
+    return payload
 
 
 def _chunk_payload(scored_chunk):
@@ -1623,3 +2146,37 @@ def _extract_subject_term(text, ignored):
     normalized = normalize_text(re.sub(r"\b20\d{2}\b", "", text))
     parts = [part for part in normalized.split() if len(part) > 2 and part not in ignored]
     return " ".join(parts).strip()
+
+
+def get_anos_disponiveis(db):
+    from app.models.models import IndicadorFinanceiroMensal
+
+    anos_rows = db.query(IndicadorFinanceiroMensal.ano).filter(
+        or_(
+            IndicadorFinanceiroMensal.valor_arrecadado_coletado.is_not(None),
+            IndicadorFinanceiroMensal.valor_pago_coletado.is_not(None),
+            IndicadorFinanceiroMensal.total_arrecadado.is_not(None),
+            IndicadorFinanceiroMensal.total_pago.is_not(None),
+        )
+    ).distinct().all()
+    anos = sorted(list(set(r[0] for r in anos_rows if r[0] is not None)))
+
+    ano_padrao = anos[-1] if anos else None
+
+    return {
+        "anos": anos,
+        "ano_padrao": ano_padrao
+    }
+
+
+def get_camara_anos_disponiveis():
+    start_year = int(os.getenv("CAMARA_FINANCE_START_YEAR", "2025"))
+    current_year = datetime.now().year
+    if start_year > current_year:
+        start_year = current_year
+
+    anos = list(range(start_year, current_year + 1))
+    return {
+        "anos": anos,
+        "ano_padrao": anos[-1] if anos else None,
+    }

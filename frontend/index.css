@@ -517,16 +517,57 @@ h4 {
     margin-bottom: 16px;
 }
 
-.finance-year {
+select.finance-year {
     display: inline-flex;
     align-items: center;
     min-height: 34px;
-    padding: 0 12px;
+    padding: 0 32px 0 12px;
     color: #06111e;
     background: var(--green);
+    border: none;
     border-radius: 8px;
     font-weight: 900;
     white-space: nowrap;
+    cursor: pointer;
+    font-family: inherit;
+    font-size: 0.9rem;
+    appearance: none;
+    -webkit-appearance: none;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%2306111e'%3E%3Cpath d='M7 10l5 5 5-5H7z'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 10px center;
+    background-size: 16px;
+    outline: none;
+    transition: background 0.2s, box-shadow 0.2s;
+}
+
+select.finance-year:hover {
+    background: #4ae0b8;
+}
+
+select.finance-year:focus {
+    box-shadow: 0 0 0 2px rgba(68, 215, 168, 0.4);
+}
+
+select.finance-year:disabled {
+    background: var(--border);
+    color: var(--muted);
+    cursor: not-allowed;
+    background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%239fb0c2'%3E%3Cpath d='M7 10l5 5 5-5H7z'/%3E%3C/svg%3E");
+}
+
+select.finance-year option {
+    background: #0d1e30;
+    color: var(--text);
+    font-weight: normal;
+}
+
+.finance-year-controls {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: flex-end;
 }
 
 .camara-year {
@@ -537,6 +578,14 @@ h4 {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
+}
+
+.finance-grid-pair {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.finance-card-hidden {
+    display: none;
 }
 
 .quality-warning {
@@ -700,11 +749,27 @@ h4 {
     text-transform: none;
 }
 
+#finance-health-card,
+#camara-finance-health-card {
+    display: none;
+}
+
 .ranking-title {
+    display: grid;
+    gap: 4px;
     margin-bottom: 10px;
     color: var(--text);
     font-size: 0.84rem;
     font-weight: 900;
+}
+
+.ranking-legend,
+.ranking-legend-inline {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 .ranking-list {
@@ -714,6 +779,14 @@ h4 {
 
 .ranking-list p {
     margin: 0;
+}
+
+.ranking-legend-note {
+    margin: 0;
+    color: var(--muted);
+    font-size: 0.74rem;
+    font-weight: 600;
+    line-height: 1.35;
 }
 
 .ranking-summary {
@@ -749,13 +822,18 @@ h4 {
 
 .ranking-item {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr) auto;
     gap: 10px;
-    align-items: center;
     padding: 10px;
     background: rgba(22, 36, 53, 0.82);
     border: 1px solid rgba(178, 202, 228, 0.1);
     border-radius: 8px;
+}
+
+.ranking-main-line {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr) auto;
+    gap: 10px;
+    align-items: center;
 }
 
 .ranking-position {
@@ -778,45 +856,64 @@ h4 {
 
 .ranking-content {
     display: grid;
-    gap: 8px;
+    gap: 6px;
 }
 
-.ranking-values {
+.ranking-primary-value {
     display: grid;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-    gap: 7px;
+    gap: 2px;
 }
 
-.ranking-values span {
-    min-width: 0;
-    padding: 8px;
-    background: rgba(10, 17, 26, 0.46);
-    border: 1px solid rgba(178, 202, 228, 0.08);
-    border-radius: 8px;
-}
-
-.ranking-values small,
-.ranking-values b {
-    display: block;
-}
-
-.ranking-values small {
-    margin-bottom: 2px;
-    font-size: 0.68rem;
+.ranking-primary-value small {
+    margin: 0;
+    font-size: 0.7rem;
     font-weight: 900;
-    letter-spacing: 0.06em;
+    letter-spacing: 0.04em;
     text-transform: uppercase;
 }
 
-.ranking-values b {
+.ranking-primary-value b {
     overflow-wrap: anywhere;
     color: var(--text);
-    font-size: 0.86rem;
+    font-size: 1.05rem;
+    line-height: 1.2;
+}
+
+.ranking-tech {
+    font-size: 0.7rem;
+    font-weight: 700;
+    letter-spacing: 0;
+    text-transform: none;
+    color: var(--muted);
+}
+
+.ranking-actions {
+    display: grid;
+    gap: 6px;
+    justify-items: stretch;
+}
+
+.ranking-item-toggle {
+    min-height: 32px;
+    padding: 0 10px;
+    color: var(--primary-strong);
+    background: rgba(77, 163, 255, 0.08);
+    border: 1px solid rgba(77, 163, 255, 0.2);
+    border-radius: 8px;
+    font-size: 0.76rem;
+    font-weight: 900;
+    cursor: pointer;
+}
+
+.ranking-item-toggle:hover {
+    color: #ffffff;
+    border-color: rgba(124, 194, 255, 0.7);
 }
 
 .ranking-item a {
     display: inline-flex;
     align-items: center;
+    justify-content: center;
     min-height: 32px;
     padding: 0 10px;
     color: var(--primary-strong);
@@ -837,6 +934,44 @@ h4 {
     pointer-events: none;
     color: var(--muted);
     background: rgba(255, 255, 255, 0.04);
+}
+
+.ranking-details {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+}
+
+.ranking-details.hidden {
+    display: none;
+}
+
+.ranking-detail-row {
+    min-width: 0;
+    padding: 8px;
+    background: rgba(10, 17, 26, 0.46);
+    border: 1px solid rgba(178, 202, 228, 0.08);
+    border-radius: 8px;
+    display: grid;
+    gap: 2px;
+}
+
+.ranking-detail-label {
+    font-size: 0.72rem;
+    font-weight: 900;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+}
+
+.ranking-detail-row b {
+    overflow-wrap: anywhere;
+    color: var(--text);
+    font-size: 0.9rem;
+}
+
+.ranking-detail-row small {
+    font-size: 0.72rem;
+    color: var(--muted);
 }
 
 .filters-bar {
@@ -1168,13 +1303,13 @@ h4 {
         grid-template-columns: 1fr;
     }
 
-    .ranking-item {
+    .ranking-main-line {
         grid-template-columns: 30px minmax(0, 1fr);
     }
 
-    .ranking-item a {
+    .ranking-actions {
         grid-column: 2;
-        justify-content: center;
+        grid-template-columns: 1fr 1fr;
     }
 
     .ranking-summary {
@@ -1186,7 +1321,7 @@ h4 {
         width: 100%;
     }
 
-    .ranking-values {
+    .ranking-details {
         grid-template-columns: 1fr;
     }
 
@@ -1207,7 +1342,7 @@ h4 {
 
 /* Charts Section */
 .charts-row {
-    display: grid;
+    display: none;
     grid-template-columns: 1fr 1fr;
     gap: 16px;
     margin: 20px 0 24px;
