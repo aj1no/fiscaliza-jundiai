@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(77);
+select plan(80);
 
 -- estes testes dependem dos limiares: fixamos explicitamente
 update config set valor = 3 where chave = 'relatos_para_publicar';
@@ -50,6 +50,16 @@ select ok((select count(distinct round(ST_Distance(app.centro_aproximado(g.id, p
           'distâncias do centro aproximado variam');
 select is(ST_AsText(app.centro_aproximado(:'p', (select ponto from problemas where id=:'p'))),
           ST_AsText(app.centro_aproximado(:'p', (select ponto from problemas where id=:'p'))), 'centro aproximado é determinístico');
+select isnt(ST_AsText(app.centro_aproximado(:'p', (select ponto from problemas where id=:'p'))),
+            (select ST_AsText(ST_Project((select ponto from problemas where id=:'p'),
+                     100.0 * ('x00000000' || substr(h, 1, 8))::bit(64)::bigint / 4294967296.0,
+                     2 * pi() * ('x00000000' || substr(h, 9, 8))::bit(64)::bigint / 4294967296.0))
+               from md5(:'p'::text) h),
+            'centro usa sal: não dá para recalcular só com md5(id)');
+select is(length((select valor from app.segredos where chave = 'sal_centro_aproximado')), 64, 'sal de 32 bytes aleatórios');
+select is((select count(*) from information_schema.role_table_grants
+            where table_schema = 'app' and table_name = 'segredos' and grantee in ('anon','authenticated','PUBLIC')),
+          0::bigint, 'nenhum grant de cliente nos segredos');
 select is(app.ponto_visivel('aberto', (select ponto from problemas where id=:'p'), null, null), true, 'não pendente: sempre visível');
 select is(app.ponto_visivel('pendente', (select ponto from problemas where id=:'p'), null, null), false, 'pendente sem posição: não visível');
 select is(app.ponto_visivel('pendente', (select ponto from problemas where id=:'p'), tests.lat(300), tests.lng()), true, 'pendente a ~298 m: visível');

@@ -3,18 +3,30 @@
 -- e informou uma posição a até raio_ponto_exato_m. Para os demais, sai só o centro de uma área
 -- aproximada (raio_area_pendente_m), e o detalhe de pendente nunca traz fotos nem descrições.
 
+-- Segredos internos (só o banco lê; schema app não tem usage para anon/authenticated).
+create table app.segredos (
+  chave text primary key,
+  valor text not null
+);
+revoke all on app.segredos from public, anon, authenticated;
+-- sal do centro aproximado: aleatório por banco, gerado uma vez
+insert into app.segredos (chave, valor)
+values ('sal_centro_aproximado', encode(extensions.gen_random_bytes(32), 'hex'));
+
 -- Centro da área aproximada: o ponto real deslocado d (0 a 100 m) no azimute az (0 a 2π),
--- ambos tirados de md5(id). Determinístico (não "pisca" entre chamadas) e, com d < 100 e a
--- área de 200 m de raio, o ponto real sempre cai dentro do círculo exibido.
+-- ambos tirados de md5(sal || id). O sal secreto impede que quem conhece o id (devolvido com o
+-- pino) recalcule d e az e volte ao ponto exato. Determinístico por banco (não "pisca" entre
+-- chamadas) e, com d < 100 e a área de 200 m de raio, o ponto real sempre cai dentro do círculo.
 create function app.centro_aproximado(p_id uuid, p_ponto extensions.geography) returns extensions.geography
-language sql immutable
+language sql stable
 set search_path = public, extensions, pg_temp
 as $$
   select ST_Project(
            p_ponto,
            100.0 * ('x00000000' || substr(h, 1, 8))::bit(64)::bigint / 4294967296.0,
            2 * pi() * ('x00000000' || substr(h, 9, 8))::bit(64)::bigint / 4294967296.0)
-    from md5(p_id::text) h
+    from (select md5(s.valor || p_id::text) as h
+            from app.segredos s where s.chave = 'sal_centro_aproximado') x
 $$;
 
 -- O ponto exato pode ser mostrado? Sempre, se não for pendente; para pendente, só com a posição
