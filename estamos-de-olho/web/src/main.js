@@ -4,9 +4,10 @@ import { iniciarRoteador, rotear } from './router.js'
 import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
 import * as entrar from './telas/entrar.js'
 import * as apelido from './telas/apelido.js'
+import * as mapa from './telas/mapa.js'
 
 // Telas ainda sem módulo mostram "Em construção". Cada tarefa seguinte registra a sua aqui.
-const telas = { entrar, apelido }
+const telas = { entrar, apelido, mapa }
 
 const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking' }
 

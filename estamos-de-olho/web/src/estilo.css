@@ -157,3 +157,23 @@ button.secundario, .btn.secundario {
 .abas-form { display: flex; gap: 8px; }
 .abas-form button { flex: 1; }
 button.link { background: none; color: var(--destaque); text-decoration: underline; min-height: var(--toque); }
+
+/* Mapa */
+.mapa-tela { position: absolute; inset: 0; display: flex; flex-direction: column; }
+main#tela:has(.mapa-tela) { padding: 0; overflow: hidden; }
+.mapa-filtros { display: flex; flex-direction: column; gap: 6px; padding: 8px; background: var(--fundo); border-bottom: 1px solid var(--borda); z-index: 2; }
+.mapa-status, .mapa-categorias { display: flex; gap: 6px; overflow-x: auto; scrollbar-width: none; }
+.chip { flex: none; padding: 0 14px; border-radius: 999px; font-size: 0.85rem; white-space: nowrap; }
+.chip[aria-pressed="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
+.mapa-aviso { padding: 8px 12px; background: #3a1f1f; color: #ff8a80; }
+.mapa-leaflet { flex: 1; min-height: 0; background: #222; }
+.mapa-mais {
+  position: absolute; right: 16px; bottom: 16px; z-index: 1000;
+  width: 56px; height: 56px; border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  background: var(--destaque); color: var(--destaque-texto);
+  font-size: 2rem; font-weight: 800; text-decoration: none; box-shadow: 0 2px 8px #0008;
+}
+.popup-problema { display: flex; flex-direction: column; gap: 6px; color: #141414; }
+.popup-problema .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.selo-aguardando { font-weight: 700; }

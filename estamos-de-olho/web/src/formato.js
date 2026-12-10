@@ -15,3 +15,7 @@ export function textoVistos(total, ultimo, agora = new Date()) {
   const pessoas = total === 1 ? '1 pessoa' : `${total} pessoas`
   return `visto por ${pessoas} · última vez ${textoHa(ultimo, agora)}`
 }
+
+export function textoAguardando(relatores, limiar) {
+  return `aguardando confirmação (${relatores}/${limiar})`
+}
