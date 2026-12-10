@@ -10,6 +10,7 @@ import { textoDiasAberto, textoVistos, textoAguardando } from '../formato.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
 import { acoesVisiveis, dicaLocalizacao } from '../acoes.js'
+import { consumirAviso } from '../aviso.js'
 
 const ROTULOS_TEMPO = {
   relatado: 'Relatado',
@@ -48,7 +49,8 @@ export function montar(el, params = {}) {
   let mapa = null
   let posicao = null
   let raioPresencaM = RAIO_PADRAO
-  let msgAtual = null
+  const avisoInicial = consumirAviso()
+  let msgAtual = avisoInicial ? { texto: avisoInicial, tipo: 'ok' } : null
   let seq = 0
 
   const raiz = no('section', 'detalhe')

@@ -2,7 +2,8 @@ const MAPA = { tela: 'mapa', params: {} }
 const ABAS = ['bairros', 'categorias', 'cidadaos']
 
 export function rotear(hash) {
-  const partes = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean)
+  const [caminho, consulta = ''] = String(hash || '').replace(/^#\/?/, '').split('?', 2)
+  const partes = caminho.split('/').filter(Boolean)
   const [a, b, resto] = partes
   if (resto !== undefined) return { ...MAPA }
   switch (a) {
@@ -16,7 +17,11 @@ export function rotear(hash) {
     case 'ranking':
       if (b === undefined) return { tela: 'ranking', params: {} }
       return ABAS.includes(b) ? { tela: 'ranking', params: { aba: b } } : { ...MAPA }
-    case 'relatar':
+    case 'relatar': {
+      if (b !== undefined) return { ...MAPA }
+      const problema = new URLSearchParams(consulta).get('problema')
+      return { tela: 'relatar', params: problema ? { problema } : {} }
+    }
     case 'eu':
     case 'entrar':
     case 'apelido':

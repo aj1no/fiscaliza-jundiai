@@ -17,6 +17,13 @@ describe('rotear', () => {
     expect(rotear('#/apelido')).toEqual({ tela: 'apelido', params: {} })
     expect(rotear('#/sobre')).toEqual({ tela: 'sobre', params: {} })
   })
+  it('relatar aceita ?problema= e ignora consulta nas outras rotas', () => {
+    expect(rotear('#/relatar?problema=abc')).toEqual({ tela: 'relatar', params: { problema: 'abc' } })
+    expect(rotear('#/relatar?outro=1')).toEqual({ tela: 'relatar', params: {} })
+    expect(rotear('#/relatar?problema=')).toEqual({ tela: 'relatar', params: {} })
+    expect(rotear('#/relatar/x?problema=abc')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#/sobre?x=1')).toEqual({ tela: 'sobre', params: {} })
+  })
   it('desconhecidas viram mapa', () => {
     expect(rotear('#/xyz')).toEqual({ tela: 'mapa', params: {} })
     expect(rotear('#/ranking/outra')).toEqual({ tela: 'mapa', params: {} })
