@@ -18,6 +18,7 @@
 - Título do app: **Estamos de olho**. Interface 100% em português do Brasil.
 - Fuso de "dia" para limites diários e "mês" do ranking: `America/Sao_Paulo`.
 - Limiares ficam na tabela `config`, nunca fixos no código: `relatos_para_publicar=3`, `confirmacoes_para_resolver=3`, `raio_agrupamento_m=40`, `raio_presenca_m=150`, `raio_ponto_exato_m=300`, `raio_area_pendente_m=200`, `dias_expirar_pendente=60`, `dias_reabrir=90`, `dias_estorno_confirmacao=30`, `limite_relatos_dia=10`, `limite_vistos_dia=20`, `verificado_relatos=20`, `verificado_dias=30`.
+- `relatos_para_publicar` e `confirmacoes_para_resolver` vão **subir com o tempo** (spec §6.3.1). Nenhum código (SQL, front ou teste) pode assumir o valor 3: sempre leia `app.cfg(...)`, e no front use o limiar devolvido pela API. Os testes que dependem do limiar o leem de `app.cfg` ou o fixam explicitamente.
 - Distâncias são inclusivas (`<=`), calculadas em `geography` (metros).
 - O tempo nas funções vem sempre de `app.agora()`, nunca de `now()` direto, para os testes poderem fixar o relógio.
 - O e-mail e o nome do Google nunca saem do banco. A posição do usuário nunca é gravada.
@@ -169,8 +170,9 @@ git commit -m "feat(estamos-de-olho): projeto supabase, config e harness de test
   - `type status_problema as enum ('pendente','aberto','resolvido','expirado')`
   - `perfis(id uuid pk, apelido citext unique null, criado_em timestamptz not null, admin bool default false, banido bool default false, excluido bool default false)`. Sem FK para `auth.users`, para o id sobreviver à exclusão da conta. O trigger `after insert on auth.users` cria o perfil com `criado_em = new.created_at`.
   - `bairros(id serial pk, nome text not null, geom geometry(MultiPolygon,4326) null, centro geography(Point,4326) null)`
-  - `problemas(id uuid pk default gen_random_uuid(), categoria categoria, ponto geography(Point,4326), bairro_id int null references bairros, status status_problema, criado_em, publicado_em null, resolvido_em null, ciclo_atual int not null default 1)` com índice GiST em `ponto`
-  - `ciclos(problema_id uuid, numero int, inicio timestamptz, fim timestamptz null, primary key (problema_id, numero))`
+  - `problemas(id uuid pk default gen_random_uuid(), categoria categoria, ponto geography(Point,4326), bairro_id int null references bairros, status status_problema, criado_em, publicado_em null, resolvido_em null, ciclo_atual int not null default 1, limiar_publicacao int null)` com índice GiST em `ponto`. `limiar_publicacao` = o limiar em vigor quando o problema foi publicado.
+  - `ciclos(problema_id uuid, numero int, inicio timestamptz, fim timestamptz null, limiar_resolucao int null, primary key (problema_id, numero))`. `limiar_resolucao` = o limiar em vigor quando o ciclo foi resolvido.
+  - `config_historico(id bigserial pk, chave text, valor_antigo numeric, valor_novo numeric, alterado_por uuid null, alterado_em timestamptz)`
   - `relatos(id uuid pk, problema_id uuid, ciclo int, usuario_id uuid references perfis, categoria categoria, ponto geography(Point,4326), descricao text null check (char_length(descricao) <= 500), foto_path text null, oculto bool default false, criado_em, unique (problema_id, ciclo, usuario_id))`
   - `confirmacoes_resolucao(id uuid pk, problema_id, ciclo int, usuario_id, criado_em, zerada_em timestamptz null)` com índice único parcial `(problema_id, ciclo, usuario_id) where zerada_em is null`. Decisão: depois de uma contestação, quem foi zerado pode confirmar de novo.
   - `contestacoes(id uuid pk, problema_id, ciclo int, usuario_id, dia date, criado_em, unique (problema_id, usuario_id, dia))`
@@ -263,10 +265,10 @@ git commit -m "feat(estamos-de-olho): bairros de Jundiaí e atribuição por geo
   - `public.problemas_proximos(p_categoria categoria, p_lat float8, p_lng float8, p_user_lat float8, p_user_lng float8) returns table(id uuid, categoria categoria, status status_problema, distancia_m int, criado_em timestamptz)`. Mesma checagem de presença. Retorna problemas pendentes/abertos/resolvidos-há-até-90-dias da categoria a até `raio_presenca_m` do pino, do mais próximo ao mais distante.
   - `app.exigir_usuario_apto() returns uuid`: erros `nao_autenticado`, `email_nao_confirmado` (`auth.users.email_confirmed_at is null`), `sem_apelido`, `conta_banida`, `conta_excluida`
   - `app.exigir_presenca(p_ponto geography, p_user_lat float8, p_user_lng float8)`: erro `fora_do_raio` se a distância for maior que `raio_presenca_m`
-  - `app.publicar(p_problema uuid)`: status `aberto`, `publicado_em = app.agora()`, evento `publicado`, +10 `relato` para cada relator válido ainda sem lançamento e +5 `pioneiro` para o autor do primeiro relato
+  - `app.publicar(p_problema uuid)`: status `aberto`, `publicado_em = app.agora()`, `limiar_publicacao = app.cfg('relatos_para_publicar')`, evento `publicado`, +10 `relato` para cada relator válido ainda sem lançamento e +5 `pioneiro` para o autor do primeiro relato
   - `app.relatores_validos(p_problema uuid, p_ciclo int) returns int`: conta usuários distintos com `not banido`
   - helper `tests.relatar_em(p_uid uuid, p_cat categoria, p_norte_m float8, p_dist_usuario_m float8 default 0) returns uuid`: chama `tests.como(p_uid)` e `relatar` com o pino em `tests.lat(p_norte_m)` e o usuário em `tests.lat(p_norte_m + p_dist_usuario_m)`, depois volta para `tests.como_admin_db()`
-- Códigos de erro (lista completa, usada também pelo front): `nao_autenticado`, `email_nao_confirmado`, `sem_apelido`, `conta_banida`, `conta_excluida`, `fora_do_raio`, `limite_diario`, `ja_relatou`, `problema_incompativel`, `nao_encontrado`, `status_invalido`, `ja_confirmou`, `sem_confirmacoes_pendentes`, `ja_contestou_hoje`, `ja_viu_hoje`, `apelido_invalido`, `apelido_em_uso`, `foto_invalida`, `sem_permissao`, `config_ausente`
+- Códigos de erro (lista completa, usada também pelo front): `nao_autenticado`, `email_nao_confirmado`, `sem_apelido`, `conta_banida`, `conta_excluida`, `fora_do_raio`, `limite_diario`, `ja_relatou`, `problema_incompativel`, `nao_encontrado`, `status_invalido`, `ja_confirmou`, `sem_confirmacoes_pendentes`, `ja_contestou_hoje`, `ja_viu_hoje`, `apelido_invalido`, `apelido_em_uso`, `foto_invalida`, `sem_permissao`, `config_ausente`, `config_invalida`
 
 Algoritmo de `relatar` (a ordem importa):
 1. `uid := app.exigir_usuario_apto()`, depois `app.exigir_presenca(pino, usuario)`.
@@ -337,7 +339,7 @@ git commit -m "feat(estamos-de-olho): relatar com agrupamento, publicação, pon
 - Produces:
   - `public.confirmar_resolucao(p_problema_id uuid, p_user_lat float8, p_user_lng float8) returns status_problema`
     - erros: `nao_encontrado`, `status_invalido` (se não estiver `aberto`), `fora_do_raio`, `ja_confirmou` (já existe confirmação não zerada no ciclo atual)
-    - ao atingir `confirmacoes_para_resolver` confirmações válidas (não zeradas e de usuário não banido) no ciclo: status `resolvido`, `resolvido_em = agora`, `ciclos.fim = agora`, evento `resolvido` e +5 `confirmacao` (com `ciclo`) para cada confirmador válido do ciclo
+    - ao atingir `confirmacoes_para_resolver` confirmações válidas (não zeradas e de usuário não banido) no ciclo, chama `app.resolver(p_problema)`: status `resolvido`, `resolvido_em = agora`, `ciclos.fim = agora`, `ciclos.limiar_resolucao = app.cfg('confirmacoes_para_resolver')`, evento `resolvido` e +5 `confirmacao` (com `ciclo`) para cada confirmador válido do ciclo
   - `public.contestar_resolucao(p_problema_id uuid, p_user_lat float8, p_user_lng float8) returns void`
     - erros: `nao_encontrado`, `status_invalido`, `fora_do_raio`, `sem_confirmacoes_pendentes` (0 confirmações válidas no ciclo), `ja_contestou_hoje`
     - marca `zerada_em = agora` nas confirmações válidas do ciclo, insere em `contestacoes` (`dia = app.hoje()`) e o evento `contestado`. Não gera pontos.
@@ -422,7 +424,8 @@ select is(app.dias_aberto(:'p'), 20);
   - `public.problemas_no_mapa(p_user_lat float8 default null, p_user_lng float8 default null, p_categorias categoria[] default null, p_status text default null) returns table(id uuid, categoria categoria, status status_problema, lat float8, lng float8, aproximado bool, raio_m int, dias_aberto int, relatores int, vistos int)`
     - `p_status`: `'abertos'`, `'resolvidos'` ou null (abertos + resolvidos + pendentes, estes só para `authenticated`). `expirado` nunca aparece.
     - pendente fora do raio: `lat/lng` do centro aproximado, `aproximado = true`, `raio_m = raio_area_pendente_m`
-  - `public.detalhe_problema(p_id uuid, p_user_lat float8 default null, p_user_lng float8 default null) returns jsonb` com as chaves: `id, categoria, status, bairro, lat, lng, aproximado, raio_m, criado_em, publicado_em, resolvido_em, dias_aberto, relatores_total, relatores_ciclo, confirmacoes_pendentes, vistos_total, visto_ultimo, fotos (text[] de foto_path), descricoes ([{texto, apelido, criado_em}]), linha_do_tempo ([{tipo, em}] por ordem de data), ja_relatei_ciclo, ja_confirmei, pode_contestar_hoje`
+  - `problemas_no_mapa` também devolve `limiar_publicacao int` = o limiar atual (`app.cfg`) para pendentes e o gravado no problema para os demais
+  - `public.detalhe_problema(p_id uuid, p_user_lat float8 default null, p_user_lng float8 default null) returns jsonb` com as chaves: `id, categoria, status, bairro, lat, lng, aproximado, raio_m, criado_em, publicado_em, resolvido_em, dias_aberto, relatores_total, relatores_ciclo, limiar_publicacao (como no mapa), limiar_resolucao (atual, para o ciclo em aberto), confirmacoes_pendentes, vistos_total, visto_ultimo, fotos (text[] de foto_path), descricoes ([{texto, apelido, criado_em}]), linha_do_tempo ([{tipo, em}] por ordem de data), ja_relatei_ciclo, ja_confirmei, pode_contestar_hoje`
     - `nao_encontrado` para expirado, para id inexistente e para pendente visto por `anon`
     - pendente: `fotos = []` e `descricoes = []` sempre. Relatos `oculto` nunca aparecem. O apelido de conta excluída aparece como "conta excluída".
   - `public.meus_relatos() returns table(problema_id uuid, categoria categoria, status status_problema, relatado_em timestamptz, ciclo int)`
@@ -475,6 +478,8 @@ select is(jsonb_array_length(detalhe_problema(:'p', tests.lat(0), tests.lng())->
   - `admin_banir`: `banido = true`, apaga todos os lançamentos do usuário e chama `app.recalcular_problema` para cada problema em que ele relatou ou confirmou
   - `app.expirar_pendentes() returns int`: pendentes com `criado_em < agora - dias_expirar_pendente` passam a `expirado` e ganham evento `expirado`. Retorna quantos expirou. Agendamento: `select cron.schedule('expirar-pendentes', '15 6 * * *', 'select app.expirar_pendentes()')` (03h15 em SP).
   - Admin: o dono marca `perfis.admin = true` pelo painel do Supabase (documentado no README da T16).
+  - `public.admin_definir_limiar(p_chave text, p_valor int) returns int` (spec §6.3.1): só admin (`sem_permissao`). `p_chave` só pode ser `relatos_para_publicar` ou `confirmacoes_para_resolver`, e `p_valor` precisa estar entre 2 e 50; senão, `config_invalida` (código novo: incluir na lista da T4 e em `erros.js`). Grava em `config_historico` e atualiza `config`. Depois reavalia na hora: para `relatos_para_publicar`, publica todo pendente não expirado com `relatores_validos(p,1) >= novo`; para `confirmacoes_para_resolver`, resolve todo aberto com `confirmacoes_validas(p, ciclo_atual) >= novo`. Retorna quantos problemas mudaram de status. Problemas já abertos ou resolvidos nunca voltam atrás.
+  - `app.recalcular_problema` (ban) compara com o limiar **gravado** (`limiar_publicacao` / `limiar_resolucao`), não com o atual, para que subir o limiar depois não desfaça publicações antigas.
 
 - [ ] **Step 1: Escrever os testes que falham**
 
@@ -490,6 +495,15 @@ select lives_ok($$select definir_apelido('Ana')$$);
 -- expirado não absorve relatos: novo relato no mesmo ponto cria outro problema
 -- admin_ocultar_relato → relato some de detalhe_problema.descricoes
 select ok(exists(select 1 from cron.job where jobname = 'expirar-pendentes'));
+-- limiares crescentes:
+--   pendente P1 com 2 relatores e aberto P2 com 3; admin_definir_limiar('relatos_para_publicar', 5) → 0 mudanças;
+--   P2 continua aberto com limiar_publicacao = 3; P1 precisa de 5 (3º e 4º relatos não publicam, o 5º publica com limiar_publicacao = 5)
+--   pendente P3 com 4 relatores sob limiar 5; admin_definir_limiar(..., 4) → retorna 1, P3 aberto com limiar_publicacao = 4
+--   confirmações: aberto com 2 confirmações; limiar de resolução 3 → 5: a 3ª não resolve, a 5ª resolve com ciclos.limiar_resolucao = 5
+--   baixar para 2 com um aberto que tem 2 confirmações válidas → resolvido na hora
+--   config_historico tem uma linha por mudança (valor antigo, novo, quem)
+--   não admin → sem_permissao; valor 1 ou 51 → config_invalida; chave 'raio_presenca_m' → config_invalida
+--   ban depois de subir o limiar: problema publicado com 3 e limiar atual 5, banir 1 relator (sobram 2 < 3) → volta a pendente; com 4 relatores, banir 1 (sobram 3 >= 3 gravado) → continua aberto
 ```
 
 - [ ] **Step 2: Rodar e ver falhar**
@@ -620,7 +634,7 @@ expect(mensagemDe('codigo_que_nao_existe')).toBe(mensagemDe('desconhecido'))
 - Consumes: `api.problemasNoMapa`, `geo.obterPosicao`, `CATEGORIAS`, `config.tileUrl`
 - Produces:
   - `marcadores.js`: `estiloMarcador(problema) → {tipo: 'pino'|'area', cor, opacidade, raio_m?}`. Pendente aproximado vira `area` (círculo de `raio_m`, tracejado e apagado). Pendente exato vira `pino` com opacidade 0.5. `resolvido` vira `pino` com a cor da categoria e opacidade 0.6. `aberto` vira `pino` cheio.
-  - `mapa.js`: mapa Leaflet centrado em Jundiaí. Tenta `obterPosicao()` sem bloquear; com a posição, mostra o ponto do usuário e repassa a posição para `problemasNoMapa`. Filtro de categoria (multiseleção) e alternância Todos/Abertos/Resolvidos. Toque no pino ou na área abre `#/p/:id`. O botão flutuante "+" vai para `#/relatar`. O selo "aguardando confirmação (n/3)" no popup aparece só para pendentes. Recarrega ao voltar para a tela.
+  - `mapa.js`: mapa Leaflet centrado em Jundiaí. Tenta `obterPosicao()` sem bloquear; com a posição, mostra o ponto do usuário e repassa a posição para `problemasNoMapa`. Filtro de categoria (multiseleção) e alternância Todos/Abertos/Resolvidos. Toque no pino ou na área abre `#/p/:id`. O botão flutuante "+" vai para `#/relatar`. O selo "aguardando confirmação (n/L)" no popup aparece só para pendentes, com `L = limiar_publicacao` vindo da API (nunca fixo em 3). Exporte `textoAguardando(relatores, limiar)` em `formato.js`, com o teste `textoAguardando(2, 5) === 'aguardando confirmação (2/5)'`. Recarrega ao voltar para a tela.
 
 - [ ] **Step 1: Escrever o teste que falha** — os quatro casos de `estiloMarcador` acima
 - [ ] **Step 2: Rodar e ver falhar**
@@ -727,7 +741,7 @@ expect(dimensoesAlvo(1000, 3000)).toEqual({largura:427, altura:1280})
     5. e-mail: SMTP próprio recomendado para produção, porque o SMTP padrão do Supabase tem limite baixo
     6. deploy do front no Cloudflare Pages (build `npm run build`, pasta `web/dist`, variáveis `VITE_*`)
     7. tiles: OSM só para desenvolvimento; em produção, um provedor com chave grátis (ex.: MapTiler ou Stadia) via `VITE_TILE_URL`
-    8. tornar alguém admin (`update perfis set admin = true where apelido = '...'`)
+    8. tornar alguém admin (`update perfis set admin = true where apelido = '...'`) e subir os limiares com o tempo (`select admin_definir_limiar('relatos_para_publicar', 5)` no SQL Editor, logado como admin, ou pela API), explicando as regras de transição da spec §6.3.1 e como consultar `config_historico`
     9. aviso sobre o plano grátis, que pausa após 7 dias sem atividade, e como reativar
     10. fontes e licenças (OSM ODbL)
 

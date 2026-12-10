@@ -70,6 +70,7 @@ Fiscaliza Jundiaí.
 7. Contestar resolução: botão próprio "Ainda não foi resolvido", só no local, zera confirmações de resolução pendentes (opção A).
 8. Abordagem A (Supabase + site estático).
 9. Nome do app: **Estamos de olho** (pasta `estamos-de-olho/`).
+10. Os limiares de publicar e de resolver começam em 3 e podem ser aumentados pelo admin com o tempo (§6.3.1).
 
 ## 6. Conceitos e regras
 
@@ -107,6 +108,27 @@ PENDENTE ───────────────────────�
 - Pendente que não chega a 3 relatos em **60 dias** expira (some do mapa, não conta pontos). *(Chamada do redator; ajustável.)*
 
 Limiares (3 para publicar, 3 para resolver, 40 m, 150 m, 300 m, 60 dias, 90 dias, 30 dias, limites diários) ficam numa tabela de configuração, ajustáveis sem mudar código.
+
+### 6.3.1 Limiares crescentes (decisão do dono, 2026-12-10)
+Começa com 3 para publicar e 3 para resolver, porque no início poucas pessoas
+usam. Conforme o uso crescer, o admin sobe esses números (por exemplo para 5,
+depois 7), um de cada vez, sem mudar código. Regras de transição:
+- **Só para a frente:** o limiar novo vale para as próximas checagens. Problema
+  já aberto continua aberto; problema já resolvido continua resolvido.
+- **Pendentes:** passam a precisar do limiar novo. Um pendente com 3 de 3
+  relatos já publicou; um com 2 relatos agora mostra "2/5".
+- **Resolução em andamento:** confirmações já feitas continuam valendo; o ciclo
+  passa a precisar do limiar novo para virar resolvido.
+- **Ao baixar o limiar:** pendentes e resoluções em andamento que já atingem o
+  número novo são publicados/resolvidos na hora.
+- **Registro:** cada problema guarda com qual limiar foi publicado e cada ciclo
+  com qual limiar foi resolvido, e toda mudança de limiar fica num histórico
+  (quem, quando, valor antigo e novo). Assim as estatísticas continuam
+  honestas ("publicado com 3 relatos" vs "com 5").
+- O app sempre mostra o limiar atual ("aguardando confirmação (2/5)"), lido do
+  banco, nunca fixo no front.
+- Subir automaticamente conforme o número de usuários ativos fica fora do
+  escopo por ora; a mudança é manual, feita pelo admin.
 
 ### 6.4 Agrupamento
 Um novo relato se junta a um problema existente (pendente, aberto ou resolvido
