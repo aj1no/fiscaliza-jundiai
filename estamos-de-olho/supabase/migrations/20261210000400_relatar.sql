@@ -144,6 +144,10 @@ declare
 begin
   -- 1. quem e onde
   v_uid := app.exigir_usuario_apto();
+  -- Trava por usuário antes de contar: sem ela, N relatos simultâneos do mesmo usuário
+  -- (categorias ou lugares diferentes) leem a mesma contagem e todos passam do limite diário.
+  -- Ordem fixa em todo caminho: trava do usuário primeiro, depois a da categoria (passo 4).
+  perform pg_advisory_xact_lock(hashtext('relatar_usuario:' || v_uid::text));
   v_pino := app.ponto_de(p_lat, p_lng);
   perform app.exigir_presenca(v_pino, p_user_lat, p_user_lng);
 
