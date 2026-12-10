@@ -1,0 +1,79 @@
+import { supabase } from './supabase.js'
+import { ErroApp } from './erros.js'
+
+function paraErro(error) {
+  const msg = String(error?.message ?? '').trim()
+  return new ErroApp(/^[a-z][a-z0-9_]*$/.test(msg) ? msg : 'desconhecido')
+}
+
+async function chamar(consulta) {
+  let resposta
+  try {
+    resposta = await consulta
+  } catch {
+    throw new ErroApp('desconhecido')
+  }
+  if (resposta.error) throw paraErro(resposta.error)
+  return resposta.data
+}
+
+const rpc = (nome, args) => chamar(supabase.rpc(nome, args))
+
+export const relatar = ({ categoria, lat, lng, userLat, userLng, descricao = null, fotoPath = null, problemaId = null }) =>
+  rpc('relatar', {
+    p_categoria: categoria, p_lat: lat, p_lng: lng, p_user_lat: userLat, p_user_lng: userLng,
+    p_descricao: descricao, p_foto_path: fotoPath, p_problema_id: problemaId,
+  })
+
+export const problemasProximos = ({ categoria, lat, lng, userLat, userLng }) =>
+  rpc('problemas_proximos', {
+    p_categoria: categoria, p_lat: lat, p_lng: lng, p_user_lat: userLat, p_user_lng: userLng,
+  })
+
+export const confirmarResolucao = (problemaId, userLat, userLng) =>
+  rpc('confirmar_resolucao', { p_problema_id: problemaId, p_user_lat: userLat, p_user_lng: userLng })
+
+export const contestarResolucao = (problemaId, userLat, userLng) =>
+  rpc('contestar_resolucao', { p_problema_id: problemaId, p_user_lat: userLat, p_user_lng: userLng })
+
+export const euTambemVi = (problemaId) => rpc('eu_tambem_vi', { p_problema_id: problemaId })
+
+export const problemasNoMapa = ({ userLat = null, userLng = null, categorias = null, status = null } = {}) =>
+  rpc('problemas_no_mapa', {
+    p_user_lat: userLat, p_user_lng: userLng,
+    p_categorias: categorias && categorias.length ? categorias : null,
+    p_status: status,
+  })
+
+export const detalheProblema = (id, pos = null) =>
+  rpc('detalhe_problema', { p_id: id, p_user_lat: pos?.lat ?? null, p_user_lng: pos?.lng ?? null })
+
+export const meusRelatos = () => rpc('meus_relatos')
+
+export const definirApelido = (apelido) => rpc('definir_apelido', { p_apelido: apelido })
+
+export const excluirMinhaConta = () => rpc('excluir_minha_conta')
+
+export const denunciar = (relatoId, motivo) => rpc('denunciar', { p_relato_id: relatoId, p_motivo: motivo })
+
+export const rankingBairros = () => chamar(supabase.from('ranking_bairros').select('*'))
+
+export const rankingCategorias = () => chamar(supabase.from('ranking_categorias').select('*'))
+
+export const rankingCidadaos = ({ mes = false } = {}) =>
+  chamar(
+    supabase.from('ranking_cidadaos').select('*')
+      .order(mes ? 'pontos_mes' : 'pontos_total', { ascending: false })
+      .order('apelido', { ascending: true })
+      .limit(100),
+  )
+
+export const perfilPublico = async (id) =>
+  (await chamar(supabase.from('perfil_publico').select('*').eq('id', id).maybeSingle())) ?? null
+
+export async function meuPerfil() {
+  const { data } = await supabase.auth.getUser()
+  const uid = data?.user?.id
+  if (!uid) return null
+  return perfilPublico(uid)
+}
