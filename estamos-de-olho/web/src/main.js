@@ -7,9 +7,11 @@ import * as apelido from './telas/apelido.js'
 import * as mapa from './telas/mapa.js'
 import * as detalhe from './telas/detalhe.js'
 import * as relatar from './telas/relatar.js'
+import * as ranking from './telas/ranking.js'
+import * as perfil from './telas/perfil.js'
+import * as sobre from './telas/sobre.js'
 
-// Telas ainda sem módulo mostram "Em construção". Cada tarefa seguinte registra a sua aqui.
-const telas = { entrar, apelido, mapa, detalhe, relatar }
+const telas = { entrar, apelido, mapa, detalhe, relatar, ranking, eu: perfil, perfil, sobre }
 
 const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking' }
 

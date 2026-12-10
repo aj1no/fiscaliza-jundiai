@@ -19,3 +19,5 @@ export function textoVistos(total, ultimo, agora = new Date()) {
 export function textoAguardando(relatores, limiar) {
   return `aguardando confirmação (${relatores}/${limiar})`
 }
+
+export const ROTULOS_STATUS = { pendente: 'Aguardando confirmação', aberto: 'Aberto', resolvido: 'Resolvido', expirado: 'Expirado' }

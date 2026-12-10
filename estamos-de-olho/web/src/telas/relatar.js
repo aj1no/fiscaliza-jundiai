@@ -1,6 +1,9 @@
 import L from 'leaflet'
 import { config } from '../config.js'
 import { supabase } from '../supabase.js'
+import { no } from '../dom.js'
+import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
+import { ROTULOS_STATUS } from '../formato.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { CATEGORIAS, categoria } from '../categorias.js'
@@ -9,16 +12,8 @@ import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
 import { definirAviso } from '../aviso.js'
 
-const RAIO_PADRAO = 150
 const DESCRICAO_MAX = 500
-const ROTULOS_STATUS = { pendente: 'Aguardando confirmação', aberto: 'Aberto', resolvido: 'Resolvido' }
 
-const no = (tag, classe, texto) => {
-  const e = document.createElement(tag)
-  if (classe) e.className = classe
-  if (texto !== undefined) e.textContent = texto
-  return e
-}
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
 // Mantém o ponto dentro do círculo (centro, raioM). Fora dele, volta para a borda, na mesma direção.
@@ -29,16 +24,6 @@ export function limitarAoRaio(centro, ponto, raioM) {
   return {
     lat: centro.lat + (ponto.lat - centro.lat) * f,
     lng: centro.lng + (ponto.lng - centro.lng) * f,
-  }
-}
-
-async function lerRaioPresenca() {
-  try {
-    const { data } = await supabase.from('config').select('valor').eq('chave', 'raio_presenca_m').maybeSingle()
-    const n = Number(data?.valor)
-    return Number.isFinite(n) && n > 0 ? n : RAIO_PADRAO
-  } catch {
-    return RAIO_PADRAO
   }
 }
 

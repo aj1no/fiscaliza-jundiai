@@ -1,5 +1,6 @@
 import L from 'leaflet'
 import { config } from '../config.js'
+import { no } from '../dom.js'
 import { problemasNoMapa } from '../api.js'
 import { obterPosicao } from '../geo.js'
 import { CATEGORIAS, categoria } from '../categorias.js'
@@ -12,13 +13,6 @@ const STATUS = [
   { valor: 'abertos', rotulo: 'Abertos' },
   { valor: 'resolvidos', rotulo: 'Resolvidos' },
 ]
-
-function no(tag, classe, texto) {
-  const e = document.createElement(tag)
-  if (classe) e.className = classe
-  if (texto !== undefined) e.textContent = texto
-  return e
-}
 
 function popupDe(p) {
   const cat = categoria(p.categoria)

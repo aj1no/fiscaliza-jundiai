@@ -1,12 +1,14 @@
 import L from 'leaflet'
 import { config } from '../config.js'
 import { supabase } from '../supabase.js'
+import { no } from '../dom.js'
+import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
 import {
   detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao, denunciar,
 } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
-import { textoDiasAberto, textoVistos, textoAguardando } from '../formato.js'
+import { textoDiasAberto, textoVistos, textoAguardando, ROTULOS_STATUS } from '../formato.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
 import { acoesVisiveis, dicaLocalizacao } from '../acoes.js'
@@ -20,28 +22,10 @@ const ROTULOS_TEMPO = {
   contestado: 'Resolução contestada',
   expirado: 'Expirado',
 }
-const ROTULOS_STATUS = { pendente: 'Aguardando confirmação', aberto: 'Aberto', resolvido: 'Resolvido', expirado: 'Expirado' }
-const RAIO_PADRAO = 150
 const MOTIVO_MAX = 300
 
-const no = (tag, classe, texto) => {
-  const e = document.createElement(tag)
-  if (classe) e.className = classe
-  if (texto !== undefined) e.textContent = texto
-  return e
-}
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 const fmtData = (d) => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
-
-async function lerRaioPresenca() {
-  try {
-    const { data } = await supabase.from('config').select('valor').eq('chave', 'raio_presenca_m').maybeSingle()
-    const n = Number(data?.valor)
-    return Number.isFinite(n) && n > 0 ? n : RAIO_PADRAO
-  } catch {
-    return RAIO_PADRAO
-  }
-}
 
 export function montar(el, params = {}) {
   const id = params.id
