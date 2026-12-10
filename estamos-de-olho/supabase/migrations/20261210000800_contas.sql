@@ -282,6 +282,8 @@ select cron.schedule('expirar-pendentes', '15 6 * * *', 'select app.expirar_pend
 
 -- ===== leitura: banido e excluído não veem pendentes (como anon) =====
 -- Mesmo corpo da Tarefa 7, trocando "auth.uid() is null" por "not app.pode_ver_pendentes()".
+-- detalhe_problema também passa a devolver relato_id em fotos ({relato_id, path}) e em cada
+-- descrição, para o botão "denunciar" (spec §9).
 create or replace function public.problemas_no_mapa(
   p_user_lat float8 default null,
   p_user_lng float8 default null,
@@ -395,13 +397,15 @@ begin
                       join public.perfis pf on pf.id = v.usuario_id
                      where v.problema_id = v_pr.id and not pf.banido),
     'fotos', case when v_pendente then '[]'::jsonb else
-               coalesce((select jsonb_agg(r.foto_path order by r.criado_em, r.ordem)
+               coalesce((select jsonb_agg(jsonb_build_object('relato_id', r.id, 'path', r.foto_path)
+                                          order by r.criado_em, r.ordem)
                            from public.relatos r
                            join public.perfis pf on pf.id = r.usuario_id
                           where r.problema_id = v_pr.id and r.foto_path is not null
                             and not r.oculto and not pf.banido), '[]'::jsonb) end,
     'descricoes', case when v_pendente then '[]'::jsonb else
                coalesce((select jsonb_agg(jsonb_build_object(
+                                   'relato_id', r.id,
                                    'texto', r.descricao,
                                    'apelido', case when pf.excluido then 'conta excluída' else pf.apelido::text end,
                                    'criado_em', r.criado_em) order by r.criado_em, r.ordem)

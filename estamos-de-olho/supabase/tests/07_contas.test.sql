@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(125);
+select plan(126);
 
 -- estes testes dependem dos limiares: fixamos explicitamente
 update config set valor = 3 where chave = 'relatos_para_publicar';
@@ -106,6 +106,7 @@ select tests.como_admin_db();
 select tests.n_relatos('mato_alto', 5000, 2);
 select id as rel_ruim from relatos where problema_id = :'po' and usuario_id = :'ea' \gset
 select is(jsonb_array_length(detalhe_problema(:'po')->'descricoes'), 1, 'pré: descrição aparece');
+select is((detalhe_problema(:'po')->'descricoes'->0->>'relato_id')::uuid, :'rel_ruim'::uuid, 'descrição traz o relato_id');
 select tests.como(:'eb');
 select throws_ok(format($$select admin_ocultar_relato(%L)$$, :'rel_ruim'), 'sem_permissao');
 select tests.como(:'adm');

@@ -131,6 +131,7 @@ select throws_ok($$select * from meus_relatos()$$, 'nao_autenticado');
 -- ===== detalhe de aberto =====
 select tests.como_admin_db();
 update perfis set excluido = true, apelido = null where id = :'c';
+select id as rel_a_o from relatos where problema_id = :'o' and usuario_id = :'a' \gset
 select tests.como_anon();
 select is((select jsonb_agg(e->>'tipo') from jsonb_array_elements(detalhe_problema(:'o')->'linha_do_tempo') e),
           '["relatado","publicado"]'::jsonb, 'linha do tempo do aberto');
@@ -139,7 +140,10 @@ select is((select jsonb_agg(e->>'texto' order by e->>'texto') from jsonb_array_e
 select is((select e->>'apelido' from jsonb_array_elements(detalhe_problema(:'o')->'descricoes') e where e->>'texto' = 'muito alto'),
           'conta excluída');
 select is((select e->>'apelido' from jsonb_array_elements(detalhe_problema(:'o')->'descricoes') e where e->>'texto' = 'mato na praça'), 'a');
-select is(detalhe_problema(:'o')->'fotos', jsonb_build_array(:'a' || '/o.jpg'), 'fotos do aberto');
+select is(detalhe_problema(:'o')->'fotos',
+          jsonb_build_array(jsonb_build_object('relato_id', :'rel_a_o'::uuid,
+                                               'path', :'a' || '/o.jpg')),
+          'fotos do aberto: {relato_id, path}');
 select is((detalhe_problema(:'o'))->>'relatores_total', '3');
 select is((detalhe_problema(:'o'))->>'ja_relatei_ciclo', 'false', 'anon: não relatou');
 
