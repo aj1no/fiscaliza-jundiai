@@ -21,6 +21,12 @@ describe('erros', () => {
     expect(mensagemDe('ja_relatou')).toBe('Seu relato já está registrado.')
     expect(mensagemDe('codigo_que_nao_existe')).toBe(mensagemDe('desconhecido'))
   })
+  it('limite_diario é neutro (serve para relatar e para "eu também vi")', () => {
+    expect(mensagemDe('limite_diario')).toBe('Você atingiu o limite de hoje. Tente amanhã.')
+  })
+  it('ja_confirmou é sucesso equivalente', () => {
+    expect(ehSucessoEquivalente('ja_confirmou')).toBe(true)
+  })
   it('cada código tem mensagem própria', () => {
     const desc = mensagemDe('desconhecido')
     const vistas = new Set()

@@ -51,7 +51,16 @@ export function montar(el, params = {}) {
     p.setAttribute('role', tipo === 'erro' ? 'alert' : 'status')
   }
 
+  let emVoo = false
+
+  function travarAcoes(travar) {
+    emVoo = travar
+    for (const b of raiz.querySelectorAll('.detalhe-acoes button')) b.disabled = travar
+  }
+
   async function executar(fn, sucesso) {
+    if (emVoo) return
+    travarAcoes(true)
     try {
       await fn()
       if (!ativo) return
@@ -63,6 +72,7 @@ export function montar(el, params = {}) {
         ? { texto: mensagemDe(cod), tipo: 'ok' }
         : { texto: mensagemDe(cod), tipo: 'erro' }
     }
+    travarAcoes(false)
     carregar()
   }
 
@@ -174,9 +184,8 @@ export function montar(el, params = {}) {
     const barra = no('div', 'detalhe-acoes')
     for (const a of acoesVisiveis(d, ctx)) barra.append(botaoDeAcao(a, d))
     filhos.push(barra)
-    const dica = dicaLocalizacao(ctx)
+    const dica = dicaLocalizacao({ ...ctx, posicaoConhecida: !!posicao, aproximado: !!d.aproximado })
     if (dica) filhos.push(no('p', 'dica', dica))
-    else if (logado() && d.aproximado) filhos.push(no('p', 'dica', 'Para relatar ou confirmar, chegue perto do local.'))
 
     if (d.fotos?.length) {
       filhos.push(secaoRelatos('Fotos', d.fotos, (f) => {

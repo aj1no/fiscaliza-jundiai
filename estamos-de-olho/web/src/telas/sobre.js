@@ -44,7 +44,7 @@ export function montar(el) {
     comoFunciona,
     secao('Privacidade',
       'É público: seu apelido, seus selos, seus pontos e os relatos, agregados por problema. Seu e-mail e o nome da sua conta Google nunca aparecem.',
-      'Sua localização (GPS) é usada só para conferir se você está perto do problema e não é gravada. O que fica público é a localização do problema, não a sua. Enquanto um problema está pendente, ele aparece só como uma área aproximada.',
+      'Sua localização (GPS) é usada só para conferir se você está perto do problema e não é gravada. O que fica público é a localização do problema, não a sua. Enquanto um problema está pendente, ele aparece como uma área aproximada para quem está longe do local.',
       'A checagem de GPS é feita no seu navegador e pode ser burlada. Ela é uma barreira contra trotes casuais, não uma garantia: a garantia real vem de exigir relatos de várias contas diferentes.',
       'As fotos têm os metadados (inclusive a localização) removidos antes do envio. Evite fotografar rostos e placas de veículos. Fotos e descrições podem ser denunciadas.'),
     secao('Atribuições', atrib),

@@ -1,6 +1,10 @@
 const MAPA = { tela: 'mapa', params: {} }
 const ABAS = ['bairros', 'categorias', 'cidadaos']
 
+function decodificar(s) {
+  try { return decodeURIComponent(s) } catch { return null }
+}
+
 export function rotear(hash) {
   const [caminho, consulta = ''] = String(hash || '').replace(/^#\/?/, '').split('?', 2)
   const partes = caminho.split('/').filter(Boolean)
@@ -11,9 +15,11 @@ export function rotear(hash) {
     case 'mapa':
       return { ...MAPA }
     case 'p':
-      return b ? { tela: 'detalhe', params: { id: decodeURIComponent(b) } } : { ...MAPA }
-    case 'u':
-      return b ? { tela: 'perfil', params: { id: decodeURIComponent(b) } } : { ...MAPA }
+    case 'u': {
+      const id = b ? decodificar(b) : null
+      if (!id) return { ...MAPA }
+      return { tela: a === 'p' ? 'detalhe' : 'perfil', params: { id } }
+    }
     case 'ranking':
       if (b === undefined) return { tela: 'ranking', params: {} }
       return ABAS.includes(b) ? { tela: 'ranking', params: { aba: b } } : { ...MAPA }

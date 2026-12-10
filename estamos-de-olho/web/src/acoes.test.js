@@ -3,7 +3,7 @@ import { acoesVisiveis, dicaLocalizacao } from './acoes.js'
 
 const base = (o = {}) => ({
   status: 'aberto', ja_relatei_ciclo: false, ja_confirmei: false,
-  pode_contestar_hoje: true, confirmacoes_pendentes: 0, ...o,
+  pode_contestar_hoje: true, confirmacoes_pendentes: 0, limiar_resolucao: 3, ...o,
 })
 const perto = { logado: true, distanciaM: 10 }
 
@@ -32,7 +32,7 @@ describe('acoesVisiveis', () => {
     expect(acoesVisiveis(base({ ja_confirmei: true }), perto)).not.toContain('resolvido')
     expect(acoesVisiveis(base({ status: 'pendente' }), perto)).not.toContain('resolvido')
   })
-  it('contestar exige 1 ou 2 confirmações pendentes e pode_contestar_hoje', () => {
+  it('contestar exige de 1 a limiar-1 confirmações pendentes e pode_contestar_hoje (limiar 3)', () => {
     expect(acoesVisiveis(base({ confirmacoes_pendentes: 0 }), perto)).not.toContain('contestar')
     expect(acoesVisiveis(base({ confirmacoes_pendentes: 1 }), perto)).toContain('contestar')
     expect(acoesVisiveis(base({ confirmacoes_pendentes: 2 }), perto)).toContain('contestar')
@@ -40,6 +40,16 @@ describe('acoesVisiveis', () => {
     expect(acoesVisiveis(base({ confirmacoes_pendentes: 1, pode_contestar_hoje: false }), perto)).not.toContain('contestar')
     expect(acoesVisiveis(base({ confirmacoes_pendentes: 1 }), perto))
       .toEqual(['relatar', 'vi', 'resolvido', 'contestar', 'compartilhar'])
+  })
+  it('contestar acompanha o limiar: com limiar 5, 3 e 4 pendentes ainda contestam', () => {
+    const c = (n, l) => acoesVisiveis(base({ confirmacoes_pendentes: n, limiar_resolucao: l }), perto)
+    expect(c(3, 5)).toContain('contestar')
+    expect(c(4, 5)).toContain('contestar')
+    expect(c(5, 5)).not.toContain('contestar')
+    expect(c(0, 5)).not.toContain('contestar')
+  })
+  it('contestar sem limiar conhecido (null) aceita qualquer pendente >= 1', () => {
+    expect(acoesVisiveis(base({ confirmacoes_pendentes: 4, limiar_resolucao: null }), perto)).toContain('contestar')
   })
   it('distância é inclusiva em 150 e 151 remove as ações de presença', () => {
     const d = base({ confirmacoes_pendentes: 1 })
@@ -61,5 +71,11 @@ describe('dicaLocalizacao', () => {
     expect(dicaLocalizacao({ logado: true, distanciaM: null })).toBe('Ative a localização para relatar ou confirmar')
     expect(dicaLocalizacao({ logado: true, distanciaM: 10 })).toBeNull()
     expect(dicaLocalizacao({ logado: false, distanciaM: null })).toBeNull()
+  })
+  it('problema aproximado com GPS conhecido pede para chegar perto', () => {
+    expect(dicaLocalizacao({ logado: true, distanciaM: null, posicaoConhecida: true, aproximado: true }))
+      .toBe('Chegue perto do local para confirmar')
+    expect(dicaLocalizacao({ logado: true, distanciaM: null, posicaoConhecida: false, aproximado: true }))
+      .toBe('Ative a localização para relatar ou confirmar')
   })
 })

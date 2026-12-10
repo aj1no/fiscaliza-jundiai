@@ -13,7 +13,7 @@ const MENSAGENS = {
   conta_banida: 'Esta conta foi suspensa.',
   conta_excluida: 'Esta conta foi excluída.',
   fora_do_raio: 'Você precisa estar perto do local para fazer isso.',
-  limite_diario: 'Você atingiu o limite de relatos de hoje. Volte amanhã.',
+  limite_diario: 'Você atingiu o limite de hoje. Tente amanhã.',
   ja_relatou: 'Seu relato já está registrado.',
   problema_incompativel: 'Este problema não é compatível com o relato enviado.',
   nao_encontrado: 'Não encontramos o que você procurou.',
@@ -37,7 +37,7 @@ export function mensagemDe(codigo) {
   return Object.hasOwn(MENSAGENS, codigo) ? MENSAGENS[codigo] : MENSAGENS.desconhecido
 }
 
-const EQUIVALENTES = new Set(['ja_relatou', 'ja_viu_hoje'])
+const EQUIVALENTES = new Set(['ja_relatou', 'ja_viu_hoje', 'ja_confirmou'])
 export function ehSucessoEquivalente(codigo) {
   return EQUIVALENTES.has(codigo)
 }

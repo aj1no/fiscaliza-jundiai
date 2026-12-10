@@ -20,9 +20,9 @@ select tests.criar_usuario('e') as e \gset
 
 -- pendente p: relatado por a no ponto 0, com descrição e foto
 select tests.como(:'a');
-select relatar('buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), 'buraco fundo', :'a' || '/p.jpg') as p \gset
+select relatar('buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), 'buraco fundo', :'a' || '/aaaaaaaa-0000-0000-0000-000000000001.jpg') as p \gset
 -- aberto o: mato_alto a 5 km, relatado por a, b, c
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'mato na praça', :'a' || '/o.jpg') as o \gset
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'mato na praça', :'a' || '/aaaaaaaa-0000-0000-0000-000000000002.jpg') as o \gset
 select tests.como(:'b');
 select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ofensivo');
 select tests.como(:'c');
@@ -142,7 +142,7 @@ select is((select e->>'apelido' from jsonb_array_elements(detalhe_problema(:'o')
 select is((select e->>'apelido' from jsonb_array_elements(detalhe_problema(:'o')->'descricoes') e where e->>'texto' = 'mato na praça'), 'a');
 select is(detalhe_problema(:'o')->'fotos',
           jsonb_build_array(jsonb_build_object('relato_id', :'rel_a_o'::uuid,
-                                               'path', :'a' || '/o.jpg')),
+                                               'path', :'a' || '/aaaaaaaa-0000-0000-0000-000000000002.jpg')),
           'fotos do aberto: {relato_id, path}');
 select is((detalhe_problema(:'o'))->>'relatores_total', '3');
 select is((detalhe_problema(:'o'))->>'ja_relatei_ciclo', 'false', 'anon: não relatou');

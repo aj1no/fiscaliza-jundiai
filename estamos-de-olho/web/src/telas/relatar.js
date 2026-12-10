@@ -241,7 +241,7 @@ export function montar(el, params = {}) {
       titulo('Uma foto ajuda', fixo ? null : 'Passo 4 de 5'),
       no('p', 'dica', 'Evite rostos e placas de carro.'),
       rotulo, entrada, previa, msg,
-      botao('Continuar', etapaDescricao),
+      botao('Continuar', () => etapaDescricao()),
       botao('Voltar', voltarDaFoto, 'secundario'),
     )
     pintarPrevia()
@@ -301,8 +301,8 @@ export function montar(el, params = {}) {
       enviando = false
       const cod = codigoDe(err)
       if (ehSucessoEquivalente(cod)) {
-        definirAviso(mensagemDe(cod))
         if (s.problemaId) {
+          definirAviso(mensagemDe(cod))
           location.hash = `#/p/${encodeURIComponent(s.problemaId)}`
           return
         }

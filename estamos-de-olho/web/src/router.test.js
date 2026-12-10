@@ -1,6 +1,13 @@
 import { describe, it, expect, vi } from 'vitest'
 import { rotear, iniciarRoteador } from './router.js'
 
+describe('rotear com hash malformado', () => {
+  it('percent-encoding inválido cai no mapa', () => {
+    expect(rotear('#/p/%E0%A4%A')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#/u/%')).toEqual({ tela: 'mapa', params: {} })
+  })
+})
+
 describe('rotear', () => {
   it('rotas conhecidas', () => {
     expect(rotear('#/')).toEqual({ tela: 'mapa', params: {} })

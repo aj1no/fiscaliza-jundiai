@@ -658,7 +658,7 @@ expect(mensagemDe('codigo_que_nao_existe')).toBe(mensagemDe('desconhecido'))
     - `relatar` aparece se logado, status diferente de `expirado`, `!ja_relatei_ciclo` (ou status `resolvido`) e `distanciaM <= raio`
     - `vi` aparece se logado e o status for `aberto` ou `pendente`
     - `resolvido` aparece se logado, status `aberto`, `!ja_confirmei` e `distanciaM <= raio`
-    - `contestar` aparece se logado, status `aberto`, `confirmacoes_pendentes` entre 1 e 2, `pode_contestar_hoje` e `distanciaM <= raio`
+    - `contestar` aparece se logado, status `aberto`, `confirmacoes_pendentes` entre 1 e `limiar_resolucao` − 1, `pode_contestar_hoje` e `distanciaM <= raio`
     - sem posição (`distanciaM == null`), as ações que exigem presença somem e aparece a dica "Ative a localização para relatar ou confirmar"
   - `detalhe.js`: categoria, bairro, `textoDiasAberto`, "confirmado por N pessoas", `textoVistos`, fotos (URL pública do bucket `fotos`) e descrições, cada uma com botão "denunciar" que chama `api.denunciar(relato_id, motivo)` (motivo com até 300 caracteres), linha do tempo com rótulos pt-BR, minimapa e os botões de `acoesVisiveis`. "Relatar este também" vai para `#/relatar?problema=<id>`. Compartilhar usa `navigator.share` e, sem ele, copia o link `location.origin + '/#/p/' + id`. Erros com `ehSucessoEquivalente` aparecem como confirmação, não como erro.
 

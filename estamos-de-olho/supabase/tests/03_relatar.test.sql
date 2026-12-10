@@ -82,9 +82,9 @@ select throws_ok(format($$select relatar('arvore', tests.lat(7000), tests.lng(),
                  'foto_invalida', 'foto de outro usuário');
 select throws_ok($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, 'x.jpg')$$,
                  'foto_invalida', 'foto fora da pasta do usuário');
-select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), 'galho caído', :'a' || '/x.jpg') as foto_p \gset
+select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), 'galho caído', :'a' || '/11111111-2222-3333-4444-555555555555.jpg') as foto_p \gset
 select tests.como_admin_db();
-select is((select foto_path from relatos where problema_id=:'foto_p'), :'a' || '/x.jpg', 'foto na pasta do próprio usuário é aceita');
+select is((select foto_path from relatos where problema_id=:'foto_p'), :'a' || '/11111111-2222-3333-4444-555555555555.jpg', 'foto na pasta do próprio usuário é aceita');
 
 -- ===== limite diário com virada de dia em São Paulo =====
 select tests.em('2026-12-11 02:00+00'); -- 23h em SP, ainda dia 10
