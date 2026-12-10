@@ -5,9 +5,10 @@ import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from 
 import * as entrar from './telas/entrar.js'
 import * as apelido from './telas/apelido.js'
 import * as mapa from './telas/mapa.js'
+import * as detalhe from './telas/detalhe.js'
 
 // Telas ainda sem módulo mostram "Em construção". Cada tarefa seguinte registra a sua aqui.
-const telas = { entrar, apelido, mapa }
+const telas = { entrar, apelido, mapa, detalhe }
 
 const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking' }
 

@@ -177,3 +177,24 @@ main#tela:has(.mapa-tela) { padding: 0; overflow: hidden; }
 .popup-problema { display: flex; flex-direction: column; gap: 6px; color: #141414; }
 .popup-problema .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .selo-aguardando { font-weight: 700; }
+
+/* Detalhe do problema */
+.detalhe { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.detalhe h1 { margin: 0; font-size: 1.4rem; }
+.detalhe h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.detalhe p { margin: 0; }
+.detalhe-sub, .detalhe .dica { color: var(--texto-suave); font-size: 0.9rem; }
+.detalhe-topo { display: flex; flex-direction: column; gap: 4px; }
+.detalhe-mapa { height: 200px; border-radius: 10px; overflow: hidden; background: #222; }
+.detalhe-acoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.detalhe-acoes .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.detalhe-msg { min-height: 1.4em; }
+.detalhe-msg.erro { color: #ff8a80; }
+.detalhe-msg.ok { color: var(--destaque); }
+.detalhe-secao { display: flex; flex-direction: column; gap: 8px; }
+.detalhe-foto { margin: 0; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.detalhe-foto img { width: 100%; border-radius: 10px; }
+.detalhe-desc { margin: 0; padding: 8px 12px; border-left: 3px solid var(--destaque); background: var(--superficie); }
+.detalhe-desc footer { color: var(--texto-suave); font-size: 0.85rem; }
+button.denunciar { min-height: var(--toque); font-size: 0.85rem; color: var(--texto-suave); }
+.detalhe-tempo { margin: 0; padding-left: 20px; }
