@@ -54,4 +54,24 @@ create function tests.em(p_ts timestamptz) returns void language sql as $$
   select set_config('app.agora_teste', p_ts::text, true)
 $$;
 
+-- Relata como p_uid com o pino a p_norte_m metros ao norte e o usuário p_dist_usuario_m mais ao norte.
+-- Volta para o papel do banco (postgres) ao terminar.
+create function tests.relatar_em(
+  p_uid uuid,
+  p_cat public.categoria,
+  p_norte_m float8,
+  p_dist_usuario_m float8 default 0
+) returns uuid
+language plpgsql as $$
+declare
+  v_id uuid;
+begin
+  perform tests.como(p_uid);
+  v_id := public.relatar(p_cat, tests.lat(p_norte_m), tests.lng(),
+                         tests.lat(p_norte_m + p_dist_usuario_m), tests.lng());
+  perform tests.como_admin_db();
+  return v_id;
+end;
+$$;
+
 grant execute on all functions in schema tests to anon, authenticated;
