@@ -1,0 +1,55 @@
+-- Helpers de teste; incluído com \ir dentro da transação de cada teste (não é um teste).
+create schema tests;
+grant usage on schema tests to anon, authenticated;
+alter default privileges in schema tests grant execute on functions to anon, authenticated;
+
+create function tests.lng() returns float8 language sql immutable as $$ select -46.8978::float8 $$;
+
+create function tests.lat(p_norte_m float8) returns float8
+language sql immutable as $$ select -23.1857 + p_norte_m / 111320.0 $$;
+
+create function tests.criar_usuario(
+  p_apelido text,
+  p_confirmado bool default true,
+  p_criado_em timestamptz default null
+) returns uuid
+language plpgsql as $$
+declare
+  v_id uuid := gen_random_uuid();
+  v_ts timestamptz := coalesce(p_criado_em, app.agora());
+begin
+  insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at, raw_user_meta_data)
+  values (v_id, 'authenticated', 'authenticated', p_apelido || '@teste.local',
+          case when p_confirmado then v_ts end, v_ts, v_ts,
+          jsonb_build_object('apelido', p_apelido));
+  -- o perfil/apelido passa a existir a partir da Tarefa 2
+  return v_id;
+end;
+$$;
+
+create function tests.como(p_uid uuid) returns void language plpgsql as $$
+begin
+  execute 'set local role authenticated';
+  perform set_config('request.jwt.claims',
+    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+end;
+$$;
+
+create function tests.como_anon() returns void language plpgsql as $$
+begin
+  execute 'set local role anon';
+  perform set_config('request.jwt.claims', json_build_object('role', 'anon')::text, true);
+end;
+$$;
+
+create function tests.como_admin_db() returns void language plpgsql as $$
+begin
+  execute 'reset role';
+end;
+$$;
+
+create function tests.em(p_ts timestamptz) returns void language sql as $$
+  select set_config('app.agora_teste', p_ts::text, true)
+$$;
+
+grant execute on all functions in schema tests to anon, authenticated;
