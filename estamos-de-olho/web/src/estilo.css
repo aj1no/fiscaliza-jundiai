@@ -63,6 +63,17 @@ a { color: var(--destaque); }
   background: var(--destaque);
 }
 
+.link-sobre {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--toque);
+  margin-left: auto;
+  padding: 0 4px;
+  color: var(--texto);
+  font-size: 0.9rem;
+  text-decoration: underline;
+}
+
 .btn-conta {
   display: inline-flex;
   align-items: center;

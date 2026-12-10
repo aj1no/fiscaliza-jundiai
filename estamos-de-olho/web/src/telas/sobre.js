@@ -2,7 +2,7 @@ import { no } from '../dom.js'
 import { config } from '../config.js'
 import { lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
 
-const quantas = (n) => (n ? `várias pessoas (hoje, ${n})` : 'várias pessoas')
+const quantas = (n) => (n ? `${n} pessoas` : 'várias pessoas')
 
 function secao(titulo, ...paragrafos) {
   const s = no('div', 'detalhe-secao')
