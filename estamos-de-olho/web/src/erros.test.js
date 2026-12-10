@@ -1,0 +1,35 @@
+import { describe, it, expect } from 'vitest'
+import { ErroApp, mensagemDe, ehSucessoEquivalente } from './erros.js'
+
+const CODIGOS_T4 = ['nao_autenticado', 'email_nao_confirmado', 'sem_apelido', 'conta_banida', 'conta_excluida',
+  'fora_do_raio', 'limite_diario', 'ja_relatou', 'problema_incompativel', 'nao_encontrado', 'status_invalido',
+  'ja_confirmou', 'sem_confirmacoes_pendentes', 'ja_contestou_hoje', 'ja_viu_hoje',
+  'apelido_invalido', 'apelido_em_uso', 'foto_invalida', 'sem_permissao', 'config_ausente', 'config_invalida']
+
+describe('erros', () => {
+  it('ErroApp carrega o código', () => {
+    const e = new ErroApp('fora_do_raio')
+    expect(e).toBeInstanceOf(Error)
+    expect(e.codigo).toBe('fora_do_raio')
+  })
+  it('sucesso equivalente', () => {
+    expect(ehSucessoEquivalente('ja_relatou')).toBe(true)
+    expect(ehSucessoEquivalente('ja_viu_hoje')).toBe(true)
+    expect(ehSucessoEquivalente('fora_do_raio')).toBe(false)
+  })
+  it('mensagens', () => {
+    expect(mensagemDe('ja_relatou')).toBe('Seu relato já está registrado.')
+    expect(mensagemDe('codigo_que_nao_existe')).toBe(mensagemDe('desconhecido'))
+  })
+  it('cada código tem mensagem própria', () => {
+    const desc = mensagemDe('desconhecido')
+    const vistas = new Set()
+    for (const c of [...CODIGOS_T4, 'sem_gps', 'gps_negado']) {
+      const m = mensagemDe(c)
+      expect(m, c).not.toBe(desc)
+      expect(m.length, c).toBeGreaterThan(5)
+      vistas.add(m)
+    }
+    expect(vistas.size).toBe(CODIGOS_T4.length + 2)
+  })
+})

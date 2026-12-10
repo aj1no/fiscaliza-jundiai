@@ -1,0 +1,17 @@
+const DIA_MS = 86400000
+
+const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
+
+export function textoDiasAberto(n) {
+  return n === 0 ? 'aberto hoje' : `aberto há ${dias(n)}`
+}
+
+export function textoHa(data, agora = new Date()) {
+  const n = Math.max(0, Math.floor((agora - new Date(data)) / DIA_MS))
+  return n === 0 ? 'hoje' : `há ${dias(n)}`
+}
+
+export function textoVistos(total, ultimo, agora = new Date()) {
+  const pessoas = total === 1 ? '1 pessoa' : `${total} pessoas`
+  return `visto por ${pessoas} · última vez ${textoHa(ultimo, agora)}`
+}

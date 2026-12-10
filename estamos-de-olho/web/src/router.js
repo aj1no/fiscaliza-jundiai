@@ -1,0 +1,52 @@
+const MAPA = { tela: 'mapa', params: {} }
+const ABAS = ['bairros', 'categorias', 'cidadaos']
+
+export function rotear(hash) {
+  const partes = String(hash || '').replace(/^#\/?/, '').split('/').filter(Boolean)
+  const [a, b, resto] = partes
+  if (resto !== undefined) return { ...MAPA }
+  switch (a) {
+    case undefined:
+    case 'mapa':
+      return { ...MAPA }
+    case 'p':
+      return b ? { tela: 'detalhe', params: { id: decodeURIComponent(b) } } : { ...MAPA }
+    case 'u':
+      return b ? { tela: 'perfil', params: { id: decodeURIComponent(b) } } : { ...MAPA }
+    case 'ranking':
+      if (b === undefined) return { tela: 'ranking', params: {} }
+      return ABAS.includes(b) ? { tela: 'ranking', params: { aba: b } } : { ...MAPA }
+    case 'relatar':
+    case 'eu':
+    case 'entrar':
+    case 'apelido':
+    case 'sobre':
+      return b === undefined ? { tela: a, params: {} } : { ...MAPA }
+    default:
+      return { ...MAPA }
+  }
+}
+
+export function iniciarRoteador(telas, elemento, janela = window) {
+  let desmontar = null
+  const ir = () => {
+    if (typeof desmontar === 'function') desmontar()
+    desmontar = null
+    const { tela, params } = rotear(janela.location.hash)
+    elemento.replaceChildren()
+    const modulo = telas[tela]
+    if (modulo && typeof modulo.montar === 'function') {
+      desmontar = modulo.montar(elemento, params)
+    } else {
+      elemento.textContent = 'Em construção'
+    }
+    janela.dispatchEvent?.(new CustomEvent('tela', { detail: { tela, params } }))
+  }
+  janela.addEventListener('hashchange', ir)
+  ir()
+  return () => {
+    janela.removeEventListener?.('hashchange', ir)
+    if (typeof desmontar === 'function') desmontar()
+    desmontar = null
+  }
+}

@@ -1,0 +1,42 @@
+import { describe, it, expect, vi } from 'vitest'
+import { rotear, iniciarRoteador } from './router.js'
+
+describe('rotear', () => {
+  it('rotas conhecidas', () => {
+    expect(rotear('#/')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#/mapa')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#/p/abc')).toEqual({ tela: 'detalhe', params: { id: 'abc' } })
+    expect(rotear('#/relatar')).toEqual({ tela: 'relatar', params: {} })
+    expect(rotear('#/ranking')).toEqual({ tela: 'ranking', params: {} })
+    expect(rotear('#/ranking/cidadaos')).toEqual({ tela: 'ranking', params: { aba: 'cidadaos' } })
+    expect(rotear('#/ranking/bairros')).toEqual({ tela: 'ranking', params: { aba: 'bairros' } })
+    expect(rotear('#/eu')).toEqual({ tela: 'eu', params: {} })
+    expect(rotear('#/u/xyz')).toEqual({ tela: 'perfil', params: { id: 'xyz' } })
+    expect(rotear('#/entrar')).toEqual({ tela: 'entrar', params: {} })
+    expect(rotear('#/apelido')).toEqual({ tela: 'apelido', params: {} })
+    expect(rotear('#/sobre')).toEqual({ tela: 'sobre', params: {} })
+  })
+  it('desconhecidas viram mapa', () => {
+    expect(rotear('#/xyz')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#/ranking/outra')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#/p')).toEqual({ tela: 'mapa', params: {} })
+  })
+})
+
+describe('iniciarRoteador', () => {
+  it('monta a tela, desmonta a anterior e mostra "Em construção" sem módulo', () => {
+    const ouvintes = {}
+    const janela = { location: { hash: '#/sobre' }, addEventListener: (n, f) => { ouvintes[n] = f } }
+    const el = { innerHTML: '', replaceChildren() { this.innerHTML = '' }, textContent: '' }
+    const desmontar = vi.fn()
+    const montar = vi.fn(() => desmontar)
+    const parar = iniciarRoteador({ sobre: { montar } }, el, janela)
+    expect(montar).toHaveBeenCalledWith(el, {})
+    janela.location.hash = '#/eu'
+    ouvintes.hashchange()
+    expect(desmontar).toHaveBeenCalledTimes(1)
+    expect(el.textContent).toBe('Em construção')
+    expect(typeof parar).toBe('function')
+  })
+})

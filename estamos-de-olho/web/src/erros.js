@@ -1,0 +1,43 @@
+export class ErroApp extends Error {
+  constructor(codigo, mensagem) {
+    super(mensagem ?? codigo)
+    this.name = 'ErroApp'
+    this.codigo = codigo
+  }
+}
+
+const MENSAGENS = {
+  nao_autenticado: 'Entre na sua conta para continuar.',
+  email_nao_confirmado: 'Confirme seu e-mail para continuar.',
+  sem_apelido: 'Escolha um apelido antes de continuar.',
+  conta_banida: 'Esta conta foi suspensa.',
+  conta_excluida: 'Esta conta foi excluída.',
+  fora_do_raio: 'Você precisa estar perto do local para fazer isso.',
+  limite_diario: 'Você atingiu o limite de relatos de hoje. Volte amanhã.',
+  ja_relatou: 'Seu relato já está registrado.',
+  problema_incompativel: 'Este problema não é compatível com o relato enviado.',
+  nao_encontrado: 'Não encontramos o que você procurou.',
+  status_invalido: 'Esta ação não está disponível para o estado atual do problema.',
+  ja_confirmou: 'Você já confirmou a resolução deste problema.',
+  sem_confirmacoes_pendentes: 'Não há confirmações de resolução para contestar.',
+  ja_contestou_hoje: 'Você já contestou este problema hoje.',
+  ja_viu_hoje: 'Você já marcou este problema hoje.',
+  apelido_invalido: 'Apelido inválido. Use de 3 a 20 letras, números ou _.',
+  apelido_em_uso: 'Este apelido já está em uso. Escolha outro.',
+  foto_invalida: 'A foto enviada não é válida.',
+  sem_permissao: 'Você não tem permissão para fazer isso.',
+  config_ausente: 'Configuração do sistema ausente. Tente novamente mais tarde.',
+  config_invalida: 'Configuração do sistema inválida. Tente novamente mais tarde.',
+  sem_gps: 'Não conseguimos obter sua localização. Verifique o GPS e tente de novo.',
+  gps_negado: 'Permita o acesso à localização no navegador para continuar.',
+  desconhecido: 'Algo deu errado. Tente novamente.',
+}
+
+export function mensagemDe(codigo) {
+  return Object.hasOwn(MENSAGENS, codigo) ? MENSAGENS[codigo] : MENSAGENS.desconhecido
+}
+
+const EQUIVALENTES = new Set(['ja_relatou', 'ja_viu_hoje'])
+export function ehSucessoEquivalente(codigo) {
+  return EQUIVALENTES.has(codigo)
+}
