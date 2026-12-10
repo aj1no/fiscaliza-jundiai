@@ -45,7 +45,12 @@ export function montar(el) {
         <input id="senha" type="password" minlength="6" autocomplete="new-password" required>
         <p id="msg"></p>
         <button type="submit">Salvar nova senha</button>
+        <button type="button" id="cancelar" class="secundario">Cancelar</button>
       </form>`
+    raiz.querySelector('#cancelar').addEventListener('click', () => {
+      encerrarRecuperacao()
+      window.dispatchEvent(new CustomEvent('perfil-atualizado'))
+    })
     raiz.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault()
       const senha = raiz.querySelector('#senha').value

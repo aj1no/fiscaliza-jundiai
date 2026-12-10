@@ -1,7 +1,7 @@
 import 'leaflet/dist/leaflet.css'
 import './estilo.css'
 import { iniciarRoteador, rotear } from './router.js'
-import { estadoSessao, aoMudarSessao, proximaRota, sessaoAtual, emRecuperacaoDeSenha } from './sessao.js'
+import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
 import * as entrar from './telas/entrar.js'
 import * as apelido from './telas/apelido.js'
 
@@ -35,7 +35,7 @@ function atualizarBotaoConta({ usuario, perfil }) {
 }
 
 window.addEventListener('tela', (e) => marcarAba(e.detail.tela))
-const destinoDaGuarda = (hash) => (emRecuperacaoDeSenha() ? hash : proximaRota(sessaoAtual(), hash))
+const destinoDaGuarda = guardaDeRota
 
 // Depois de uma mudança de sessão/perfil, só navega se a rota atual passou a ser proibida;
 // assim a tela aberta (e o que o usuário digitou nela) não é recarregada à toa.
@@ -44,20 +44,23 @@ function reavaliarRota() {
   if (JSON.stringify(rotear(destino)) !== JSON.stringify(rotear(location.hash))) location.hash = destino
 }
 
+function irPara(hash) {
+  if (location.hash === hash) window.dispatchEvent(new HashChangeEvent('hashchange'))
+  else location.hash = hash
+}
+
 async function iniciar() {
+  // Assinar antes do primeiro await: PASSWORD_RECOVERY chega logo após o initialize do cliente.
+  aoMudarSessao((evento, estado) => {
+    atualizarBotaoConta(estado)
+    if (evento !== 'PASSWORD_RECOVERY') reavaliarRota()
+  }, { irPara })
   atualizarBotaoConta(await estadoSessao())
+  if (emRecuperacaoDeSenha() && location.hash !== '#/entrar') location.hash = '#/entrar'
   iniciarRoteador(telas, document.getElementById('tela'), window, destinoDaGuarda)
   window.addEventListener('perfil-atualizado', async () => {
     atualizarBotaoConta(await estadoSessao())
     reavaliarRota()
-  })
-  aoMudarSessao((evento, estado) => {
-    atualizarBotaoConta(estado)
-    if (evento === 'PASSWORD_RECOVERY') {
-      if (location.hash === '#/entrar') window.dispatchEvent(new HashChangeEvent('hashchange'))
-      else location.hash = '#/entrar'
-    }
-    else reavaliarRota()
   })
 }
 
