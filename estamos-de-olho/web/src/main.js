@@ -1,11 +1,12 @@
 import 'leaflet/dist/leaflet.css'
 import './estilo.css'
-import { supabase } from './supabase.js'
-import { meuPerfil } from './api.js'
-import { iniciarRoteador } from './router.js'
+import { iniciarRoteador, rotear } from './router.js'
+import { estadoSessao, aoMudarSessao, proximaRota, sessaoAtual, emRecuperacaoDeSenha } from './sessao.js'
+import * as entrar from './telas/entrar.js'
+import * as apelido from './telas/apelido.js'
 
 // Telas ainda sem módulo mostram "Em construção". Cada tarefa seguinte registra a sua aqui.
-const telas = {}
+const telas = { entrar, apelido }
 
 const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking' }
 
@@ -19,27 +20,45 @@ function marcarAba(tela) {
   }
 }
 
-async function atualizarBotaoConta() {
+function atualizarBotaoConta({ usuario, perfil }) {
   const btn = document.getElementById('btn-conta')
-  try {
-    const perfil = await meuPerfil()
-    if (!perfil) {
-      btn.textContent = 'Entrar'
-      btn.href = '#/entrar'
-    } else if (!perfil.apelido) {
-      btn.textContent = 'Escolher apelido'
-      btn.href = '#/apelido'
-    } else {
-      btn.textContent = perfil.apelido
-      btn.href = '#/eu'
-    }
-  } catch {
+  if (!usuario) {
     btn.textContent = 'Entrar'
     btn.href = '#/entrar'
+  } else if (perfil && !perfil.apelido) {
+    btn.textContent = 'Escolher apelido'
+    btn.href = '#/apelido'
+  } else {
+    btn.textContent = perfil?.apelido ?? 'Minha conta'
+    btn.href = '#/eu'
   }
 }
 
 window.addEventListener('tela', (e) => marcarAba(e.detail.tela))
-iniciarRoteador(telas, document.getElementById('tela'))
-atualizarBotaoConta()
-supabase.auth.onAuthStateChange(() => { atualizarBotaoConta() })
+const destinoDaGuarda = (hash) => (emRecuperacaoDeSenha() ? hash : proximaRota(sessaoAtual(), hash))
+
+// Depois de uma mudança de sessão/perfil, só navega se a rota atual passou a ser proibida;
+// assim a tela aberta (e o que o usuário digitou nela) não é recarregada à toa.
+function reavaliarRota() {
+  const destino = destinoDaGuarda(location.hash)
+  if (JSON.stringify(rotear(destino)) !== JSON.stringify(rotear(location.hash))) location.hash = destino
+}
+
+async function iniciar() {
+  atualizarBotaoConta(await estadoSessao())
+  iniciarRoteador(telas, document.getElementById('tela'), window, destinoDaGuarda)
+  window.addEventListener('perfil-atualizado', async () => {
+    atualizarBotaoConta(await estadoSessao())
+    reavaliarRota()
+  })
+  aoMudarSessao((evento, estado) => {
+    atualizarBotaoConta(estado)
+    if (evento === 'PASSWORD_RECOVERY') {
+      if (location.hash === '#/entrar') window.dispatchEvent(new HashChangeEvent('hashchange'))
+      else location.hash = '#/entrar'
+    }
+    else reavaliarRota()
+  })
+}
+
+iniciar()

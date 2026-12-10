@@ -27,12 +27,19 @@ export function rotear(hash) {
   }
 }
 
-export function iniciarRoteador(telas, elemento, janela = window) {
+// guarda(hash) -> hash de destino (ou o proprio hash). Se levar a outra rota, redireciona.
+export function iniciarRoteador(telas, elemento, janela = window, guarda = null) {
   let desmontar = null
   const ir = () => {
     if (typeof desmontar === 'function') desmontar()
     desmontar = null
-    const { tela, params } = rotear(janela.location.hash)
+    const hash = janela.location.hash
+    const destino = guarda ? guarda(hash) : null
+    if (destino && JSON.stringify(rotear(destino)) !== JSON.stringify(rotear(hash))) {
+      janela.location.hash = destino
+      return
+    }
+    const { tela, params } = rotear(hash)
     elemento.replaceChildren()
     const modulo = telas[tela]
     if (modulo && typeof modulo.montar === 'function') {
