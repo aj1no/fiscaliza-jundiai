@@ -18,11 +18,13 @@ declare
   v_id uuid := gen_random_uuid();
   v_ts timestamptz := coalesce(p_criado_em, app.agora());
 begin
-  insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at, raw_user_meta_data)
+  insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at)
   values (v_id, 'authenticated', 'authenticated', p_apelido || '@teste.local',
-          case when p_confirmado then v_ts end, v_ts, v_ts,
-          jsonb_build_object('apelido', p_apelido));
-  -- o perfil/apelido passa a existir a partir da Tarefa 2
+          case when p_confirmado then v_ts end, v_ts, v_ts);
+  -- o trigger cria o perfil com apelido nulo; aqui definimos o apelido do teste
+  if p_apelido is not null then
+    update public.perfis set apelido = p_apelido where id = v_id;
+  end if;
   return v_id;
 end;
 $$;
