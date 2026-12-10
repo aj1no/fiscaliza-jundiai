@@ -39,7 +39,7 @@ O service worker só é registrado no build de produção (`npm run build` + `np
 1. Em https://supabase.com crie um projeto no plano grátis, região **South America (São Paulo)**.
 2. A partir de `estamos-de-olho/`: `npx supabase login`, depois `npx supabase link --project-ref <ref-do-projeto>`.
 3. `npx supabase db push` aplica as migrations no projeto remoto.
-4. Ative o **pg_cron**: Database > Extensions > `pg_cron`. A migration agenda a expiração diária de pendentes (03h15 em São Paulo); sem a extensão ativa, ela não roda.
+4. O `db push` já habilita o **pg_cron** (a migration faz `create extension`) e agenda a expiração diária de pendentes (03h15 em São Paulo). Confira em Database > Extensions que `pg_cron` está ativo e, se a migration não tiver conseguido habilitá-lo, ative-o ali e rode o `db push` de novo.
 5. Em Project Settings > API, anote a URL e a chave `anon` para as variáveis `VITE_*`.
 
 **Cuidado com o sal da posição aproximada.** Pendentes aparecem no mapa só como um círculo aproximado, deslocado por um sal guardado em `app.segredos` (chave `sal_centro_aproximado`), gerado pela própria migration. Nunca refaça o seed nem reinicialize o banco de produção: um novo sal move todos os círculos dos pendentes.
@@ -73,7 +73,7 @@ O login por e-mail e senha e a recuperação de senha enviam mensagens. O SMTP p
 ## 6. Deploy do front no Cloudflare Pages
 
 1. Crie um projeto no Cloudflare Pages ligado ao repositório.
-2. Diretório raiz: `estamos-de-olho/web`. Comando de build: `npm run build`. Pasta de saída: `web/dist` (relativa ao raiz do repositório, ou `dist` se o diretório raiz for `web`).
+2. Diretório raiz: `estamos-de-olho/web`. Comando de build: `npm run build`. Pasta de saída: `dist`.
 3. Variáveis de ambiente (Production): `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, `VITE_TILE_URL`, `VITE_TILE_ATTRIBUTION`.
 4. Depois do primeiro deploy, volte ao Supabase e confirme o Site URL e as Redirect URLs (seção 4).
 
@@ -100,11 +100,31 @@ update perfis set admin = true where apelido = 'fulano';
 
 ### Subir os limiares com o tempo
 
-Os limiares `relatos_para_publicar` e `confirmacoes_para_resolver` começam em 3 e crescem com o uso. Logado como admin (SQL Editor com o JWT do admin, ou chamando a RPC pela API com a sessão dele):
+Os limiares `relatos_para_publicar` e `confirmacoes_para_resolver` começam em 3 e crescem com o uso. A função `admin_definir_limiar` exige uma sessão de admin (`auth.uid()`), então **não funciona colada direto no SQL Editor** (dá `nao_autenticado`). Dois caminhos que funcionam:
+
+**(a) Pelo site, logado como admin.** O cliente `supabase` do app não fica exposto no console, então chame a API REST com o token da sessão, que o supabase-js guarda no `localStorage` (no console do navegador, na página do site):
+
+```js
+const chave = Object.keys(localStorage).find((k) => k.startsWith('sb-') && k.endsWith('-auth-token'))
+const token = JSON.parse(localStorage[chave]).access_token
+const r = await fetch('https://<projeto>.supabase.co/rest/v1/rpc/admin_definir_limiar', {
+  method: 'POST',
+  headers: { apikey: '<chave-anon>', Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' },
+  body: JSON.stringify({ p_chave: 'relatos_para_publicar', p_valor: 5 }),
+})
+console.log(r.status, await r.json()) // 200 e o número de problemas que mudaram de status
+```
+
+Repita com `confirmacoes_para_resolver` para o outro limiar. O token expira em cerca de 1 hora; se der 401, recarregue a página e tente de novo.
+
+**(b) Pelo SQL Editor, simulando o admin numa única transação** (troque o uuid pelo `id` do admin em `perfis`):
 
 ```sql
+begin;
+select set_config('request.jwt.claims',
+  json_build_object('sub', '<uuid-do-admin>', 'role', 'authenticated')::text, true);
 select admin_definir_limiar('relatos_para_publicar', 5);
-select admin_definir_limiar('confirmacoes_para_resolver', 5);
+commit;
 ```
 
 Aceita valores de 2 a 50 e devolve quantos problemas mudaram de status. Suba um de cada vez. Regras de transição (spec §6.3.1):
