@@ -117,7 +117,7 @@ main#tela {
   text-decoration: none;
 }
 
-.abas a.ativa { color: var(--realce); font-weight: 700; box-shadow: inset 0 4px 0 var(--destaque); }
+.abas a.ativa { color: var(--realce); font-weight: 700; box-shadow: inset 0 4px 0 var(--realce); }
 
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
   outline: 3px solid var(--texto);
