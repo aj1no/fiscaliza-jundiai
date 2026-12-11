@@ -38,4 +38,8 @@ describe('erros', () => {
     }
     expect(vistas.size).toBe(CODIGOS_T4.length + 2)
   })
+  it('ações do admin sobre item já tratado', () => {
+    expect(mensagemDe('nao_em_observacao')).toBe('Esta conta já foi tratada.')
+    expect(mensagemDe('nao_em_analise')).toBe('Este problema já foi tratado.')
+  })
 })

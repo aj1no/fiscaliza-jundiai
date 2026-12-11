@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { textoMotivo, textoSinal } from './admin.js'
+import { textoMotivo, textoSinal, textoConta } from './admin.js'
 
 describe('admin', () => {
   it('textoMotivo', () => {
@@ -16,5 +16,11 @@ describe('admin', () => {
     const t = textoSinal(s, agora)
     expect(t).toContain('Muitas ações em poucos minutos')
     expect(t).toContain('há 2 dias')
+  })
+  it('textoConta', () => {
+    const agora = new Date('2026-12-10T15:00:00Z')
+    expect(textoConta('2026-12-10T09:00:00Z', agora)).toBe('conta criada hoje')
+    expect(textoConta('2026-12-09T15:00:00Z', agora)).toBe('conta criada há 1 dia')
+    expect(textoConta('2026-12-07T15:00:00Z', agora)).toBe('conta criada há 3 dias')
   })
 })

@@ -87,11 +87,19 @@ export function montar(el) {
       </form>
       ${criar ? '' : '<button type="button" id="esqueci" class="link">Esqueci a senha</button>'}`
 
-    captcha = montarCaptcha(raiz.querySelector('#captcha'))
+    const cap = montarCaptcha(raiz.querySelector('#captcha'))
+    captcha = cap
+    // A tela foi trocada (aba, saída) depois de pedir o token: o resultado é ignorado.
+    const trocada = () => !ativo || captcha !== cap
 
     // Token do captcha (null se desligado); em falha mostra a mensagem e devolve undefined.
     const obterToken = async () => {
-      try { return await captcha.token() } catch { msg(mensagemAuth({ code: 'captcha_indisponivel' })); return undefined }
+      try {
+        return await cap.token()
+      } catch {
+        if (!trocada()) msg(mensagemAuth({ code: 'captcha_indisponivel' }))
+        return undefined
+      }
     }
 
     raiz.querySelector('#aba-entrar').addEventListener('click', () => { aba = 'entrar'; telaPrincipal() })
@@ -114,14 +122,14 @@ export function montar(el) {
       botao.disabled = true
       msg('')
       const captchaToken = await obterToken()
-      if (!ativo) return
-      if (captchaToken === undefined) { botao.disabled = false; captcha.reset(); return }
+      if (trocada()) return
+      if (captchaToken === undefined) { botao.disabled = false; cap.reset(); return }
       const comCaptcha = captchaToken ? { captchaToken } : {}
       if (criar) {
         const { error } = await supabase.auth.signUp({
           email, password: senha, options: { emailRedirectTo: location.origin, ...comCaptcha },
         })
-        captcha.reset()
+        cap.reset()
         if (!ativo) return
         if (error) { botao.disabled = false; return msg(mensagemAuth(error)) }
         raiz.innerHTML = '<h1>Quase lá</h1><p class="ok" role="status">Enviamos um link de confirmação para seu e-mail.</p>'
@@ -129,23 +137,27 @@ export function montar(el) {
         const { error } = await supabase.auth.signInWithPassword({
           email, password: senha, ...(captchaToken ? { options: { captchaToken } } : {}),
         })
-        captcha.reset()
+        cap.reset()
         if (!ativo) return
         if (error) { botao.disabled = false; return msg(mensagemAuth(error)) }
         window.dispatchEvent(new CustomEvent('perfil-atualizado'))
       }
     })
 
-    raiz.querySelector('#esqueci')?.addEventListener('click', async () => {
+    const esqueci = raiz.querySelector('#esqueci')
+    esqueci?.addEventListener('click', async () => {
       const email = raiz.querySelector('#email').value.trim()
       if (!email) return msg('Digite seu e-mail acima e toque em "Esqueci a senha" de novo.')
+      esqueci.disabled = true
       const captchaToken = await obterToken()
-      if (!ativo || captchaToken === undefined) return
+      if (trocada()) return
+      if (captchaToken === undefined) { esqueci.disabled = false; cap.reset(); return }
       const { error } = await supabase.auth.resetPasswordForEmail(email, {
         redirectTo: location.origin, ...(captchaToken ? { captchaToken } : {}),
       })
-      captcha.reset()
+      cap.reset()
       if (!ativo) return
+      esqueci.disabled = false
       if (error) return msg(mensagemAuth(error))
       msg('Se este e-mail tiver conta, enviamos um link para criar uma nova senha.', 'ok')
     })

@@ -189,7 +189,7 @@ update public.config set valor = 6 where chave = 'obs_rajada_acoes';
 | `obs_grupo_problemas` | 3 | Problemas em que duas contas agem juntas para formar um grupinho |
 | `obs_grupo_minutos` | 10 | Diferença máxima de tempo, em minutos, entre as ações de um grupinho |
 | `obs_seq_contas` | 3 | Contas criadas em sequência que agiram no mesmo problema para disparar a regra |
-| `obs_seq_minutos` | 10 | Tempo máximo, em minutos, entre a criação da conta e a ação na regra de contas em sequência |
+| `obs_seq_minutos` | 10 | Na regra de contas em sequência: diferença máxima, em minutos, entre a criação da primeira conta da sequência e a das outras (as contribuições no mesmo problema precisam cair numa janela de 24 h) |
 | `obs_janela_dias` | 30 | Quantos dias para trás a varredura olha |
 
 ### Tela `#/admin`

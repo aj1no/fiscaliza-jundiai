@@ -29,6 +29,7 @@ export function montarCaptcha(container, env = import.meta.env) {
   let tokenAtual = null
   let idWidget = null
   let falhou = false
+  let destruido = false
   let esperando = []
 
   const avisar = () => {
@@ -38,12 +39,15 @@ export function montarCaptcha(container, env = import.meta.env) {
   }
 
   const pronto = carregarScript().then(() => {
+    // destruir() antes do script carregar: nada é desenhado
+    if (destruido) return
     idWidget = window.turnstile.render(container, {
       sitekey: env.VITE_TURNSTILE_SITE_KEY,
       appearance: 'interaction-only',
       callback: (t) => { tokenAtual = t; avisar() },
       'expired-callback': () => { tokenAtual = null },
-      'error-callback': () => { tokenAtual = null },
+      // erro do widget: falha já, sem esperar o prazo; reset() tenta de novo
+      'error-callback': () => { tokenAtual = null; falhou = true; avisar() },
     })
   }).catch(() => { falhou = true; avisar() })
 
@@ -52,7 +56,7 @@ export function montarCaptcha(container, env = import.meta.env) {
       return new Promise((resolve, reject) => {
         const t = setTimeout(() => reject(new Error('captcha_indisponivel')), PRAZO_MS)
         const checar = () => {
-          if (falhou) { clearTimeout(t); return reject(new Error('captcha_indisponivel')) }
+          if (falhou || destruido) { clearTimeout(t); return reject(new Error('captcha_indisponivel')) }
           if (tokenAtual) { clearTimeout(t); return resolve(tokenAtual) }
           esperando.push(checar)
         }
@@ -61,13 +65,17 @@ export function montarCaptcha(container, env = import.meta.env) {
     },
     reset() {
       tokenAtual = null
-      if (idWidget !== null) window.turnstile?.reset(idWidget)
+      if (idWidget !== null) {
+        falhou = false
+        window.turnstile?.reset(idWidget)
+      }
     },
     destruir() {
+      destruido = true
       tokenAtual = null
-      esperando = []
       if (idWidget !== null) window.turnstile?.remove?.(idWidget)
       idWidget = null
+      avisar()
     },
   }
 }

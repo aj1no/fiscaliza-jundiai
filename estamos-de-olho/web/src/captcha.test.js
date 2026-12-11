@@ -49,4 +49,44 @@ describe('captcha', () => {
     expect(mensagemDe('captcha_indisponivel')).toBe(txt)
     expect(mensagemDe('captcha_failed')).toBe(txt)
   })
+  it('destruir antes do script carregar: nada é desenhado', async () => {
+    const render = vi.fn(() => 'w1')
+    vi.stubGlobal('window', { turnstile: { render, reset: vi.fn(), remove: vi.fn() } })
+    const c = montarCaptcha({}, { VITE_TURNSTILE_SITE_KEY: 'x' })
+    c.destruir()
+    await expect(c.token()).rejects.toThrow('captcha_indisponivel')
+    expect(render).not.toHaveBeenCalled()
+  })
+
+  it('destruir rejeita na hora quem espera o token', async () => {
+    vi.useFakeTimers()
+    vi.stubGlobal('window', { turnstile: { render: vi.fn(() => 'w1'), reset: vi.fn(), remove: vi.fn() } })
+    const c = montarCaptcha({}, { VITE_TURNSTILE_SITE_KEY: 'x' })
+    const r = expect(c.token()).rejects.toThrow('captcha_indisponivel')
+    await vi.advanceTimersByTimeAsync(0)
+    c.destruir()
+    await vi.advanceTimersByTimeAsync(0)
+    await r
+  })
+
+  it('erro do widget rejeita na hora, e reset permite tentar de novo', async () => {
+    vi.useFakeTimers()
+    let opcoes
+    const reset = vi.fn()
+    vi.stubGlobal('window', {
+      turnstile: { render: vi.fn((_, o) => { opcoes = o; return 'w1' }), reset, remove: vi.fn() },
+    })
+    const c = montarCaptcha({}, { VITE_TURNSTILE_SITE_KEY: 'x' })
+    const r = expect(c.token()).rejects.toThrow('captcha_indisponivel')
+    await vi.advanceTimersByTimeAsync(0)
+    opcoes['error-callback']()
+    await vi.advanceTimersByTimeAsync(0)
+    await r
+    c.reset()
+    expect(reset).toHaveBeenCalledWith('w1')
+    const p = c.token()
+    await vi.advanceTimersByTimeAsync(0)
+    opcoes.callback('tok2')
+    await expect(p).resolves.toBe('tok2')
+  })
 })

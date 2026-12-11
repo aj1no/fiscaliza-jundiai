@@ -4,16 +4,10 @@ import {
   adminListarEmAnalise, adminDecidirAnalise,
 } from '../api.js'
 import { categoria } from '../categorias.js'
-import { textoSinal } from '../admin.js'
+import { textoSinal, textoConta } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
-const DIA_MS = 86400000
-
-function textoConta(criadoEm, agora = new Date()) {
-  const n = Math.max(0, Math.floor((agora - new Date(criadoEm)) / DIA_MS))
-  return `conta criada há ${n === 1 ? '1 dia' : `${n} dias`}`
-}
 
 function secao(titulo, ...filhos) {
   const s = no('div', 'detalhe-secao')
@@ -144,12 +138,15 @@ export function montar(el) {
         raiz.replaceChildren(no('p', null, 'Esta página é só para administradores.'), voltar)
         return
       }
-      const [obs, analise] = await Promise.all([adminListarObservacao(), adminListarEmAnalise()])
+      // uma lista que falha não derruba a outra
+      const [obs, analise] = await Promise.allSettled([adminListarObservacao(), adminListarEmAnalise()])
       if (!ativo || minha !== seq) return
+      const conteudo = (r, fazer) =>
+        (r.status === 'fulfilled' ? lista(r.value ?? [], fazer) : aviso(mensagemDe(codigoDe(r.reason))))
       raiz.replaceChildren(
         no('h1', null, 'Administração'),
-        secao('Contas em observação', lista(obs ?? [], itemObservacao)),
-        secao('Problemas em análise', lista(analise ?? [], itemAnalise)),
+        secao('Contas em observação', conteudo(obs, itemObservacao)),
+        secao('Problemas em análise', conteudo(analise, itemAnalise)),
       )
     } catch (err) {
       if (!ativo || minha !== seq) return
