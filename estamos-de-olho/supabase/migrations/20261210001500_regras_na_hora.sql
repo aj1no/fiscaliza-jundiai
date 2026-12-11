@@ -269,7 +269,9 @@ begin
   -- serializa os vistos do usuário: o limite diário não pode ser furado por chamadas simultâneas
   perform pg_advisory_xact_lock(hashtext('eu_tambem_vi:' || v_uid::text));
 
-  select pr.status into v_status from public.problemas pr where pr.id = p_problema_id;
+  -- trava a linha do problema (mesma ordem de trava das outras ações; a conta que entrar em
+  -- observação recalcula este problema com a trava já em mãos)
+  select pr.status into v_status from public.problemas pr where pr.id = p_problema_id for update;
   if not found then
     raise exception 'nao_encontrado';
   end if;
@@ -289,8 +291,8 @@ begin
   insert into public.vistos (problema_id, usuario_id, dia, criado_em)
   values (p_problema_id, v_uid, app.hoje(), app.agora());
 
-  -- regras de observação; este caminho não segura trava de problema
-  perform app.checar_regras_na_hora(v_uid, null);
+  -- regras de observação (a ação já foi aceita; a trava deste problema está em mãos)
+  perform app.checar_regras_na_hora(v_uid, p_problema_id);
 
   return app.vistos_total(p_problema_id);
 end;
