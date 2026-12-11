@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pessoasViram, textoLugar, blocoSituacao } from './situacao.js'
+import { pessoasViram, textoLugar, blocoSituacao, textoSituacaoRelato } from './situacao.js'
 
 const agora = new Date('2026-12-10T15:00:00Z')
 const DIA = 86400000
@@ -99,5 +99,18 @@ describe('situacao', () => {
       titulo: 'Expirado',
       detalhe: 'Não teve confirmações suficientes',
     })
+  })
+})
+
+describe('textoSituacaoRelato', () => {
+  it('mapeia cada status do banco para a situação por extenso', () => {
+    expect(textoSituacaoRelato('aberto')).toBe('Aberto')
+    expect(textoSituacaoRelato('pendente')).toBe('Esperando mais pessoas confirmarem')
+    expect(textoSituacaoRelato('resolvido')).toBe('✓ Resolvido')
+    expect(textoSituacaoRelato('expirado')).toBe('Expirado')
+  })
+
+  it('status desconhecido não mostra undefined', () => {
+    expect(textoSituacaoRelato('xyz')).toBe('Aberto')
   })
 })

@@ -57,3 +57,16 @@ export function blocoSituacao(d) {
     detalhe: `${pessoas(pessoasViram(d))} já ${pessoasViram(d) === 1 ? 'viu' : 'viram'} este problema`,
   }
 }
+
+// Situação por extenso na lista "Meus relatos": meus_relatos devolve só o status do problema,
+// sem as contagens que blocoSituacao precisa.
+const TEXTO_SITUACAO_RELATO = {
+  aberto: 'Aberto',
+  pendente: 'Esperando mais pessoas confirmarem',
+  resolvido: '✓ Resolvido',
+  expirado: 'Expirado',
+}
+
+export function textoSituacaoRelato(status) {
+  return TEXTO_SITUACAO_RELATO[status] ?? 'Aberto'
+}

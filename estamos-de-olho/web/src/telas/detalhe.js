@@ -245,6 +245,7 @@ export function montar(el, params = {}) {
     }
 
     const mapaEl = no('div', 'detalhe-mapa')
+    mapaEl.setAttribute('role', 'img')
     mapaEl.setAttribute('aria-label', 'Mapa do local')
     filhos.push(mapaEl)
     if (d.aproximado) filhos.push(no('p', 'dica', 'Local aproximado até o problema ser confirmado.'))

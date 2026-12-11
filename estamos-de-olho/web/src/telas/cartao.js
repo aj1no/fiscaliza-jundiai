@@ -34,6 +34,7 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   const fundo = no('div', 'folha-fundo')
   const folha = no('section', 'folha')
   folha.setAttribute('role', 'dialog')
+  folha.setAttribute('aria-modal', 'true')
   folha.setAttribute('aria-label', rotulo)
   const alca = no('div', 'folha-alca')
   alca.append(no('span', 'folha-alca-barra'))
@@ -43,6 +44,9 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   const corpo = no('div', 'folha-corpo')
   folha.append(alca, x, corpo)
   raiz.append(fundo, folha)
+  // Isola o fundo: o que estava na tela antes do cartão não recebe foco nem leitor de tela.
+  const isolados = [...raiz.children].filter((c) => c !== fundo && c !== folha && !c.inert)
+  for (const c of isolados) c.inert = true
 
   // Entrada de histórico própria (sem mudar o hash) para o botão voltar fechar o cartão.
   const hashAoAbrir = window.location.hash
@@ -66,13 +70,32 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     entradaViva = false
     fundo.remove()
     folha.remove()
+    for (const c of isolados) c.inert = false
     if (fecharAtual === fechar) fecharAtual = null
-    if (anterior && anterior.isConnected) anterior.focus()
+    // Devolve o foco ao pino; se o mapa o redesenhou, ao próprio mapa.
+    const destino = anterior && anterior.isConnected && anterior !== document.body
+      ? anterior
+      : raiz.querySelector('.mapa-leaflet')
+    destino?.focus?.()
   }
   fecharAtual = fechar
 
+  // Tab fica dentro do cartão (o topo e as abas, fora do inert, também não recebem o foco).
   function aoTecla(e) {
-    if (e.key === 'Escape') fechar()
+    if (e.key === 'Escape') { fechar(); return }
+    if (e.key !== 'Tab') return
+    const foco = [...folha.querySelectorAll('a[href], button:not([disabled])')]
+    if (!foco.length) return
+    const primeiro = foco[0]
+    const ultimo = foco[foco.length - 1]
+    const dentro = folha.contains(document.activeElement)
+    if (e.shiftKey && (!dentro || document.activeElement === primeiro)) {
+      e.preventDefault()
+      ultimo.focus()
+    } else if (!e.shiftKey && (!dentro || document.activeElement === ultimo)) {
+      e.preventDefault()
+      primeiro.focus()
+    }
   }
   document.addEventListener('keydown', aoTecla)
   fundo.addEventListener('click', fechar)
@@ -112,6 +135,12 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     if (aberto) carregar(false)
   }
 
+  // O redesenho troca o botão que tinha o foco: leva o foco para o aviso do resultado.
+  function focarMensagem() {
+    const m = corpo.querySelector('.folha-aviso[tabindex]')
+    if (m) m.focus()
+  }
+
   function botaoPrincipal(d) {
     if (d.status !== 'aberto' && d.status !== 'pendente') return null
     if (!sessaoAtual().usuario) {
@@ -146,6 +175,7 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
       if (mensagem) {
         const m = no('p', `folha-aviso ${mensagem.tipo === 'erro' ? 'erro' : ''}`, mensagem.texto)
         m.setAttribute('role', mensagem.tipo === 'erro' ? 'alert' : 'status')
+        m.tabIndex = -1
         filhos.push(m)
       }
       const principal = botaoPrincipal(d)
@@ -161,15 +191,19 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     const minha = ++seq
     if (inicial) estado = { carregando: true, erro: null, detalhe: null }
     desenhar()
+    if (!inicial) focarMensagem()
     try {
       const detalhe = await detalheProblema(p.id, pos)
       if (!aberto || minha !== seq) return
       estado = { carregando: false, erro: null, detalhe }
     } catch (err) {
       if (!aberto || minha !== seq) return
-      estado = { carregando: false, erro: err, detalhe: null }
+      // Falha ao atualizar depois de uma ação: mantém o detalhe anterior e só mostra o aviso.
+      if (!inicial && estado.detalhe) estado = { ...estado, carregando: false, erro: null }
+      else estado = { carregando: false, erro: err, detalhe: null }
     }
     desenhar()
+    if (!inicial) focarMensagem()
   }
 
   carregar()

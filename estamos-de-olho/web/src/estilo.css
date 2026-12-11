@@ -73,13 +73,6 @@ a { color: var(--realce); }
   white-space: nowrap;
 }
 
-.marca-ponto {
-  width: 12px;
-  height: 12px;
-  border-radius: 50%;
-  background: var(--destaque);
-}
-
 .btn-conta-icone {
   display: inline-flex;
   align-items: center;
@@ -127,7 +120,7 @@ main#tela {
 .abas a.ativa { color: var(--realce); }
 
 a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 3px solid var(--destaque);
+  outline: 3px solid var(--texto);
   outline-offset: 2px;
 }
 
@@ -340,9 +333,10 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .perfil-form input { min-height: var(--toque); padding: 0 12px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; }
 .perfil-form .erro { color: var(--erro); min-height: 1.4em; }
 .perfil-excluir { margin-top: 12px; }
-.selos, .perfil-relatos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.selos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .selo { display: flex; gap: 10px; align-items: flex-start; }
 .selo-icone { color: var(--realce); flex: none; }
+.selo small { font-size: 15px; }
 .aviso-independente { padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--superficie); font-weight: 600; }
 
 /* Administração */
@@ -355,6 +349,7 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .admin-sinais { font-size: 15px; color: var(--texto-suave); }
 .admin-botoes, .admin-acao { display: flex; flex-wrap: wrap; gap: 8px; }
 .admin .erro { color: var(--erro); }
+.admin-item a { display: inline-flex; align-items: center; min-height: var(--toque); }
 .admin .erro:empty { display: none; }
 
 /* Entrada pela aba Eu */
@@ -401,8 +396,8 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .numeros-linha { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
 .numeros-linha strong { white-space: nowrap; }
 .numeros-sub { color: var(--texto-suave); font-size: 15px; }
-.numeros-trilho { height: 10px; border-radius: 5px; background: var(--borda); overflow: hidden; }
-.numeros-barra { height: 100%; border-radius: 5px; background: var(--aberto); }
+.numeros-trilho { height: 12px; border-radius: 6px; background: var(--fundo); border: 1px solid var(--texto-suave); overflow: hidden; }
+.numeros-barra { height: 100%; border-radius: 6px; background: var(--aberto); }
 .numeros-barra.verde { background: var(--resolvido); }
 .numeros .btn-texto { align-self: flex-start; min-height: var(--toque); padding: 0 14px; border: 1px solid var(--borda); border-radius: 999px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 15px; }
 .numeros-rank { list-style: none; counter-reset: pos; margin: 0; padding: 0; display: flex; flex-direction: column; }
@@ -411,3 +406,21 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .numeros-rank a::before { content: counter(pos) "."; min-width: 2ch; color: var(--texto-suave); }
 .numeros-rank .pontos { margin-left: auto; font-weight: 800; white-space: nowrap; }
 .numeros-rodape { margin: 0; color: var(--texto-suave); font-size: 15px; }
+
+/* Eu (logado) */
+.eu-logado { gap: 14px; }
+.eu-cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; }
+.eu-cartao .perfil-pontos { font-size: 1.6rem; }
+.eu-relatos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.eu-relatos li { border-bottom: 1px solid var(--borda); }
+.eu-relato { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 4px 0; color: var(--texto); text-decoration: none; }
+.eu-relato-icone { width: 40px; height: 40px; flex: none; }
+.eu-relato-texto { display: flex; flex-direction: column; font-size: 16px; }
+.eu-relato-texto .dica { color: var(--texto-suave); font-size: 15px; }
+button.eu-linha { width: 100%; border-radius: 0; background: none; font-weight: 600; font-size: 1rem; text-align: left; padding: 0; }
+.eu-logado .eu-linha { display: flex; align-items: center; min-height: var(--toque); color: var(--texto); border-top: 1px solid var(--borda); text-decoration: none; font-weight: 600; }
+.excluir-conta { font-size: 15px; }
+
+/* Controles do Leaflet: alvo de 48px e letra de 15px */
+.leaflet-bar.leaflet-control-zoom a { width: var(--toque); height: var(--toque); line-height: var(--toque); font-size: 22px; }
+.leaflet-container .leaflet-control-attribution { font-size: 15px; line-height: 1.3; }
