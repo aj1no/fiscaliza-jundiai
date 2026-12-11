@@ -79,6 +79,13 @@ describe('situacao', () => {
     })
   })
 
+  it('resolvido com 1 dia usa o singular', () => {
+    const publicado = new Date(agora.getTime() - 10 * DIA)
+    const resolvido = new Date(publicado.getTime() + 0.5 * DIA)
+    const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() })).detalhe).toBe(`Ficou 1 dia aberto · consertado em ${data}`)
+  })
+
   it('resolvido sem datas mostra Consertado em vez de NaN', () => {
     const b = blocoSituacao(caso({ status: 'resolvido', publicado_em: null, resolvido_em: null }), agora)
     expect(b).toEqual({ cor: 'resolvido', titulo: '✓ Resolvido', detalhe: 'Consertado' })

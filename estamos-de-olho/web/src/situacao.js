@@ -26,7 +26,8 @@ function blocoResolvido(d) {
   }
   const dias = Math.ceil((resolvido - publicado) / DIA_MS)
   const data = new Date(resolvido).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
-  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${dias} dias aberto · consertado em ${data}` }
+  const tempo = dias === 1 ? '1 dia' : `${dias} dias`
+  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${tempo} aberto · consertado em ${data}` }
 }
 
 export function blocoSituacao(d) {
