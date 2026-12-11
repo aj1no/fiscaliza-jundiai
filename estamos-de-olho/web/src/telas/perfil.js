@@ -53,7 +53,7 @@ function montarPublico(el, id) {
     if (!ativo) return
     if (!p) {
       const voltar = no('a', 'btn secundario', 'Ver ranking')
-      voltar.href = '#/ranking/cidadaos'
+      voltar.href = '#/numeros'
       raiz.replaceChildren(no('p', null, 'Perfil não encontrado.'), voltar)
       return
     }

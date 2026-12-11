@@ -18,6 +18,14 @@ export function mensagemAuth(error) {
   }
 }
 
+// Login com Google: o navegador sai para o Google e volta para a origem do app.
+export function entrarComGoogle() {
+  return supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin },
+  })
+}
+
 const campoEmail = `
   <label for="email">E-mail</label>
   <input id="email" name="email" type="email" autocomplete="email" required>`
@@ -106,10 +114,7 @@ export function montar(el) {
     raiz.querySelector('#aba-criar').addEventListener('click', () => { aba = 'criar'; telaPrincipal() })
 
     raiz.querySelector('#google').addEventListener('click', async () => {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: location.origin },
-      })
+      const { error } = await entrarComGoogle()
       if (ativo && error) msg(mensagemAuth(error))
     })
 
