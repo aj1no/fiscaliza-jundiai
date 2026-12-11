@@ -24,25 +24,12 @@ begin
 end;
 $$;
 
--- Devolve quantas contas entraram em observação.
--- Primeiro reúne todos os candidatos (sem travas); depois chama colocar_em_observacao em ordem de
--- id de conta, e cada chamada cuida das próprias travas.
-create function app.varrer_suspeitas() returns int
-language plpgsql
+-- Candidatos da varredura (sem travas): uma linha por conta e regra, em ordem de id de conta.
+create function app.candidatos_varredura()
+returns table (conta uuid, regra text, detalhe jsonb)
+language sql stable
 set search_path = public, pg_temp
 as $$
-declare
-  v_agora timestamptz := app.agora();
-  v_janela timestamptz := v_agora - make_interval(days => app.cfg('obs_janela_dias')::int);
-  v_grupo_prob int := app.cfg('obs_grupo_problemas')::int;
-  v_grupo_seg numeric := app.cfg('obs_grupo_minutos') * 60;
-  v_seq_contas int := app.cfg('obs_seq_contas')::int;
-  v_seq_int interval := make_interval(mins => app.cfg('obs_seq_minutos')::int);
-  v_candidatos jsonb;
-  v_c jsonb;
-  v_chave text;
-  v_entraram int := 0;
-begin
   with contrib as materialized (
     select x.usuario_id, x.problema_id, x.t, pf.criado_em
       from (
@@ -52,7 +39,7 @@ begin
       ) x
       join public.perfis pf on pf.id = x.usuario_id
      where app.conta_valida(x.usuario_id)
-       and x.t >= v_janela
+       and x.t >= app.agora() - make_interval(days => app.cfg('obs_janela_dias')::int)
        and (pf.liberada_em is null or x.t > pf.liberada_em)
   ),
   grupos as (
@@ -61,9 +48,9 @@ begin
       from contrib a
       join contrib b
         on a.problema_id = b.problema_id and a.usuario_id < b.usuario_id
-       and abs(extract(epoch from a.t - b.t)) < v_grupo_seg
+       and abs(extract(epoch from a.t - b.t)) < app.cfg('obs_grupo_minutos') * 60
      group by a.usuario_id, b.usuario_id
-    having count(distinct a.problema_id) >= v_grupo_prob
+    having count(distinct a.problema_id) >= app.cfg('obs_grupo_problemas')::int
   ),
   grupinho as (
     select ua as conta, 'grupinho' as regra,
@@ -75,38 +62,71 @@ begin
     select usuario_id, problema_id, criado_em, min(t) as t
       from contrib group by usuario_id, problema_id, criado_em
   ),
-  janelas as (
-    select p.problema_id, p.usuario_id as ancora,
-           array_agg(q.usuario_id order by q.usuario_id) as contas,
-           max(q.t) - min(q.t) as extensao
+  -- por problema: contas criadas até obs_seq_minutos depois da âncora (inclusive)
+  janela_criacao as (
+    select p.problema_id, p.usuario_id as ancora, p.criado_em as ancora_criado,
+           q.usuario_id as membro, q.t
       from primeira p
       join primeira q
         on q.problema_id = p.problema_id
-       and q.criado_em >= p.criado_em and q.criado_em <= p.criado_em + v_seq_int
-     group by p.problema_id, p.usuario_id
-    having count(*) >= v_seq_contas
+       and q.criado_em >= p.criado_em
+       and q.criado_em <= p.criado_em + make_interval(mins => app.cfg('obs_seq_minutos')::int)
+  ),
+  -- dentro de cada janela de criação, janela deslizante de 24 h sobre a primeira contribuição
+  subconjuntos as (
+    select r.problema_id, r.ancora, r.ancora_criado, r.t as inicio,
+           array_agg(m.membro order by m.membro) as contas
+      from janela_criacao r
+      join janela_criacao m
+        on m.problema_id = r.problema_id and m.ancora = r.ancora
+       and m.t >= r.t and m.t <= r.t + interval '24 hours'
+     group by r.problema_id, r.ancora, r.ancora_criado, r.t
+    having count(*) >= app.cfg('obs_seq_contas')::int
   ),
   sequencia as (
-    select distinct on (conta, j.problema_id)
-           conta, 'contas_em_sequencia' as regra,
-           jsonb_build_object('contas', to_jsonb(j.contas), 'problema', j.problema_id) as detalhe
-      from janelas j, unnest(j.contas) as conta
-     where j.extensao <= interval '24 hours'
-     order by conta, j.problema_id, j.ancora
+    select distinct on (c, s.problema_id)
+           c as conta, 'contas_em_sequencia' as regra,
+           jsonb_build_object('contas', to_jsonb(s.contas), 'problema', s.problema_id) as detalhe
+      from subconjuntos s, unnest(s.contas) as c
+     order by c, s.problema_id, s.ancora_criado, s.inicio, s.ancora
   )
-  select coalesce(jsonb_agg(jsonb_build_object('conta', conta, 'regra', regra, 'detalhe', detalhe)
-                            order by conta, regra), '[]')
-    into v_candidatos
-    from (select * from grupinho union all select * from sequencia) t;
+  select t.conta, t.regra, t.detalhe
+    from (select * from grupinho union all select * from sequencia) t
+   order by t.conta, t.regra
+$$;
 
+-- Aplica um candidato, a menos que a mesma regra já tenha sinal para a mesma conta e o mesmo
+-- problema(s). Devolve true se a conta entrou em observação agora.
+create function app.aplicar_candidato(p_candidato jsonb) returns boolean
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_chave text := case p_candidato->>'regra' when 'grupinho' then 'problemas' else 'problema' end;
+begin
+  if exists (select 1 from public.sinais_suspeita s
+              where s.usuario_id = (p_candidato->>'conta')::uuid and s.regra = p_candidato->>'regra'
+                and s.detalhe -> v_chave = p_candidato->'detalhe' -> v_chave) then
+    return false;
+  end if;
+  return app.colocar_em_observacao((p_candidato->>'conta')::uuid, p_candidato->>'regra',
+                                   p_candidato->'detalhe');
+end;
+$$;
+
+-- Devolve quantas contas entraram em observação. Tudo na mesma transação (usado nos testes).
+create function app.varrer_suspeitas() returns int
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_candidatos jsonb;
+  v_c jsonb;
+  v_entraram int := 0;
+begin
+  select coalesce(jsonb_agg(to_jsonb(c)), '[]') into v_candidatos from app.candidatos_varredura() c;
   for v_c in select e from jsonb_array_elements(v_candidatos) e loop
-    v_chave := case v_c->>'regra' when 'grupinho' then 'problemas' else 'problema' end;
-    if exists (select 1 from public.sinais_suspeita s
-                where s.usuario_id = (v_c->>'conta')::uuid and s.regra = v_c->>'regra'
-                  and s.detalhe -> v_chave = v_c->'detalhe' -> v_chave) then
-      continue;
-    end if;
-    if app.colocar_em_observacao((v_c->>'conta')::uuid, v_c->>'regra', v_c->'detalhe') then
+    if app.aplicar_candidato(v_c) then
       v_entraram := v_entraram + 1;
     end if;
   end loop;
@@ -114,7 +134,26 @@ begin
 end;
 $$;
 
--- pg_cron roda em UTC. Recálculos pendentes primeiro, depois a varredura. Idempotente em db reset.
+-- Entrada do cron: mesma varredura, mas com um COMMIT por conta, para soltar as travas de
+-- problemas a cada conta (nenhuma conta espera por travas de outra).
+create procedure app.rodar_varredura()
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_candidatos jsonb;
+  v_c jsonb;
+begin
+  perform app.processar_recalculos_pendentes();
+  commit;
+  select coalesce(jsonb_agg(to_jsonb(c)), '[]') into v_candidatos from app.candidatos_varredura() c;
+  for v_c in select e from jsonb_array_elements(v_candidatos) e loop
+    perform app.aplicar_candidato(v_c);
+    commit;
+  end loop;
+end;
+$$;
+
+-- pg_cron roda em UTC. Idempotente em db reset.
 select cron.unschedule(jobid) from cron.job where jobname = 'varrer-suspeitas';
-select cron.schedule('varrer-suspeitas', '*/15 * * * *',
-  'select app.processar_recalculos_pendentes(); select app.varrer_suspeitas();');
+select cron.schedule('varrer-suspeitas', '*/15 * * * *', 'call app.rodar_varredura()');

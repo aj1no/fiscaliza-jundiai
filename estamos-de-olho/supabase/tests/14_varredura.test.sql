@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(23);
+select plan(28);
 
 -- rajada e confirmação em massa não podem interferir: aqui só interessa a varredura
 update config set valor = 1000 where chave in ('obs_rajada_acoes', 'obs_confirmacoes_dia');
@@ -66,6 +66,19 @@ select tests.criar_usuario('t1', true, '2026-11-16 10:00+00') as t1 \gset
 select tests.criar_usuario('t2', true, '2026-11-16 10:06+00') as t2 \gset
 select tests.criar_usuario('t3', true, '2026-11-16 10:12+00') as t3 \gset
 
+select tests.criar_usuario('u1', true, '2026-11-17 10:00+00') as u1 \gset
+select tests.criar_usuario('u2', true, '2026-11-17 10:03+00') as u2 \gset
+select tests.criar_usuario('u3', true, '2026-11-17 10:06+00') as u3 \gset
+select tests.criar_usuario('u4', true, '2026-11-17 10:09+00') as u4 \gset
+select tests.criar_usuario('v1', true, '2026-11-18 10:00+00') as v1 \gset
+select tests.criar_usuario('v2', true, '2026-11-18 10:02+00') as v2 \gset
+select tests.criar_usuario('v3', true, '2026-11-18 10:04+00') as v3 \gset
+select tests.criar_usuario('w1', true, '2026-11-19 10:00+00') as w1 \gset
+select tests.criar_usuario('w2', true, '2026-11-19 10:05+00') as w2 \gset
+select tests.criar_usuario('w3', true, '2026-11-19 10:10+00') as w3 \gset
+select tests.criar_usuario('x', true, '2026-11-20 10:00+00') as x \gset
+select tests.criar_usuario('y', true, '2026-11-21 10:00+00') as y \gset
+
 -- A e B: 3 problemas, 5 min de diferença
 select pg_temp.rel(:'a', 30000, '2026-12-10 10:00+00'); select pg_temp.rel(:'b', 30000, '2026-12-10 10:05+00');
 select pg_temp.rel(:'a', 33000, '2026-12-10 11:00+00'); select pg_temp.rel(:'b', 33000, '2026-12-10 11:05+00');
@@ -111,8 +124,26 @@ select pg_temp.rel(:'t1', 84000, '2026-12-10 08:00+00');
 select pg_temp.rel(:'t2', 84000, '2026-12-10 11:00+00');
 select pg_temp.rel(:'t3', 84000, '2026-12-10 14:00+00');
 
+-- U1..U4: criadas em 9 min; U1..U3 contribuem em 8 h, U4 três dias antes: só U1..U3 entram
+select pg_temp.rel(:'u4', 87000, '2026-12-07 10:00+00');
+select pg_temp.rel(:'u1', 87000, '2026-12-10 08:00+00');
+select pg_temp.rel(:'u2', 87000, '2026-12-10 12:00+00');
+select pg_temp.rel(:'u3', 87000, '2026-12-10 16:00+00');
+-- V1..V3: criadas em 4 min, mas as contribuições se espalham por mais de 24 h: ninguém entra
+select pg_temp.rel(:'v1', 90000, '2026-12-08 08:00+00');
+select pg_temp.rel(:'v2', 90000, '2026-12-09 09:00+00');
+select pg_temp.rel(:'v3', 90000, '2026-12-10 10:00+00');
+-- W1..W3: criadas com exatamente 10 min de diferença: entram (limite inclusivo)
+select pg_temp.rel(:'w1', 93000, '2026-12-10 08:00+00');
+select pg_temp.rel(:'w2', 93000, '2026-12-10 09:00+00');
+select pg_temp.rel(:'w3', 93000, '2026-12-10 10:00+00');
+-- X e Y: 3 problemas, exatamente 10 min de diferença em cada: não entram (limite estrito)
+select pg_temp.rel(:'x', 96000, '2026-12-10 10:00+00'); select pg_temp.rel(:'y', 96000, '2026-12-10 10:10+00');
+select pg_temp.rel(:'x', 99000, '2026-12-10 11:00+00'); select pg_temp.rel(:'y', 99000, '2026-12-10 11:10+00');
+select pg_temp.rel(:'x', 102000, '2026-12-10 12:00+00'); select pg_temp.rel(:'y', 102000, '2026-12-10 12:10+00');
+
 select tests.em('2026-12-11 12:00+00');
-select is(app.varrer_suspeitas(), 5, 'primeira varredura põe 5 contas em observação');
+select is(app.varrer_suspeitas(), 11, 'primeira varredura põe 11 contas em observação');
 
 select is((select count(*)::int from perfis where id in (:'a', :'b') and em_observacao), 2, 'grupinho: A e B em observação');
 select is((select count(*)::int from sinais_suspeita where usuario_id in (:'a', :'b') and regra = 'grupinho'), 2,
@@ -140,13 +171,23 @@ select is((select detalhe->>'problema' from sinais_suspeita where usuario_id = :
           (select problema_id::text from relatos where usuario_id = :'s1'), 'sequência: detalhe aponta o problema');
 select is((select count(*)::int from perfis where id in (:'t1', :'t2', :'t3') and em_observacao), 0, 'criadas em 12 min: nada');
 
+select is((select count(*)::int from perfis where id in (:'u1', :'u2', :'u3') and em_observacao), 3,
+          'sequência: três contribuem em 24 h, mesmo com uma quarta conta da janela fora');
+select is((select em_observacao from perfis where id = :'u4'), false, 'sequência: a conta que contribuiu tarde fica de fora');
+select is((select count(*)::int from perfis where id in (:'v1', :'v2', :'v3') and em_observacao), 0,
+          'sequência: três contas com contribuições em mais de 24 h: nada');
+select is((select count(*)::int from perfis where id in (:'w1', :'w2', :'w3') and em_observacao), 3,
+          'sequência: criação com exatamente 10 min de diferença entra');
+select is((select count(*)::int from perfis where id in (:'x', :'y') and em_observacao), 0,
+          'grupinho: exatamente 10 min de diferença não entra');
+
 select count(*)::int as sinais_antes from sinais_suspeita \gset
 select is(app.varrer_suspeitas(), 0, 'segunda varredura não põe ninguém');
 select is((select count(*)::int from sinais_suspeita), :sinais_antes, 'segunda varredura não cria sinais');
 
 select is((select count(*)::int from cron.job where jobname = 'varrer-suspeitas'), 1, 'cron: um único job');
-select ok((select command like '%processar_recalculos_pendentes%varrer_suspeitas%' from cron.job where jobname = 'varrer-suspeitas'),
-          'cron: recálculos pendentes antes da varredura');
+select is((select command from cron.job where jobname = 'varrer-suspeitas'), 'call app.rodar_varredura()',
+          'cron: chama o procedimento da varredura');
 
 select * from finish();
 rollback;
