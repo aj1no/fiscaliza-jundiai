@@ -3,10 +3,11 @@ import { config } from '../config.js'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
-import { ROTULOS_STATUS } from '../formato.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
-import { CATEGORIAS, categoria } from '../categorias.js'
+import { CATEGORIAS, categoria, textoParecido, passoOnde } from '../categorias.js'
+import { urlIcone } from '../icones.js'
+import { textoLugar } from '../situacao.js'
 import { comprimirImagem } from '../imagem.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
@@ -27,13 +28,13 @@ export function limitarAoRaio(centro, ponto, raioM) {
   }
 }
 
-function mensagemDeSucesso(d) {
+export function mensagemDeSucesso(d) {
   if (d && d.status === 'pendente') {
     const n = Number(d.limiar_publicacao)
     const quem = Number.isFinite(n) && n > 0 ? `${n} pessoas` : 'outras pessoas'
     return `Relato enviado. Ele aparece no mapa quando ${quem} confirmarem.`
   }
-  return 'Relato somado ao problema.'
+  return 'Obrigado! Seu relato foi somado a este problema.'
 }
 
 export function montar(el, params = {}) {
@@ -43,11 +44,12 @@ export function montar(el, params = {}) {
   let urlFoto = null
   let enviando = false
   let seq = 0
+  let pedidoPos = null
 
   const fixo = params.problema ?? null
   const s = {
-    pos: null, pino: null, categoria: null, problemaId: fixo,
-    foto: null, descricao: '', proximos: [],
+    pos: null, erroPos: null, pino: null, categoria: null, problemaId: fixo,
+    foto: null, descricao: '', parecido: null, bairro: null,
   }
 
   const raiz = no('section', 'relatar')
@@ -56,10 +58,6 @@ export function montar(el, params = {}) {
   const limparMapa = () => { if (mapa) { mapa.remove(); mapa = null } }
   const limparFoto = () => { if (urlFoto) { URL.revokeObjectURL(urlFoto); urlFoto = null } }
 
-  function mostrar(...filhos) {
-    limparMapa()
-    raiz.replaceChildren(...filhos)
-  }
   const botao = (rotulo, aoClicar, classe = '') => {
     const b = no('button', classe, rotulo)
     b.type = 'button'
@@ -71,152 +69,295 @@ export function montar(el, params = {}) {
     p.setAttribute('role', tipo === 'erro' ? 'alert' : 'status')
     return p
   }
-  const titulo = (t, passo) => {
+  const titulo = (t) => {
     const h = no('header', 'relatar-topo')
     h.append(no('h1', null, t))
-    if (passo) h.append(no('p', 'detalhe-sub', passo))
     return h
   }
-
-  // 1) GPS
-  async function etapaGps() {
-    const minha = ++seq
-    mostrar(titulo('Relatar um problema'), no('p', 'dica', 'Obtendo sua localização...'))
-    try {
-      s.pos = await obterPosicao()
-    } catch (err) {
-      if (!ativo || minha !== seq) return
-      mostrar(titulo('Relatar um problema'), aviso(mensagemDe(codigoDe(err))), botao('Tentar de novo', etapaGps))
-      return
-    }
-    if (!ativo || minha !== seq) return
-    raioM = await lerRaioPresenca()
-    if (!ativo || minha !== seq) return
-    if (fixo) return etapaProblemaFixo()
-    s.pino = { lat: s.pos.lat, lng: s.pos.lng }
-    etapaPino()
+  const iconeDe = (cat) => {
+    const img = no('img', 'folha-icone')
+    img.src = urlIcone(cat)
+    img.alt = ''
+    img.width = 48
+    img.height = 48
+    return img
   }
 
-  // Com ?problema=<id>: categoria e problema vêm dele; o pino do relato é a posição do usuário.
+  // Página comum (sem mapa): passo 3, sucesso e erros.
+  function pagina(...filhos) {
+    limparMapa()
+    raiz.className = 'relatar'
+    raiz.replaceChildren(...filhos)
+  }
+
+  // Posição: pede de novo a cada tentativa; guarda a posição ou o erro.
+  function garantirPos() {
+    if (s.pos) return Promise.resolve()
+    if (!pedidoPos) {
+      pedidoPos = (async () => {
+        try {
+          s.pos = await obterPosicao()
+          s.erroPos = null
+          raioM = await lerRaioPresenca()
+        } catch (err) {
+          s.pos = null
+          s.erroPos = err
+        } finally {
+          pedidoPos = null
+        }
+      })()
+    }
+    return pedidoPos
+  }
+
+  // --- Passos 1 e 2: o mapa fica; a folha e o 📍 trocam ---
+  let mapaEl = null
+  let pinoEl = null
+  let dicaEl = null
+  let folhaAtual = null
+  let camadaOnde = null
+  let aoMover = null
+  let aoParar = null
+
+  function prepararMapa() {
+    if (mapa) return
+    raiz.className = 'relatar relatar-tela'
+    mapaEl = no('div', 'relatar-mapa')
+    pinoEl = no('div', 'relatar-pino', '📍')
+    pinoEl.setAttribute('aria-hidden', 'true')
+    pinoEl.hidden = true
+    dicaEl = no('p', 'relatar-dica', 'Arraste o mapa até o 📍 ficar em cima do problema')
+    dicaEl.hidden = true
+    folhaAtual = null
+    raiz.replaceChildren(mapaEl, pinoEl, dicaEl)
+    mapa = L.map(mapaEl, { zoomControl: false }).setView(config.centro, config.zoom)
+    L.control.zoom({ position: 'topright' }).addTo(mapa)
+    L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(mapa)
+  }
+
+  function trocarFolha(rotulo, ...filhos) {
+    if (folhaAtual) folhaAtual.remove()
+    const folha = no('section', 'folha relatar-folha')
+    folha.setAttribute('role', 'dialog')
+    folha.setAttribute('aria-label', rotulo)
+    const alca = no('div', 'folha-alca')
+    alca.append(no('span', 'folha-alca-barra'))
+    const corpo = no('div', 'folha-corpo')
+    corpo.append(...filhos)
+    folha.append(alca, corpo)
+    raiz.append(folha)
+    folhaAtual = folha
+    return folha
+  }
+
+  const irAoMapa = () => { location.hash = '#/mapa' }
+
+  // Passo 1: O que você quer relatar?
+  function etapaCategoria() {
+    prepararMapa()
+    pinoEl.hidden = true
+    dicaEl.hidden = true
+    const grade = no('div', 'relatar-categorias')
+    const msg = no('p', 'folha-aviso')
+    msg.setAttribute('role', 'status')
+    let aguardando = false
+    const botoes = []
+    async function escolher(id) {
+      if (aguardando) return
+      aguardando = true
+      s.categoria = id
+      s.problemaId = null
+      msg.className = 'folha-aviso'
+      msg.setAttribute('role', 'status')
+      msg.textContent = 'Obtendo sua localização...'
+      for (const b of botoes) b.disabled = true
+      await garantirPos()
+      if (!ativo) return
+      aguardando = false
+      for (const b of botoes) b.disabled = false
+      const passo = passoOnde({ pos: s.pos, erroPos: s.erroPos })
+      if (!passo.podeSeguir) {
+        msg.className = 'folha-aviso erro'
+        msg.setAttribute('role', 'alert')
+        msg.textContent = passo.aviso
+        return
+      }
+      msg.textContent = ''
+      etapaOnde()
+    }
+    for (const c of CATEGORIAS) {
+      const b = no('button', 'secundario relatar-categoria')
+      b.type = 'button'
+      b.append(iconeDe(c.id), no('span', null, c.curto))
+      b.addEventListener('click', () => escolher(c.id))
+      botoes.push(b)
+      grade.append(b)
+    }
+    trocarFolha('O que você quer relatar?', no('h2', 'folha-titulo', 'O que você quer relatar?'), grade, msg,
+      botao('Cancelar', irAoMapa, 'secundario folha-botao'))
+  }
+
+  // Passo 2: Onde?
+  function etapaOnde() {
+    const centro = [s.pos.lat, s.pos.lng]
+    pinoEl.hidden = false
+    dicaEl.hidden = false
+    mapa.setView(centro, 18, { animate: false })
+    s.pino = { lat: s.pos.lat, lng: s.pos.lng }
+    s.parecido = null
+
+    camadaOnde = L.layerGroup().addTo(mapa)
+    L.circle(centro, { radius: raioM, color: '#FFCC00', weight: 2, dashArray: '6 6', fillColor: '#FFCC00', fillOpacity: 0.08, interactive: false }).addTo(camadaOnde)
+    L.circleMarker(centro, { radius: 8, color: '#fff', weight: 3, fillColor: '#2f7bff', fillOpacity: 1, interactive: false }).addTo(camadaOnde)
+    aoMover = () => { s.parecido = null; desenharOnde('procurando') }
+    aoParar = () => {
+      const c = mapa.getCenter()
+      const p = limitarAoRaio(s.pos, { lat: c.lat, lng: c.lng }, raioM)
+      // Fora do raio: o mapa volta para a borda, para o 📍 ficar sempre no ponto escolhido.
+      if (distanciaMetros(p, { lat: c.lat, lng: c.lng }) > 1) {
+        mapa.setView([p.lat, p.lng], mapa.getZoom())
+        return
+      }
+      s.pino = p
+      procurarParecido()
+    }
+    mapa.on('movestart', aoMover)
+    mapa.on('moveend', aoParar)
+    procurarParecido()
+  }
+
+  async function procurarParecido() {
+    const minha = ++seq
+    desenharOnde('procurando')
+    try {
+      const lista = await problemasProximos({
+        categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng, userLat: s.pos.lat, userLng: s.pos.lng,
+      }) ?? []
+      if (!ativo || minha !== seq) return
+      s.parecido = lista[0] ?? null
+      desenharOnde('pronto')
+    } catch (err) {
+      if (!ativo || minha !== seq) return
+      desenharOnde('erro', mensagemDe(codigoDe(err)))
+    }
+  }
+
+  function desenharOnde(estado, erro = null) {
+    const titulo2 = no('h2', 'folha-titulo', 'Onde?')
+    const filhos = [titulo2]
+    const aquiNovo = (rotulo) => {
+      const b = botao(rotulo, () => { s.problemaId = null; etapaFoto() }, 'folha-botao')
+      b.disabled = estado !== 'pronto'
+      return b
+    }
+    if (estado === 'procurando') {
+      const p = no('p', 'folha-aviso', 'Procurando problemas parecidos...')
+      p.setAttribute('role', 'status')
+      filhos.push(p, aquiNovo('É aqui ✓'))
+    } else if (estado === 'erro') {
+      const p = no('p', 'folha-aviso erro', erro)
+      p.setAttribute('role', 'alert')
+      filhos.push(p, botao('Tentar de novo', procurarParecido, 'folha-botao'))
+    } else if (s.parecido) {
+      const p = no('p', 'folha-aviso', textoParecido(s.categoria, s.parecido.distancia_m))
+      p.setAttribute('role', 'status')
+      filhos.push(
+        p,
+        botao('Sim, é esse', () => { s.problemaId = s.parecido.id; etapaFoto() }, 'folha-botao'),
+        botao('Não, é aqui ✓', () => { s.problemaId = null; etapaFoto() }, 'secundario folha-botao'),
+      )
+    } else {
+      filhos.push(aquiNovo('É aqui ✓'))
+    }
+    filhos.push(botao('Trocar o tipo', () => { desfazerOnde(); etapaCategoria() }, 'secundario folha-botao'))
+    trocarFolha('Onde?', ...filhos)
+  }
+
+  function desfazerOnde() {
+    seq++
+    mapa.off('movestart', aoMover)
+    mapa.off('moveend', aoParar)
+    camadaOnde.clearLayers()
+  }
+
+  // Com ?problema=<id>: categoria e problema vêm dele; o pino é a posição da pessoa.
   async function etapaProblemaFixo() {
     const minha = ++seq
+    pagina(titulo('Relatar um problema'), no('p', 'dica', 'Obtendo sua localização...'))
+    await garantirPos()
+    if (!ativo || minha !== seq) return
+    const passo = passoOnde({ pos: s.pos, erroPos: s.erroPos })
+    if (!passo.podeSeguir) {
+      return pagina(titulo('Relatar um problema'), aviso(passo.aviso), botao('Tentar de novo', etapaProblemaFixo))
+    }
     try {
       const d = await detalheProblema(fixo, s.pos)
       if (!ativo || minha !== seq) return
       s.categoria = d.categoria
+      s.bairro = textoLugar(d)
       s.pino = { lat: s.pos.lat, lng: s.pos.lng }
       etapaFoto()
     } catch (err) {
       if (!ativo || minha !== seq) return
       const voltar = no('a', 'btn secundario', 'Voltar ao mapa')
-      voltar.href = '#/'
-      mostrar(titulo('Relatar um problema'), aviso(mensagemDe(codigoDe(err))), botao('Tentar de novo', etapaProblemaFixo), voltar)
+      voltar.href = '#/mapa'
+      pagina(titulo('Relatar um problema'), aviso(mensagemDe(codigoDe(err))), botao('Tentar de novo', etapaProblemaFixo), voltar)
     }
   }
 
-  // 2) Pino arrastável preso ao raio
-  function etapaPino() {
-    const mapaEl = no('div', 'relatar-mapa')
-    const continuar = botao('Confirmar local', () => etapaCategoria())
-    mostrar(
-      titulo('Onde está o problema?', 'Passo 1 de 5'),
-      no('p', 'dica', `Arraste o pino até o problema. Ele fica a até ${raioM} m de você.`),
-      mapaEl,
-      continuar,
-    )
-    const centro = [s.pos.lat, s.pos.lng]
-    mapa = L.map(mapaEl, { zoomControl: true }).setView(centro, 18)
-    L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(mapa)
-    L.circle(centro, { radius: raioM, color: '#FFCC00', weight: 2, dashArray: '6 6', fillColor: '#FFCC00', fillOpacity: 0.08 }).addTo(mapa)
-    L.circleMarker(centro, { radius: 6, color: '#141414', weight: 2, fillColor: '#4AA8FF', fillOpacity: 1, interactive: false }).addTo(mapa)
-    const pino = L.marker([s.pino.lat, s.pino.lng], { draggable: true, keyboard: true, title: 'Pino do problema' }).addTo(mapa)
-    const prender = (ll) => {
-      const p = limitarAoRaio(s.pos, { lat: ll.lat, lng: ll.lng }, raioM)
-      s.pino = p
-      pino.setLatLng([p.lat, p.lng])
-    }
-    pino.on('drag', (e) => prender(e.target.getLatLng()))
-    pino.on('dragend', (e) => prender(e.target.getLatLng()))
-    mapa.on('click', (e) => prender(e.latlng))
+  function voltarDaFoto() {
+    if (fixo) { location.hash = `#/p/${encodeURIComponent(fixo)}`; return }
+    s.problemaId = null
+    limparMapa()
+    prepararMapa()
+    etapaOnde()
   }
 
-  // 3) Categoria
-  function etapaCategoria() {
-    const grade = no('div', 'relatar-categorias')
-    for (const c of CATEGORIAS) {
-      const b = no('button', 'secundario relatar-categoria')
-      b.type = 'button'
-      b.style.borderColor = c.cor
-      b.append(no('span', null, c.rotulo))
-      b.addEventListener('click', () => { s.categoria = c.id; s.problemaId = null; etapaProximos() })
-      grade.append(b)
-    }
-    mostrar(
-      titulo('Que tipo de problema é?', 'Passo 2 de 5'),
-      grade,
-      botao('Voltar', etapaPino, 'secundario'),
-    )
-  }
+  // Passo 3: Quer mandar uma foto?
+  function etapaFoto() {
+    const resumo = no('div', 'relatar-resumo')
+    const nomes = no('div', 'relatar-resumo-texto')
+    nomes.append(no('strong', null, categoria(s.categoria)?.curto ?? 'Problema'))
+    const bairro = s.bairro ?? 'Jundiaí'
+    nomes.append(no('span', null, bairro))
+    resumo.append(iconeDe(s.categoria), nomes)
 
-  // 4) "É algum destes?"
-  async function etapaProximos() {
-    const minha = ++seq
-    mostrar(titulo('É algum destes?', 'Passo 3 de 5'), no('p', 'dica', 'Procurando problemas por perto...'))
-    try {
-      s.proximos = await problemasProximos({
-        categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng, userLat: s.pos.lat, userLng: s.pos.lng,
-      }) ?? []
-    } catch (err) {
-      if (!ativo || minha !== seq) return
-      mostrar(
-        titulo('É algum destes?', 'Passo 3 de 5'),
-        aviso(mensagemDe(codigoDe(err))),
-        botao('Tentar de novo', etapaProximos),
-        botao('Voltar', etapaCategoria, 'secundario'),
-      )
-      return
-    }
-    if (!ativo || minha !== seq) return
-    if (!s.proximos.length) return etapaFoto()
-    const lista = no('div', 'relatar-proximos')
-    for (const p of s.proximos) {
-      const cat = categoria(p.categoria)
-      const partes = [ROTULOS_STATUS[p.status] ?? p.status, `a ${Math.round(p.distancia_m)} m`]
-      const b = no('button', 'secundario relatar-proximo')
-      b.type = 'button'
-      b.append(no('strong', null, cat ? cat.rotulo : 'Problema'), no('span', null, partes.join(' · ')))
-      b.addEventListener('click', () => { s.problemaId = p.id; etapaFoto() })
-      lista.append(b)
-    }
-    mostrar(
-      titulo('É algum destes?', 'Passo 3 de 5'),
-      no('p', 'dica', 'Se já existe um relato do mesmo problema, some o seu a ele.'),
-      lista,
-      botao('Nenhum destes, é um problema novo', () => { s.problemaId = null; etapaFoto() }),
-      botao('Voltar', etapaCategoria, 'secundario'),
-    )
-  }
-
-  const voltarDaFoto = () => (fixo ? (location.hash = `#/p/${encodeURIComponent(fixo)}`) : (s.proximos.length ? etapaProximos() : etapaCategoria()))
-
-  // 5) Foto opcional
-  function etapaFoto(erro = null) {
     const entrada = no('input')
     entrada.type = 'file'
     entrada.accept = 'image/*'
+    entrada.setAttribute('capture', 'environment')
+    entrada.hidden = true
     entrada.id = 'relatar-foto'
-    const rotulo = no('label', null, 'Foto (opcional)')
-    rotulo.htmlFor = entrada.id
+    const tirar = botao('📷 Tirar foto', () => entrada.click(), 'relatar-foto-btn')
     const previa = no('div', 'relatar-previa')
+    const msg = no('p', 'detalhe-msg')
+    msg.setAttribute('role', 'status')
+
+    const area = no('textarea')
+    area.id = 'relatar-descricao'
+    area.maxLength = DESCRICAO_MAX
+    area.rows = 4
+    area.value = s.descricao
+    const rotulo = no('label', null, 'Quer contar mais? (opcional)')
+    rotulo.htmlFor = area.id
+    const contador = no('p', 'dica')
+    const atualizar = () => { contador.textContent = `${area.value.length}/${DESCRICAO_MAX}` }
+    area.addEventListener('input', () => { s.descricao = area.value; atualizar() })
+    atualizar()
+
+    const enviar = botao('Enviar relato', () => enviarRelato(true))
+    const semFoto = botao('Enviar sem foto', () => enviarRelato(false), 'secundario')
+    const botoesEnvio = [enviar, semFoto]
+
     const pintarPrevia = () => {
       previa.replaceChildren()
+      semFoto.hidden = !!urlFoto
       if (!urlFoto) return
       const img = no('img')
       img.src = urlFoto
       img.alt = 'Prévia da foto escolhida'
       previa.append(img, botao('Remover foto', () => { s.foto = null; limparFoto(); pintarPrevia() }, 'secundario'))
     }
-    const msg = erro ? aviso(erro) : no('p', 'detalhe-msg')
     entrada.addEventListener('change', async () => {
       const arquivo = entrada.files?.[0]
       if (!arquivo) return
@@ -232,90 +373,88 @@ export function montar(el, params = {}) {
         pintarPrevia()
       } catch {
         if (!ativo) return
-        msg.textContent = 'Não foi possível usar esta foto. Escolha outra ou continue sem foto.'
+        msg.textContent = 'Não foi possível usar esta foto. Escolha outra ou envie sem foto.'
         msg.className = 'detalhe-msg erro'
       }
       entrada.value = ''
     })
-    mostrar(
-      titulo('Uma foto ajuda', fixo ? null : 'Passo 4 de 5'),
+
+    async function enviarRelato(comFoto) {
+      if (enviando) return
+      enviando = true
+      for (const b of botoesEnvio) b.disabled = true
+      msg.className = 'detalhe-msg'
+      msg.textContent = 'Enviando...'
+      let fotoPath = null
+      try {
+        if (comFoto && s.foto) {
+          const uid = sessaoAtual().usuario?.id
+          if (!uid) throw new ErroApp('nao_autenticado')
+          const caminho = `${uid}/${crypto.randomUUID()}.jpg`
+          const { error } = await supabase.storage.from('fotos').upload(caminho, s.foto, { contentType: 'image/jpeg' })
+          if (error) throw new ErroApp('foto_invalida')
+          fotoPath = caminho
+        }
+        const id = await relatar({
+          categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng,
+          userLat: s.pos.lat, userLng: s.pos.lng,
+          descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId,
+        })
+        let d = null
+        try { d = await detalheProblema(id, s.pos) } catch { d = null }
+        if (ativo) etapaSucesso(id, mensagemDeSucesso(d))
+      } catch (err) {
+        // Se relatar falhar depois do upload, a foto fica órfã no bucket (aceitável).
+        if (!ativo) return
+        enviando = false
+        const cod = codigoDe(err)
+        if (ehSucessoEquivalente(cod)) {
+          if (s.problemaId) {
+            definirAviso(mensagemDe(cod))
+            location.hash = `#/p/${encodeURIComponent(s.problemaId)}`
+            return
+          }
+          const voltar = no('a', 'btn', 'Voltar ao mapa')
+          voltar.href = '#/mapa'
+          pagina(titulo('Relatar um problema'), aviso(mensagemDe(cod), 'ok'), voltar)
+          return
+        }
+        for (const b of botoesEnvio) b.disabled = false
+        msg.className = 'detalhe-msg erro'
+        msg.setAttribute('role', 'alert')
+        msg.textContent = mensagemDe(cod)
+      }
+    }
+
+    pagina(
+      titulo('Quer mandar uma foto?'),
+      resumo,
       no('p', 'dica', 'Evite rostos e placas de carro.'),
-      rotulo, entrada, previa, msg,
-      botao('Continuar', () => etapaDescricao()),
+      tirar, entrada, previa, msg,
+      rotulo, area, contador,
+      enviar, semFoto,
       botao('Voltar', voltarDaFoto, 'secundario'),
     )
     pintarPrevia()
   }
 
-  // 6) Descrição opcional + envio
-  function etapaDescricao(erro = null) {
-    const area = no('textarea')
-    area.id = 'relatar-descricao'
-    area.maxLength = DESCRICAO_MAX
-    area.rows = 4
-    area.value = s.descricao
-    const rotulo = no('label', null, 'Descrição (opcional)')
-    rotulo.htmlFor = area.id
-    const contador = no('p', 'dica')
-    const atualizar = () => { contador.textContent = `${area.value.length}/${DESCRICAO_MAX}` }
-    area.addEventListener('input', () => { s.descricao = area.value; atualizar() })
-    atualizar()
-    const msg = erro ? aviso(erro.texto, erro.tipo) : no('p', 'detalhe-msg')
-    const enviar = botao('Enviar relato', () => enviarRelato(enviar, msg))
-    mostrar(
-      titulo('Quer contar mais?', fixo ? null : 'Passo 5 de 5'),
-      rotulo, area, contador, msg, enviar,
-      botao('Voltar', () => etapaFoto(), 'secundario'),
-    )
+  function etapaSucesso(id, texto) {
+    const ok = no('p', 'detalhe-msg ok relatar-ok', texto)
+    ok.setAttribute('role', 'status')
+    const prefeitura = no('a', 'btn', '📞 Quer avisar a prefeitura também?')
+    prefeitura.href = `#/e-agora/${encodeURIComponent(id)}`
+    const ver = no('a', 'btn secundario', 'Ver o problema')
+    ver.href = `#/p/${encodeURIComponent(id)}`
+    const mapaLink = no('a', 'btn secundario', 'Voltar ao mapa')
+    mapaLink.href = '#/mapa'
+    pagina(titulo('Pronto!'), ok, prefeitura, ver, mapaLink)
   }
 
-  // 7) Enviar
-  async function enviarRelato(btn, msg) {
-    if (enviando) return
-    enviando = true
-    btn.disabled = true
-    msg.className = 'detalhe-msg'
-    msg.textContent = 'Enviando...'
-    let fotoPath = null
-    try {
-      if (s.foto) {
-        const uid = sessaoAtual().usuario?.id
-        if (!uid) throw new ErroApp('nao_autenticado')
-        const caminho = `${uid}/${crypto.randomUUID()}.jpg`
-        const { error } = await supabase.storage.from('fotos').upload(caminho, s.foto, { contentType: 'image/jpeg' })
-        if (error) throw new ErroApp('foto_invalida')
-        fotoPath = caminho
-      }
-      const id = await relatar({
-        categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng,
-        userLat: s.pos.lat, userLng: s.pos.lng,
-        descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId,
-      })
-      let d = null
-      try { d = await detalheProblema(id, s.pos) } catch { d = null }
-      definirAviso(mensagemDeSucesso(d))
-      if (ativo) location.hash = `#/p/${encodeURIComponent(id)}`
-    } catch (err) {
-      // Se relatar falhar depois do upload, a foto fica órfã no bucket (aceitável).
-      if (!ativo) return
-      enviando = false
-      const cod = codigoDe(err)
-      if (ehSucessoEquivalente(cod)) {
-        if (s.problemaId) {
-          definirAviso(mensagemDe(cod))
-          location.hash = `#/p/${encodeURIComponent(s.problemaId)}`
-          return
-        }
-        const voltar = no('a', 'btn', 'Voltar ao mapa')
-        voltar.href = '#/'
-        mostrar(titulo('Relatar um problema'), aviso(mensagemDe(cod), 'ok'), voltar)
-        return
-      }
-      etapaDescricao({ texto: mensagemDe(cod), tipo: 'erro' })
-    }
+  if (fixo) etapaProblemaFixo()
+  else {
+    garantirPos() // começa a pedir a localização já; o passo 1 espera por ela se precisar
+    etapaCategoria()
   }
-
-  etapaGps()
 
   return () => {
     ativo = false

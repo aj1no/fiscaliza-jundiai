@@ -226,7 +226,7 @@ main#tela:has(.mapa-tela) { padding: 0; overflow: hidden; }
   box-shadow: 0 1px 3px #0006;
 }
 @media (prefers-color-scheme: dark) {
-  .mapa-leaflet { background: #1b1b1b; }
+  .mapa-leaflet, .relatar-mapa { background: #1b1b1b; }
   .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
 }
 
@@ -284,9 +284,22 @@ button.denunciar { min-height: var(--toque); font-size: 15px; color: var(--texto
 /* Relatar */
 .relatar { display: flex; flex-direction: column; gap: 12px; }
 .relatar-topo { display: flex; flex-direction: column; gap: 4px; }
-.relatar-mapa { height: 55vh; min-height: 280px; border-radius: 10px; overflow: hidden; background: #222; }
-.relatar-categorias { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
-.relatar-categoria { border-width: 2px; text-align: left; }
+.relatar h1 { margin: 0; font-size: 1.4rem; }
+.relatar-tela { position: absolute; inset: 0; display: block; gap: 0; }
+main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
+.relatar-mapa { position: absolute; inset: 0; height: auto; min-height: 0; border-radius: 0; background: #e8e6df; }
+@media (prefers-color-scheme: dark) { .relatar-mapa { background: #1b1b1b; } }
+.relatar-pino { position: absolute; left: 50%; top: 50%; z-index: 1000; transform: translate(-50%, -100%); font-size: 36px; line-height: 1; pointer-events: none; filter: drop-shadow(0 2px 2px #0008); }
+.relatar-dica { position: absolute; top: 10px; left: 10px; right: 64px; z-index: 1000; margin: 0; padding: 8px 12px; border-radius: 10px; background: var(--fundo); color: var(--texto); border: 1px solid var(--borda); font-size: 15px; font-weight: 600; }
+.relatar-folha .folha-alca { cursor: default; }
+.relatar-categorias { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.relatar-categoria { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 4px; min-height: 96px; padding: 8px 4px; text-align: center; font-size: 15px; line-height: 1.2; }
+.relatar-categoria .folha-icone { width: 48px; height: 48px; }
+.relatar-resumo { display: flex; align-items: center; gap: 12px; }
+.relatar-resumo-texto { display: flex; flex-direction: column; font-size: 16px; }
+.relatar-resumo-texto span { color: var(--texto-suave); }
+.relatar-foto-btn { min-height: 64px; font-size: 1.15rem; }
+.relatar-ok { font-size: 1.1rem; color: var(--texto); }
 .relatar-proximos { display: flex; flex-direction: column; gap: 8px; }
 .relatar-proximo { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
 .relatar-previa { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }

@@ -28,3 +28,15 @@ describe('limitarAoRaio', () => {
     expect(limitarAoRaio(centro, { ...centro }, 150)).toEqual(centro)
   })
 })
+
+import { mensagemDeSucesso } from './telas/relatar.js'
+
+describe('mensagemDeSucesso', () => {
+  it('relato pendente diz quantas pessoas faltam confirmar', () => {
+    expect(mensagemDeSucesso({ status: 'pendente', limiar_publicacao: 3 }))
+      .toBe('Relato enviado. Ele aparece no mapa quando 3 pessoas confirmarem.')
+  })
+  it('relato somado a um problema existente', () => {
+    expect(mensagemDeSucesso({ status: 'aberto' })).toBe('Obrigado! Seu relato foi somado a este problema.')
+  })
+})
