@@ -3,9 +3,8 @@ import { config } from '../config.js'
 import { no } from '../dom.js'
 import { problemasNoMapa } from '../api.js'
 import { obterPosicao } from '../geo.js'
-import { CATEGORIAS, categoria } from '../categorias.js'
-import { estiloPino } from '../icones.js'
-import { textoAguardando, textoDiasAberto } from '../formato.js'
+import { categoria } from '../categorias.js'
+import { estiloPino, urlPino, urlIcone, ROTULO_SITUACAO } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 
 const STATUS = [
@@ -14,20 +13,44 @@ const STATUS = [
   { valor: 'resolvidos', rotulo: 'Resolvidos' },
 ]
 
-function popupDe(p) {
-  const cat = categoria(p.categoria)
-  const raiz = no('div', 'popup-problema')
-  raiz.append(no('strong', null, cat ? cat.rotulo : 'Problema'))
-  if (p.status === 'pendente') {
-    raiz.append(no('div', 'selo-aguardando', textoAguardando(p.relatores, p.limiar_publicacao)))
-  } else if (p.status === 'resolvido') {
-    raiz.append(no('div', null, 'resolvido'))
-  } else {
-    raiz.append(no('div', null, textoDiasAberto(p.dias_aberto)))
+const LADO_PINO = 38
+const AVISO_SEM_GPS = 'Ative a localização para relatar ou confirmar'
+
+// Ícone do pino como elemento DOM (sem innerHTML). Aberto usa a imagem do pino;
+// aguardando e resolvido usam um círculo colorido com o ícone em branco.
+function iconeDoPino(p) {
+  const est = estiloPino(p)
+  const rotulo = categoria(est.categoria).rotulo
+  const raiz = no('span', `pino pino-${est.situacao}`)
+  const img = no('img')
+  img.src = est.situacao === 'aberto' ? urlPino(est.categoria) : urlIcone(est.categoria)
+  img.alt = `${rotulo}, ${ROTULO_SITUACAO[est.situacao]}`
+  img.width = LADO_PINO
+  img.height = LADO_PINO
+  raiz.append(img)
+  if (est.situacao === 'resolvido') raiz.append(no('span', 'pino-check', '✓'))
+  return L.divIcon({
+    html: raiz, className: 'pino-leaflet',
+    iconSize: [LADO_PINO, LADO_PINO], iconAnchor: [LADO_PINO / 2, LADO_PINO / 2],
+  })
+}
+
+// Ao tocar num pino. Na Tarefa 6 isto passa a chamar abrirCartao(raiz, problema, { pos }).
+function aoTocarPino(problema) {
+  window.location.hash = `#/p/${encodeURIComponent(problema.id)}`
+}
+
+function legenda() {
+  const raiz = no('div', 'mapa-legenda')
+  raiz.setAttribute('role', 'group')
+  raiz.setAttribute('aria-label', 'Legenda')
+  for (const [sit, rot] of [['aberto', 'Aberto'], ['aguardando', 'Aguardando'], ['resolvido', 'Resolvido']]) {
+    const item = no('span', 'legenda-item')
+    const marca = no('span', `legenda-marca legenda-${sit}`, sit === 'resolvido' ? '✓' : '')
+    marca.setAttribute('aria-hidden', 'true')
+    item.append(marca, no('span', null, rot))
+    raiz.append(item)
   }
-  const ver = no('a', 'btn', 'Ver detalhes')
-  ver.href = `#/p/${encodeURIComponent(p.id)}`
-  raiz.append(ver)
   return raiz
 }
 
@@ -36,17 +59,22 @@ export function montar(el) {
     <div class="mapa-tela">
       <div class="mapa-filtros">
         <div class="mapa-status" role="group" aria-label="Situação"></div>
-        <div class="mapa-categorias" role="group" aria-label="Categorias"></div>
       </div>
       <div class="mapa-aviso" role="status" hidden></div>
-      <div class="mapa-leaflet"></div>
-      <a class="mapa-mais" href="#/relatar" aria-label="Relatar um problema">+</a>
+      <div class="mapa-area">
+        <div class="mapa-leaflet"></div>
+        <button type="button" class="mapa-perto secundario">◎ Perto de mim</button>
+        <a class="mapa-relatar" href="#/relatar">＋ Relatar um problema</a>
+      </div>
     </div>`
   const barraStatus = el.querySelector('.mapa-status')
-  const barraCats = el.querySelector('.mapa-categorias')
   const aviso = el.querySelector('.mapa-aviso')
+  const area = el.querySelector('.mapa-area')
+  area.append(legenda())
 
-  const map = L.map(el.querySelector('.mapa-leaflet'), { zoomControl: true }).setView(config.centro, config.zoom)
+  const map = L.map(el.querySelector('.mapa-leaflet'), { zoomControl: false })
+    .setView(config.centro, config.zoom)
+  L.control.zoom({ position: 'topright' }).addTo(map)
   L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(map)
   const camada = L.layerGroup().addTo(map)
   let marcaUsuario = null
@@ -54,12 +82,20 @@ export function montar(el) {
   let ativo = true
   let posicao = null
   let statusAtual = null
-  const catsAtivas = new Set()
   let seq = 0
 
   const mostrarAviso = (txt) => {
     aviso.textContent = txt || ''
     aviso.hidden = !txt
+  }
+
+  function marcarUsuario(p) {
+    if (marcaUsuario) marcaUsuario.setLatLng([p.lat, p.lng])
+    else {
+      marcaUsuario = L.circleMarker([p.lat, p.lng], {
+        radius: 8, color: '#fff', weight: 3, fillColor: '#2f7bff', fillOpacity: 1, interactive: false,
+      }).addTo(map)
+    }
   }
 
   async function carregar() {
@@ -68,31 +104,25 @@ export function montar(el) {
       const linhas = await problemasNoMapa({
         userLat: posicao?.lat ?? null,
         userLng: posicao?.lng ?? null,
-        categorias: [...catsAtivas],
         status: statusAtual,
       })
       if (!ativo || minha !== seq) return
       mostrarAviso('')
       camada.clearLayers()
+      const corAguardando = getComputedStyle(document.documentElement).getPropertyValue('--aguardando').trim() || '#757575'
       for (const p of linhas) {
         const est = estiloPino(p)
-        const cor = categoria(est.categoria).cor
-        const opac = { aguardando: est.tipo === 'area' ? 0.25 : 0.5, resolvido: 0.6, aberto: 1 }[est.situacao]
         const pos = [p.lat, p.lng]
-        let forma
         if (est.tipo === 'area') {
-          forma = L.circle(pos, {
-            radius: est.raio_m, color: cor, weight: 2, dashArray: '6 6',
-            fillColor: cor, fillOpacity: opac, opacity: 0.7,
-          })
+          L.circle(pos, {
+            radius: est.raio_m, color: corAguardando, weight: 2, dashArray: '6 6',
+            fillColor: corAguardando, fillOpacity: 0.25, opacity: 0.8, interactive: false,
+          }).addTo(camada)
         } else {
-          forma = L.circleMarker(pos, {
-            radius: 11, color: '#141414', weight: 2, opacity: opac,
-            fillColor: cor, fillOpacity: opac,
-          })
+          L.marker(pos, { icon: iconeDoPino(p), keyboard: true, title: categoria(est.categoria).rotulo })
+            .on('click', () => aoTocarPino(p))
+            .addTo(camada)
         }
-        forma.bindPopup(() => popupDe(p))
-        forma.addTo(camada)
       }
     } catch (err) {
       if (!ativo || minha !== seq) return
@@ -116,15 +146,20 @@ export function montar(el) {
     }, s.valor === statusAtual)
     barraStatus.append(b)
   }
-  for (const c of CATEGORIAS) {
-    const b = botao(c.rotulo, () => {
-      if (catsAtivas.has(c.id)) catsAtivas.delete(c.id)
-      else catsAtivas.add(c.id)
-      b.setAttribute('aria-pressed', String(catsAtivas.has(c.id)))
+
+  el.querySelector('.mapa-perto').addEventListener('click', async () => {
+    try {
+      const p = await obterPosicao()
+      if (!ativo) return
+      posicao = p
+      marcarUsuario(p)
+      map.setView([p.lat, p.lng], 16)
+      mostrarAviso('')
       carregar()
-    }, false)
-    barraCats.append(b)
-  }
+    } catch {
+      if (ativo) mostrarAviso(AVISO_SEM_GPS)
+    }
+  })
 
   const aoVoltar = () => { if (document.visibilityState === 'visible') carregar() }
   document.addEventListener('visibilitychange', aoVoltar)
@@ -134,9 +169,7 @@ export function montar(el) {
   obterPosicao().then((p) => {
     if (!ativo) return
     posicao = p
-    marcaUsuario = L.circleMarker([p.lat, p.lng], {
-      radius: 8, color: '#fff', weight: 3, fillColor: '#2f7bff', fillOpacity: 1, interactive: false,
-    }).addTo(map)
+    marcarUsuario(p)
     carregar()
   }).catch(() => {})
 
