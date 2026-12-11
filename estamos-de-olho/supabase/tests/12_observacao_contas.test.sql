@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(31);
+select plan(43);
 
 select tests.em('2026-12-10 15:00+00');
 update config set valor = 3 where chave in ('relatos_para_publicar', 'confirmacoes_para_resolver');
@@ -67,6 +67,48 @@ select tests.como_admin_db();
 select is((select count(*)::int from pontos_lancamentos where problema_id = :'q' and tipo = 'relato'), 3,
           'sem pontos duplicados');
 select is((select count(*)::int from eventos where problema_id = :'q' and tipo = 'publicado'), 1, 'um evento publicado');
+
+-- ===== resolução desfeita e refeita =====
+select tests.criar_usuario('x1') as ux1 \gset
+select tests.criar_usuario('x2') as ux2 \gset
+select tests.criar_usuario('x3') as ux3 \gset
+select tests.problema_aberto('iluminacao') as pr \gset
+select tests.confirmar_em(:'ux1', :'pr');
+select tests.confirmar_em(:'ux2', :'pr');
+select tests.confirmar_em(:'ux3', :'pr');
+select is((select status::text from problemas where id = :'pr'), 'resolvido', 'três confirmações resolvem');
+select app.colocar_em_observacao(:'ux1', 'confirmacao_em_massa', '{}');
+select is((select status::text from problemas where id = :'pr'), 'aberto', 'observação desfaz a resolução');
+select tests.como(:'adm');
+select is(admin_liberar(:'ux1'), 1, 'liberar refaz a resolução (ramo aberto)');
+select tests.como_admin_db();
+select is((select status::text from problemas where id = :'pr'), 'resolvido', 'problema resolvido de novo');
+
+-- ===== chamador com problema travado: só ele é recalculado =====
+select tests.criar_usuario('y') as uy \gset
+select tests.criar_usuario('z1') as uz1 \gset
+select tests.criar_usuario('z2') as uz2 \gset
+select tests.criar_usuario('z3') as uz3 \gset
+select tests.criar_usuario('z4') as uz4 \gset
+select tests.relatar_em(:'uy', 'iluminacao', 12000) as s1 \gset
+select tests.relatar_em(:'uz1', 'iluminacao', 12000);
+select tests.relatar_em(:'uz2', 'iluminacao', 12000);
+select tests.relatar_em(:'uy', 'iluminacao', 15000) as s2 \gset
+select tests.relatar_em(:'uz3', 'iluminacao', 15000);
+select tests.relatar_em(:'uz4', 'iluminacao', 15000);
+select app.colocar_em_observacao(:'uy', 'rajada', '{}', :'s1');
+select is((select status::text from problemas where id = :'s1'), 'pendente', 'problema travado recalculado');
+select is((select status::text from problemas where id = :'s2'), 'aberto', 'outro problema ainda não recalculado');
+select is((select recalculo_pendente from perfis where id = :'uy'), true, 'conta marcada com recálculo pendente');
+select is(app.processar_recalculos_pendentes(), 1, 'processa uma conta pendente');
+select is((select status::text from problemas where id = :'s2'), 'pendente', 'pendência recalculada');
+select is((select recalculo_pendente from perfis where id = :'uy'), false, 'flag limpa');
+
+-- ===== conta banida não entra em observação =====
+select tests.criar_usuario('w') as uw \gset
+update perfis set banido = true where id = :'uw';
+select is(app.colocar_em_observacao(:'uw', 'rajada', '{}'), false, 'banida: estado não muda');
+select is((select em_observacao from perfis where id = :'uw'), false, 'banida não é marcada');
 
 -- ===== só contas novas =====
 select tests.criar_usuario('o' || i, true, app.agora() - interval '30 days') from generate_series(1, 30) i;
