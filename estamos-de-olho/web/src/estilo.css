@@ -287,7 +287,7 @@ main#tela:has(.mapa-tela) { position: relative; }
 .detalhe-acao button, .detalhe-acao .btn { width: 100%; min-height: 56px; font-size: 1.1rem; display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 .detalhe-acao button:disabled { background: var(--superficie); color: var(--texto-suave); border: 1px solid var(--borda); cursor: not-allowed; }
 .detalhe-motivo { color: var(--texto); font-size: 16px; }
-a.detalhe-motivo { color: var(--realce); font-weight: 700; }
+a.detalhe-motivo { display: inline-flex; align-items: center; min-height: var(--toque); color: var(--realce); font-weight: 700; }
 .detalhe-prefeitura { display: flex; align-items: center; justify-content: center; min-height: var(--toque); font-weight: 700; font-size: 1.05rem; }
 .detalhe-msg { min-height: 1.4em; font-size: 16px; }
 .detalhe-msg.erro { color: var(--erro); }

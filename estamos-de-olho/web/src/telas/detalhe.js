@@ -33,6 +33,7 @@ export function montar(el, params = {}) {
   let ativo = true
   let mapa = null
   let posicao = null
+  let semLocalizacao = false
   let raioPresencaM = RAIO_PADRAO
   const avisoInicial = consumirAviso()
   let msgAtual = avisoInicial ? { texto: avisoInicial, tipo: 'ok' } : null
@@ -112,7 +113,7 @@ export function montar(el, params = {}) {
     resolvido: '🔧 Foi consertado',
     sim_consertado: '✓ Sim, está consertado',
     nao_consertado: '✗ Não, continua com problema',
-    voltou: 'Voltar a acontecer aqui',
+    voltou: 'Voltou a acontecer aqui',
   }
   const COR_SITUACAO = { aberto: '#D32F2F', aguardando: '#757575', resolvido: '#2E7D32' }
 
@@ -225,7 +226,7 @@ export function montar(el, params = {}) {
     const msg = no('p', 'detalhe-msg')
     msg.setAttribute('aria-live', 'polite')
 
-    const botoes = botoesDoProblema(d, { logado: sessaoLogada, distanciaM: dist, raioPresencaM })
+    const botoes = botoesDoProblema(d, { logado: sessaoLogada, distanciaM: dist, raioPresencaM, semLocalizacao: semLocalizacao && !posicao })
     if (botoes.length) {
       const grupo = no('div', 'detalhe-acoes')
       if (botoes.some((b) => b.acao === 'sim_consertado')) {
@@ -323,7 +324,11 @@ export function montar(el, params = {}) {
     if (!ativo) return
     posicao = p
     carregar()
-  }).catch(() => {})
+  }).catch(() => {
+    if (!ativo) return
+    semLocalizacao = true
+    carregar()
+  })
 
   return () => {
     ativo = false

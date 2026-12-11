@@ -59,6 +59,21 @@ describe('botoesDoProblema: motivos', () => {
       expect(por(base({ status: 'resolvido' }), ctx, 'voltou').motivo).toBe(LONGE)
     }
   })
+  it('localização negada ou indisponível pede para ativar a localização', () => {
+    const ctx = { logado: true, distanciaM: null, semLocalizacao: true }
+    const SEM_GPS = 'Ative a localização para relatar ou confirmar'
+    expect(por(base(), ctx, 'resolvido').motivo).toBe(SEM_GPS)
+    expect(por(base({ confirmacoes_pendentes: 1 }), ctx, 'sim_consertado').motivo).toBe(SEM_GPS)
+    expect(por(base({ confirmacoes_pendentes: 1 }), ctx, 'nao_consertado').motivo).toBe(SEM_GPS)
+    expect(por(base({ status: 'resolvido' }), ctx, 'voltou').motivo).toBe(SEM_GPS)
+    expect(por(base(), ctx, 'vi').ativo).toBe(true)
+  })
+  it('posição conhecida mas longe mantém "Chegue mais perto", mesmo com a flag', () => {
+    expect(por(base(), { logado: true, distanciaM: 900, semLocalizacao: true }, 'resolvido').motivo).toBe(LONGE)
+  })
+  it('login vence a localização', () => {
+    expect(por(base(), { logado: false, distanciaM: null, semLocalizacao: true }, 'resolvido').motivo).toBe(LOGIN)
+  })
   it('vi não depende de distância', () => {
     expect(por(base(), { logado: true, distanciaM: null }, 'vi')).toEqual({ acao: 'vi', ativo: true, motivo: null })
     expect(por(base({ status: 'pendente' }), { logado: true, distanciaM: 9999 }, 'vi').ativo).toBe(true)
