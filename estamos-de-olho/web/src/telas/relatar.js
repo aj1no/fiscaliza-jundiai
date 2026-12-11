@@ -28,13 +28,14 @@ export function limitarAoRaio(centro, ponto, raioM) {
   }
 }
 
-export function mensagemDeSucesso(d) {
-  if (d && d.status === 'pendente') {
-    const n = Number(d.limiar_publicacao)
-    const quem = Number.isFinite(n) && n > 0 ? `${n} pessoas` : 'outras pessoas'
-    return `Relato enviado. Ele aparece no mapa quando ${quem} confirmarem.`
+export function mensagemDeSucesso(d, somou = false) {
+  if (somou) return 'Obrigado! Seu relato foi somado a este problema.'
+  const n = Number(d?.limiar_publicacao)
+  if (d && d.status === 'pendente' && Number.isFinite(n) && n > 0) {
+    return `Relato enviado. Ele aparece no mapa quando ${n} pessoas confirmarem.`
   }
-  return 'Obrigado! Seu relato foi somado a este problema.'
+  if (d && d.status === 'pendente') return 'Relato enviado. Ele aparece no mapa quando outras pessoas confirmarem.'
+  return 'Relato enviado. Obrigado por ajudar!'
 }
 
 export function montar(el, params = {}) {
@@ -210,13 +211,16 @@ export function montar(el, params = {}) {
     L.circle(centro, { radius: raioM, color: '#FFCC00', weight: 2, dashArray: '6 6', fillColor: '#FFCC00', fillOpacity: 0.08, interactive: false }).addTo(camadaOnde)
     L.circleMarker(centro, { radius: 8, color: '#fff', weight: 3, fillColor: '#2f7bff', fillOpacity: 1, interactive: false }).addTo(camadaOnde)
     aoMover = () => { s.parecido = null; desenharOnde('procurando') }
+    let recentrando = false
     aoParar = () => {
+      if (recentrando) return // o moveend do próprio recentrar; quem recentrou segue o fluxo
       const c = mapa.getCenter()
       const p = limitarAoRaio(s.pos, { lat: c.lat, lng: c.lng }, raioM)
       // Fora do raio: o mapa volta para a borda, para o 📍 ficar sempre no ponto escolhido.
-      if (distanciaMetros(p, { lat: c.lat, lng: c.lng }) > 1) {
-        mapa.setView([p.lat, p.lng], mapa.getZoom())
-        return
+      // Sem animação o moveend dispara na hora, então a trava impede repetição sem fim.
+      if (mapa.latLngToContainerPoint([p.lat, p.lng]).distanceTo(mapa.latLngToContainerPoint(c)) >= 1) {
+        recentrando = true
+        try { mapa.setView([p.lat, p.lng], mapa.getZoom(), { animate: false }) } finally { recentrando = false }
       }
       s.pino = p
       procurarParecido()
@@ -402,7 +406,7 @@ export function montar(el, params = {}) {
         })
         let d = null
         try { d = await detalheProblema(id, s.pos) } catch { d = null }
-        if (ativo) etapaSucesso(id, mensagemDeSucesso(d))
+        if (ativo) etapaSucesso(id, mensagemDeSucesso(d, Boolean(s.problemaId)))
       } catch (err) {
         // Se relatar falhar depois do upload, a foto fica órfã no bucket (aceitável).
         if (!ativo) return
