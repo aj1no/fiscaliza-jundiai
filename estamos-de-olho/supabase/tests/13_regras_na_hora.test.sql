@@ -70,7 +70,7 @@ select tests.em('2026-12-11 15:02:00+00');
 select pg_temp.visto(:'u1', :'p4');
 select is((select em_observacao from perfis where id = :'u1'), false, 'rajada: 4 ações não entram');
 select tests.em('2026-12-11 15:02:59+00');
-select is(pg_temp.visto(:'u1', :'p5'), 0, 'rajada: a 5ª ação é aceita (vistos_total já não conta a conta em observação)');
+select is(pg_temp.visto(:'u1', :'p5'), 1, 'rajada: a 5ª ação é aceita (o contador da própria conta em observação soma o visto dela)');
 select is((select em_observacao from perfis where id = :'u1'), true, 'rajada: 5 ações em 2 min 59 s entram');
 select is((select regra from sinais_suspeita where usuario_id = :'u1'), 'rajada', 'rajada: regra gravada');
 select is((select detalhe from sinais_suspeita where usuario_id = :'u1'), '{"acoes": 5, "minutos": 3}'::jsonb,

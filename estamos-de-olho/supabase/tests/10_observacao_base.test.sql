@@ -85,8 +85,8 @@ select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.
 select is((select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where (n.nspname, p.proname) in (('app','relatores_validos'), ('app','confirmacoes_validas'),
                     ('app','publicar'), ('app','resolver'), ('public','detalhe_problema'))
-              and p.prosrc like '%app.conta_valida%'), 5,
-          'as que filtram contas usam app.conta_valida');
+              and (p.prosrc like '%app.conta_valida%' or p.prosrc like '%app.visivel_ao_chamador%')), 5,
+          'as que filtram contas usam app.conta_valida (detalhe_problema, via app.visivel_ao_chamador)');
 
 select * from finish();
 rollback;
