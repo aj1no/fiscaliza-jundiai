@@ -7,14 +7,20 @@ import * as apelido from './telas/apelido.js'
 import * as mapa from './telas/mapa.js'
 import * as detalhe from './telas/detalhe.js'
 import * as relatar from './telas/relatar.js'
-import * as ranking from './telas/ranking.js'
+import * as eu from './telas/eu.js'
+import * as numeros from './telas/numeros.js'
+import * as eAgora from './telas/e-agora.js'
 import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/sobre.js'
 import * as admin from './telas/admin.js'
 
-const telas = { entrar, apelido, mapa, detalhe, relatar, ranking, eu: perfil, perfil, sobre, admin }
+const telas = { entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin }
 
-const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking', admin: 'eu' }
+const ABA_DA_TELA = {
+  mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa',
+  numeros: 'numeros', 'e-agora': 'e-agora', eu: 'eu', perfil: 'numeros',
+  admin: 'eu', sobre: 'eu', entrar: 'eu', apelido: 'eu',
+}
 
 function marcarAba(tela) {
   const ativa = ABA_DA_TELA[tela]
@@ -29,13 +35,13 @@ function marcarAba(tela) {
 function atualizarBotaoConta({ usuario, perfil }) {
   const btn = document.getElementById('btn-conta')
   if (!usuario) {
-    btn.textContent = 'Entrar'
-    btn.href = '#/entrar'
+    btn.setAttribute('aria-label', 'Entrar')
+    btn.href = '#/eu'
   } else if (perfil && !perfil.apelido) {
-    btn.textContent = 'Escolher apelido'
+    btn.setAttribute('aria-label', 'Escolher apelido')
     btn.href = '#/apelido'
   } else {
-    btn.textContent = perfil?.apelido ?? 'Minha conta'
+    btn.setAttribute('aria-label', perfil?.apelido ? `Minha conta (${perfil.apelido})` : 'Minha conta')
     btn.href = '#/eu'
   }
 }

@@ -1,5 +1,4 @@
 const MAPA = { tela: 'mapa', params: {} }
-const ABAS = ['bairros', 'categorias', 'cidadaos']
 
 function decodificar(s) {
   try { return decodeURIComponent(s) } catch { return null }
@@ -20,9 +19,15 @@ export function rotear(hash) {
       if (!id) return { ...MAPA }
       return { tela: a === 'p' ? 'detalhe' : 'perfil', params: { id } }
     }
+    case 'numeros':
+      return b === undefined ? { tela: 'numeros', params: {} } : { ...MAPA }
     case 'ranking':
-      if (b === undefined) return { tela: 'ranking', params: {} }
-      return ABAS.includes(b) ? { tela: 'ranking', params: { aba: b } } : { ...MAPA }
+      return { tela: 'numeros', params: {} }
+    case 'e-agora': {
+      if (b === undefined) return { tela: 'e-agora', params: {} }
+      const id = decodificar(b)
+      return id ? { tela: 'e-agora', params: { id } } : { ...MAPA }
+    }
     case 'relatar': {
       if (b !== undefined) return { ...MAPA }
       const problema = new URLSearchParams(consulta).get('problema')
