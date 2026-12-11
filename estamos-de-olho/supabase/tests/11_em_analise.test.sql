@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(35);
+select plan(50);
 
 select tests.em('2026-12-10 15:00+00');
 update config set valor = 3 where chave in ('relatos_para_publicar', 'confirmacoes_para_resolver');
@@ -121,6 +121,100 @@ select tests.criar_usuario('n13') as n13 \gset
 select tests.relatar_em(:'n13', 'arvore', 25000);
 select is((select em_analise from problemas where id = :'pe'), true, 'nova contribuição após a recusa recoloca em análise');
 
+
+-- ===== recalcular_problema pelo caminho real (admin_banir) =====
+update config set valor = 3 where chave in ('relatos_para_publicar', 'confirmacoes_para_resolver');
+select tests.criar_usuario('p' || i, true, app.agora() - interval '30 days') from generate_series(1, 9) i;
+select tests.criar_usuario('m' || i) from generate_series(14, 27) i;
+select id as p1 from perfis where apelido = 'p1' \gset
+select id as p2 from perfis where apelido = 'p2' \gset
+select id as p3 from perfis where apelido = 'p3' \gset
+select id as p4 from perfis where apelido = 'p4' \gset
+select id as p5 from perfis where apelido = 'p5' \gset
+select id as p6 from perfis where apelido = 'p6' \gset
+select id as p7 from perfis where apelido = 'p7' \gset
+select id as p8 from perfis where apelido = 'p8' \gset
+select id as p9 from perfis where apelido = 'p9' \gset
+select id as m14 from perfis where apelido = 'm14' \gset
+select id as m15 from perfis where apelido = 'm15' \gset
+select id as m16 from perfis where apelido = 'm16' \gset
+select id as m17 from perfis where apelido = 'm17' \gset
+select id as m18 from perfis where apelido = 'm18' \gset
+select id as m19 from perfis where apelido = 'm19' \gset
+select id as m20 from perfis where apelido = 'm20' \gset
+select id as m21 from perfis where apelido = 'm21' \gset
+select id as m22 from perfis where apelido = 'm22' \gset
+select id as m23 from perfis where apelido = 'm23' \gset
+select id as m24 from perfis where apelido = 'm24' \gset
+select id as m25 from perfis where apelido = 'm25' \gset
+select id as m26 from perfis where apelido = 'm26' \gset
+select id as m27 from perfis where apelido = 'm27' \gset
+
+-- pendente com marca 'publicacao': banir um relator derruba abaixo do limiar e limpa a marca
+select tests.relatar_em(:'m14', 'iluminacao', 30000) as ph \gset
+select tests.relatar_em(:'m15', 'iluminacao', 30000);
+select tests.relatar_em(:'m16', 'iluminacao', 30000);
+select is((select em_analise from problemas where id = :'ph'), true, 'pendente em análise antes do ban');
+select tests.como(:'adm');
+select admin_banir(:'m16');
+select tests.como_admin_db();
+select is((select em_analise from problemas where id = :'ph'), false, 'admin_banir limpa a marca de publicação ao cair abaixo do limiar');
+
+-- aberto com marca 'resolucao': banir um confirmador limpa a marca
+select tests.relatar_em(:'p1', 'iluminacao', 35000) as pi \gset
+select tests.relatar_em(:'p2', 'iluminacao', 35000);
+select tests.relatar_em(:'p3', 'iluminacao', 35000);
+select tests.confirmar_em(:'m17', :'pi');
+select tests.confirmar_em(:'m18', :'pi');
+select tests.confirmar_em(:'m19', :'pi');
+select is((select analise_motivo from problemas where id = :'pi'), 'resolucao', 'aberto em análise de resolução antes do ban');
+select tests.como(:'adm');
+select admin_banir(:'m19');
+select tests.como_admin_db();
+select is((select em_analise from problemas where id = :'pi'), false, 'admin_banir limpa a marca de resolução ao cair abaixo do limiar');
+select is((select status::text from problemas where id = :'pi'), 'aberto', 'problema segue aberto');
+
+-- ===== resolução: aprovar e recusar =====
+select tests.relatar_em(:'p4', 'iluminacao', 45000) as pk \gset
+select tests.relatar_em(:'p5', 'iluminacao', 45000);
+select tests.relatar_em(:'p6', 'iluminacao', 45000);
+select tests.confirmar_em(:'m20', :'pk');
+select tests.confirmar_em(:'m21', :'pk');
+select tests.confirmar_em(:'m22', :'pk');
+select is((select analise_motivo from problemas where id = :'pk'), 'resolucao', 'resolução de pk em análise');
+select tests.como(:'adm');
+select is(admin_decidir_analise(:'pk', true)::text, 'resolvido', 'aprovar resolução resolve');
+select tests.como_admin_db();
+
+select tests.relatar_em(:'p7', 'iluminacao', 40000) as pj \gset
+select tests.relatar_em(:'p8', 'iluminacao', 40000);
+select tests.relatar_em(:'p9', 'iluminacao', 40000);
+select tests.confirmar_em(:'m23', :'pj');
+select tests.confirmar_em(:'m24', :'pj');
+select tests.confirmar_em(:'m25', :'pj');
+select is((select analise_motivo from problemas where id = :'pj'), 'resolucao', 'resolução de pj em análise');
+select tests.em('2026-12-10 15:30+00');
+select tests.como(:'adm');
+select is(admin_decidir_analise(:'pj', false)::text, 'aberto', 'recusar resolução mantém aberto');
+select tests.como_admin_db();
+select is((select analise_recusada_em from problemas where id = :'pj'), app.agora(), 'recusar resolução grava analise_recusada_em');
+
+-- baixar o limiar de resolução não resolve nem recoloca em análise o recusado sem confirmação nova
+select tests.como(:'adm');
+select is(admin_definir_limiar('confirmacoes_para_resolver', 2), 0, 'baixar limiar de resolução não muda ninguém');
+select tests.como_admin_db();
+select is((select status::text || '/' || em_analise::text from problemas where id = :'pj'), 'aberto/false',
+          'recusado por resolução segue aberto e fora da análise');
+
+-- baixar o limiar de publicação sobre problema só de contas novas: vai para análise, não conta como mudou
+select tests.relatar_em(:'m26', 'iluminacao', 50000) as pm \gset
+select tests.relatar_em(:'m27', 'iluminacao', 50000);
+select is((select em_analise from problemas where id = :'pm'), false, 'pm abaixo do limiar: sem marca');
+select tests.como(:'adm');
+select is(admin_definir_limiar('relatos_para_publicar', 2), 0, 'baixar limiar de publicação: contagem não inclui os postos em análise');
+select tests.como_admin_db();
+select is((select status::text || '/' || em_analise::text from problemas where id = :'pm'), 'pendente/true',
+          'baixar limiar põe problema de contas novas em análise');
 -- ===== permissões e erros =====
 select tests.como(:'n1');
 select throws_ok($$select admin_listar_em_analise()$$, 'sem_permissao', 'não-admin não lista');

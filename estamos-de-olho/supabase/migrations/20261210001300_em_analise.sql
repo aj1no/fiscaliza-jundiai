@@ -346,7 +346,7 @@ begin
     v_pr.status := 'pendente';
   end if;
 
-  -- Caiu abaixo do limiar: não há mais o que analisar.
+  -- Caiu abaixo do limiar: nÃ£o hÃ¡ mais o que analisar.
   if (v_pr.status = 'pendente'
       and app.relatores_validos(p_problema, v_pr.ciclo_atual) < app.cfg('relatos_para_publicar'))
      or (v_pr.status = 'aberto'
