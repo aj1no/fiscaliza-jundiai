@@ -1,0 +1,58 @@
+const DIA_MS = 86400000
+
+const n0 = (v) => v ?? 0
+
+const pessoas = (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
+
+export function pessoasViram(d) {
+  return n0(d.relatores_ciclo) + n0(d.vistos_total)
+}
+
+export function textoLugar(d) {
+  return d.bairro ?? 'Jundiaí'
+}
+
+function tituloAberto(diasAberto) {
+  const n = n0(diasAberto)
+  if (n === 0) return 'Aberto desde hoje'
+  return n === 1 ? 'Aberto há 1 dia' : `Aberto há ${n} dias`
+}
+
+function blocoResolvido(d) {
+  const publicado = new Date(d.publicado_em).getTime()
+  const resolvido = new Date(d.resolvido_em).getTime()
+  if (!d.publicado_em || !d.resolvido_em || Number.isNaN(publicado) || Number.isNaN(resolvido)) {
+    return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: 'Consertado' }
+  }
+  const dias = Math.ceil((resolvido - publicado) / DIA_MS)
+  const data = new Date(resolvido).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${dias} dias aberto · consertado em ${data}` }
+}
+
+export function blocoSituacao(d) {
+  if (d.status === 'pendente') {
+    return {
+      cor: 'aguardando',
+      titulo: 'Esperando mais pessoas confirmarem',
+      detalhe: `${n0(d.relatores_ciclo)} de ${n0(d.limiar_publicacao)}`,
+    }
+  }
+  if (d.status === 'expirado') {
+    return { cor: 'aguardando', titulo: 'Expirado', detalhe: 'Não teve confirmações suficientes' }
+  }
+  if (d.status === 'resolvido') {
+    return blocoResolvido(d)
+  }
+  if (n0(d.confirmacoes_pendentes) >= 1) {
+    return {
+      cor: 'aguardando',
+      titulo: 'Alguém disse que foi consertado',
+      detalhe: `${n0(d.confirmacoes_pendentes)} de ${n0(d.limiar_resolucao)} confirmações`,
+    }
+  }
+  return {
+    cor: 'aberto',
+    titulo: tituloAberto(d.dias_aberto),
+    detalhe: `${pessoas(pessoasViram(d))} já ${pessoasViram(d) === 1 ? 'viu' : 'viram'} este problema`,
+  }
+}
