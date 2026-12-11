@@ -44,11 +44,26 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   folha.append(alca, x, corpo)
   raiz.append(fundo, folha)
 
+  // Entrada de histórico própria (sem mudar o hash) para o botão voltar fechar o cartão.
+  const hashAoAbrir = window.location.hash
+  history.pushState({ cartao: true }, '')
+  let entradaViva = true
+
+  function aoVoltar() {
+    entradaViva = false // o navegador já tirou a entrada
+    fechar()
+  }
+  window.addEventListener('popstate', aoVoltar)
+
   function fechar() {
     if (!aberto) return
     aberto = false
     seq++
     document.removeEventListener('keydown', aoTecla)
+    window.removeEventListener('popstate', aoVoltar)
+    // Se a pessoa seguiu para outra rota, não desfaz a navegação.
+    if (entradaViva && history.state?.cartao === true && window.location.hash === hashAoAbrir) history.back()
+    entradaViva = false
     fundo.remove()
     folha.remove()
     if (fecharAtual === fechar) fecharAtual = null
