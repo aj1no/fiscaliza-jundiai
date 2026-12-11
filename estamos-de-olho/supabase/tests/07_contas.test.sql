@@ -301,7 +301,7 @@ select isnt(:'vnovo'::uuid, :'v61'::uuid, 'expirado não absorve relatos: proble
 select is((select status::text from problemas where id = :'vnovo'), 'pendente', 'problema novo pendente');
 select ok(exists(select 1 from cron.job where jobname = 'expirar-pendentes'), 'job agendado');
 select is((select schedule || ' | ' || command from cron.job where jobname = 'expirar-pendentes'),
-          '15 6 * * * | select app.expirar_pendentes()', 'agendamento 03h15 em São Paulo');
+          '20 6 * * * | select app.expirar_pendentes()', 'agendamento 03h20 em São Paulo');
 
 select * from finish();
 rollback;
