@@ -1,6 +1,6 @@
 import { no } from '../dom.js'
 import { supabase } from '../supabase.js'
-import { meuPerfil, perfilPublico, meusRelatos, definirApelido, excluirMinhaConta } from '../api.js'
+import { meuPerfil, perfilPublico, meusRelatos, definirApelido, excluirMinhaConta, adminResumo } from '../api.js'
 import { selosDe } from '../selos.js'
 import { categoria } from '../categorias.js'
 import { ROTULOS_STATUS, textoHa } from '../formato.js'
@@ -182,7 +182,9 @@ function montarEu(el) {
     const minha = ++seq
     raiz.replaceChildren(no('p', 'dica', 'Carregando...'))
     try {
-      const [p, relatos] = await Promise.all([meuPerfil(), meusRelatos()])
+      const [p, relatos, resumo] = await Promise.all([
+        meuPerfil(), meusRelatos(), adminResumo().catch(() => null),
+      ])
       if (!ativo || minha !== seq) return
       if (!p) {
         raiz.replaceChildren(aviso(mensagemDe('conta_excluida'), 'erro'))
@@ -194,11 +196,16 @@ function montarEu(el) {
         await supabase.auth.signOut().catch(() => {})
         location.hash = '#/mapa'
       })
+      const pendentes = resumo ? resumo.observacao + resumo.em_analise : 0
+      const admin = resumo
+        ? secao('Administração', Object.assign(no('a', null, pendentes > 0 ? `Administração (${pendentes})` : 'Administração'), { href: '#/admin' }))
+        : null
       raiz.replaceChildren(
         cabecalho(p),
         secao('Apelido', formApelido(p, carregar)),
         secao('Selos', listaSelos(p.selos)),
         secao('Meus relatos', listaRelatos(relatos ?? [])),
+        ...(admin ? [admin] : []),
         secao('Conta', sair, blocoExcluir(p)),
       )
     } catch (err) {

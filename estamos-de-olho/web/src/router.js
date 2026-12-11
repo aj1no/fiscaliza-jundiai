@@ -32,6 +32,7 @@ export function rotear(hash) {
     case 'entrar':
     case 'apelido':
     case 'sobre':
+    case 'admin':
       return b === undefined ? { tela: a, params: {} } : { ...MAPA }
     default:
       return { ...MAPA }

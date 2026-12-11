@@ -1,0 +1,163 @@
+import { no } from '../dom.js'
+import {
+  adminResumo, adminListarObservacao, adminLiberar, adminBanir,
+  adminListarEmAnalise, adminDecidirAnalise,
+} from '../api.js'
+import { categoria } from '../categorias.js'
+import { textoSinal } from '../admin.js'
+import { ErroApp, mensagemDe } from '../erros.js'
+
+const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
+const DIA_MS = 86400000
+
+function textoConta(criadoEm, agora = new Date()) {
+  const n = Math.max(0, Math.floor((agora - new Date(criadoEm)) / DIA_MS))
+  return `conta criada há ${n === 1 ? '1 dia' : `${n} dias`}`
+}
+
+function secao(titulo, ...filhos) {
+  const s = no('div', 'detalhe-secao')
+  s.append(no('h2', null, titulo), ...filhos)
+  return s
+}
+
+export function montar(el) {
+  let ativo = true
+  let seq = 0
+  const raiz = no('section', 'admin')
+  el.replaceChildren(raiz)
+
+  const aviso = (texto, tipo = 'erro') => {
+    const p = no('p', `detalhe-msg ${tipo}`, texto)
+    p.setAttribute('role', tipo === 'erro' ? 'alert' : 'status')
+    return p
+  }
+
+  // Botão que pede "Tem certeza?" antes de chamar; desabilitado durante a chamada.
+  function botaoConfirmado(rotulo, acao, classe, aoFalhar) {
+    const caixa = no('span', 'admin-acao')
+    const abrir = no('button', classe, rotulo)
+    abrir.type = 'button'
+    caixa.append(abrir)
+    abrir.addEventListener('click', () => {
+      const sim = no('button', classe, 'Tem certeza?')
+      sim.type = 'button'
+      const nao = no('button', 'secundario', 'Cancelar')
+      nao.type = 'button'
+      nao.addEventListener('click', () => caixa.replaceChildren(abrir))
+      sim.addEventListener('click', () => executar(sim, nao, acao, aoFalhar))
+      caixa.replaceChildren(sim, nao)
+      sim.focus()
+    })
+    return caixa
+  }
+
+  async function executar(sim, nao, acao, aoFalhar) {
+    sim.disabled = true
+    nao.disabled = true
+    try {
+      await acao()
+      if (!ativo) return
+      carregar()
+    } catch (err) {
+      if (!ativo) return
+      aoFalhar(mensagemDe(codigoDe(err)))
+      sim.disabled = false
+      nao.disabled = false
+    }
+  }
+
+  function botaoDireto(rotulo, acao, classe, aoFalhar) {
+    const b = no('button', classe, rotulo)
+    b.type = 'button'
+    b.addEventListener('click', async () => {
+      b.disabled = true
+      try {
+        await acao()
+        if (!ativo) return
+        carregar()
+      } catch (err) {
+        if (!ativo) return
+        aoFalhar(mensagemDe(codigoDe(err)))
+        b.disabled = false
+      }
+    })
+    return b
+  }
+
+  function itemObservacao(c) {
+    const li = no('li', 'admin-item')
+    const erro = no('p', 'erro')
+    erro.setAttribute('role', 'alert')
+    li.append(no('strong', null, c.apelido ?? 'Sem apelido'), no('span', 'dica', ` · ${textoConta(c.conta_criada_em)}`))
+    const sinais = no('ul', 'admin-sinais')
+    for (const s of c.sinais ?? []) sinais.append(no('li', null, textoSinal(s)))
+    const falhou = (t) => { erro.textContent = t }
+    li.append(
+      sinais,
+      no('div', 'admin-botoes'),
+      erro,
+    )
+    li.querySelector('.admin-botoes').append(
+      botaoConfirmado('Liberar', () => adminLiberar(c.usuario_id), null, falhou),
+      botaoConfirmado('Banir', () => adminBanir(c.usuario_id), 'secundario', falhou),
+    )
+    return li
+  }
+
+  function itemAnalise(p) {
+    const li = no('li', 'admin-item')
+    const erro = no('p', 'erro')
+    erro.setAttribute('role', 'alert')
+    const link = no('a', null, categoria(p.categoria)?.rotulo ?? 'Problema')
+    link.href = `#/p/${encodeURIComponent(p.problema_id)}`
+    const publicar = p.motivo === 'publicacao'
+    li.append(
+      link,
+      no('span', 'dica', ` · ${p.bairro ?? 'Sem bairro'} · ${publicar ? 'Para publicar' : 'Para resolver'}`),
+    )
+    const botoes = no('div', 'admin-botoes')
+    const falhou = (t) => { erro.textContent = t }
+    botoes.append(
+      botaoDireto(publicar ? 'Publicar' : 'Resolver', () => adminDecidirAnalise(p.problema_id, true), null, falhou),
+      botaoDireto('Recusar', () => adminDecidirAnalise(p.problema_id, false), 'secundario', falhou),
+    )
+    li.append(botoes, erro)
+    return li
+  }
+
+  const lista = (itens, fazer) => {
+    if (!itens.length) return no('p', 'dica', 'Nada para revisar agora.')
+    const ul = no('ul', 'admin-lista')
+    for (const i of itens) ul.append(fazer(i))
+    return ul
+  }
+
+  async function carregar() {
+    const minha = ++seq
+    try {
+      const resumo = await adminResumo()
+      if (!ativo || minha !== seq) return
+      if (resumo == null) {
+        const voltar = no('a', 'btn secundario', 'Ir para o mapa')
+        voltar.href = '#/mapa'
+        raiz.replaceChildren(no('p', null, 'Esta página é só para administradores.'), voltar)
+        return
+      }
+      const [obs, analise] = await Promise.all([adminListarObservacao(), adminListarEmAnalise()])
+      if (!ativo || minha !== seq) return
+      raiz.replaceChildren(
+        no('h1', null, 'Administração'),
+        secao('Contas em observação', lista(obs ?? [], itemObservacao)),
+        secao('Problemas em análise', lista(analise ?? [], itemAnalise)),
+      )
+    } catch (err) {
+      if (!ativo || minha !== seq) return
+      raiz.replaceChildren(aviso(mensagemDe(codigoDe(err))))
+    }
+  }
+
+  raiz.append(no('p', 'dica', 'Carregando...'))
+  carregar()
+  return () => { ativo = false }
+}

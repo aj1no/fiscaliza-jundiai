@@ -56,6 +56,19 @@ export const excluirMinhaConta = () => rpc('excluir_minha_conta')
 
 export const denunciar = (relatoId, motivo) => rpc('denunciar', { p_relato_id: relatoId, p_motivo: motivo })
 
+export const adminResumo = () => rpc('admin_resumo')
+
+export const adminListarObservacao = () => rpc('admin_listar_observacao')
+
+export const adminLiberar = (usuarioId) => rpc('admin_liberar', { p_usuario: usuarioId })
+
+export const adminBanir = (usuarioId) => rpc('admin_banir', { p_usuario: usuarioId })
+
+export const adminListarEmAnalise = () => rpc('admin_listar_em_analise')
+
+export const adminDecidirAnalise = (problemaId, aprovar) =>
+  rpc('admin_decidir_analise', { p_problema: problemaId, p_aprovar: aprovar })
+
 export const rankingBairros = () => chamar(supabase.from('ranking_bairros').select('*'))
 
 export const rankingCategorias = () => chamar(supabase.from('ranking_categorias').select('*'))
