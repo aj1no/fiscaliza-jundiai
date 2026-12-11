@@ -4,7 +4,7 @@ import { no } from '../dom.js'
 import { problemasNoMapa } from '../api.js'
 import { obterPosicao } from '../geo.js'
 import { CATEGORIAS, categoria } from '../categorias.js'
-import { estiloMarcador } from '../marcadores.js'
+import { estiloPino } from '../icones.js'
 import { textoAguardando, textoDiasAberto } from '../formato.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 
@@ -75,18 +75,20 @@ export function montar(el) {
       mostrarAviso('')
       camada.clearLayers()
       for (const p of linhas) {
-        const est = estiloMarcador(p)
+        const est = estiloPino(p)
+        const cor = categoria(est.categoria).cor
+        const opac = { aguardando: est.tipo === 'area' ? 0.25 : 0.5, resolvido: 0.6, aberto: 1 }[est.situacao]
         const pos = [p.lat, p.lng]
         let forma
         if (est.tipo === 'area') {
           forma = L.circle(pos, {
-            radius: est.raio_m, color: est.cor, weight: 2, dashArray: '6 6',
-            fillColor: est.cor, fillOpacity: est.opacidade, opacity: 0.7,
+            radius: est.raio_m, color: cor, weight: 2, dashArray: '6 6',
+            fillColor: cor, fillOpacity: opac, opacity: 0.7,
           })
         } else {
           forma = L.circleMarker(pos, {
-            radius: 11, color: '#141414', weight: 2, opacity: est.opacidade,
-            fillColor: est.cor, fillOpacity: est.opacidade,
+            radius: 11, color: '#141414', weight: 2, opacity: opac,
+            fillColor: cor, fillOpacity: opac,
           })
         }
         forma.bindPopup(() => popupDe(p))
