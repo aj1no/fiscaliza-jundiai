@@ -146,11 +146,66 @@ from config_historico order by alterado_em desc;
 
 A checagem de presença por GPS é feita no navegador e pode ser burlada (é uma decisão de projeto). A garantia real contra abuso vem de exigir relatos e confirmações de várias contas diferentes.
 
-## 9. Plano grátis do Supabase
+## 9. Proteção contra robôs e contas em observação
+
+### Captcha (Cloudflare Turnstile)
+
+Os formulários de **e-mail** (criar conta, entrar e "Esqueci a senha") usam o Cloudflare Turnstile, que só aparece para a pessoa se o Cloudflare desconfiar dela. O login com Google **não** usa captcha.
+
+1. No painel da Cloudflare, em **Turnstile**, crie um widget (grátis) para o domínio do site.
+2. Ponha a **chave do site** no Cloudflare Pages, na variável `VITE_TURNSTILE_SITE_KEY`. Sem essa variável o captcha fica desligado e o script do Turnstile nem é carregado.
+3. Ponha a **chave secreta** no Supabase, em **Authentication > Bot and Abuse Protection** (provider Turnstile) e ative a proteção. O Supabase passa a exigir o token do captcha nessas chamadas.
+4. Em desenvolvimento, use as chaves de teste da Cloudflare (site `1x00000000000000000000AA` sempre passa; segredo `1x0000000000000000000000000000000AA`), ou deixe `VITE_TURNSTILE_SITE_KEY` vazio para desligar o captcha.
+
+Se o captcha não carregar (sem internet, bloqueador de anúncios), o formulário mostra "Não foi possível verificar que você não é um robô. Confira sua internet e tente de novo."
+
+### Contas em observação
+
+Uma conta que age de forma suspeita entra em **observação**, sem aviso: para ela tudo continua funcionando como antes, mas suas contribuições deixam de contar para publicar ou resolver um problema até um admin decidir. As regras:
+
+- **Rajada:** muitas ações em poucos minutos.
+- **Confirmações em massa:** muitas confirmações de conserto no mesmo dia.
+- **Grupinho:** contas que agem sempre juntas nos mesmos problemas.
+- **Contas em sequência:** várias contas novas que agiram no mesmo lugar logo depois de criadas.
+- **Em análise:** se só contas novas fizeram um problema chegar ao limiar (e já existe base de contas antigas), o problema fica "em análise" até uma conta antiga contribuir ou um admin decidir.
+
+A varredura de grupinho e de contas em sequência roda a cada 15 minutos pelo pg_cron (`call app.rodar_varredura()`); rajada e confirmações em massa são checadas na hora da ação.
+
+### Ajustar as regras
+
+Os números ficam na tabela `config`, com chaves `obs_*`. Clientes (anon e authenticated) **não conseguem lê-las**, para não revelar as regras. Altere pelo SQL Editor, como `postgres`:
+
+```sql
+update public.config set valor = 6 where chave = 'obs_rajada_acoes';
+```
+
+| Chave | Padrão | O que faz |
+|---|---|---|
+| `obs_rajada_acoes` | 5 | Ações (relatos, confirmações etc.) dentro da janela que disparam a regra de rajada |
+| `obs_rajada_minutos` | 3 | Tamanho da janela da rajada, em minutos |
+| `obs_confirmacoes_dia` | 5 | Confirmações de conserto no mesmo dia que disparam a regra de confirmações em massa |
+| `obs_conta_nova_dias` | 7 | Idade (em dias) até a qual uma conta é "nova"; `0` desliga a regra de problemas em análise |
+| `obs_base_contas_antigas` | 30 | Quantas contas antigas precisam existir para a regra de contas novas valer |
+| `obs_grupo_problemas` | 3 | Problemas em que duas contas agem juntas para formar um grupinho |
+| `obs_grupo_minutos` | 10 | Diferença máxima de tempo, em minutos, entre as ações de um grupinho |
+| `obs_seq_contas` | 3 | Contas criadas em sequência que agiram no mesmo problema para disparar a regra |
+| `obs_seq_minutos` | 10 | Tempo máximo, em minutos, entre a criação da conta e a ação na regra de contas em sequência |
+| `obs_janela_dias` | 30 | Quantos dias para trás a varredura olha |
+
+### Tela `#/admin`
+
+Quem é admin (seção 8) acessa `#/admin` no site. Ela mostra:
+
+- **Contas em observação**, com o motivo de cada uma (regra e há quanto tempo). Cada conta tem os botões **Liberar** (volta ao normal) e **Banir**, ambos com confirmação.
+- **Problemas em análise**, com **Publicar** ou **Resolver** (aceita) e **Recusar**.
+
+Quem não é admin vê apenas "Esta página é só para administradores."
+
+## 10. Plano grátis do Supabase
 
 Projetos no plano grátis são **pausados após 7 dias sem atividade**. Para reativar, abra o painel do projeto e clique em **Restore project**; os dados são mantidos por um período após a pausa, mas o site fica fora do ar enquanto isso. Uma visita ou consulta periódica evita a pausa.
 
-## 10. Fontes e licenças
+## 11. Fontes e licenças
 
 - Mapa e bairros: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL. A delimitação dos bairros é aproximada.
 - Tiles: conforme o provedor escolhido (veja a atribuição em `VITE_TILE_ATTRIBUTION`).

@@ -30,6 +30,8 @@ const MENSAGENS = {
   config_invalida: 'Configuração do sistema inválida. Tente novamente mais tarde.',
   sem_gps: 'Não conseguimos obter sua localização. Verifique o GPS e tente de novo.',
   gps_negado: 'Permita o acesso à localização no navegador para continuar.',
+  captcha_indisponivel: 'Não foi possível verificar que você não é um robô. Confira sua internet e tente de novo.',
+  captcha_failed: 'Não foi possível verificar que você não é um robô. Confira sua internet e tente de novo.',
   desconhecido: 'Algo deu errado. Tente novamente.',
 }
 

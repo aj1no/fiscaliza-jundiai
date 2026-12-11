@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js'
 import { mensagemDe } from '../erros.js'
+import { montarCaptcha } from '../captcha.js'
 import { emRecuperacaoDeSenha, encerrarRecuperacao } from '../sessao.js'
 
 export function mensagemAuth(error) {
@@ -10,6 +11,8 @@ export function mensagemAuth(error) {
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit': return 'Muitas tentativas. Espere um pouco e tente de novo.'
     case 'signup_disabled': return 'Novos cadastros estão desativados no momento.'
+    case 'captcha_failed':
+    case 'captcha_indisponivel': return mensagemDe('captcha_indisponivel')
     case 'same_password': return 'A nova senha precisa ser diferente da atual.'
     default: return mensagemDe('desconhecido')
   }
@@ -25,6 +28,7 @@ const campoSenha = (auto) => `
 export function montar(el) {
   let ativo = true
   let aba = 'entrar'
+  let captcha = null
   const raiz = document.createElement('section')
   raiz.className = 'cartao-form'
   el.replaceChildren(raiz)
@@ -64,6 +68,7 @@ export function montar(el) {
   }
 
   function telaPrincipal() {
+    captcha?.destruir()
     const criar = aba === 'criar'
     raiz.innerHTML = `
       <h1>${criar ? 'Criar conta' : 'Entrar'}</h1>
@@ -76,10 +81,18 @@ export function montar(el) {
       <form novalidate>
         ${campoEmail}
         ${campoSenha(criar ? 'new-password' : 'current-password')}
+        <div id="captcha"></div>
         <p id="msg"></p>
         <button type="submit" id="enviar">${criar ? 'Criar conta' : 'Entrar'}</button>
       </form>
       ${criar ? '' : '<button type="button" id="esqueci" class="link">Esqueci a senha</button>'}`
+
+    captcha = montarCaptcha(raiz.querySelector('#captcha'))
+
+    // Token do captcha (null se desligado); em falha mostra a mensagem e devolve undefined.
+    const obterToken = async () => {
+      try { return await captcha.token() } catch { msg(mensagemAuth({ code: 'captcha_indisponivel' })); return undefined }
+    }
 
     raiz.querySelector('#aba-entrar').addEventListener('click', () => { aba = 'entrar'; telaPrincipal() })
     raiz.querySelector('#aba-criar').addEventListener('click', () => { aba = 'criar'; telaPrincipal() })
@@ -100,15 +113,23 @@ export function montar(el) {
       const botao = raiz.querySelector('#enviar')
       botao.disabled = true
       msg('')
+      const captchaToken = await obterToken()
+      if (!ativo) return
+      if (captchaToken === undefined) { botao.disabled = false; captcha.reset(); return }
+      const comCaptcha = captchaToken ? { captchaToken } : {}
       if (criar) {
         const { error } = await supabase.auth.signUp({
-          email, password: senha, options: { emailRedirectTo: location.origin },
+          email, password: senha, options: { emailRedirectTo: location.origin, ...comCaptcha },
         })
+        captcha.reset()
         if (!ativo) return
         if (error) { botao.disabled = false; return msg(mensagemAuth(error)) }
         raiz.innerHTML = '<h1>Quase lá</h1><p class="ok" role="status">Enviamos um link de confirmação para seu e-mail.</p>'
       } else {
-        const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
+        const { error } = await supabase.auth.signInWithPassword({
+          email, password: senha, ...(captchaToken ? { options: { captchaToken } } : {}),
+        })
+        captcha.reset()
         if (!ativo) return
         if (error) { botao.disabled = false; return msg(mensagemAuth(error)) }
         window.dispatchEvent(new CustomEvent('perfil-atualizado'))
@@ -118,7 +139,12 @@ export function montar(el) {
     raiz.querySelector('#esqueci')?.addEventListener('click', async () => {
       const email = raiz.querySelector('#email').value.trim()
       if (!email) return msg('Digite seu e-mail acima e toque em "Esqueci a senha" de novo.')
-      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin })
+      const captchaToken = await obterToken()
+      if (!ativo || captchaToken === undefined) return
+      const { error } = await supabase.auth.resetPasswordForEmail(email, {
+        redirectTo: location.origin, ...(captchaToken ? { captchaToken } : {}),
+      })
+      captcha.reset()
       if (!ativo) return
       if (error) return msg(mensagemAuth(error))
       msg('Se este e-mail tiver conta, enviamos um link para criar uma nova senha.', 'ok')
@@ -127,5 +153,5 @@ export function montar(el) {
 
   if (emRecuperacaoDeSenha()) telaNovaSenha()
   else telaPrincipal()
-  return () => { ativo = false }
+  return () => { ativo = false; captcha?.destruir() }
 }
