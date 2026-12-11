@@ -3,6 +3,8 @@ begin;
 select plan(47);
 
 -- estes testes dependem dos limiares: fixamos explicitamente
+-- e não tratam de observação: desligam as regras de rajada e de confirmação em massa
+update config set valor = 1000 where chave in ('obs_rajada_acoes', 'obs_confirmacoes_dia');
 update config set valor = 3 where chave = 'relatos_para_publicar';
 update config set valor = 3 where chave = 'confirmacoes_para_resolver';
 update config set valor = 90 where chave = 'dias_reabrir';

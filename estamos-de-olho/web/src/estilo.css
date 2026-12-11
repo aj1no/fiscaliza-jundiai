@@ -245,3 +245,15 @@ button.denunciar { min-height: var(--toque); font-size: 0.85rem; color: var(--te
 .selo { display: flex; gap: 10px; align-items: flex-start; }
 .selo-icone { color: var(--destaque); flex: none; }
 .aviso-independente { padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--superficie); font-weight: 600; }
+
+/* Administração */
+.admin { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.admin h1 { margin: 0; font-size: 1.4rem; }
+.admin h2 { margin: 0 0 6px; font-size: 1.05rem; }
+.admin p { margin: 0; }
+.admin-lista, .admin-sinais { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.admin-item { padding: 10px 12px; border: 1px solid var(--borda); border-radius: 10px; background: var(--superficie); display: flex; flex-direction: column; gap: 6px; }
+.admin-sinais { font-size: 0.9rem; color: var(--texto-suave); }
+.admin-botoes, .admin-acao { display: flex; flex-wrap: wrap; gap: 8px; }
+.admin .erro { color: #ff8a80; }
+.admin .erro:empty { display: none; }

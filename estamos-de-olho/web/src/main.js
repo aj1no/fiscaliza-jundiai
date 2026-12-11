@@ -10,10 +10,11 @@ import * as relatar from './telas/relatar.js'
 import * as ranking from './telas/ranking.js'
 import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/sobre.js'
+import * as admin from './telas/admin.js'
 
-const telas = { entrar, apelido, mapa, detalhe, relatar, ranking, eu: perfil, perfil, sobre }
+const telas = { entrar, apelido, mapa, detalhe, relatar, ranking, eu: perfil, perfil, sobre, admin }
 
-const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking' }
+const ABA_DA_TELA = { mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa', ranking: 'ranking', eu: 'eu', perfil: 'ranking', admin: 'eu' }
 
 function marcarAba(tela) {
   const ativa = ABA_DA_TELA[tela]

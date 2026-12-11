@@ -23,6 +23,7 @@ describe('rotear', () => {
     expect(rotear('#/entrar')).toEqual({ tela: 'entrar', params: {} })
     expect(rotear('#/apelido')).toEqual({ tela: 'apelido', params: {} })
     expect(rotear('#/sobre')).toEqual({ tela: 'sobre', params: {} })
+    expect(rotear('#/admin')).toEqual({ tela: 'admin', params: {} })
   })
   it('relatar aceita ?problema= e ignora consulta nas outras rotas', () => {
     expect(rotear('#/relatar?problema=abc')).toEqual({ tela: 'relatar', params: { problema: 'abc' } })
