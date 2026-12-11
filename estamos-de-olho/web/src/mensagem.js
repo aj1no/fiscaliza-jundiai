@@ -11,12 +11,12 @@ export function montarMensagem(d, { urlProblema }) {
   const cat = categoria(d.categoria)
   const lugar = d.bairro ? `no bairro ${d.bairro}` : 'em Jundiaí'
   const assunto = `${cat.curto} ${lugar}`
-  const n = d.dias_aberto ?? 0
   const m = pessoasViram(d)
   const aberto = !d.status || d.status === 'aberto'
-  const situacao = aberto
-    ? `O problema está aberto há ${dias(n)} e foi confirmado por ${moradores(m)} no\nEstamos de olho.`
-    : `O problema foi confirmado por ${moradores(m)} no\nEstamos de olho.`
+  const confirmado = d.status !== 'pendente' && m >= 1
+  const fato = confirmado ? `foi confirmado por ${moradores(m)}` : 'foi relatado'
+  const tempo = aberto && d.dias_aberto != null ? `está aberto há ${dias(d.dias_aberto)} e ` : ''
+  const situacao = `O problema ${tempo}${fato} no\nEstamos de olho.`
   const corpo = [
     `Olá. Gostaria de pedir o conserto de ${cat.comArtigo} ${lugar}.`,
     `Localização no mapa: https://www.google.com/maps?q=${d.lat},${d.lng}`,
