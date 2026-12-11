@@ -5,7 +5,7 @@ import { selosDe } from '../selos.js'
 import { categoria } from '../categorias.js'
 import { ROTULOS_STATUS, textoHa } from '../formato.js'
 import { ErroApp, mensagemDe } from '../erros.js'
-import { seloVerificado } from './ranking.js'
+import { seloVerificado } from '../selo.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 

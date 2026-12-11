@@ -329,18 +329,11 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .relatar textarea { width: 100%; box-sizing: border-box; padding: 10px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; }
 .relatar .btn { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
 
-/* Ranking, perfil e sobre */
-.ranking, .perfil, .sobre { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
-.ranking h1, .perfil h1, .sobre h1 { margin: 0; font-size: 1.4rem; }
+/* Perfil e sobre */
+.perfil, .sobre { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }
+.perfil h1, .sobre h1 { margin: 0; font-size: 1.4rem; }
 .perfil h2, .sobre h2 { margin: 0 0 6px; font-size: 1.05rem; }
 .sobre p, .perfil p { margin: 0; }
-.ranking-abas { display: flex; gap: 6px; }
-.ranking-abas a.chip { display: inline-flex; align-items: center; min-height: var(--toque); border: 1px solid var(--borda); color: var(--texto); text-decoration: none; }
-.ranking-abas a.chip.ativa { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
-.ranking-rolagem { overflow-x: auto; }
-.ranking-tabela { width: 100%; border-collapse: collapse; font-size: 15px; }
-.ranking-tabela th, .ranking-tabela td { padding: 8px 6px; text-align: left; border-bottom: 1px solid var(--borda); vertical-align: top; }
-.ranking-tabela thead th { color: var(--texto-suave); font-weight: 600; }
 .selo-verificado { color: var(--realce); font-weight: 800; }
 .perfil-pontos { color: var(--realce); font-weight: 800; font-size: 1.2rem; }
 .perfil-form { display: flex; flex-direction: column; gap: 8px; }
@@ -388,3 +381,33 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .eagora label { font-weight: 700; }
 .eagora-nota, .eagora-aviso, .eagora-pe p { color: var(--texto-suave); font-size: 15px; }
 .eagora .erro { color: var(--erro); }
+
+/* Números */
+.numeros { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+.numeros h1 { margin: 0; font-size: 1.4rem; }
+.numeros h2 { margin: 8px 0 0; font-size: 1.1rem; }
+.numeros-periodos { display: flex; gap: 8px; }
+.numeros-periodos .chip { flex: 1; min-height: var(--toque); padding: 0 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; font-size: 15px; }
+.numeros-periodos .chip[aria-pressed="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); font-weight: 700; }
+.numeros-grandes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
+.numeros-grande { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 12px; display: flex; flex-direction: column-reverse; gap: 2px; }
+.numeros-grande dt { color: var(--texto-suave); font-size: 15px; }
+.numeros-grande dd { margin: 0; font-size: 1.9rem; font-weight: 800; line-height: 1.1; }
+.numeros-lista { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.numeros-item { display: grid; grid-template-columns: 40px 1fr; gap: 10px; align-items: center; }
+.numeros-item.sem-icone { grid-template-columns: 1fr; }
+.numeros-icone { width: 40px; height: 40px; padding: 3px; border-radius: 10px; background: #fff; border: 1px solid var(--borda); }
+.numeros-texto { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.numeros-linha { display: flex; justify-content: space-between; gap: 8px; font-size: 16px; }
+.numeros-linha strong { white-space: nowrap; }
+.numeros-sub { color: var(--texto-suave); font-size: 15px; }
+.numeros-trilho { height: 10px; border-radius: 5px; background: var(--borda); overflow: hidden; }
+.numeros-barra { height: 100%; border-radius: 5px; background: var(--aberto); }
+.numeros-barra.verde { background: var(--resolvido); }
+.numeros .btn-texto { align-self: flex-start; min-height: var(--toque); padding: 0 14px; border: 1px solid var(--borda); border-radius: 999px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 15px; }
+.numeros-rank { list-style: none; counter-reset: pos; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.numeros-rank li { counter-increment: pos; border-bottom: 1px solid var(--borda); }
+.numeros-rank a { display: flex; align-items: center; gap: 8px; min-height: var(--toque); color: var(--texto); text-decoration: none; font-size: 16px; }
+.numeros-rank a::before { content: counter(pos) "."; min-width: 2ch; color: var(--texto-suave); }
+.numeros-rank .pontos { margin-left: auto; font-weight: 800; white-space: nowrap; }
+.numeros-rodape { margin: 0; color: var(--texto-suave); font-size: 15px; }

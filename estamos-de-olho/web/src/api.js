@@ -69,10 +69,6 @@ export const adminListarEmAnalise = () => rpc('admin_listar_em_analise')
 export const adminDecidirAnalise = (problemaId, aprovar) =>
   rpc('admin_decidir_analise', { p_problema: problemaId, p_aprovar: aprovar })
 
-export const rankingBairros = () => chamar(supabase.from('ranking_bairros').select('*'))
-
-export const rankingCategorias = () => chamar(supabase.from('ranking_categorias').select('*'))
-
 export const rankingCidadaos = ({ mes = false } = {}) =>
   chamar(
     supabase.from('ranking_cidadaos').select('*')
@@ -90,3 +86,5 @@ export async function meuPerfil() {
   if (!uid) return null
   return perfilPublico(uid)
 }
+
+export const estatisticas = (periodo) => rpc('estatisticas', { p_periodo: periodo })
