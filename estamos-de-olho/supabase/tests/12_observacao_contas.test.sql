@@ -97,6 +97,7 @@ select tests.como_admin_db();
 select is((select em_observacao from perfis where id = :'adm'), false, 'admin liberado');
 
 select app.colocar_em_observacao(:'ud', 'grupinho', '{}');
+select tests.em('2026-12-10 15:05+00');
 select app.colocar_em_observacao(:'ud', 'rajada', '{}');
 select tests.como(:'adm');
 select is((select s.sinais->0->>'regra' from admin_listar_observacao() s where s.usuario_id = :'ud'), 'rajada',
