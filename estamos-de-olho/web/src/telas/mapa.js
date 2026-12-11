@@ -6,6 +6,7 @@ import { obterPosicao } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { estiloPino, urlPino, urlIcone, ROTULO_SITUACAO } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
+import { abrirCartao } from './cartao.js'
 
 const STATUS = [
   { valor: null, rotulo: 'Todos' },
@@ -14,6 +15,7 @@ const STATUS = [
 ]
 
 const LADO_PINO = 38
+const LADO_TOQUE = 48 // área clicável do pino; o desenho continua com LADO_PINO
 const AVISO_SEM_GPS = 'Ative a localização para relatar ou confirmar'
 
 // Ícone do pino como elemento DOM (sem innerHTML). Aberto usa a imagem do pino;
@@ -31,13 +33,8 @@ function iconeDoPino(p) {
   if (est.situacao === 'resolvido') raiz.append(no('span', 'pino-check', '✓'))
   return L.divIcon({
     html: raiz, className: 'pino-leaflet',
-    iconSize: [LADO_PINO, LADO_PINO], iconAnchor: [LADO_PINO / 2, LADO_PINO / 2],
+    iconSize: [LADO_TOQUE, LADO_TOQUE], iconAnchor: [LADO_TOQUE / 2, LADO_TOQUE / 2],
   })
-}
-
-// Ao tocar num pino. Na Tarefa 6 isto passa a chamar abrirCartao(raiz, problema, { pos }).
-function aoTocarPino(problema) {
-  window.location.hash = `#/p/${encodeURIComponent(problema.id)}`
 }
 
 function legenda() {
@@ -61,6 +58,7 @@ export function montar(el) {
         <div class="mapa-status" role="group" aria-label="Situação"></div>
       </div>
       <div class="mapa-aviso" role="status" hidden></div>
+      <div class="mapa-aviso" role="status" hidden data-gps></div>
       <div class="mapa-area">
         <div class="mapa-leaflet"></div>
         <button type="button" class="mapa-perto secundario">◎ Perto de mim</button>
@@ -68,7 +66,8 @@ export function montar(el) {
       </div>
     </div>`
   const barraStatus = el.querySelector('.mapa-status')
-  const aviso = el.querySelector('.mapa-aviso')
+  const aviso = el.querySelector('.mapa-aviso:not([data-gps])')
+  const avisoGps = el.querySelector('.mapa-aviso[data-gps]')
   const area = el.querySelector('.mapa-area')
   area.append(legenda())
 
@@ -87,6 +86,16 @@ export function montar(el) {
   const mostrarAviso = (txt) => {
     aviso.textContent = txt || ''
     aviso.hidden = !txt
+  }
+
+  const mostrarAvisoGps = (txt) => {
+    avisoGps.textContent = txt || ''
+    avisoGps.hidden = !txt
+  }
+
+  let fecharCartao = null
+  const aoTocarPino = (problema) => {
+    fecharCartao = abrirCartao(el, problema, { pos: posicao })
   }
 
   function marcarUsuario(p) {
@@ -154,10 +163,10 @@ export function montar(el) {
       posicao = p
       marcarUsuario(p)
       map.setView([p.lat, p.lng], 16)
-      mostrarAviso('')
+      mostrarAvisoGps('')
       carregar()
     } catch {
-      if (ativo) mostrarAviso(AVISO_SEM_GPS)
+      if (ativo) mostrarAvisoGps(AVISO_SEM_GPS)
     }
   })
 
@@ -175,6 +184,7 @@ export function montar(el) {
 
   return () => {
     ativo = false
+    if (fecharCartao) fecharCartao()
     document.removeEventListener('visibilitychange', aoVoltar)
     marcaUsuario = null
     map.remove()

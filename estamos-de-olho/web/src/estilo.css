@@ -190,8 +190,8 @@ main#tela:has(.mapa-tela) { padding: 0; overflow: hidden; }
 .legenda-item { display: flex; align-items: center; gap: 8px; }
 .legenda-marca {
   display: inline-flex; align-items: center; justify-content: center;
-  width: 18px; height: 18px; border-radius: 50%; border: 2px solid #fff;
-  box-shadow: 0 0 0 1px var(--borda); color: #fff; font-size: 12px; line-height: 1;
+  width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff;
+  box-shadow: 0 0 0 1px var(--borda); color: #fff; font-size: 15px; font-weight: 800; line-height: 1;
 }
 .legenda-aberto { background: var(--aberto); }
 .legenda-aguardando { background: var(--aguardando); }
@@ -209,23 +209,55 @@ main#tela:has(.mapa-tela) { padding: 0; overflow: hidden; }
   font-size: 1.15rem; font-weight: 800; text-decoration: none; white-space: nowrap;
   box-shadow: 0 2px 8px #0008;
 }
-.pino-leaflet { background: none; border: 0; }
+.pino-leaflet { background: none; border: 0; display: flex; align-items: center; justify-content: center; }
 .pino { position: relative; display: block; width: 38px; height: 38px; }
 .pino img { display: block; width: 38px; height: 38px; }
-.pino-aguardando, .pino-resolvido { border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px #0008; }
+.pino-aguardando, .pino-resolvido {
+  display: flex; align-items: center; justify-content: center;
+  border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px #0008;
+}
 .pino-aguardando { background: var(--aguardando); }
 .pino-resolvido { background: var(--resolvido); }
-.pino-aguardando img, .pino-resolvido img { width: 28px; height: 28px; margin: 1px; filter: invert(1); }
+.pino-aguardando img, .pino-resolvido img { width: 28px; height: 28px; filter: invert(1); }
 .pino-check {
-  position: absolute; right: -6px; top: -6px; width: 18px; height: 18px; border-radius: 50%;
+  position: absolute; right: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%;
   display: flex; align-items: center; justify-content: center;
-  background: #fff; color: var(--resolvido); font-size: 13px; font-weight: 800; line-height: 1;
+  background: #fff; color: var(--resolvido); font-size: 15px; font-weight: 800; line-height: 1;
+  box-shadow: 0 1px 3px #0006;
 }
 @media (prefers-color-scheme: dark) {
   .mapa-leaflet { background: #1b1b1b; }
   .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
 }
 
+/* Cartão do pino (folha que sobe de baixo) */
+main#tela:has(.mapa-tela) { position: relative; }
+.folha-fundo { position: absolute; inset: 0; z-index: 1400; background: transparent; }
+.folha {
+  position: absolute; left: 0; right: 0; bottom: 0; z-index: 1500;
+  max-height: 80%; overflow-y: auto; padding: 0 16px 24px;
+  background: var(--fundo); color: var(--texto); border-top: 1px solid var(--borda);
+  border-radius: 18px 18px 0 0; box-shadow: 0 -4px 16px #0006;
+  animation: folha-sobe .2s ease-out;
+}
+@keyframes folha-sobe { from { transform: translateY(100%); } }
+@media (prefers-reduced-motion: reduce) { .folha { animation: none; } }
+.folha-alca { display: flex; justify-content: center; align-items: center; height: 32px; margin: 0 48px; touch-action: none; cursor: grab; }
+.folha-alca-barra { width: 44px; height: 5px; border-radius: 3px; background: var(--borda); }
+.folha-x { position: absolute; top: 0; right: 4px; width: var(--toque); padding: 0; font-size: 20px; border: 0; }
+.folha-corpo { display: flex; flex-direction: column; gap: 12px; }
+.folha-topo { display: flex; align-items: center; gap: 12px; }
+.folha-icone { width: 52px; height: 52px; flex: none; padding: 4px; border-radius: 12px; background: #fff; border: 1px solid var(--borda); }
+.folha-titulo { margin: 0; font-size: 1.3rem; }
+.folha-situacao { display: flex; flex-direction: column; gap: 2px; padding: 10px 12px; border-radius: 10px; border-left: 8px solid var(--aguardando); background: var(--superficie); font-size: 16px; }
+.folha-situacao-titulo { font-size: 1.1rem; }
+.sit-aberto { border-left-color: var(--aberto); }
+.sit-aguardando { border-left-color: var(--aguardando); }
+.sit-resolvido { border-left-color: var(--resolvido); }
+.folha-lugar { margin: 0; font-size: 16px; color: var(--texto-suave); }
+.folha-aviso { margin: 0; font-size: 16px; }
+.folha-aviso.erro { color: var(--erro); }
+.folha-botao { display: flex; align-items: center; justify-content: center; text-decoration: none; font-size: 1.05rem; }
 .selo-aguardando { font-weight: 700; }
 
 /* Detalhe do problema */
