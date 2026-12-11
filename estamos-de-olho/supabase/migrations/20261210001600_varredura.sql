@@ -136,9 +136,9 @@ $$;
 
 -- Entrada do cron: mesma varredura, mas com um COMMIT por conta, para soltar as travas de
 -- problemas a cada conta (nenhuma conta espera por travas de outra).
+-- (sem SET search_path: um procedimento com SET não pode fazer COMMIT; tudo aqui é qualificado)
 create procedure app.rodar_varredura()
 language plpgsql
-set search_path = public, pg_temp
 as $$
 declare
   v_candidatos jsonb;
