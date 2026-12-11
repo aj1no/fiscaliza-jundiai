@@ -50,6 +50,16 @@ Obrigado(a).`)
     expect(corpo).toContain('O problema foi confirmado por 5 moradores no\nEstamos de olho.')
     expect(corpo).not.toContain('aberto há')
   })
+  it('local aproximado não é apresentado como exato', () => {
+    const { corpo } = montarMensagem({ ...base, status: 'pendente', aproximado: true }, { urlProblema: url })
+    expect(corpo).toContain('Localização aproximada (área de cerca de 200 m): https://www.google.com/maps?q=-23.18,-46.88')
+    expect(corpo).not.toContain('Localização no mapa')
+  })
+  it('local exato continua como Localização no mapa', () => {
+    const { corpo } = montarMensagem({ ...base, aproximado: false }, { urlProblema: url })
+    expect(corpo).toContain('Localização no mapa: https://www.google.com/maps?q=-23.18,-46.88')
+    expect(corpo).not.toContain('aproximada')
+  })
   it('separarTexto desfaz textoCompleto', () => {
     const m = montarMensagem(base, { urlProblema: url })
     expect(separarTexto(textoCompleto(m))).toEqual(m)

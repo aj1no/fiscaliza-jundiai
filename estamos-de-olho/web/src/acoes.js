@@ -1,4 +1,15 @@
-const M_LOGIN = 'Entre na sua conta para ajudar.'
+export const TEXTO_LOGIN = 'Entre na sua conta para ajudar.'
+export const TEXTO_VI_OK = 'Obrigado! Registramos que você viu.'
+const M_LOGIN = TEXTO_LOGIN
+
+// Rótulo de cada ação, igual no cartão do pino e no detalhe.
+export const ROTULOS_ACAO = {
+  vi: '👁 Eu também vi',
+  resolvido: '🔧 Foi consertado',
+  sim_consertado: '✓ Sim, está consertado',
+  nao_consertado: '✗ Não, continua com problema',
+  voltou: 'Voltou a acontecer aqui',
+}
 const M_JA_CONFIRMEI = 'Você já confirmou este conserto.'
 const M_SEM_GPS = 'Ative a localização para relatar ou confirmar'
 const M_LONGE = 'Chegue mais perto do local para confirmar.'

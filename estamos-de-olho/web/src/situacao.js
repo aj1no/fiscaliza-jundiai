@@ -24,7 +24,7 @@ function blocoResolvido(d) {
   if (!d.publicado_em || !d.resolvido_em || Number.isNaN(publicado) || Number.isNaN(resolvido)) {
     return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: 'Consertado' }
   }
-  const dias = Math.ceil((resolvido - publicado) / DIA_MS)
+  const dias = Math.max(1, Math.ceil((resolvido - publicado) / DIA_MS))
   const data = new Date(resolvido).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
   const tempo = dias === 1 ? '1 dia' : `${dias} dias`
   return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${tempo} aberto · consertado em ${data}` }

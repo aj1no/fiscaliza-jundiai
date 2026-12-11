@@ -19,7 +19,7 @@ export function montarMensagem(d, { urlProblema }) {
   const situacao = `O problema ${tempo}${fato} no\nEstamos de olho.`
   const corpo = [
     `Olá. Gostaria de pedir o conserto de ${cat.comArtigo} ${lugar}.`,
-    `Localização no mapa: https://www.google.com/maps?q=${d.lat},${d.lng}`,
+    `${d.aproximado ? 'Localização aproximada (área de cerca de 200 m)' : 'Localização no mapa'}: https://www.google.com/maps?q=${d.lat},${d.lng}`,
     '',
     `${situacao} Fotos e detalhes: ${urlProblema}`,
     '',

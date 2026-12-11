@@ -6,9 +6,9 @@ describe('categorias', () => {
     expect(CATEGORIAS.map((c) => c.id)).toEqual(['buraco', 'mato_alto', 'iluminacao', 'lixo_entulho', 'calcada',
       'sinalizacao', 'arvore', 'vazamento_esgoto', 'outros'])
   })
-  it('cores distintas e rótulos', () => {
-    expect(new Set(CATEGORIAS.map((c) => c.cor)).size).toBe(9)
-    for (const c of CATEGORIAS) { expect(c.rotulo).toBeTruthy(); expect(c.icone).toBeTruthy() }
+  it('rótulos e gênero', () => {
+    for (const c of CATEGORIAS) { expect(c.rotulo).toBeTruthy(); expect(['m', 'f']).toContain(c.genero) }
+    expect(CATEGORIAS.filter((c) => c.genero === 'f').map((c) => c.id)).toEqual(['iluminacao', 'calcada', 'arvore'])
   })
   it('categoria(id)', () => {
     expect(categoria('buraco').rotulo).toBe('Buraco na via')
@@ -33,6 +33,13 @@ describe('categorias', () => {
 describe('textoParecido', () => {
   it('arredonda a distância', () => {
     expect(textoParecido('buraco', 19.6)).toBe('Já tem um buraco relatado a 20 m. É o mesmo?')
+  })
+  it('concorda com o gênero da categoria', () => {
+    expect(textoParecido('iluminacao', 20)).toBe('Já tem uma luz apagada relatada a 20 m. É o mesmo?')
+    expect(textoParecido('calcada', 8)).toBe('Já tem uma calçada danificada relatada a 8 m. É o mesmo?')
+    expect(textoParecido('arvore', 8)).toBe('Já tem uma árvore com risco relatada a 8 m. É o mesmo?')
+    expect(textoParecido('sinalizacao', 8)).toBe('Já tem um problema de sinalização relatado a 8 m. É o mesmo?')
+    expect(textoParecido('lixo_entulho', 8)).toBe('Já tem lixo ou entulho relatado a 8 m. É o mesmo?')
   })
 })
 

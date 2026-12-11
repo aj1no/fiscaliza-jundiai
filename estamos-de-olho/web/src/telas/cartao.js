@@ -1,5 +1,8 @@
 import { no } from '../dom.js'
-import { detalheProblema, euTambemVi } from '../api.js'
+import { detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao } from '../api.js'
+import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
+import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
+import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { urlIcone } from '../icones.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
@@ -23,13 +26,16 @@ function cabecalho(cat, titulo) {
 
 // Abre o cartão do pino sobre `raiz`. Devolve a função que o fecha.
 export function abrirCartao(raiz, p, { pos = null } = {}) {
-  if (fecharAtual) fecharAtual()
+  if (fecharAtual) fecharAtual({ manterEntrada: true })
   const rotulo = categoria(p.categoria).rotulo
   const anterior = document.activeElement
   let aberto = true
   let seq = 0
   let estado = { carregando: true, erro: null, detalhe: null }
   let mensagem = null
+  let posicao = pos
+  let raioPresencaM = RAIO_PADRAO
+  let emVoo = false
 
   const fundo = no('div', 'folha-fundo')
   const folha = no('section', 'folha')
@@ -49,8 +55,9 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   for (const c of isolados) c.inert = true
 
   // Entrada de histórico própria (sem mudar o hash) para o botão voltar fechar o cartão.
+  // Se a entrada atual já é de um cartão (um cartão trocado por outro, ou a volta de outra rota), reaproveita.
   const hashAoAbrir = window.location.hash
-  history.pushState({ cartao: true }, '')
+  if (history.state?.cartao !== true) history.pushState({ cartao: true }, '')
   let entradaViva = true
 
   function aoVoltar() {
@@ -59,14 +66,14 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   }
   window.addEventListener('popstate', aoVoltar)
 
-  function fechar() {
+  function fechar({ manterEntrada = false } = {}) {
     if (!aberto) return
     aberto = false
     seq++
     document.removeEventListener('keydown', aoTecla)
     window.removeEventListener('popstate', aoVoltar)
     // Se a pessoa seguiu para outra rota, não desfaz a navegação.
-    if (entradaViva && history.state?.cartao === true && window.location.hash === hashAoAbrir) history.back()
+    if (!manterEntrada && entradaViva && history.state?.cartao === true && window.location.hash === hashAoAbrir) history.back()
     entradaViva = false
     fundo.remove()
     folha.remove()
@@ -98,8 +105,8 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     }
   }
   document.addEventListener('keydown', aoTecla)
-  fundo.addEventListener('click', fechar)
-  x.addEventListener('click', fechar)
+  fundo.addEventListener('click', () => fechar())
+  x.addEventListener('click', () => fechar())
 
   // Arrastar a alça para baixo fecha.
   let inicioY = null
@@ -121,37 +128,92 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   alca.addEventListener('pointerup', soltar)
   alca.addEventListener('pointercancel', () => { inicioY = null; folha.style.transform = '' })
 
-  async function ajudar(botao) {
-    botao.disabled = true
+  // Executa a ação, guarda o aviso do resultado e recarrega o cartão.
+  async function executar(fn, sucesso) {
+    if (emVoo) return
+    emVoo = true
+    for (const b of corpo.querySelectorAll('.folha-acoes button:not([data-bloqueado])')) b.disabled = true
     try {
-      await euTambemVi(p.id)
-      mensagem = { texto: 'Anotado. Obrigado por ajudar!', tipo: 'ok' }
+      await fn()
+      mensagem = { texto: sucesso, tipo: 'ok' }
     } catch (err) {
       const cod = err instanceof ErroApp ? err.codigo : 'desconhecido'
       mensagem = ehSucessoEquivalente(cod)
         ? { texto: mensagemDe(cod), tipo: 'ok' }
         : { texto: mensagemDe(cod), tipo: 'erro' }
     }
+    emVoo = false
     if (aberto) carregar(false)
+  }
+
+  async function posicaoAgora() {
+    posicao = await obterPosicao()
+    return posicao
+  }
+
+  function aoClicar(acao, d) {
+    if (acao === 'vi') return () => executar(() => euTambemVi(d.id), TEXTO_VI_OK)
+    if (acao === 'resolvido' || acao === 'sim_consertado') {
+      return () => executar(async () => {
+        const q = await posicaoAgora()
+        await confirmarResolucao(d.id, q.lat, q.lng)
+      }, 'Confirmação registrada.')
+    }
+    return () => executar(async () => {
+      const q = await posicaoAgora()
+      await contestarResolucao(d.id, q.lat, q.lng)
+    }, 'Resposta registrada.')
+  }
+
+  // Mesmo botão do detalhe (§5.4), com o motivo logo abaixo quando está desativado.
+  function blocoBotao(b, d, logado) {
+    const bloco = no('div', 'detalhe-acao')
+    const rotulo = ROTULOS_ACAO[b.acao]
+    const classe = b.acao === 'nao_consertado' ? 'secundario folha-botao' : 'folha-botao'
+    if (b.ativo && b.acao === 'voltou') {
+      const a = no('a', `btn ${classe}`, rotulo)
+      a.href = `#/relatar?problema=${encodeURIComponent(d.id)}`
+      bloco.append(a)
+      return bloco
+    }
+    const botao = no('button', classe, rotulo)
+    botao.type = 'button'
+    if (b.ativo) {
+      botao.addEventListener('click', aoClicar(b.acao, d))
+      bloco.append(botao)
+      return bloco
+    }
+    const idMotivo = `cartao-motivo-${b.acao}`
+    botao.disabled = true
+    botao.dataset.bloqueado = 'sim'
+    botao.setAttribute('aria-describedby', idMotivo)
+    const motivo = logado ? no('p', 'detalhe-motivo', b.motivo) : no('a', 'detalhe-motivo', b.motivo)
+    if (!logado) motivo.href = '#/eu'
+    motivo.id = idMotivo
+    bloco.append(botao, motivo)
+    return bloco
+  }
+
+  // O cartão mostra só a ação principal; no "alguém disse que foi consertado", o par Sim/Não.
+  function acoesDoCartao(d) {
+    const logado = !!sessaoAtual().usuario
+    const distanciaM = posicao && !d.aproximado ? distanciaMetros(posicao, { lat: d.lat, lng: d.lng }) : null
+    const botoes = botoesDoProblema(d, { logado, distanciaM, raioPresencaM, semLocalizacao: !posicao })
+    if (!botoes.length) return null
+    const grupo = no('div', 'folha-acoes')
+    if (botoes[0].acao === 'sim_consertado') {
+      grupo.append(no('p', 'detalhe-pergunta', 'Você passou por lá? Está consertado?'))
+      for (const b of botoes) grupo.append(blocoBotao(b, d, logado))
+    } else {
+      grupo.append(blocoBotao(botoes[0], d, logado))
+    }
+    return grupo
   }
 
   // O redesenho troca o botão que tinha o foco: leva o foco para o aviso do resultado.
   function focarMensagem() {
     const m = corpo.querySelector('.folha-aviso[tabindex]')
     if (m) m.focus()
-  }
-
-  function botaoPrincipal(d) {
-    if (d.status !== 'aberto' && d.status !== 'pendente') return null
-    if (!sessaoAtual().usuario) {
-      const a = no('a', 'btn folha-botao', 'Entre na sua conta para ajudar')
-      a.href = '#/eu'
-      return a
-    }
-    const b = no('button', 'folha-botao', '👁 Eu também vi')
-    b.type = 'button'
-    b.addEventListener('click', () => ajudar(b))
-    return b
   }
 
   function desenhar() {
@@ -162,7 +224,7 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     } else if (est === 'erro') {
       const fechaErro = no('button', 'folha-botao', 'Fechar')
       fechaErro.type = 'button'
-      fechaErro.addEventListener('click', fechar)
+      fechaErro.addEventListener('click', () => fechar())
       const msg = no('p', 'folha-aviso erro', 'Não foi possível abrir este problema.')
       msg.setAttribute('role', 'alert')
       filhos.push(cabecalho(p.categoria, rotulo), msg, fechaErro)
@@ -178,8 +240,8 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
         m.tabIndex = -1
         filhos.push(m)
       }
-      const principal = botaoPrincipal(d)
-      if (principal) filhos.push(principal)
+      const acoes = acoesDoCartao(d)
+      if (acoes) filhos.push(acoes)
       const tudo = no('a', 'btn secundario folha-botao', 'Ver tudo sobre o problema')
       tudo.href = `#/p/${encodeURIComponent(p.id)}`
       filhos.push(tudo)
@@ -189,11 +251,13 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
 
   async function carregar(inicial = true) {
     const minha = ++seq
-    if (inicial) estado = { carregando: true, erro: null, detalhe: null }
-    desenhar()
-    if (!inicial) focarMensagem()
+    // Depois de uma ação, só redesenha quando o detalhe novo chega: o aviso recebe o foco uma vez só.
+    if (inicial) {
+      estado = { carregando: true, erro: null, detalhe: null }
+      desenhar()
+    }
     try {
-      const detalhe = await detalheProblema(p.id, pos)
+      const detalhe = await detalheProblema(p.id, posicao)
       if (!aberto || minha !== seq) return
       estado = { carregando: false, erro: null, detalhe }
     } catch (err) {
@@ -207,6 +271,11 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   }
 
   carregar()
+  lerRaioPresenca().then((r) => {
+    if (r === raioPresencaM) return
+    raioPresencaM = r
+    if (aberto && estado.detalhe && !emVoo) desenhar()
+  })
   x.focus()
   return fechar
 }

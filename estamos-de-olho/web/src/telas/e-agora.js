@@ -1,6 +1,7 @@
 import { no } from '../dom.js'
 import { CANAIS } from '../canais.js'
 import { detalheProblema } from '../api.js'
+import { obterPosicao } from '../geo.js'
 import { montarMensagem, textoCompleto, separarTexto, linkEmail, linkWhatsApp } from '../mensagem.js'
 
 function botaoLink(rotulo, href, secundario) {
@@ -8,6 +9,14 @@ function botaoLink(rotulo, href, secundario) {
   a.href = href
   if (href.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener noreferrer' }
   return a
+}
+
+const ESPERA_POSICAO_MS = 4000
+
+// Posição sem travar a tela: desiste depois de alguns segundos e segue sem ela.
+function posicaoRapida() {
+  const limite = new Promise((resolve) => setTimeout(() => resolve(null), ESPERA_POSICAO_MS + 500))
+  return Promise.race([obterPosicao({ timeoutMs: ESPERA_POSICAO_MS }).catch(() => null), limite])
 }
 
 function passos() {
@@ -28,15 +37,15 @@ function passos() {
   )
   const pe = no('div', 'eagora-pe')
   pe.append(
-    no('p', null, `${CANAIS.dae.rotulo}: ${CANAIS.dae.telefone} (${CANAIS.dae.horario})`),
-    no('p', null, `${CANAIS.cpfl.rotulo}: ${CANAIS.cpfl.telefone}`),
+    botaoLink(`📞 ${CANAIS.dae.rotulo}: ${CANAIS.dae.telefone} (${CANAIS.dae.horario})`, CANAIS.dae.href, true),
+    botaoLink(`📞 ${CANAIS.cpfl.rotulo}: ${CANAIS.cpfl.telefone}`, CANAIS.cpfl.href, true),
   )
   return [p1, p2, pe]
 }
 
 function blocoMensagem(d, id) {
   const sec = no('div', 'eagora-mensagem')
-  const urlProblema = `${location.origin}/#/p/${id}`
+  const urlProblema = `${location.origin}/#/p/${encodeURIComponent(id)}`
   const ta = no('textarea', 'eagora-texto')
   ta.value = textoCompleto(montarMensagem(d, { urlProblema }))
   ta.rows = 14
@@ -85,15 +94,16 @@ export function montar(el, params = {}) {
 
   if (params.id) {
     lugarMensagem.append(no('p', null, 'Carregando…'))
-    detalheProblema(params.id, null).then(
-      (d) => { if (ativo) lugarMensagem.replaceChildren(blocoMensagem(d, params.id)) },
-      () => {
+    // Quem está no local recebe o ponto exato; sem posição a tempo, segue com o aproximado.
+    posicaoRapida()
+      .then((pos) => detalheProblema(params.id, pos))
+      .then((d) => { if (ativo) lugarMensagem.replaceChildren(blocoMensagem(d, params.id)) })
+      .catch(() => {
         if (!ativo) return
         const erro = no('p', 'erro', 'Não foi possível carregar este problema.')
         erro.setAttribute('role', 'alert')
         lugarMensagem.replaceChildren(erro)
-      },
-    )
+      })
   }
   return () => { ativo = false }
 }

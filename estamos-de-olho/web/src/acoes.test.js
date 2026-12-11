@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { botoesDoProblema } from './acoes.js'
+import { botoesDoProblema, TEXTO_VI_OK, TEXTO_LOGIN } from './acoes.js'
 
 const base = (o = {}) => ({
   status: 'aberto', ja_confirmei: false, pode_contestar_hoje: true, confirmacoes_pendentes: 0, ...o,
@@ -91,4 +91,9 @@ describe('botoesDoProblema: motivos', () => {
     const d = base({ confirmacoes_pendentes: 1, pode_contestar_hoje: false })
     expect(por(d, { logado: true, distanciaM: 900 }, 'nao_consertado').motivo).toBe(LONGE)
   })
+})
+
+describe('textos compartilhados pelo cartão e pelo detalhe', () => {
+  it('sucesso do Eu também vi', () => expect(TEXTO_VI_OK).toBe('Obrigado! Registramos que você viu.'))
+  it('convite para entrar termina com ponto', () => expect(TEXTO_LOGIN).toBe(LOGIN))
 })

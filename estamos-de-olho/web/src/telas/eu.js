@@ -3,7 +3,7 @@ import { supabase } from '../supabase.js'
 import { estadoSessao } from '../sessao.js'
 import { meuPerfil, meusRelatos, definirApelido, excluirMinhaConta, adminResumo } from '../api.js'
 import { categoria } from '../categorias.js'
-import { urlPino } from '../icones.js'
+import { urlIcone } from '../icones.js'
 import { textoSituacaoRelato } from '../situacao.js'
 import { textoHa } from '../formato.js'
 import { ErroApp, mensagemDe } from '../erros.js'
@@ -56,7 +56,7 @@ function listaRelatos(itens) {
     const a = no('a', 'eu-relato')
     a.href = `#/p/${encodeURIComponent(r.problema_id)}`
     const img = no('img', 'eu-relato-icone')
-    img.src = urlPino(r.categoria)
+    img.src = urlIcone(r.categoria)
     img.alt = ''
     img.width = 40
     img.height = 40

@@ -10,8 +10,8 @@ import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
-import { botoesDoProblema } from '../acoes.js'
-import { urlPino } from '../icones.js'
+import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
+import { urlIcone } from '../icones.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { consumirAviso } from '../aviso.js'
 
@@ -108,19 +108,12 @@ export function montar(el, params = {}) {
     }
   }
 
-  const ROTULOS_BOTAO = {
-    vi: '👁 Eu também vi',
-    resolvido: '🔧 Foi consertado',
-    sim_consertado: '✓ Sim, está consertado',
-    nao_consertado: '✗ Não, continua com problema',
-    voltou: 'Voltou a acontecer aqui',
-  }
   const COR_SITUACAO = { aberto: '#D32F2F', aguardando: '#757575', resolvido: '#2E7D32' }
 
   function aoClicar(acao, d) {
     switch (acao) {
       case 'vi':
-        return () => executar(() => euTambemVi(d.id), 'Obrigado! Registramos que você viu.')
+        return () => executar(() => euTambemVi(d.id), TEXTO_VI_OK)
       case 'resolvido':
       case 'sim_consertado':
         return () => executar(async () => {
@@ -138,7 +131,7 @@ export function montar(el, params = {}) {
   // Um botão da situação, com o motivo escrito logo abaixo quando está desativado.
   function blocoBotao(b, d, sessaoLogada, i) {
     const bloco = no('div', 'detalhe-acao')
-    const rotulo = ROTULOS_BOTAO[b.acao]
+    const rotulo = ROTULOS_ACAO[b.acao]
     const secundario = b.acao === 'nao_consertado' ? 'secundario' : ''
     if (b.ativo && b.acao === 'voltou') {
       const a = no('a', `btn ${secundario}`, rotulo)
@@ -198,7 +191,7 @@ export function montar(el, params = {}) {
 
     const topo = no('header', 'detalhe-topo')
     const img = no('img', 'detalhe-icone')
-    img.src = urlPino(d.categoria)
+    img.src = urlIcone(d.categoria)
     img.alt = ''
     img.width = 48
     img.height = 48

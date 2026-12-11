@@ -30,12 +30,20 @@ function iconeDoPino(p) {
   img.width = LADO_PINO
   img.height = LADO_PINO
   raiz.append(img)
-  if (est.situacao === 'resolvido') raiz.append(no('span', 'pino-check', '✓'))
+  // Marca além da cor (o alt já diz a situação): ✓ resolvido, … aguardando.
+  const selo = est.situacao === 'resolvido' ? no('span', 'pino-check', '✓')
+    : est.situacao === 'aguardando' ? no('span', 'pino-espera', '…') : null
+  if (selo) {
+    selo.setAttribute('aria-hidden', 'true')
+    raiz.append(selo)
+  }
   return L.divIcon({
     html: raiz, className: 'pino-leaflet',
     iconSize: [LADO_TOQUE, LADO_TOQUE], iconAnchor: [LADO_TOQUE / 2, LADO_TOQUE / 2],
   })
 }
+
+const MARCA_LEGENDA = { aberto: '', aguardando: '…', resolvido: '✓' }
 
 function legenda() {
   const raiz = no('div', 'mapa-legenda')
@@ -43,7 +51,7 @@ function legenda() {
   raiz.setAttribute('aria-label', 'Legenda')
   for (const [sit, rot] of [['aberto', 'Aberto'], ['aguardando', 'Aguardando'], ['resolvido', 'Resolvido']]) {
     const item = no('span', 'legenda-item')
-    const marca = no('span', `legenda-marca legenda-${sit}`, sit === 'resolvido' ? '✓' : '')
+    const marca = no('span', `legenda-marca legenda-${sit}`, MARCA_LEGENDA[sit])
     marca.setAttribute('aria-hidden', 'true')
     item.append(marca, no('span', null, rot))
     raiz.append(item)
