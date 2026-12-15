@@ -335,6 +335,7 @@ begin
   if v_uid is null then
     return null;
   end if;
+  -- validação desligada antes da área: o resultado é o mesmo (null), então a ordem não importa
   if app.cfg('validacao_sorteio') = 0 then
     return null;
   end if;
