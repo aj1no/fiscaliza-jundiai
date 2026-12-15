@@ -33,7 +33,7 @@
 
 ---
 
-### Tarefa 1: banco (sem ranking, com `moradores`)
+### Task 1: banco (sem ranking, com `moradores`)
 
 **Arquivos:**
 - Criar: `estamos-de-olho/supabase/migrations/20261215000100_gamificacao_sem_competicao.sql`
@@ -79,7 +79,7 @@
   - Adicionar só os três arquivos.
   - Mensagem: `feat(gamificacao): tira ranking de pessoas e conta moradores que ajudaram`.
 
-### Tarefa 2: Números com o bloco coletivo
+### Task 2: Números com o bloco coletivo
 
 **Arquivos:**
 - Alterar: `estamos-de-olho/web/src/numeros.js`
@@ -126,7 +126,7 @@ it('textoMoradores', () => {
 - [ ] **Passo 5: commit.**
   - Mensagem: `feat(numeros): troca o ranking de pessoas por Juntos pela cidade`.
 
-### Tarefa 3: Eu, perfil público e Sobre sem pontos
+### Task 3: Eu, perfil público e Sobre sem pontos
 
 **Arquivos:**
 - Criar: `estamos-de-olho/web/src/progresso.js`
