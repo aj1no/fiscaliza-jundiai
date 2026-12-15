@@ -42,6 +42,23 @@ as $$
   on conflict do nothing
 $$;
 
+-- +5 de verificacao_sorteada para as respostas p_resposta de "continua lá?" do ciclo atual dadas
+-- depois da última decisão "continua" do admin: as anteriores já foram julgadas por ela e não
+-- acompanham um desfecho posterior (senão responder Não sempre valeria a pena).
+create function app.pontuar_continua(p_problema uuid, p_resposta text) returns void
+language sql
+set search_path = public, app, pg_temp
+as $$
+  insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+  select distinct s.usuario_id, pr.id, pr.ciclo_atual, 'verificacao_sorteada', 5, app.agora()
+    from public.problemas pr
+    join public.sorteios s on s.problema_id = pr.id and s.ciclo = pr.ciclo_atual
+   where pr.id = p_problema and s.tipo = 'continua' and s.sorteada and s.resposta = p_resposta
+     and s.respondida_em > coalesce(pr.verificacao_zerada_em, '-infinity'::timestamptz)
+     and app.conta_valida(s.usuario_id)
+  on conflict do nothing
+$$;
+
 -- ===== contagem e desfecho de abertos =====
 
 -- Não sorteados seguidos no ciclo atual: respostas 'nao' (de contas válidas) depois do último
@@ -117,7 +134,7 @@ begin
   on conflict do nothing;
 
   if app.cfg('validacao_sorteio') <> 0 then
-    perform app.pontuar_sorteadas(p_problema, 'nao', 'continua');
+    perform app.pontuar_continua(p_problema, 'nao');
   end if;
 end;
 $$;
@@ -311,6 +328,10 @@ begin
       insert into public.vistos (problema_id, usuario_id, dia, criado_em)
       values (v_pr.id, v_uid, app.hoje(), app.agora())
       on conflict do nothing;
+      -- regras de observação, como em eu_tambem_vi (a trava deste problema está em mãos)
+      if found then
+        perform app.checar_regras_na_hora(v_uid, v_pr.id);
+      end if;
     end if;
     perform app.avaliar_aberto(v_pr.id);
   end if;
@@ -347,18 +368,21 @@ begin
   update public.problemas set em_analise = false, analise_motivo = null where id = p_problema;
 
   if p_decisao = 'continua' then
+    -- paga os Sim desde a decisão anterior, depois zera a contagem
+    perform app.pontuar_continua(p_problema, 'sim');
     update public.problemas set verificacao_zerada_em = app.agora() where id = p_problema;
-    perform app.pontuar_sorteadas(p_problema, 'sim', 'continua');
   elsif p_decisao = 'resolvido' then
+    -- app.resolver paga os Não (com o sorteio ligado); aqui de novo para valer com a chave em 0
+    -- (on conflict: ninguém ganha duas vezes)
     perform app.resolver(p_problema);
     update public.ciclos set resolvido_verificacao = true
      where problema_id = p_problema and numero = v_pr.ciclo_atual;
-    perform app.pontuar_sorteadas(p_problema, 'nao', 'continua');
+    perform app.pontuar_continua(p_problema, 'nao');
   else
     update public.problemas set status = 'expirado' where id = p_problema;
     insert into public.eventos (problema_id, ciclo, tipo, criado_em)
     values (p_problema, v_pr.ciclo_atual, 'expirado', app.agora());
-    perform app.pontuar_sorteadas(p_problema, 'nao', 'continua');
+    perform app.pontuar_continua(p_problema, 'nao');
   end if;
 
   return (select pr.status from public.problemas pr where pr.id = p_problema);
@@ -643,7 +667,7 @@ begin
 end;
 $$;
 
--- ===== limpeza: rastros de quem passou perto e não foi perguntado ou não respondeu =====
+-- ===== limpeza: rastros de quem passou perto e não foi sorteado (sorteadas ficam: a dispensada não volta) =====
 create function app.limpar_sorteios() returns int
 language plpgsql
 set search_path = public, app, pg_temp
@@ -652,7 +676,7 @@ declare
   v_n int;
 begin
   delete from public.sorteios s
-   where (not s.sorteada or s.resposta is null)
+   where not s.sorteada and s.resposta is null
      and s.criado_em < app.agora() - make_interval(days => app.cfg('dias_limpar_sorteios')::int);
   get diagnostics v_n = row_count;
   return v_n;

@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(63);
+select plan(68);
 
 update config set valor = 1 where chave = 'validacao_sorteio';
 update config set valor = 3 where chave = 'relatos_para_publicar';
@@ -296,6 +296,42 @@ select pg_temp.conta() as v4 \gset
 select pg_temp.tick();
 select pg_temp.responder(:'v4', pg_temp.sortear(:'v4', 98000), 'nao', 98000) is not null as ok \gset
 select is((select count(*)::int from vistos where usuario_id = :'v4'), 0, 'não continua não conta como visto');
+-- o visto de um sim continua passa pelas regras na hora, como eu_tambem_vi (rajada com 1 ação)
+update config set valor = 1 where chave = 'obs_rajada_acoes';
+select pg_temp.conta() as v5 \gset
+select pg_temp.tick();
+select pg_temp.responder(:'v5', pg_temp.sortear(:'v5', 98000), 'sim', 98000) is not null as ok \gset
+select is((select em_observacao from perfis where id = :'v5'), true, 'sim continua: o visto passa pelas regras na hora');
+update config set valor = 5 where chave = 'obs_rajada_acoes';
+
+-- ===== não anteriores ao "continua" do admin não ganham pontos na resolução =====
+create function pg_temp.resp_u(p_norte_m float8, p_resposta text) returns uuid language plpgsql as $$
+declare u uuid := pg_temp.conta();
+begin
+  perform pg_temp.tick();
+  perform pg_temp.responder(u, pg_temp.sortear(u, p_norte_m), p_resposta, p_norte_m);
+  return u;
+end $$;
+select pg_temp.aberto(99000) as p10 \gset
+select pg_temp.resp_u(99000, 'nao') as z1 \gset
+select pg_temp.resp_u(99000, 'nao') as z2 \gset
+select pg_temp.resp_u(99000, 'nao') as z3 \gset
+select tests.como(:'adm');
+select is(admin_decidir_verificacao(:'p10', 'continua')::text, 'aberto', 'continua antes da resolução');
+select tests.como_admin_db();
+select pg_temp.resp_u(99000, 'nao') as z4 \gset
+select tests.criar_usuario('cf4', true, '2026-04-15 12:00-03') as cf4 \gset
+select tests.criar_usuario('cf5', true, '2026-05-15 12:00-03') as cf5 \gset
+select tests.criar_usuario('cf6', true, '2026-06-01 06:00-03') as cf6 \gset
+select tests.confirmar_em(:'cf4', :'p10') is not null as ok \gset
+select tests.confirmar_em(:'cf5', :'p10') is not null as ok \gset
+select is(tests.confirmar_em(:'cf6', :'p10')::text, 'resolvido', 'resolvido por confirmações depois do continua');
+select is((select count(*)::int from pontos_lancamentos where problema_id = :'p10' and tipo = 'verificacao_sorteada'
+            and usuario_id in (:'z1', :'z2', :'z3')), 0,
+          'não anteriores ao continua do admin não ganham +5 na resolução');
+select is((select count(*)::int from pontos_lancamentos where problema_id = :'p10' and tipo = 'verificacao_sorteada'
+            and usuario_id = :'z4' and pontos = 5), 1,
+          'não posterior ao continua do admin ganha +5 na resolução');
 
 -- ===== recálculo (observação) com a verificação =====
 -- (sem confirmações de resolução: antes, o recálculo de um aberto tirava qualquer análise)
@@ -307,17 +343,17 @@ select app.colocar_em_observacao((select usuario_id from sorteios where problema
 select is(app.nao_seguidos(:'p7'), 2, 'recálculo: não de conta em observação não conta');
 select is(pg_temp.analise(:'p7'), 'nao', 'recálculo: com 2 não válidos sai da verificação');
 
--- ===== limpar_sorteios apaga só as antigas não respondidas =====
+-- ===== limpar_sorteios apaga só as antigas não sorteadas =====
 select pg_temp.conta() as lu \gset
 insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em) values
   (:'lu', :'p0', 1, 'continua', false, '2026-09-01 12:00-03', null, null, null),
   (:'lu', :'p1', 1, 'continua', true, '2026-09-01 12:00-03', '2026-09-01 12:10-03', null, null),
   (:'lu', :'p2', 1, 'continua', true, '2026-09-01 12:00-03', '2026-09-01 12:10-03', 'sim', '2026-09-01 12:05-03'),
   (:'lu', :'p3', 1, 'continua', false, '2026-12-10 12:00-03', null, null, null);
-select is(app.limpar_sorteios(), 2, 'limpar_sorteios apaga só as antigas não respondidas');
+select is(app.limpar_sorteios(), 1, 'limpar_sorteios apaga só as antigas não sorteadas');
 select is((select string_agg(problema_id::text, ',' order by problema_id) from sorteios where usuario_id = :'lu'),
-          (select string_agg(x::text, ',' order by x) from unnest(array[:'p2', :'p3']::uuid[]) x),
-          'limpar_sorteios mantém a antiga respondida e a recente');
+          (select string_agg(x::text, ',' order by x) from unnest(array[:'p1', :'p2', :'p3']::uuid[]) x),
+          'limpar_sorteios mantém a sorteada sem resposta (dispensada não volta), a respondida e a recente');
 
 select * from finish();
 rollback;
