@@ -1,5 +1,6 @@
 import { supabase } from '../supabase.js'
 import { mensagemDe } from '../erros.js'
+import { mensagemSenha } from '../senha.js'
 import { montarCaptcha } from '../captcha.js'
 import { emRecuperacaoDeSenha, encerrarRecuperacao } from '../sessao.js'
 
@@ -7,13 +8,15 @@ export function mensagemAuth(error) {
   switch (error?.code) {
     case 'invalid_credentials': return 'E-mail ou senha incorretos.'
     case 'email_not_confirmed': return mensagemDe('email_nao_confirmado')
-    case 'weak_password': return 'Senha muito fraca. Use pelo menos 6 caracteres.'
+    case 'weak_password': return mensagemSenha('')
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit': return 'Muitas tentativas. Espere um pouco e tente de novo.'
     case 'signup_disabled': return 'Novos cadastros estão desativados no momento.'
     case 'captcha_failed':
     case 'captcha_indisponivel': return mensagemDe('captcha_indisponivel')
     case 'same_password': return 'A nova senha precisa ser diferente da atual.'
+    case 'reauthentication_needed':
+    case 'reauthentication_not_valid': return 'Por segurança, peça um novo link em "Esqueci a senha" e troque a senha por ele.'
     default: return mensagemDe('desconhecido')
   }
 }
@@ -31,7 +34,7 @@ const campoEmail = `
   <input id="email" name="email" type="email" autocomplete="email" required>`
 const campoSenha = (auto) => `
   <label for="senha">Senha</label>
-  <input id="senha" name="senha" type="password" minlength="6" autocomplete="${auto}" required>`
+  <input id="senha" name="senha" type="password" minlength="8" autocomplete="${auto}" required>`
 
 export function montar(el) {
   let ativo = true
@@ -54,7 +57,7 @@ export function montar(el) {
       <h1>Nova senha</h1>
       <form novalidate>
         <label for="senha">Nova senha</label>
-        <input id="senha" type="password" minlength="6" autocomplete="new-password" required>
+        <input id="senha" type="password" minlength="8" autocomplete="new-password" required>
         <p id="msg"></p>
         <button type="submit">Salvar nova senha</button>
         <button type="button" id="cancelar" class="secundario">Cancelar</button>
@@ -66,7 +69,8 @@ export function montar(el) {
     raiz.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault()
       const senha = raiz.querySelector('#senha').value
-      if (senha.length < 6) return msg('Use pelo menos 6 caracteres.')
+      const fraca = mensagemSenha(senha)
+      if (fraca) return msg(fraca)
       const { error } = await supabase.auth.updateUser({ password: senha })
       if (!ativo) return
       if (error) return msg(mensagemAuth(error))
@@ -122,7 +126,8 @@ export function montar(el) {
       e.preventDefault()
       const email = raiz.querySelector('#email').value.trim()
       const senha = raiz.querySelector('#senha').value
-      if (!email || senha.length < 6) return msg('Informe o e-mail e uma senha de pelo menos 6 caracteres.')
+      if (!email || !senha) return msg('Informe o e-mail e a senha.')
+      if (criar && mensagemSenha(senha)) return msg(mensagemSenha(senha))
       const botao = raiz.querySelector('#enviar')
       botao.disabled = true
       msg('')
