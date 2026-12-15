@@ -9,7 +9,8 @@ import { textoHa } from '../formato.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { seloVerificado } from '../selo.js'
 import { mensagemAuth, entrarComGoogle } from './entrar.js'
-import { listaSelos, pontosTexto } from './perfil.js'
+import { listaSelos } from './perfil.js'
+import { problemasMostrados, fraseAjuda, problemasConsertados, fraseConsertados } from '../progresso.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
@@ -36,15 +37,6 @@ function telaSemLogin(el, ativo) {
     google, email, msg, sobre,
   )
   el.replaceChildren(raiz)
-}
-
-function problemasMostrados(relatos) {
-  return new Set(relatos.map((r) => r.problema_id)).size
-}
-
-function fraseAjuda(n) {
-  if (n === 0) return 'Você ainda não relatou nenhum problema.'
-  return `Você ajudou a mostrar ${n} ${n === 1 ? 'problema' : 'problemas'} da cidade`
 }
 
 function listaRelatos(itens) {
@@ -82,11 +74,11 @@ function telaLogada(el, { ativo, recarregar }, p, relatos, resumo, avisoOk) {
   topo.append(h1)
 
   const cartao = no('div', 'eu-cartao')
-  cartao.append(
-    no('p', 'perfil-pontos', pontosTexto(p.pontos)),
-    no('p', null, fraseAjuda(problemasMostrados(relatos))),
-    listaSelos(p.selos),
-  )
+  const n = problemasMostrados(relatos)
+  const consertados = fraseConsertados(problemasConsertados(relatos), n)
+  cartao.append(no('p', null, fraseAjuda(n)))
+  if (consertados) cartao.append(no('p', null, consertados))
+  cartao.append(listaSelos(p.selos))
 
   const relatosSecao = no('div', 'detalhe-secao')
   relatosSecao.append(no('h2', null, 'Meus relatos'), listaRelatos(relatos))

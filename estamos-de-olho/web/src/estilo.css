@@ -329,7 +329,6 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .perfil h2, .sobre h2 { margin: 0 0 6px; font-size: 1.05rem; }
 .sobre p, .perfil p { margin: 0; }
 .selo-verificado { color: var(--realce); font-weight: 800; }
-.perfil-pontos { color: var(--realce); font-weight: 800; font-size: 1.2rem; }
 .perfil-form { display: flex; flex-direction: column; gap: 8px; }
 .perfil-form input { min-height: var(--toque); padding: 0 12px; border-radius: 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; }
 .perfil-form .erro { color: var(--erro); min-height: 1.4em; }
@@ -405,7 +404,6 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 /* Eu (logado) */
 .eu-logado { gap: 14px; }
 .eu-cartao { display: flex; flex-direction: column; gap: 10px; padding: 14px; background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; }
-.eu-cartao .perfil-pontos { font-size: 1.6rem; }
 .eu-relatos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .eu-relatos li { border-bottom: 1px solid var(--borda); }
 .eu-relato { display: flex; align-items: center; gap: 12px; min-height: 64px; padding: 4px 0; color: var(--texto); text-decoration: none; }

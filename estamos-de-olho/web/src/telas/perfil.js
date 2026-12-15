@@ -23,10 +23,6 @@ export function listaSelos(codigos) {
   return ul
 }
 
-export function pontosTexto(pontos) {
-  return `${pontos} ${pontos === 1 ? 'ponto' : 'pontos'}`
-}
-
 function secao(titulo, ...filhos) {
   const s = no('div', 'detalhe-secao')
   s.append(no('h2', null, titulo), ...filhos)
@@ -50,7 +46,7 @@ export function montar(el, params = {}) {
     const topo = no('header', 'perfil-topo')
     const h1 = no('h1', null, p.apelido ?? 'Conta')
     if (p.verificado) h1.append(' ', seloVerificado())
-    topo.append(h1, no('p', 'perfil-pontos', pontosTexto(p.pontos)))
+    topo.append(h1)
     raiz.replaceChildren(topo, secao('Selos', listaSelos(p.selos)))
   }).catch((err) => {
     if (!ativo) return
