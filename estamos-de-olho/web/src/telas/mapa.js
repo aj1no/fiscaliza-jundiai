@@ -1,5 +1,6 @@
 import L from 'leaflet'
 import { config } from '../config.js'
+import { opcoesMapa } from '../limites.js'
 import { no } from '../dom.js'
 import { problemasNoMapa, sortearPergunta } from '../api.js'
 import { obterPosicao, observarPosicao } from '../geo.js'
@@ -82,7 +83,7 @@ export function montar(el) {
   const area = el.querySelector('.mapa-area')
   area.append(legenda())
 
-  const map = L.map(el.querySelector('.mapa-leaflet'), { zoomControl: false })
+  const map = L.map(el.querySelector('.mapa-leaflet'), { zoomControl: false, ...opcoesMapa(config) })
     .setView(config.centro, config.zoom)
   L.control.zoom({ position: 'topright' }).addTo(map)
   L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(map)

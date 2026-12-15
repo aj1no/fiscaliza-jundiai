@@ -1,5 +1,6 @@
 import L from 'leaflet'
 import { config } from '../config.js'
+import { opcoesMapa } from '../limites.js'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
@@ -131,7 +132,7 @@ export function montar(el, params = {}) {
     dicaEl.hidden = true
     folhaAtual = null
     raiz.replaceChildren(mapaEl, pinoEl, dicaEl)
-    mapa = L.map(mapaEl, { zoomControl: false }).setView(config.centro, config.zoom)
+    mapa = L.map(mapaEl, { zoomControl: false, ...opcoesMapa(config) }).setView(config.centro, config.zoom)
     L.control.zoom({ position: 'topright' }).addTo(mapa)
     L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(mapa)
   }
