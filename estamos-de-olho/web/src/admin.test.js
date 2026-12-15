@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { textoMotivo, textoSinal, textoConta } from './admin.js'
+import { textoMotivo, textoSinal, textoConta, agruparSinais } from './admin.js'
 
 describe('admin', () => {
   it('textoMotivo', () => {
@@ -22,5 +22,25 @@ describe('admin', () => {
     expect(textoConta('2026-12-10T09:00:00Z', agora)).toBe('conta criada hoje')
     expect(textoConta('2026-12-09T15:00:00Z', agora)).toBe('conta criada há 1 dia')
     expect(textoConta('2026-12-07T15:00:00Z', agora)).toBe('conta criada há 3 dias')
+  })
+  it('agruparSinais junta a mesma regra, conta as vezes e guarda a data mais recente', () => {
+    const g = agruparSinais([
+      { regra: 'contas_em_sequencia', criado_em: '2026-12-08T10:00:00Z' },
+      { regra: 'rajada', criado_em: '2026-12-09T10:00:00Z' },
+      { regra: 'contas_em_sequencia', criado_em: '2026-12-09T12:00:00Z' },
+    ])
+    expect(g).toEqual([
+      { regra: 'contas_em_sequencia', criado_em: '2026-12-09T12:00:00Z', vezes: 2 },
+      { regra: 'rajada', criado_em: '2026-12-09T10:00:00Z', vezes: 1 },
+    ])
+    expect(agruparSinais([])).toEqual([])
+    expect(agruparSinais(null)).toEqual([])
+  })
+  it('textoSinal mostra quantas vezes quando passa de uma', () => {
+    const agora = new Date('2026-12-10T15:00:00Z')
+    expect(textoSinal({ regra: 'rajada', criado_em: '2026-12-08T15:00:00Z', vezes: 2 }, agora))
+      .toBe('Muitas ações em poucos minutos · 2 vezes · há 2 dias')
+    expect(textoSinal({ regra: 'rajada', criado_em: '2026-12-08T15:00:00Z', vezes: 1 }, agora))
+      .toBe('Muitas ações em poucos minutos · há 2 dias')
   })
 })

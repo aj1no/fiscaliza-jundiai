@@ -4,7 +4,7 @@ import {
   adminListarEmAnalise, adminDecidirAnalise,
 } from '../api.js'
 import { categoria } from '../categorias.js'
-import { textoSinal, textoConta } from '../admin.js'
+import { textoSinal, textoConta, agruparSinais } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
@@ -85,7 +85,7 @@ export function montar(el) {
     erro.setAttribute('role', 'alert')
     li.append(no('strong', null, c.apelido ?? 'Sem apelido'), no('span', 'dica', textoConta(c.conta_criada_em)))
     const sinais = no('ul', 'admin-sinais')
-    for (const s of c.sinais ?? []) sinais.append(no('li', null, textoSinal(s)))
+    for (const s of agruparSinais(c.sinais)) sinais.append(no('li', null, textoSinal(s)))
     const falhou = (t) => { erro.textContent = t }
     li.append(
       sinais,
