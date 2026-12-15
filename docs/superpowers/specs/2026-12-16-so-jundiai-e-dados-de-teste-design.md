@@ -35,7 +35,8 @@
 - Onde a checagem entra:
   - **`relatar`:** pino e posição da pessoa precisam estar dentro; senão `fora_da_area`.
   - **`sortear_pergunta`:** devolve null fora da área.
-  - **`eu_tambem_vi`, `confirmar_resolucao`, `contestar_resolucao`, `responder_pergunta`:** recusam com `fora_da_area` quando a pessoa está fora.
+  - **`confirmar_resolucao`, `contestar_resolucao`, `responder_pergunta`:** recusam com `fora_da_area` quando a pessoa está fora.
+  - **`eu_tambem_vi`:** fica de fora da checagem. Não recebe posição, e o problema já está dentro da área por construção.
 - Problemas que já existem fora da área (não deve haver nenhum) ficam como estão.
 
 ### App

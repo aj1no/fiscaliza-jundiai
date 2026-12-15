@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { opcoesMapa } from './limites.js'
+import { opcoesMapa, dentroDosLimites } from './limites.js'
 
 const config = { limites: [[-23.30, -47.05], [-23.05, -46.75]], zoomMinimo: 11 }
 
@@ -16,5 +16,23 @@ describe('opcoesMapa', () => {
   })
   it('usa o zoom mínimo da config', () => {
     expect(opcoesMapa(config).minZoom).toBe(11)
+  })
+})
+
+describe('dentroDosLimites', () => {
+  const dentro = (lat, lng) => dentroDosLimites(config, lat, lng)
+  it('ponto no meio está dentro', () => expect(dentro(-23.18, -46.90)).toBe(true))
+  it('as bordas contam como dentro', () => {
+    expect(dentro(-23.30, -46.90)).toBe(true)
+    expect(dentro(-23.05, -46.90)).toBe(true)
+    expect(dentro(-23.18, -47.05)).toBe(true)
+    expect(dentro(-23.18, -46.75)).toBe(true)
+    expect(dentro(-23.30, -47.05)).toBe(true)
+  })
+  it('logo além de cada lado está fora', () => {
+    expect(dentro(-23.3001, -46.90)).toBe(false) // sul
+    expect(dentro(-23.0499, -46.90)).toBe(false) // norte
+    expect(dentro(-23.18, -47.0501)).toBe(false) // oeste
+    expect(dentro(-23.18, -46.7499)).toBe(false) // leste
   })
 })

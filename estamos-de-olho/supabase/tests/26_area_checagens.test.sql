@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(14);
+select plan(16);
 
 -- Fora: Itupeva (-23.1530, -47.0580). Dentro: o centro de Jundiaí (tests.lat(0), tests.lng()).
 update config set valor = 1 where chave = 'validacao_sorteio';
@@ -42,6 +42,10 @@ select tests.como_admin_db();
 
 -- confirmar e contestar num problema aberto, com a pessoa fora
 select tests.problema_aberto() as pa \gset
+select tests.como(:'u'::uuid);
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_problema_id => %L::uuid)', 'buraco', tests.lat(0), tests.lng(), -23.1530, -47.0580, :'pa'),
+  'fora_da_area', 'relatar (reabertura de problema existente): pessoa fora');
+select tests.como_admin_db();
 select tests.como(:'v'::uuid);
 select throws_ok(format('select public.confirmar_resolucao(%L, %s, %s)', :'pa', -23.1530, -47.0580),
   'fora_da_area', 'confirmar_resolucao: pessoa fora');
@@ -82,6 +86,11 @@ update config set valor = 0 where chave = 'limite_relatos_dia';
 select tests.como(:'l'::uuid);
 select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s)', 'buraco', -23.1530, -47.0580, -23.1530, -47.0580),
   'fora_da_area', 'fora_da_area vem antes de limite_diario');
+
+-- authenticated também não lê a tabela
+select tests.como(:'u'::uuid);
+select throws_ok($$select * from areas_atendidas$$, '42501', null, 'authenticated não lê areas_atendidas');
+select tests.como_admin_db();
 
 select * from finish();
 rollback;

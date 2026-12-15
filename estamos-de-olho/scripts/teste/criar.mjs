@@ -4,12 +4,15 @@
 // para ter histórico. Começa pela limpeza, então rodar duas vezes não duplica nada.
 // A senha das contas é gerada a cada execução e vai só para scripts/teste/.contas.json.
 import { randomBytes } from 'node:crypto'
-import { writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { ambienteLocal, cliente, ErroCurto, lit, rodar, sql } from './comum.mjs'
 import { limpar } from './limpar.mjs'
 
 const APELIDOS = ['ana_teste', 'bia_teste', 'caio_teste', 'dani_teste', 'edu_teste', 'fe_teste']
 const ARQUIVO_CONTAS = new URL('./.contas.json', import.meta.url)
+// Valores originais da config, gravados antes de mexer: se a execução for interrompida
+// (Ctrl-C, queda), a próxima restaura a partir daqui.
+const ARQUIVO_ORIGINAL = new URL('./.config-original.json', import.meta.url)
 
 // Durante a montagem: nenhuma regra de observação dispara (rajada, confirmação em massa,
 // grupinho, contas em sequência, contas novas). Os valores originais voltam no fim.
@@ -104,8 +107,16 @@ async function chamar(conta, funcao, args) {
   return data
 }
 
+function restaurarInterrompido() {
+  if (!existsSync(ARQUIVO_ORIGINAL)) return
+  definirConfig(JSON.parse(readFileSync(ARQUIVO_ORIGINAL, 'utf8')))
+  unlinkSync(ARQUIVO_ORIGINAL)
+  console.log('Uma execução anterior foi interrompida; a configuração original foi restaurada.')
+}
+
 async function main() {
   const env = ambienteLocal()
+  restaurarInterrompido()
   const apagados = limpar()
   console.log(`Limpeza: ${apagados.problemas} problemas e ${apagados.contas} contas de teste apagados.`)
 
@@ -117,6 +128,12 @@ async function main() {
   }, null, 2) + '\n')
 
   const original = lerConfig()
+  writeFileSync(ARQUIVO_ORIGINAL, JSON.stringify(original, null, 2) + '\n')
+  const aoInterromper = () => {
+    try { definirConfig(original); unlinkSync(ARQUIVO_ORIGINAL) } catch { /* a próxima execução restaura */ }
+    process.exit(130)
+  }
+  process.once('SIGINT', aoInterromper)
   try {
     definirConfig({ ...OBS_MONTAGEM, validacao_sorteio: 0 })
 
@@ -321,6 +338,8 @@ async function main() {
   } finally {
     // devolve as regras de observação e o sorteio como estavam
     definirConfig(original)
+    unlinkSync(ARQUIVO_ORIGINAL)
+    process.removeListener('SIGINT', aoInterromper)
   }
 
   // ana_teste é admin (sem verificação em duas etapas cadastrada); libera as contas de teste

@@ -45,7 +45,7 @@ npm run teste:limpar   # apaga só os dados de teste
 
 - `teste:criar` cria 6 contas (`ana_teste`, `bia_teste`, `caio_teste`, `dani_teste`, `edu_teste` e `fe_teste`, todas `@teste.local`) e 15 problemas em bairros diferentes de Jundiaí: pendentes, abertos, um com conserto informado, resolvidos, um em verificação, um expirado e uma pergunta sorteada aberta para a `dani_teste`. A `ana_teste` é admin. Tudo é feito pelas mesmas funções do app; só as datas são recuadas por SQL, para ter histórico.
 - A senha das contas muda a cada `teste:criar` e fica só em `scripts/teste/.contas.json`, que não vai para o git.
-- `teste:limpar` apaga as contas com e-mail `@teste.local` e os problemas em que todos os relatos são delas. Um problema que também tem relato de outra conta fica; só as linhas das contas de teste saem dele.
+- `teste:limpar` apaga as contas com e-mail `@teste.local` e os problemas em que todos os relatos são delas. Um problema que também tem relato de outra conta fica; só as linhas das contas de teste saem dele. Também saem os pontos, vistos e denúncias de outras contas nos problemas criados só por contas de teste. O `teste:limpar` não recalcula o status de problemas compartilhados.
 - **Trava:** os dois comandos só rodam no Supabase local (`127.0.0.1` ou `localhost`). Com qualquer outra URL eles param com "Os dados de teste só rodam no Supabase local." e não mexem em nada.
 
 ## 3. Criar o projeto no Supabase

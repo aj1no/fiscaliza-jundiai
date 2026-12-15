@@ -1,6 +1,6 @@
 import L from 'leaflet'
 import { config } from '../config.js'
-import { opcoesMapa } from '../limites.js'
+import { opcoesMapa, dentroDosLimites } from '../limites.js'
 import { no } from '../dom.js'
 import { problemasNoMapa, sortearPergunta } from '../api.js'
 import { obterPosicao, observarPosicao } from '../geo.js'
@@ -214,6 +214,10 @@ export function montar(el) {
       if (!ativo) return
       posicao = p
       marcarUsuario(p)
+      if (!dentroDosLimites(config, p.lat, p.lng)) {
+        mostrarAvisoGps(mensagemDe('fora_da_area'))
+        return
+      }
       map.setView([p.lat, p.lng], 16)
       mostrarAvisoGps('')
       carregar()
