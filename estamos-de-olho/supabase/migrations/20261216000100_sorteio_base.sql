@@ -13,7 +13,8 @@ create table public.sorteios (
   expira_em timestamptz,
   resposta text check (resposta in ('sim', 'nao', 'nao_sei')),
   respondida_em timestamptz,
-  unique (usuario_id, problema_id, ciclo)
+  -- o ciclo não muda ao publicar: quem viu o pendente ainda pode ser perguntado se continua
+  unique (usuario_id, problema_id, ciclo, tipo)
 );
 create index sorteios_problema_ciclo_idx on public.sorteios (problema_id, ciclo);
 create index sorteios_usuario_criado_idx on public.sorteios (usuario_id, criado_em) where sorteada;
@@ -40,8 +41,8 @@ create policy config_leitura on public.config for select to anon, authenticated
                            'nao_para_descartar', 'nao_para_analise', 'dias_ampliar_sorteio',
                            'dias_limpar_sorteios'));
 
--- Conta que pode ser sorteada: válida (não banida, não em observação) e com apelido
--- (conta excluída perde o apelido).
+-- Conta que pode ser sorteada: válida (não banida, não em observação), com apelido (conta
+-- excluída perde o apelido) e e-mail confirmado, como exige relatar.
 create function app.conta_elegivel_sorteio(p_usuario uuid) returns boolean
 language sql stable
 set search_path = public, app, pg_temp
@@ -49,6 +50,8 @@ as $$
   select app.conta_valida(p_usuario)
      and exists (select 1 from public.perfis pf
                   where pf.id = p_usuario and pf.apelido is not null and not pf.em_observacao)
+     and exists (select 1 from auth.users u
+                  where u.id = p_usuario and u.email_confirmed_at is not null)
 $$;
 
 -- Falso quando a conta tem sinal de ligação com algum relator do ciclo atual do problema:
@@ -157,6 +160,7 @@ begin
       from public.problemas pr
       left join public.sorteios s
         on s.usuario_id = v_uid and s.problema_id = pr.id and s.ciclo = pr.ciclo_atual
+       and s.tipo = case when pr.status = 'pendente' then 'publicar' else 'continua' end
      where ST_DWithin(pr.ponto, v_pos, app.cfg('raio_presenca_m'))
        and ((pr.status = 'pendente' and not pr.em_analise)
             or (pr.status = 'aberto' and pr.analise_motivo is distinct from 'verificacao'))
@@ -194,7 +198,7 @@ begin
       returning * into v_s;
     else
       update public.sorteios
-         set tipo = v_tipo, sorteada = v_sorteada, criado_em = app.agora(), expira_em = v_expira
+         set sorteada = v_sorteada, criado_em = app.agora(), expira_em = v_expira
        where id = v_c.sorteio_id
       returning * into v_s;
     end if;

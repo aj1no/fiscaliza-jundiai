@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(38);
+select plan(46);
 
 update config set valor = 1 where chave = 'validacao_sorteio';
 update config set valor = 3 where chave = 'relatos_para_publicar';
@@ -34,6 +34,9 @@ end $$;
 
 create function pg_temp.dispensar(p_u uuid, p_id uuid) returns void language plpgsql as $$
 begin
+  if p_id is null then
+    return;
+  end if;
   perform tests.como(p_u);
   perform public.dispensar_pergunta(p_id);
   perform tests.como_admin_db();
@@ -128,6 +131,8 @@ select is(pg_temp.sortear(:'u8obs', 55000), null, 'conta em observação: null')
 select pg_temp.conta() as u8sem \gset
 update perfis set apelido = null where id = :'u8sem';
 select is(pg_temp.sortear(:'u8sem', 55000), null, 'conta sem apelido: null');
+select tests.criar_usuario('per_semmail', false, '2026-12-01 12:00-03') as u8mail \gset
+select is(pg_temp.sortear(:'u8mail', 55000), null, 'conta sem e-mail confirmado: null');
 select tests.como_anon();
 select is(sortear_pergunta(tests.lat(55000), tests.lng()), null, 'anônima: null');
 select tests.como_admin_db();
@@ -185,6 +190,30 @@ begin
 end $$;
 select is(pg_temp.cinco(:'u12'), 5, 'limite: as 5 primeiras viram pergunta');
 select is(pg_temp.sortear(:'u12', 58000), null, 'limite de 5 por dia');
+
+-- pendente visto (não sorteado) e depois publicado no mesmo ciclo: pergunta continua, uma vez
+update config set valor = 0 where chave = 'sorteio_chance_pct';
+select pg_temp.pendente('buraco', 64000) as pt \gset
+select pg_temp.conta() as ut \gset
+select is(pg_temp.sortear(:'ut', 64000), null, 'tipo: pendente, chance 0, par publicar não sorteado');
+update problemas set status = 'aberto', publicado_em = app.agora() where id = :'pt';
+update config set valor = 100 where chave = 'sorteio_chance_pct';
+select coalesce(pg_temp.sortear(:'ut', 64000), 'null') as rt \gset
+select is((:'rt'::jsonb)->>'problema_id', :'pt', 'tipo: depois de aberto, o mesmo par recebe pergunta');
+select is((:'rt'::jsonb)->>'tipo', 'continua', 'tipo: a pergunta é do tipo continua');
+select pg_temp.dispensar(:'ut', ((:'rt'::jsonb)->>'id')::uuid);
+select is(pg_temp.sortear(:'ut', 64000), null, 'tipo: continua só uma vez no ciclo');
+select is((select count(*)::int from sorteios where usuario_id = :'ut' and problema_id = :'pt'), 2,
+          'tipo: uma linha publicar e uma continua');
+
+-- pendente sorteado (publicar) e depois publicado: também recebe continua
+select pg_temp.pendente('mato_alto', 65000) as pt2 \gset
+select pg_temp.conta() as ut2 \gset
+select coalesce(pg_temp.sortear(:'ut2', 65000), 'null') as rt2 \gset
+select is((:'rt2'::jsonb)->>'tipo', 'publicar', 'tipo: pendente sorteado vira publicar');
+select pg_temp.dispensar(:'ut2', ((:'rt2'::jsonb)->>'id')::uuid);
+update problemas set status = 'aberto', publicado_em = app.agora() where id = :'pt2';
+select is(pg_temp.sortear(:'ut2', 65000)->>'tipo', 'continua', 'tipo: sorteado como publicar recebe continua depois de aberto');
 
 -- chance_sorteio: 50 normal, 100 conta antiga com relato, 100 pendente com 7 dias
 update config set valor = 50 where chave = 'sorteio_chance_pct';
