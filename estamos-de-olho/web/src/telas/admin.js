@@ -6,6 +6,7 @@ import {
 import { categoria } from '../categorias.js'
 import { textoSinal, textoConta, agruparSinais } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
+import { montarSegundaEtapa } from './segunda-etapa.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
@@ -136,6 +137,13 @@ export function montar(el) {
         const voltar = no('a', 'btn secundario', 'Ir para o mapa')
         voltar.href = '#/mapa'
         raiz.replaceChildren(no('p', null, 'Esta página é só para administradores.'), voltar)
+        return
+      }
+      if (resumo.precisa_mfa) {
+        await montarSegundaEtapa(raiz, {
+          estaAtivo: () => ativo && minha === seq,
+          aoConcluir: () => carregar(),
+        })
         return
       }
       // uma lista que falha não derruba a outra

@@ -29,12 +29,18 @@ begin
 end;
 $$;
 
-create function tests.como(p_uid uuid) returns void language plpgsql as $$
+-- Por padrão a sessão de teste já tem a segunda etapa (aal2), para os testes de admin;
+-- tests.como_aal1 simula quem entrou só com a senha.
+create function tests.como(p_uid uuid, p_aal text default 'aal2') returns void language plpgsql as $$
 begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims',
-    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+    json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal)::text, true);
 end;
+$$;
+
+create function tests.como_aal1(p_uid uuid) returns void language sql as $$
+  select tests.como(p_uid, 'aal1')
 $$;
 
 create function tests.como_anon() returns void language plpgsql as $$

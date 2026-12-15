@@ -108,7 +108,7 @@ function telaLogada(el, { ativo, recarregar }, p, relatos, resumo, avisoOk) {
   const linhas = [apelidoLinha]
   if (resumo) {
     const pendentes = resumo.observacao + resumo.em_analise
-    const admin = no('a', 'eu-linha', `Administração (${pendentes})`)
+    const admin = no('a', 'eu-linha', resumo.precisa_mfa ? 'Administração' : `Administração (${pendentes})`)
     admin.href = '#/admin'
     linhas.push(admin)
   }

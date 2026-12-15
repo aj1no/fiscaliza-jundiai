@@ -417,3 +417,10 @@ button.eu-linha { width: 100%; border-radius: 0; background: none; font-weight: 
 /* Controles do Leaflet: alvo de 48px e letra de 15px */
 .leaflet-bar.leaflet-control-zoom a { width: var(--toque); height: var(--toque); line-height: var(--toque); font-size: 22px; }
 .leaflet-container .leaflet-control-attribution { font-size: 15px; line-height: 1.3; }
+
+/* Verificação em duas etapas do admin */
+.mfa-qr { display: block; margin: 8px 0; background: #fff; padding: 8px; border-radius: 8px; }
+.mfa-chave { font-family: ui-monospace, monospace; font-size: 16px; word-break: break-all; user-select: all; }
+.mfa-form { display: flex; flex-direction: column; gap: 8px; max-width: 320px; }
+.mfa-form input { min-height: 48px; font-size: 20px; letter-spacing: 0.2em; }
+.mfa-form button { min-height: 48px; }
