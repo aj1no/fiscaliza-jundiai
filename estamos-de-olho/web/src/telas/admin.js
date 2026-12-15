@@ -83,7 +83,7 @@ export function montar(el) {
     const li = no('li', 'admin-item')
     const erro = no('p', 'erro')
     erro.setAttribute('role', 'alert')
-    li.append(no('strong', null, c.apelido ?? 'Sem apelido'), no('span', 'dica', ` · ${textoConta(c.conta_criada_em)}`))
+    li.append(no('strong', null, c.apelido ?? 'Sem apelido'), no('span', 'dica', textoConta(c.conta_criada_em)))
     const sinais = no('ul', 'admin-sinais')
     for (const s of c.sinais ?? []) sinais.append(no('li', null, textoSinal(s)))
     const falhou = (t) => { erro.textContent = t }
@@ -108,7 +108,7 @@ export function montar(el) {
     const publicar = p.motivo === 'publicacao'
     li.append(
       link,
-      no('span', 'dica', ` · ${p.bairro ?? 'Sem bairro'} · ${publicar ? 'Para publicar' : 'Para resolver'}`),
+      no('span', 'dica', `${p.bairro ?? 'Sem bairro'} · ${publicar ? 'Para publicar' : 'Para resolver'}`),
     )
     const botoes = no('div', 'admin-botoes')
     const falhou = (t) => { erro.textContent = t }

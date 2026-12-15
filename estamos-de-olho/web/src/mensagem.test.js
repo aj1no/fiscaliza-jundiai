@@ -31,23 +31,23 @@ Obrigado(a).`)
   it('resolvido não diz que está aberto', () => {
     const { corpo } = montarMensagem({ ...base, status: 'resolvido' }, { urlProblema: url })
     expect(corpo).not.toContain('está aberto')
-    expect(corpo).toContain('O problema foi confirmado por 5 moradores no\nEstamos de olho. Fotos e detalhes:')
+    expect(corpo).toContain('O problema foi confirmado por 5 moradores no Estamos de olho. Fotos e detalhes:')
     expect(corpo).toContain('Protocolo do 156')
   })
   it('pendente diz só que foi relatado', () => {
     const { corpo } = montarMensagem({ ...base, status: 'pendente' }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi relatado no\nEstamos de olho. Fotos e detalhes:')
+    expect(corpo).toContain('O problema foi relatado no Estamos de olho. Fotos e detalhes:')
     expect(corpo).not.toContain('confirmado')
     expect(corpo).not.toContain('está aberto')
   })
   it('M = 0 aberto: aberto há N dias e foi relatado', () => {
     const { corpo } = montarMensagem({ ...base, relatores_ciclo: 0, vistos_total: null }, { urlProblema: url })
-    expect(corpo).toContain('O problema está aberto há 12 dias e foi relatado no\nEstamos de olho.')
+    expect(corpo).toContain('O problema está aberto há 12 dias e foi relatado no Estamos de olho.')
     expect(corpo).not.toContain('confirmado')
   })
   it('dias_aberto nulo omite o trecho de dias', () => {
     const { corpo } = montarMensagem({ ...base, dias_aberto: null }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi confirmado por 5 moradores no\nEstamos de olho.')
+    expect(corpo).toContain('O problema foi confirmado por 5 moradores no Estamos de olho.')
     expect(corpo).not.toContain('aberto há')
   })
   it('local aproximado não é apresentado como exato', () => {

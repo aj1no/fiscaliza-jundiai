@@ -16,7 +16,7 @@ export function montarMensagem(d, { urlProblema }) {
   const confirmado = d.status !== 'pendente' && m >= 1
   const fato = confirmado ? `foi confirmado por ${moradores(m)}` : 'foi relatado'
   const tempo = aberto && d.dias_aberto != null ? `está aberto há ${dias(d.dias_aberto)} e ` : ''
-  const situacao = `O problema ${tempo}${fato} no\nEstamos de olho.`
+  const situacao = `O problema ${tempo}${fato} no Estamos de olho.`
   const corpo = [
     `Olá. Gostaria de pedir o conserto de ${cat.comArtigo} ${lugar}.`,
     `${d.aproximado ? 'Localização aproximada (área de cerca de 200 m)' : 'Localização no mapa'}: https://www.google.com/maps?q=${d.lat},${d.lng}`,
