@@ -34,6 +34,20 @@ npm run build    # gera web/dist
 
 O service worker só é registrado no build de produção (`npm run build` + `npm run preview`), nunca no `npm run dev`. Para regenerar os ícones do PWA: `node scripts/gerar-icones.mjs`.
 
+### Dados de teste (só no computador)
+
+Com o Supabase local rodando, a partir de `estamos-de-olho/web/`:
+
+```bash
+npm run teste:criar    # apaga os dados de teste anteriores e cria tudo de novo
+npm run teste:limpar   # apaga só os dados de teste
+```
+
+- `teste:criar` cria 6 contas (`ana_teste`, `bia_teste`, `caio_teste`, `dani_teste`, `edu_teste` e `fe_teste`, todas `@teste.local`) e 15 problemas em bairros diferentes de Jundiaí: pendentes, abertos, um com conserto informado, resolvidos, um em verificação, um expirado e uma pergunta sorteada aberta para a `dani_teste`. A `ana_teste` é admin. Tudo é feito pelas mesmas funções do app; só as datas são recuadas por SQL, para ter histórico.
+- A senha das contas muda a cada `teste:criar` e fica só em `scripts/teste/.contas.json`, que não vai para o git.
+- `teste:limpar` apaga as contas com e-mail `@teste.local` e os problemas em que todos os relatos são delas. Um problema que também tem relato de outra conta fica; só as linhas das contas de teste saem dele.
+- **Trava:** os dois comandos só rodam no Supabase local (`127.0.0.1` ou `localhost`). Com qualquer outra URL eles param com "Os dados de teste só rodam no Supabase local." e não mexem em nada.
+
 ## 3. Criar o projeto no Supabase
 
 1. Em https://supabase.com crie um projeto no plano grátis, região **South America (São Paulo)**.

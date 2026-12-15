@@ -13,5 +13,9 @@ const csp = (env) => ({
 
 export default defineConfig(({ mode }) => ({
   plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_'))],
-  test: { environment: 'node' },
+  test: {
+    environment: 'node',
+    // os testes dos scripts de dados de teste ficam fora de web/
+    include: ['src/**/*.test.js', '../scripts/teste/*.test.js'],
+  },
 }))
