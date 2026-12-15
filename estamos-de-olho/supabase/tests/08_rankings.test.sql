@@ -61,7 +61,7 @@ select tests.criar_usuario('terc') as u3 \gset
 select tests.relatar_em(:'u1', 'lixo_entulho', 5000);
 select tests.relatar_em(:'u2', 'lixo_entulho', 5000);
 select tests.relatar_em(:'u3', 'lixo_entulho', 5000);
-select is((select pontos from perfil_publico where id = :'u1'), 15, 'perfil: pontos');
+select hasnt_column('public', 'perfil_publico', 'pontos', 'perfil público não expõe pontos');
 select hasnt_view('public', 'ranking_cidadaos', 'ranking de pessoas não existe mais');
 
 
