@@ -1,5 +1,5 @@
 import { describe, it, expect, afterEach, vi } from 'vitest'
-import { distanciaMetros, obterPosicao } from './geo.js'
+import { distanciaMetros, obterPosicao, observarPosicao } from './geo.js'
 import { ErroApp } from './erros.js'
 
 describe('distanciaMetros', () => {
@@ -32,5 +32,50 @@ describe('obterPosicao', () => {
   it('sem navigator.geolocation -> sem_gps', async () => {
     vi.stubGlobal('navigator', {})
     await expect(obterPosicao({})).rejects.toMatchObject({ codigo: 'sem_gps' })
+  })
+})
+
+describe('observarPosicao', () => {
+  afterEach(() => vi.unstubAllGlobals())
+
+  it('repassa cada posição e para com clearWatch', () => {
+    const clearWatch = vi.fn()
+    let cb
+    let opcoes
+    vi.stubGlobal('navigator', { geolocation: {
+      watchPosition: (ok, _err, o) => { cb = ok; opcoes = o; return 7 },
+      clearWatch,
+    } })
+    const vistas = []
+    const parar = observarPosicao((p) => vistas.push(p))
+    cb({ coords: { latitude: -23.1, longitude: -46.9, accuracy: 30 } })
+    cb({ coords: { latitude: -23.2, longitude: -46.8, accuracy: 40 } })
+    expect(vistas).toEqual([
+      { lat: -23.1, lng: -46.9, precisao: 30 },
+      { lat: -23.2, lng: -46.8, precisao: 40 },
+    ])
+    expect(opcoes.enableHighAccuracy).toBe(false)
+    parar()
+    expect(clearWatch).toHaveBeenCalledWith(7)
+    parar()
+    expect(clearWatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('sem geolocation: não faz nada e parar não quebra', () => {
+    vi.stubGlobal('navigator', {})
+    const parar = observarPosicao(() => {})
+    expect(() => parar()).not.toThrow()
+  })
+
+  it('erros do watch são ignorados', () => {
+    let errCb
+    vi.stubGlobal('navigator', { geolocation: {
+      watchPosition: (_ok, err) => { errCb = err; return 1 },
+      clearWatch: () => {},
+    } })
+    const vistas = []
+    observarPosicao((p) => vistas.push(p))
+    expect(() => errCb({ code: 1 })).not.toThrow()
+    expect(vistas).toEqual([])
   })
 })

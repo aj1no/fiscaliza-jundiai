@@ -2,7 +2,7 @@ import L from 'leaflet'
 import { config } from '../config.js'
 import { no } from '../dom.js'
 import { problemasNoMapa, sortearPergunta } from '../api.js'
-import { obterPosicao } from '../geo.js'
+import { obterPosicao, observarPosicao } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { estiloPino, urlPino, urlIcone, ROTULO_SITUACAO } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
@@ -128,6 +128,27 @@ export function montar(el) {
     } catch { /* erros do sorteio não aparecem */ }
   }
 
+  // Pergunta de novo quando a pessoa anda (spec 5.2): com a tela aberta e visível e a conta
+  // logada, acompanha a posição e repassa a tentarSortear (que aplica 100 m + 60 s). Só começa
+  // depois de uma posição já obtida (a permissão já foi dada): não pede permissão sozinho.
+  // Não mexe na vista do mapa.
+  let podeVigiar = false
+  let pararVigia = null
+  function vigiar() {
+    if (pararVigia || !ativo || !podeVigiar || document.visibilityState !== 'visible') return
+    if (!sessaoAtual().usuario) return
+    pararVigia = observarPosicao((p) => {
+      if (!ativo) return
+      posicao = p
+      marcarUsuario(p)
+      tentarSortear(p)
+    })
+  }
+  function pararDeVigiar() {
+    if (pararVigia) pararVigia()
+    pararVigia = null
+  }
+
   function marcarUsuario(p) {
     if (marcaUsuario) marcaUsuario.setLatLng([p.lat, p.lng])
     else {
@@ -196,12 +217,21 @@ export function montar(el) {
       mostrarAvisoGps('')
       carregar()
       tentarSortear(p)
+      podeVigiar = true
+      vigiar()
     } catch {
       if (ativo) mostrarAvisoGps(AVISO_SEM_GPS)
     }
   })
 
-  const aoVoltar = () => { if (document.visibilityState === 'visible') carregar() }
+  const aoVoltar = () => {
+    if (document.visibilityState === 'visible') {
+      carregar()
+      vigiar()
+    } else {
+      pararDeVigiar()
+    }
+  }
   document.addEventListener('visibilitychange', aoVoltar)
 
   carregar()
@@ -212,10 +242,13 @@ export function montar(el) {
     marcarUsuario(p)
     carregar()
     tentarSortear(p)
+    podeVigiar = true
+    vigiar()
   }).catch(() => {})
 
   return () => {
     ativo = false
+    pararDeVigiar()
     if (fecharCartao) fecharCartao()
     if (fecharPergunta) fecharPergunta()
     document.removeEventListener('visibilitychange', aoVoltar)
