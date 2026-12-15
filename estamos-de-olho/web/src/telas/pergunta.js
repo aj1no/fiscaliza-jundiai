@@ -49,8 +49,12 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
     return b
   })
   acoes.append(...botoes)
-  const retorno = no('div', 'pergunta-retorno')
-  corpo.append(topo, acoes, retorno)
+  // Regiões ao vivo existem desde o início e são preenchidas depois, para o leitor de tela anunciar.
+  const status = no('p', 'folha-aviso')
+  status.setAttribute('role', 'status')
+  const alerta = no('p', 'folha-aviso erro')
+  alerta.setAttribute('role', 'alert')
+  corpo.append(topo, acoes, status, alerta)
   folha.append(alca, x, corpo)
   raiz.append(folha)
 
@@ -69,16 +73,13 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
   document.addEventListener('keydown', aoTecla)
 
   function dispensar() {
+    if (emVoo) return
     if (!respondida) dispensarPergunta(pergunta.id).catch(() => {})
     fechar()
+    if (respondida) aoResponder()
   }
   x.addEventListener('click', dispensar)
 
-  function mostrar(texto, papel) {
-    const p = no('p', `folha-aviso${papel === 'alert' ? ' erro' : ''}`, texto)
-    p.setAttribute('role', papel)
-    retorno.replaceChildren(p)
-  }
 
   async function responder(valor) {
     if (emVoo || respondida) return
@@ -90,12 +91,15 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
       if (!aberto) return
       respondida = true
       acoes.hidden = true
-      mostrar(TEXTO_OBRIGADO, 'status')
+      alerta.textContent = ''
+      status.textContent = TEXTO_OBRIGADO
+      titulo.focus()
       timer = setTimeout(() => { fechar(); aoResponder() }, FECHA_APOS_MS)
     } catch (err) {
       if (!aberto) return
-      mostrar(mensagemDe(err instanceof ErroApp ? err.codigo : 'desconhecido'), 'alert')
+      alerta.textContent = mensagemDe(err instanceof ErroApp ? err.codigo : 'desconhecido')
       for (const b of botoes) b.disabled = false
+      botoes[0].focus()
     } finally {
       emVoo = false
     }
