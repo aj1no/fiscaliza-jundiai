@@ -1,12 +1,15 @@
 import L from 'leaflet'
 import { config } from '../config.js'
 import { no } from '../dom.js'
-import { problemasNoMapa } from '../api.js'
+import { problemasNoMapa, sortearPergunta } from '../api.js'
 import { obterPosicao } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { estiloPino, urlPino, urlIcone, ROTULO_SITUACAO } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { abrirCartao } from './cartao.js'
+import { abrirPergunta } from './pergunta.js'
+import { sessaoAtual } from '../sessao.js'
+import { deveSortearDeNovo } from '../pergunta.js'
 
 const STATUS = [
   { valor: null, rotulo: 'Todos' },
@@ -102,8 +105,27 @@ export function montar(el) {
   }
 
   let fecharCartao = null
+  let fecharPergunta = null
   const aoTocarPino = (problema) => {
+    if (fecharPergunta) fecharPergunta()
     fecharCartao = abrirCartao(el, problema, { pos: posicao })
+  }
+
+  // Sorteio de pergunta: silencioso; só abre se não houver outro cartão na tela.
+  let ultimaSorteada = null
+  let ultimaSorteadaMs = null
+  async function tentarSortear(p) {
+    if (!sessaoAtual().usuario) return
+    const agora = Date.now()
+    if (!deveSortearDeNovo(ultimaSorteada, p, agora, ultimaSorteadaMs)) return
+    ultimaSorteada = p
+    ultimaSorteadaMs = agora
+    try {
+      const pergunta = await sortearPergunta(p.lat, p.lng)
+      if (!ativo || !pergunta) return
+      if (el.querySelector('.folha')) return
+      fecharPergunta = abrirPergunta(el, pergunta, { aoResponder: carregar })
+    } catch { /* erros do sorteio não aparecem */ }
   }
 
   function marcarUsuario(p) {
@@ -173,6 +195,7 @@ export function montar(el) {
       map.setView([p.lat, p.lng], 16)
       mostrarAvisoGps('')
       carregar()
+      tentarSortear(p)
     } catch {
       if (ativo) mostrarAvisoGps(AVISO_SEM_GPS)
     }
@@ -188,11 +211,13 @@ export function montar(el) {
     posicao = p
     marcarUsuario(p)
     carregar()
+    tentarSortear(p)
   }).catch(() => {})
 
   return () => {
     ativo = false
     if (fecharCartao) fecharCartao()
+    if (fecharPergunta) fecharPergunta()
     document.removeEventListener('visibilitychange', aoVoltar)
     marcaUsuario = null
     map.remove()

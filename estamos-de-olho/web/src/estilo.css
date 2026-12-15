@@ -424,3 +424,11 @@ button.eu-linha { width: 100%; border-radius: 0; background: none; font-weight: 
 .mfa-form { display: flex; flex-direction: column; gap: 8px; max-width: 320px; }
 .mfa-form input { min-height: 48px; font-size: 20px; letter-spacing: 0.2em; }
 .mfa-form button { min-height: 48px; }
+
+/* Cartão de pergunta (sorteio) */
+.pergunta { z-index: 1300; }
+.pergunta-botoes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.pergunta-botoes .folha-botao { min-height: var(--toque); padding: 0 8px; }
+.pergunta-retorno:empty { display: none; }
+.pergunta .folha-titulo:focus { outline: none; }
+.pergunta .folha-titulo:focus-visible { outline: 3px solid var(--foco, currentColor); outline-offset: 2px; }

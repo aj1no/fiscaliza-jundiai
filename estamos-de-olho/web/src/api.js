@@ -48,6 +48,14 @@ export const problemasNoMapa = ({ userLat = null, userLng = null, categorias = n
 export const detalheProblema = (id, pos = null) =>
   rpc('detalhe_problema', { p_id: id, p_user_lat: pos?.lat ?? null, p_user_lng: pos?.lng ?? null })
 
+export const sortearPergunta = (lat, lng) =>
+  rpc('sortear_pergunta', { p_user_lat: lat, p_user_lng: lng })
+
+export const responderPergunta = (id, resposta, lat, lng) =>
+  rpc('responder_pergunta', { p_sorteio_id: id, p_resposta: resposta, p_user_lat: lat, p_user_lng: lng })
+
+export const dispensarPergunta = (id) => rpc('dispensar_pergunta', { p_sorteio_id: id })
+
 export const meusRelatos = () => rpc('meus_relatos')
 
 export const definirApelido = (apelido) => rpc('definir_apelido', { p_apelido: apelido })
