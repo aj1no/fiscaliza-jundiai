@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(35);
+select plan(44);
 
 select tests.em('2026-12-10 15:00+00');
 insert into bairros (nome) values ('Alto'), ('Baixo');
@@ -97,6 +97,54 @@ select tests.mk('outros', 'Z6', 'aberto', '2026-12-09 15:00+00');
 select tests.como_anon();
 select is(jsonb_array_length(estatisticas('30d')->'bairros'), 5, 'bairros: no máximo 5');
 select is((select array_agg(e->>'bairro') from jsonb_array_elements(estatisticas('30d')->'bairros') e), array['Z6','Z1','Z2','Z3','Z4'], 'bairros: abertos desc, depois nome');
+select tests.como_admin_db();
+
+-- 10. moradores: contas ativas com saldo de pontos > 0 no período
+select tests.como_admin_db();
+delete from pontos_lancamentos;
+select tests.como_anon();
+select is((estatisticas('30d')->>'moradores')::int, 0, 'moradores: banco vazio é 0');
+select tests.como_admin_db();
+select tests.criar_usuario('mor_a') as ma \gset
+select tests.criar_usuario('mor_b') as mb \gset
+select tests.criar_usuario('mor_c') as mc \gset
+select tests.criar_usuario('mor_d') as md \gset
+select tests.criar_usuario('mor_e') as me \gset
+select tests.criar_usuario('mor_f') as mf \gset
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+values (:'ma', :'p1', 1, 'relato', 10, '2026-12-05 15:00+00');
+select tests.como_anon();
+select is((estatisticas('30d')->>'moradores')::int, 1, 'moradores: conta com +10 há 5 dias entra');
+select tests.como_admin_db();
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+values (:'ma', :'p2', 1, 'confirmacao', 3, '2026-12-06 15:00+00'),
+       (:'ma', :'p3', 1, 'confirmacao', 3, '2026-12-07 15:00+00');
+select tests.como_anon();
+select is((estatisticas('30d')->>'moradores')::int, 1, 'moradores: duas contribuições da mesma conta contam 1');
+select tests.como_admin_db();
+-- mb: 31 dias atrás (2026-11-09); mc: 29 dias atrás (2026-11-11)
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+values (:'mb', :'p1', 1, 'relato', 10, '2026-11-09 15:00+00'),
+       (:'mc', :'p1', 1, 'relato', 10, '2026-11-11 15:00+00');
+select tests.como_anon();
+select is((estatisticas('30d')->>'moradores')::int, 2, 'moradores: lançamento de 31 dias atrás fica fora de 30d (29 dias entra)');
+select is((estatisticas('12m')->>'moradores')::int, 3, 'moradores: lançamento de 31 dias atrás entra em 12m');
+select tests.como_admin_db();
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+values (:'md', :'p1', 1, 'confirmacao', 5, '2026-12-05 15:00+00'),
+       (:'md', :'p1', 1, 'estorno_confirmacao', -5, '2026-12-06 15:00+00');
+select tests.como_anon();
+select is((estatisticas('30d')->>'moradores')::int, 2, 'moradores: +5 e estorno -5 no período não conta');
+select tests.como_admin_db();
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+values (:'me', :'p1', 1, 'relato', 10, '2026-12-05 15:00+00'),
+       (:'mf', :'p1', 1, 'relato', 10, '2026-12-05 15:00+00');
+update perfis set banido = true where id = :'me';
+update perfis set excluido = true where id = :'mf';
+select tests.como_anon();
+select is((estatisticas('30d')->>'moradores')::int, 2, 'moradores: banido e excluído não contam');
+select is((estatisticas('tudo')->>'moradores')::int, 3, 'moradores: tudo conta quem tem saldo > 0, sem banidos');
+select is(jsonb_typeof(estatisticas('30d')->'moradores'), 'number', 'moradores: anon também lê');
 select tests.como_admin_db();
 
 select * from finish();

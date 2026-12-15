@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(38);
+select plan(30);
 
 update config set valor = 3 where chave = 'relatos_para_publicar';
 update config set valor = 20 where chave = 'verificado_relatos';
@@ -61,21 +61,9 @@ select tests.criar_usuario('terc') as u3 \gset
 select tests.relatar_em(:'u1', 'lixo_entulho', 5000);
 select tests.relatar_em(:'u2', 'lixo_entulho', 5000);
 select tests.relatar_em(:'u3', 'lixo_entulho', 5000);
-select is((select pontos_total from ranking_cidadaos where id = :'u1'), 15, 'pioneiro: 15 pontos');
-select is((select pontos_mes from ranking_cidadaos where id = :'u1'), 15, 'pontos do mês');
 select is((select pontos from perfil_publico where id = :'u1'), 15, 'perfil: pontos');
-select tests.em('2027-01-05 15:00+00');
-select is((select pontos_mes from ranking_cidadaos where id = :'u1'), 0, 'mês seguinte: pontos_mes 0');
-select is((select pontos_total from ranking_cidadaos where id = :'u1'), 15, 'mês seguinte: total 15');
-select tests.em('2026-12-10 15:00+00');
+select hasnt_view('public', 'ranking_cidadaos', 'ranking de pessoas não existe mais');
 
--- mês em horário de SP: 2026-12-01 02:00Z ainda é 30/11 em SP
-select tests.criar_usuario('fuso') as uf \gset
-select tests.lancar(:'uf', 'relato', 1, 7, '2026-12-01 02:00+00');
-select tests.criar_usuario('fuso2') as uf2 \gset
-select tests.lancar(:'uf2', 'relato', 1, 7, '2026-12-01 04:00+00');
-select is((select pontos_mes from ranking_cidadaos where id = :'uf'), 0, 'fuso: 30/11 em SP fica fora do mês');
-select is((select pontos_mes from ranking_cidadaos where id = :'uf2'), 7, 'fuso: 01/12 em SP entra no mês');
 
 -- ===== verificado =====
 select tests.criar_usuario('v29', true, '2026-11-11 15:00+00') as v29 \gset
@@ -87,7 +75,6 @@ select tests.lancar(:'vp', 'relato', 19);
 select is((select verificado from perfil_publico where id = :'v29'), false, '20 relatos, conta de 29 dias: não');
 select is((select verificado from perfil_publico where id = :'v30'), true, '20 relatos, conta de 30 dias: sim');
 select is((select verificado from perfil_publico where id = :'vp'), false, '19 relatos: não');
-select is((select verificado from ranking_cidadaos where id = :'v30'), true, 'ranking: verificado');
 
 -- ===== selos =====
 select tests.criar_usuario('s10') as s10 \gset
@@ -113,12 +100,8 @@ select tests.lancar(:'bn', 'relato', 2);
 select tests.lancar(:'ex', 'relato', 2);
 update perfis set banido = true where id = :'bn';
 update perfis set excluido = true where id = :'ex';
-select is((select count(*)::int from ranking_cidadaos where id in (:'bn', :'ex')), 0, 'banido e excluído fora do ranking');
 select is((select count(*)::int from perfil_publico where id in (:'bn', :'ex')), 0, 'banido e excluído sem perfil público');
 select is((select count(*)::int from app.selos_usuario where usuario_id = :'bn'), 0, 'banido sem selos');
-select tests.criar_usuario(null) as semapelido \gset
-select tests.lancar(:'semapelido', 'relato', 1);
-select is((select count(*)::int from ranking_cidadaos where id = :'semapelido'), 0, 'sem apelido fora do ranking');
 
 -- ===== privacidade e permissões =====
 select is((select count(*)::int from information_schema.columns
