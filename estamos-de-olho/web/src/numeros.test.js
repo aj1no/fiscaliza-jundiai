@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { porcentagem, textoPorcentagem, textoConsertados, textoTempo } from './numeros.js'
+import { porcentagem, textoPorcentagem, textoConsertados, textoTempo, textoMoradores } from './numeros.js'
 
 describe('numeros', () => {
   it('porcentagem', () => {
@@ -17,5 +17,13 @@ describe('numeros', () => {
   it('textoTempo', () => {
     expect(textoTempo(null)).toBe('—')
     expect(textoTempo(8.5)).toBe('8,5 dias')
+  })
+
+  it('textoMoradores', () => {
+    expect(textoMoradores(12)).toBe('12 moradores ajudaram nos últimos 30 dias')
+    expect(textoMoradores(1)).toBe('1 morador ajudou nos últimos 30 dias')
+    expect(textoMoradores(0)).toBeNull()
+    expect(textoMoradores(undefined)).toBeNull()
+    expect(textoMoradores(null)).toBeNull()
   })
 })

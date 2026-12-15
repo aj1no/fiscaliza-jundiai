@@ -399,11 +399,7 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .numeros-barra { height: 100%; border-radius: 6px; background: var(--aberto); }
 .numeros-barra.verde { background: var(--resolvido); }
 .numeros .btn-texto { align-self: flex-start; min-height: var(--toque); padding: 0 14px; border: 1px solid var(--borda); border-radius: 999px; background: var(--superficie); color: var(--texto); font: inherit; font-size: 15px; }
-.numeros-rank { list-style: none; counter-reset: pos; margin: 0; padding: 0; display: flex; flex-direction: column; }
-.numeros-rank li { counter-increment: pos; border-bottom: 1px solid var(--borda); }
-.numeros-rank a { display: flex; align-items: center; gap: 8px; min-height: var(--toque); color: var(--texto); text-decoration: none; font-size: 16px; }
-.numeros-rank a::before { content: counter(pos) "."; min-width: 2ch; color: var(--texto-suave); }
-.numeros-rank .pontos { margin-left: auto; font-weight: 800; white-space: nowrap; }
+.numeros-juntos { margin: 0; font-size: 1.05rem; }
 .numeros-rodape { margin: 0; color: var(--texto-suave); font-size: 15px; }
 
 /* Eu (logado) */

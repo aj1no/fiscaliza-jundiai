@@ -10,3 +10,8 @@ export function textoConsertados(c) {
   const base = `${c.consertados} de ${c.consertados + c.abertos} consertados`
   return c.tempo_medio_dias == null ? base : `${base} · em média ${textoTempo(c.tempo_medio_dias)}`
 }
+
+export function textoMoradores(n) {
+  if (!n || n < 1) return null
+  return n === 1 ? '1 morador ajudou nos últimos 30 dias' : `${n} moradores ajudaram nos últimos 30 dias`
+}

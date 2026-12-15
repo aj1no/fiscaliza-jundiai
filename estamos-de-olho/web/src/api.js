@@ -69,14 +69,6 @@ export const adminListarEmAnalise = () => rpc('admin_listar_em_analise')
 export const adminDecidirAnalise = (problemaId, aprovar) =>
   rpc('admin_decidir_analise', { p_problema: problemaId, p_aprovar: aprovar })
 
-export const rankingCidadaos = ({ mes = false } = {}) =>
-  chamar(
-    supabase.from('ranking_cidadaos').select('*')
-      .order(mes ? 'pontos_mes' : 'pontos_total', { ascending: false })
-      .order('apelido', { ascending: true })
-      .limit(100),
-  )
-
 export const perfilPublico = async (id) =>
   (await chamar(supabase.from('perfil_publico').select('*').eq('id', id).maybeSingle())) ?? null
 

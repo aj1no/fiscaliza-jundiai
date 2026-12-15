@@ -1,10 +1,9 @@
 import { no } from '../dom.js'
-import { estatisticas, rankingCidadaos } from '../api.js'
+import { estatisticas } from '../api.js'
 import { categoria } from '../categorias.js'
 import { urlIcone } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
-import { seloVerificado } from '../selo.js'
-import { porcentagem, textoPorcentagem, textoConsertados, textoTempo } from '../numeros.js'
+import { porcentagem, textoPorcentagem, textoConsertados, textoTempo, textoMoradores } from '../numeros.js'
 
 // Só os últimos 30 dias aqui; 12 meses e tudo ficam para a parte de relatórios.
 const PERIODO = '30d'
@@ -60,12 +59,9 @@ export function montar(el) {
     const minha = ++seq
     corpo.replaceChildren(no('p', 'dica', 'Carregando...'))
     try {
-      const [est, ranking] = await Promise.all([
-        estatisticas(PERIODO),
-        rankingCidadaos().catch(() => []),
-      ])
+      const est = await estatisticas(PERIODO)
       if (!ativo || minha !== seq) return
-      desenhar(est, ranking ?? [])
+      desenhar(est)
     } catch (err) {
       if (!ativo || minha !== seq) return
       const p = no('p', 'detalhe-msg erro', mensagemDe(codigoDe(err)))
@@ -74,7 +70,7 @@ export function montar(el) {
     }
   }
 
-  function desenhar(est, ranking) {
+  function desenhar(est) {
     const filhos = []
     const grandes = no('dl', 'numeros-grandes')
     for (const [rotulo, valor] of [
@@ -95,8 +91,8 @@ export function montar(el) {
     } else {
       filhos.push(secaoRelatados(cats), secaoConsertados(cats), secaoBairros(est.bairros ?? []))
     }
-    const rank = secaoRanking(ranking.slice(0, 10))
-    if (rank) filhos.push(rank)
+    const juntos = textoMoradores(est.moradores)
+    if (juntos) filhos.push(secao('🤝 Juntos pela cidade', no('p', 'numeros-juntos', juntos)))
     filhos.push(no('p', 'numeros-rodape', RODAPE))
     corpo.replaceChildren(...filhos)
   }
@@ -152,22 +148,6 @@ export function montar(el) {
       ul.append(li)
     }
     return secao('Bairros com mais problemas abertos', ul.children.length ? ul : no('p', 'dica', 'Nenhum bairro com problema aberto.'))
-  }
-
-  function secaoRanking(itens) {
-    if (!itens.length) return null
-    const ol = no('ol', 'numeros-rank')
-    for (const i of itens) {
-      const li = no('li')
-      const a = no('a')
-      a.href = `#/u/${encodeURIComponent(i.id)}`
-      a.append(no('span', null, i.apelido))
-      if (i.verificado) a.append(seloVerificado())
-      a.append(no('span', 'pontos', `${i.pontos_total} pts`))
-      li.append(a)
-      ol.append(li)
-    }
-    return secao('🏅 Quem mais ajuda a cidade', ol)
   }
 
   carregar()
