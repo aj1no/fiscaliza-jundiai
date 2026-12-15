@@ -32,10 +32,10 @@ select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests
 select tests.como_admin_db();
 update relatos set oculto = true where problema_id = :'o' and usuario_id = :'b';
 -- resolvido r (iluminação a 10 km) e expirado x (lixo a 15 km)
-select tests.relatar_em(u, 'iluminacao', 10000) from (values (:'a'::uuid), (:'b'::uuid), (:'c'::uuid)) us(u);
+select tests.relatar_em(u, 'iluminacao', -12500) from (values (:'a'::uuid), (:'b'::uuid), (:'c'::uuid)) us(u);
 select id as r from problemas where categoria = 'iluminacao' \gset
 select tests.confirmar_em(u, :'r') from (values (:'a'::uuid), (:'b'::uuid), (:'c'::uuid)) us(u);
-select tests.relatar_em(:'a', 'lixo_entulho', 15000) as x \gset
+select tests.relatar_em(:'a', 'lixo_entulho', -11500) as x \gset
 update problemas set status = 'expirado' where id = :'x';
 select is((select status::text from problemas where id=:'p') || (select status::text from problemas where id=:'o')
           || (select status::text from problemas where id=:'r') || (select status::text from problemas where id=:'x'),
@@ -183,7 +183,7 @@ select is(((detalhe_problema(:'o'))->>'visto_ultimo')::timestamptz, '2026-03-02 
 -- limite diário: e vê 20 problemas abertos; o 21º falha
 select tests.como_admin_db();
 insert into problemas (categoria, ponto, status)
-select 'outros', ST_SetSRID(ST_MakePoint(tests.lng(), tests.lat(20000 + i * 100)),4326)::geography, 'aberto'
+select 'outros', ST_SetSRID(ST_MakePoint(tests.lng(), tests.lat(-10500 + i * 100)),4326)::geography, 'aberto'
   from generate_series(1, 21) i;
 select array_agg(id order by id) filter (where n <= 20) as vinte, (array_agg(id order by id))[21] as ultimo
   from (select id, row_number() over (order by id) n from problemas where categoria = 'outros') t \gset

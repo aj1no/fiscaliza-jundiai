@@ -118,7 +118,7 @@ declare
 begin
   select ponto::geometry into v_pino from public.problemas where id = p_problema;
   perform tests.como(p_uid);
-  v_status := public.confirmar_resolucao(p_problema, ST_Y(v_pino) + p_dist_m / 111320.0, ST_X(v_pino));
+  v_status := public.confirmar_resolucao(p_problema, coalesce(ST_Y(v_pino), tests.lat(0)) + p_dist_m / 111320.0, coalesce(ST_X(v_pino), tests.lng()));
   perform tests.como_admin_db();
   return v_status;
 end;
@@ -132,7 +132,7 @@ declare
 begin
   select ponto::geometry into v_pino from public.problemas where id = p_problema;
   perform tests.como(p_uid);
-  perform public.contestar_resolucao(p_problema, ST_Y(v_pino) + p_dist_m / 111320.0, ST_X(v_pino));
+  perform public.contestar_resolucao(p_problema, coalesce(ST_Y(v_pino), tests.lat(0)) + p_dist_m / 111320.0, coalesce(ST_X(v_pino), tests.lng()));
   perform tests.como_admin_db();
 end;
 $$;

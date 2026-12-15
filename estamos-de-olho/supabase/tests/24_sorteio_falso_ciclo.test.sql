@@ -83,20 +83,20 @@ select tests.criar_usuario('adm24', true, '2026-01-01 12:00-03') as adm \gset
 update perfis set admin = true where id = :'adm';
 
 -- ciclo 1: publicado por 2 Sim e resolvido de verdade; ciclo 2: reaberto e julgado falso
-select pg_temp.pendente(200000) as p \gset
+select pg_temp.pendente(-12500) as p \gset
 select usuario_id as rel1 from relatos where problema_id = :'p' \gset
-select pg_temp.resp_u(200000, 'sim') is not null as ok \gset
-select pg_temp.resp_u(200000, 'sim') is not null as ok \gset
+select pg_temp.resp_u(-12500, 'sim') is not null as ok \gset
+select pg_temp.resp_u(-12500, 'sim') is not null as ok \gset
 select is((select status::text from problemas where id = :'p'), 'aberto', 'ciclo 1: publicado por 2 Sim');
 select tests.confirmar_em(pg_temp.conta(), :'p') is not null as ok \gset
 select tests.confirmar_em(pg_temp.conta(), :'p') is not null as ok \gset
 select tests.confirmar_em(pg_temp.conta(), :'p') is not null as ok \gset
 select tests.em('2026-12-17 12:00-03');
 select pg_temp.conta() as rel2 \gset
-select is(tests.relatar_em(:'rel2', 'buraco', 200000), :'p', 'ciclo 2: relato reabre o mesmo problema');
-select pg_temp.resp_u(200000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(200000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(200000, 'nao') is not null as ok \gset
+select is(tests.relatar_em(:'rel2', 'buraco', -12500), :'p', 'ciclo 2: relato reabre o mesmo problema');
+select pg_temp.resp_u(-12500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-12500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-12500, 'nao') is not null as ok \gset
 select is((select ciclo_atual || ':' || pg_temp.analise(id) from problemas where id = :'p'), '2:verificacao',
           'ciclo 2 em verificação');
 select tests.como(:'adm');

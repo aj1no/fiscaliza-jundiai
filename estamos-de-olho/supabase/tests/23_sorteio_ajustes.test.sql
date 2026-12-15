@@ -90,7 +90,7 @@ select is((select count(*)::int from config where chave = 'sorteio_chance_max_pc
           'anon não lê sorteio_chance_max_pct');
 select tests.como_admin_db();
 update config set valor = 50 where chave = 'sorteio_chance_pct';
-select pg_temp.pendente(99000) as pch \gset
+select pg_temp.pendente(-12500) as pch \gset
 select tests.criar_usuario('veterano', true, '2026-01-01 12:00-03') as vet \gset
 insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos) values (:'vet', :'pch', 1, 'relato', 10);
 select is(app.chance_sorteio(:'vet', :'pch'), 75, 'chance dobrada fica no teto de 75');
@@ -117,14 +117,14 @@ begin
   perform pg_temp.responder(p_c, pg_temp.sortear(p_c, p_norte_m), 'sim', p_norte_m);
   return v;
 end $$;
-select pg_temp.rodada(:'ra', :'rb', :'rc', 100000, '2026-12-16 12:00-03') is not null as ok \gset
-select pg_temp.rodada(:'ra', :'rb', :'rc', 101000, '2026-12-16 13:00-03') is not null as ok \gset
-select pg_temp.rodada(:'ra', :'rb', :'rc', 102000, '2026-12-16 14:00-03') is not null as ok \gset
+select pg_temp.rodada(:'ra', :'rb', :'rc', -11500, '2026-12-16 12:00-03') is not null as ok \gset
+select pg_temp.rodada(:'ra', :'rb', :'rc', -10500, '2026-12-16 13:00-03') is not null as ok \gset
+select pg_temp.rodada(:'ra', :'rb', :'rc', -9500, '2026-12-16 14:00-03') is not null as ok \gset
 select tests.em('2026-12-16 15:00-03');
-select tests.relatar_em(:'ra', 'buraco', 103000) as p4 \gset
+select tests.relatar_em(:'ra', 'buraco', -8500) as p4 \gset
 select is(app.independente(:'rb', :'p4'), false,
           'quem respondeu junto com o relator em 3 problemas não é independente');
-select is(pg_temp.sortear(:'rb', 103000), null, 'e não é perguntado no próximo problema dele');
+select is(pg_temp.sortear(:'rb', -8500), null, 'e não é perguntado no próximo problema dele');
 select pg_temp.conta() as rd \gset
 select is(app.independente(:'rd', :'p4'), true, 'conta sem histórico com o relator segue independente');
 select ok(app.varrer_suspeitas() >= 2, 'varredura: o anel gera candidatos');
@@ -135,46 +135,46 @@ select ok(exists (select 1 from sinais_suspeita where usuario_id = :'rb' and reg
 
 -- toda resposta passa pelas regras na hora (rajada com 1 ação)
 select tests.em('2026-12-16 15:30-03');
-select pg_temp.pendente(104000) as pq \gset
-select pg_temp.aberto(104500) as pqa \gset
+select pg_temp.pendente(-7500) as pq \gset
+select pg_temp.aberto(-7000) as pqa \gset
 update config set valor = 1 where chave = 'obs_rajada_acoes';
-select pg_temp.resp_u(104000, 'nao') as ue \gset
+select pg_temp.resp_u(-7500, 'nao') as ue \gset
 select is((select resposta from sorteios where usuario_id = :'ue'), 'nao', 'regras na hora: a resposta vale');
 select is((select em_observacao from perfis where id = :'ue'), true, 'resposta de publicar passa pelas regras na hora');
-select pg_temp.resp_u(104500, 'nao') as ue2 \gset
+select pg_temp.resp_u(-7000, 'nao') as ue2 \gset
 select is((select em_observacao from perfis where id = :'ue2'), true, 'resposta Não de continua passa pelas regras na hora');
 update config set valor = 5 where chave = 'obs_rajada_acoes';
 
 -- ===== 2b. relato novo só re-sorteia o par se o autor não tinha linha e é independente =====
 select tests.em('2026-12-16 16:00-03');
 update config set valor = 0 where chave = 'sorteio_chance_pct';
-select pg_temp.pendente(110000) as pr \gset
+select pg_temp.pendente(-6500) as pr \gset
 select pg_temp.conta() as uu \gset
 select pg_temp.conta() as uy \gset
-select is(pg_temp.sortear(:'uu', 110000), null, 're-sorteio: chance 0, U não sorteado');
-select is(pg_temp.sortear(:'uy', 110000), null, 're-sorteio: chance 0, Y não sorteado (Y tem linha)');
+select is(pg_temp.sortear(:'uu', -6500), null, 're-sorteio: chance 0, U não sorteado');
+select is(pg_temp.sortear(:'uy', -6500), null, 're-sorteio: chance 0, Y não sorteado (Y tem linha)');
 update config set valor = 100 where chave = 'sorteio_chance_pct';
 select tests.em('2026-12-16 17:00-03');
-select is(tests.relatar_em(:'uy', 'buraco', 110000), :'pr', 're-sorteio: Y relata no mesmo pendente');
-select is(pg_temp.sortear(:'uu', 110000), null, 'relato de quem já tinha linha de sorteio não re-sorteia o par');
+select is(tests.relatar_em(:'uy', 'buraco', -6500), :'pr', 're-sorteio: Y relata no mesmo pendente');
+select is(pg_temp.sortear(:'uu', -6500), null, 'relato de quem já tinha linha de sorteio não re-sorteia o par');
 select tests.em('2026-12-16 18:00-03');
 select pg_temp.conta() as uz \gset
-select is(tests.relatar_em(:'uz', 'buraco', 110000), :'pr', 're-sorteio: Z (sem linha) relata no mesmo pendente');
-select isnt(pg_temp.sortear(:'uu', 110000), null, 'relato de conta independente sem linha re-sorteia o par');
+select is(tests.relatar_em(:'uz', 'buraco', -6500), :'pr', 're-sorteio: Z (sem linha) relata no mesmo pendente');
+select isnt(pg_temp.sortear(:'uu', -6500), null, 'relato de conta independente sem linha re-sorteia o par');
 
 -- ===== 3. admin "era falso": tira pontos de relato, pioneiro e confirmação sorteada =====
 select tests.em('2026-12-16 19:00-03');
-select pg_temp.pendente(120000) as pf \gset
+select pg_temp.pendente(-5500) as pf \gset
 select usuario_id as pf_rel from relatos where problema_id = :'pf' \gset
-select pg_temp.resp_u(120000, 'sim') as pf_s1 \gset
-select pg_temp.resp_u(120000, 'sim') as pf_s2 \gset
+select pg_temp.resp_u(-5500, 'sim') as pf_s1 \gset
+select pg_temp.resp_u(-5500, 'sim') as pf_s2 \gset
 select is((select status::text from problemas where id = :'pf'), 'aberto', 'falso: publicado por 2 Sim');
 select is((select count(*)::int from pontos_lancamentos where problema_id = :'pf'
             and tipo in ('relato', 'pioneiro', 'confirmacao_sorteada')), 4,
           'falso: antes, relato + pioneiro + 2 confirmacao_sorteada');
-select pg_temp.resp_u(120000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(120000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(120000, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-5500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-5500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-5500, 'nao') is not null as ok \gset
 select is(pg_temp.analise(:'pf'), 'verificacao', 'falso: em verificação');
 select tests.como(:'adm');
 select is(admin_decidir_verificacao(:'pf', 'falso')::text, 'expirado', 'falso: expirado');
@@ -194,18 +194,18 @@ select is((select count(*)::int from perfis where id in (:'pf_rel', :'pf_s1', :'
 
 -- ===== 5. continua: a mesma conta pode ser perguntada de novo depois de dias_ampliar_sorteio =====
 select tests.em('2026-12-16 20:00-03');
-select pg_temp.aberto(130000) as pc \gset
+select pg_temp.aberto(-4500) as pc \gset
 select pg_temp.conta() as cu \gset
-select pg_temp.sortear(:'cu', 130000) as cq1 \gset
-select is(pg_temp.responder(:'cu', :'cq1', 'nao', 130000), 'aberto', 'continua: primeiro Não');
-select pg_temp.resp_u(130000, 'nao') is not null as ok \gset
+select pg_temp.sortear(:'cu', -4500) as cq1 \gset
+select is(pg_temp.responder(:'cu', :'cq1', 'nao', -4500), 'aberto', 'continua: primeiro Não');
+select pg_temp.resp_u(-4500, 'nao') is not null as ok \gset
 select tests.em('2026-12-22 20:00-03');
-select is(pg_temp.sortear(:'cu', 130000), null, 'continua: antes de 7 dias não pergunta de novo');
+select is(pg_temp.sortear(:'cu', -4500), null, 'continua: antes de 7 dias não pergunta de novo');
 select tests.em('2026-12-23 20:01-03');
-select coalesce(pg_temp.sortear(:'cu', 130000)::text, 'null') as cq2 \gset
+select coalesce(pg_temp.sortear(:'cu', -4500)::text, 'null') as cq2 \gset
 select isnt(:'cq2'::text, 'null', 'continua: depois de 7 dias pergunta de novo');
 select isnt(:'cq2'::text, :'cq1'::text, 'continua: numa linha nova');
-select is(pg_temp.responder(:'cu', nullif(:'cq2', 'null')::uuid, 'nao', 130000), 'aberto', 'continua: segundo Não da mesma conta');
+select is(pg_temp.responder(:'cu', nullif(:'cq2', 'null')::uuid, 'nao', -4500), 'aberto', 'continua: segundo Não da mesma conta');
 select is((select count(*)::int from sorteios where usuario_id = :'cu' and problema_id = :'pc' and tipo = 'continua'), 2,
           'continua: duas linhas da mesma conta');
 select is((select resposta from sorteios where id = :'cq1'), 'nao', 'continua: a linha antiga não muda');
@@ -219,10 +219,10 @@ select throws_ok(format($$insert into sorteios (usuario_id, problema_id, ciclo, 
 -- ===== M3. confirmação voluntária de contas novas não tira a verificação =====
 select tests.em('2026-12-24 12:00-03');
 update config set valor = 1 where chave = 'obs_base_contas_antigas';
-select pg_temp.aberto(140000) as pm3 \gset
-select pg_temp.resp_u(140000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(140000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(140000, 'nao') is not null as ok \gset
+select pg_temp.aberto(-3500) as pm3 \gset
+select pg_temp.resp_u(-3500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-3500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-3500, 'nao') is not null as ok \gset
 select is(pg_temp.analise(:'pm3'), 'verificacao', 'M3: em verificação');
 select tests.confirmar_em(tests.criar_usuario('novo1'), :'pm3') is not null as ok \gset
 select tests.confirmar_em(tests.criar_usuario('novo2'), :'pm3') is not null as ok \gset
@@ -231,21 +231,21 @@ select is(pg_temp.analise(:'pm3'), 'verificacao', 'M3: segue em verificação (n
 update config set valor = 30 where chave = 'obs_base_contas_antigas';
 
 -- ===== M4. recálculo também põe em verificação =====
-select pg_temp.aberto(150000) as pm4 \gset
-select pg_temp.resp_u(150000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(150000, 'sim') as m4sim \gset
-select pg_temp.resp_u(150000, 'nao') is not null as ok \gset
-select pg_temp.resp_u(150000, 'nao') is not null as ok \gset
+select pg_temp.aberto(-2500) as pm4 \gset
+select pg_temp.resp_u(-2500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-2500, 'sim') as m4sim \gset
+select pg_temp.resp_u(-2500, 'nao') is not null as ok \gset
+select pg_temp.resp_u(-2500, 'nao') is not null as ok \gset
 select is(pg_temp.analise(:'pm4'), 'nao', 'M4: Não, Sim, Não, Não: fora de verificação');
 select app.colocar_em_observacao(:'m4sim', 'rajada', '{}') is not null as ok \gset
 select is(app.nao_seguidos(:'pm4'), 3, 'M4: o Sim de conta em observação não conta');
 select is(pg_temp.analise(:'pm4'), 'verificacao', 'M4: o recálculo põe em verificação');
 
 -- ===== M5. limpar_sorteios apaga respondidas antigas de problemas encerrados ou de outro ciclo =====
-select pg_temp.aberto(160000) as pexp \gset
+select pg_temp.aberto(-1500) as pexp \gset
 update problemas set status = 'expirado' where id = :'pexp';
-select pg_temp.aberto(161000) as pab \gset
-select pg_temp.aberto(162000) as pres \gset
+select pg_temp.aberto(-500) as pab \gset
+select pg_temp.aberto(500) as pres \gset
 update problemas set status = 'resolvido', resolvido_em = app.agora(), publicado_sorteio_limiar = 2 where id = :'pres';
 select pg_temp.conta() as lu \gset
 insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em) values

@@ -52,9 +52,9 @@ select is((:'r_ab'::jsonb)->>'problema_id', :'p_ab', 'aberto perto vira pergunta
 select is((:'r_ab'::jsonb)->>'tipo', 'continua', 'aberto perto vira pergunta tipo continua');
 
 -- chance 100: pendente perto vira pergunta tipo publicar
-select pg_temp.pendente('buraco', 50000) as p1 \gset
+select pg_temp.pendente('buraco', -12500) as p1 \gset
 select pg_temp.conta() as u1 \gset
-select pg_temp.sortear(:'u1', 50000) as r1 \gset
+select pg_temp.sortear(:'u1', -12500) as r1 \gset
 select is((:'r1'::jsonb)->>'problema_id', :'p1', 'chance 100: pendente perto vira pergunta');
 select is((:'r1'::jsonb)->>'tipo', 'publicar', 'chance 100: tipo publicar');
 select is((:'r1'::jsonb)->>'categoria', 'buraco', 'pergunta traz a categoria');
@@ -63,78 +63,78 @@ select is(((:'r1'::jsonb)->>'expira_em')::timestamptz, '2026-12-16 12:10-03'::ti
 
 -- chance 0: nada; segunda chamada também nada (não re-sorteia)
 update config set valor = 0 where chave = 'sorteio_chance_pct';
-select pg_temp.pendente('buraco', 51000) as p2 \gset
+select pg_temp.pendente('buraco', -11500) as p2 \gset
 select pg_temp.conta() as u2 \gset
-select is(pg_temp.sortear(:'u2', 51000), null, 'chance 0: nada');
-select is(pg_temp.sortear(:'u2', 51000), null, 'chance 0: segunda chamada também nada');
+select is(pg_temp.sortear(:'u2', -11500), null, 'chance 0: nada');
+select is(pg_temp.sortear(:'u2', -11500), null, 'chance 0: segunda chamada também nada');
 select is((select count(*)::int from sorteios where usuario_id = :'u2' and problema_id = :'p2' and not sorteada),
           1, 'chance 0: par gravado uma vez como não sorteado');
 
 -- chance 0 e depois 100: par já sorteado como não não muda sem 7 dias nem relato novo
 update config set valor = 100 where chave = 'sorteio_chance_pct';
-select is(pg_temp.sortear(:'u2', 51000), null, 'chance 0 e depois 100: par já sorteado como não não muda');
+select is(pg_temp.sortear(:'u2', -11500), null, 'chance 0 e depois 100: par já sorteado como não não muda');
 
 -- 7 dias depois (tests.em): par não sorteado é sorteado de novo com 100
 update config set valor = 0 where chave = 'sorteio_chance_pct';
 select tests.em('2026-12-23 12:01-03');
-select is(pg_temp.sortear(:'u2', 51000)->>'problema_id', :'p2',
+select is(pg_temp.sortear(:'u2', -11500)->>'problema_id', :'p2',
           '7 dias depois: par não sorteado é sorteado de novo com 100');
 select tests.em('2026-12-16 12:00-03');
 
 -- relato novo no pendente libera novo sorteio do par não sorteado
 update config set valor = 0 where chave = 'sorteio_chance_pct';
-select pg_temp.pendente('lixo_entulho', 52000) as p5 \gset
+select pg_temp.pendente('lixo_entulho', -10500) as p5 \gset
 select pg_temp.conta() as u5 \gset
-select is(pg_temp.sortear(:'u5', 52000), null, 'relato novo: antes, chance 0 não sorteia');
+select is(pg_temp.sortear(:'u5', -10500), null, 'relato novo: antes, chance 0 não sorteia');
 update config set valor = 100 where chave = 'sorteio_chance_pct';
-select is(pg_temp.sortear(:'u5', 52000), null, 'relato novo: sem relato novo, o par continua não sorteado');
+select is(pg_temp.sortear(:'u5', -10500), null, 'relato novo: sem relato novo, o par continua não sorteado');
 select tests.em('2026-12-16 13:00-03');
-select is(pg_temp.pendente('lixo_entulho', 52000), :'p5', 'relato novo entra no mesmo pendente');
-select is(pg_temp.sortear(:'u5', 52000)->>'problema_id', :'p5',
+select is(pg_temp.pendente('lixo_entulho', -10500), :'p5', 'relato novo entra no mesmo pendente');
+select is(pg_temp.sortear(:'u5', -10500)->>'problema_id', :'p5',
           'relato novo no pendente libera novo sorteio do par não sorteado');
 select tests.em('2026-12-16 12:00-03');
 
 -- quem relatou não é perguntado
 select tests.criar_usuario('rel6', true, '2026-01-01 12:00-03') as r6 \gset
-select tests.relatar_em(:'r6', 'buraco', 53000) as p6 \gset
-select is(pg_temp.sortear(:'r6', 53000), null, 'quem relatou não é perguntado');
+select tests.relatar_em(:'r6', 'buraco', -9500) as p6 \gset
+select is(pg_temp.sortear(:'r6', -9500), null, 'quem relatou não é perguntado');
 
 -- conta criada a 5 min de um relator não é perguntada
-select pg_temp.pendente('buraco', 54000, '2026-06-01 10:00-03') as p7 \gset
+select pg_temp.pendente('buraco', -8500, '2026-06-01 10:00-03') as p7 \gset
 select pg_temp.conta('2026-06-01 10:05-03') as u7 \gset
-select is(pg_temp.sortear(:'u7', 54000), null, 'conta criada a 5 min de um relator não é perguntada');
+select is(pg_temp.sortear(:'u7', -8500), null, 'conta criada a 5 min de um relator não é perguntada');
 select pg_temp.conta('2026-06-01 10:20-03') as u7b \gset
-select is(pg_temp.sortear(:'u7b', 54000)->>'problema_id', :'p7', 'conta criada a 20 min do relator é perguntada');
+select is(pg_temp.sortear(:'u7b', -8500)->>'problema_id', :'p7', 'conta criada a 20 min do relator é perguntada');
 
 -- conta que relatou junto com um relator em obs_grupo_problemas problemas não é perguntada
 select tests.criar_usuario('rel_g', true, '2026-01-01 12:00-03') as rg \gset
 select pg_temp.conta() as ug \gset
 select tests.em('2026-12-10 12:00-03');
-select tests.relatar_em(:'rg', 'buraco', 60000) is not null as ok \gset
-select tests.relatar_em(:'ug', 'buraco', 60000) is not null as ok \gset
+select tests.relatar_em(:'rg', 'buraco', -2500) is not null as ok \gset
+select tests.relatar_em(:'ug', 'buraco', -2500) is not null as ok \gset
 select tests.em('2026-12-11 12:00-03');
-select tests.relatar_em(:'rg', 'buraco', 61000) is not null as ok \gset
-select tests.relatar_em(:'ug', 'buraco', 61000) is not null as ok \gset
+select tests.relatar_em(:'rg', 'buraco', -1500) is not null as ok \gset
+select tests.relatar_em(:'ug', 'buraco', -1500) is not null as ok \gset
 select tests.em('2026-12-12 12:00-03');
-select tests.relatar_em(:'rg', 'buraco', 62000) is not null as ok \gset
-select tests.relatar_em(:'ug', 'buraco', 62000) is not null as ok \gset
+select tests.relatar_em(:'rg', 'buraco', -500) is not null as ok \gset
+select tests.relatar_em(:'ug', 'buraco', -500) is not null as ok \gset
 select tests.em('2026-12-16 12:00-03');
-select tests.relatar_em(:'rg', 'buraco', 63000) as pg \gset
+select tests.relatar_em(:'rg', 'buraco', 500) as pg \gset
 select is((select em_observacao from perfis where id = :'ug'), false, 'grupinho: conta segue fora de observação');
-select is(pg_temp.sortear(:'ug', 63000), null, 'conta que relatou junto com o relator em 3 problemas não é perguntada');
+select is(pg_temp.sortear(:'ug', 500), null, 'conta que relatou junto com o relator em 3 problemas não é perguntada');
 
 -- conta em observação, sem apelido ou anônima: null
-select pg_temp.pendente('buraco', 55000) as p8 \gset
+select pg_temp.pendente('buraco', -7500) as p8 \gset
 select pg_temp.conta() as u8obs \gset
 update perfis set em_observacao = true, observacao_desde = app.agora() where id = :'u8obs';
-select is(pg_temp.sortear(:'u8obs', 55000), null, 'conta em observação: null');
+select is(pg_temp.sortear(:'u8obs', -7500), null, 'conta em observação: null');
 select pg_temp.conta() as u8sem \gset
 update perfis set apelido = null where id = :'u8sem';
-select is(pg_temp.sortear(:'u8sem', 55000), null, 'conta sem apelido: null');
+select is(pg_temp.sortear(:'u8sem', -7500), null, 'conta sem apelido: null');
 select tests.criar_usuario('per_semmail', false, '2026-12-01 12:00-03') as u8mail \gset
-select is(pg_temp.sortear(:'u8mail', 55000), null, 'conta sem e-mail confirmado: null');
+select is(pg_temp.sortear(:'u8mail', -7500), null, 'conta sem e-mail confirmado: null');
 select tests.como_anon();
-select is(sortear_pergunta(tests.lat(55000), tests.lng()), null, 'anônima: null');
+select is(sortear_pergunta(tests.lat(-7500), tests.lng()), null, 'anônima: null');
 select tests.como_admin_db();
 select pg_temp.conta() as u8 \gset
 select tests.como(:'u8');
@@ -142,20 +142,20 @@ select throws_ok($$ select sortear_pergunta(null, null) $$, 'P0001', 'localizaca
 select tests.como_admin_db();
 
 -- fora do raio (200 m): null
-select pg_temp.pendente('buraco', 56000) as p9 \gset
+select pg_temp.pendente('buraco', -6500) as p9 \gset
 select pg_temp.conta() as u9 \gset
-select is(pg_temp.sortear(:'u9', 56200), null, 'fora do raio (200 m): null');
+select is(pg_temp.sortear(:'u9', -6300), null, 'fora do raio (200 m): null');
 
 -- devolve o mais próximo e só um
-select pg_temp.pendente('buraco', 57100) as p10b \gset
-select pg_temp.pendente('lixo_entulho', 57050) as p10a \gset
+select pg_temp.pendente('buraco', -5400) as p10b \gset
+select pg_temp.pendente('lixo_entulho', -5450) as p10a \gset
 select pg_temp.conta() as u10 \gset
-select pg_temp.sortear(:'u10', 57000) as r10 \gset
+select pg_temp.sortear(:'u10', -5500) as r10 \gset
 select is((:'r10'::jsonb)->>'problema_id', :'p10a', 'devolve o mais próximo');
 select is((select count(*)::int from sorteios where usuario_id = :'u10'), 1, 'e só um (o mais longe fica sem sorteio)');
 
 -- pergunta aberta é devolvida de novo na segunda chamada
-select is(pg_temp.sortear(:'u10', 57000)->>'id', (:'r10'::jsonb)->>'id', 'pergunta aberta é devolvida de novo na segunda chamada');
+select is(pg_temp.sortear(:'u10', -5500)->>'id', (:'r10'::jsonb)->>'id', 'pergunta aberta é devolvida de novo na segunda chamada');
 
 -- dispensar faz a próxima chamada não devolver a mesma
 select pg_temp.conta() as u_outro \gset
@@ -164,15 +164,15 @@ select throws_ok(format('select dispensar_pergunta(%L)', (:'r10'::jsonb)->>'id')
                  'dispensar: só o dono');
 select tests.como_admin_db();
 select pg_temp.dispensar(:'u10', ((:'r10'::jsonb)->>'id')::uuid);
-select is(pg_temp.sortear(:'u10', 57000)->>'problema_id', :'p10b', 'dispensar faz a próxima chamada não devolver a mesma');
+select is(pg_temp.sortear(:'u10', -5500)->>'problema_id', :'p10b', 'dispensar faz a próxima chamada não devolver a mesma');
 
 -- limite de 5 por dia
-select pg_temp.pendente('buraco', 58000) is not null as ok \gset
-select pg_temp.pendente('mato_alto', 58000) is not null as ok \gset
-select pg_temp.pendente('iluminacao', 58000) is not null as ok \gset
-select pg_temp.pendente('lixo_entulho', 58000) is not null as ok \gset
-select pg_temp.pendente('calcada', 58000) is not null as ok \gset
-select pg_temp.pendente('sinalizacao', 58000) is not null as ok \gset
+select pg_temp.pendente('buraco', -4500) is not null as ok \gset
+select pg_temp.pendente('mato_alto', -4500) is not null as ok \gset
+select pg_temp.pendente('iluminacao', -4500) is not null as ok \gset
+select pg_temp.pendente('lixo_entulho', -4500) is not null as ok \gset
+select pg_temp.pendente('calcada', -4500) is not null as ok \gset
+select pg_temp.pendente('sinalizacao', -4500) is not null as ok \gset
 select pg_temp.conta() as u12 \gset
 create function pg_temp.cinco(p_u uuid) returns int language plpgsql as $$
 declare
@@ -180,7 +180,7 @@ declare
   n int := 0;
 begin
   for i in 1..5 loop
-    v := pg_temp.sortear(p_u, 58000);
+    v := pg_temp.sortear(p_u, -4500);
     if v is not null then
       n := n + 1;
       perform pg_temp.dispensar(p_u, (v->>'id')::uuid);
@@ -189,35 +189,35 @@ begin
   return n;
 end $$;
 select is(pg_temp.cinco(:'u12'), 5, 'limite: as 5 primeiras viram pergunta');
-select is(pg_temp.sortear(:'u12', 58000), null, 'limite de 5 por dia');
+select is(pg_temp.sortear(:'u12', -4500), null, 'limite de 5 por dia');
 
 -- pendente visto (não sorteado) e depois publicado no mesmo ciclo: pergunta continua, uma vez
 update config set valor = 0 where chave = 'sorteio_chance_pct';
-select pg_temp.pendente('buraco', 64000) as pt \gset
+select pg_temp.pendente('buraco', 1500) as pt \gset
 select pg_temp.conta() as ut \gset
-select is(pg_temp.sortear(:'ut', 64000), null, 'tipo: pendente, chance 0, par publicar não sorteado');
+select is(pg_temp.sortear(:'ut', 1500), null, 'tipo: pendente, chance 0, par publicar não sorteado');
 update problemas set status = 'aberto', publicado_em = app.agora() where id = :'pt';
 update config set valor = 100 where chave = 'sorteio_chance_pct';
-select coalesce(pg_temp.sortear(:'ut', 64000), 'null') as rt \gset
+select coalesce(pg_temp.sortear(:'ut', 1500), 'null') as rt \gset
 select is((:'rt'::jsonb)->>'problema_id', :'pt', 'tipo: depois de aberto, o mesmo par recebe pergunta');
 select is((:'rt'::jsonb)->>'tipo', 'continua', 'tipo: a pergunta é do tipo continua');
 select pg_temp.dispensar(:'ut', ((:'rt'::jsonb)->>'id')::uuid);
-select is(pg_temp.sortear(:'ut', 64000), null, 'tipo: continua só uma vez no ciclo');
+select is(pg_temp.sortear(:'ut', 1500), null, 'tipo: continua só uma vez no ciclo');
 select is((select count(*)::int from sorteios where usuario_id = :'ut' and problema_id = :'pt'), 2,
           'tipo: uma linha publicar e uma continua');
 
 -- pendente sorteado (publicar) e depois publicado: também recebe continua
-select pg_temp.pendente('mato_alto', 65000) as pt2 \gset
+select pg_temp.pendente('mato_alto', 2500) as pt2 \gset
 select pg_temp.conta() as ut2 \gset
-select coalesce(pg_temp.sortear(:'ut2', 65000), 'null') as rt2 \gset
+select coalesce(pg_temp.sortear(:'ut2', 2500), 'null') as rt2 \gset
 select is((:'rt2'::jsonb)->>'tipo', 'publicar', 'tipo: pendente sorteado vira publicar');
 select pg_temp.dispensar(:'ut2', ((:'rt2'::jsonb)->>'id')::uuid);
 update problemas set status = 'aberto', publicado_em = app.agora() where id = :'pt2';
-select is(pg_temp.sortear(:'ut2', 65000)->>'tipo', 'continua', 'tipo: sorteado como publicar recebe continua depois de aberto');
+select is(pg_temp.sortear(:'ut2', 2500)->>'tipo', 'continua', 'tipo: sorteado como publicar recebe continua depois de aberto');
 
 -- chance_sorteio: 50 normal, 100 conta antiga com relato, 100 pendente com 7 dias
 update config set valor = 50 where chave = 'sorteio_chance_pct';
-select pg_temp.pendente('buraco', 59000) as p14 \gset
+select pg_temp.pendente('buraco', -3500) as p14 \gset
 select pg_temp.conta() as u14 \gset
 select is(app.chance_sorteio(:'u14', :'p14'), 50, 'chance_sorteio: 50 normal');
 select pg_temp.conta('2026-01-01 12:00-03') as u14old \gset
