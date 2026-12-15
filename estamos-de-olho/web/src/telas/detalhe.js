@@ -203,6 +203,7 @@ export function montar(el, params = {}) {
     const bloco = no('div', `detalhe-situacao sit-${sit.cor}`)
     bloco.append(no('strong', 'detalhe-situacao-titulo', sit.titulo), no('span', null, sit.detalhe))
     filhos.push(bloco)
+    if (sit.aviso) filhos.push(no('p', 'aviso', sit.aviso))
 
     if (d.fotos?.length) {
       filhos.push(no('div', 'detalhe-fotos'))

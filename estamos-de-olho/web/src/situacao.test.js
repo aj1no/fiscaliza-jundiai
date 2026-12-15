@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pessoasViram, textoLugar, blocoSituacao, textoSituacaoRelato } from './situacao.js'
+import { pessoasViram, textoLugar, blocoSituacao, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
 
 const agora = new Date('2026-12-10T15:00:00Z')
 const DIA = 86400000
@@ -37,6 +37,20 @@ describe('situacao', () => {
       detalhe: '2 de 3',
     })
     expect(blocoSituacao(caso({ status: 'pendente', relatores_ciclo: null, limiar_publicacao: null }), agora).detalhe).toBe('0 de 0')
+  })
+
+  it('pendente com sorteio mostra sim sorteados', () => {
+    expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 1, limiar_sorteado: 2 }), agora)).toEqual({
+      cor: 'aguardando',
+      titulo: 'Esperando confirmação de quem passa pelo local',
+      detalhe: '1 de 2',
+    })
+  })
+
+  it('aberto em verificação traz o aviso', () => {
+    expect(AVISO_VERIFICACAO).toBe('Moradores disseram que talvez não esteja mais aqui')
+    expect(blocoSituacao(caso({ status: 'aberto', em_verificacao: true }), agora).aviso).toBe(AVISO_VERIFICACAO)
+    expect(blocoSituacao(caso({ status: 'aberto', em_verificacao: false }), agora).aviso).toBeUndefined()
   })
 
   it('aberto com confirmação pendente de resolução', () => {

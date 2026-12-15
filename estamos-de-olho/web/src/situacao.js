@@ -1,5 +1,7 @@
 const DIA_MS = 86400000
 
+export const AVISO_VERIFICACAO = 'Moradores disseram que talvez não esteja mais aqui'
+
 const n0 = (v) => v ?? 0
 
 const pessoas = (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
@@ -32,6 +34,13 @@ function blocoResolvido(d) {
 
 export function blocoSituacao(d) {
   if (d.status === 'pendente') {
+    if (d.sorteadas_sim != null) {
+      return {
+        cor: 'aguardando',
+        titulo: 'Esperando confirmação de quem passa pelo local',
+        detalhe: `${d.sorteadas_sim} de ${n0(d.limiar_sorteado)}`,
+      }
+    }
     return {
       cor: 'aguardando',
       titulo: 'Esperando mais pessoas confirmarem',
@@ -51,11 +60,13 @@ export function blocoSituacao(d) {
       detalhe: `${n0(d.confirmacoes_pendentes)} de ${n0(d.limiar_resolucao)} confirmações`,
     }
   }
-  return {
+  const aberto = {
     cor: 'aberto',
     titulo: tituloAberto(d.dias_aberto),
     detalhe: `${pessoas(pessoasViram(d))} já ${pessoasViram(d) === 1 ? 'viu' : 'viram'} este problema`,
   }
+  if (d.em_verificacao) aberto.aviso = AVISO_VERIFICACAO
+  return aberto
 }
 
 // Situação por extenso na lista "Meus relatos": meus_relatos devolve só o status do problema,

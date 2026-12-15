@@ -9,6 +9,11 @@ const MOTIVOS = {
   contas_em_sequencia: 'Criada junto com outras contas que agiram no mesmo lugar',
 }
 
+const MOTIVOS_ANALISE = { publicacao: 'Para publicar', verificacao: 'Para verificar' }
+
+export const textoMotivoAnalise = (motivo) =>
+  Object.hasOwn(MOTIVOS_ANALISE, motivo) ? MOTIVOS_ANALISE[motivo] : 'Para resolver'
+
 export const textoMotivo = (regra) => (Object.hasOwn(MOTIVOS, regra) ? MOTIVOS[regra] : 'Outro motivo')
 
 export const textoSinal = (sinal, agora = new Date()) =>

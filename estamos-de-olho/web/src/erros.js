@@ -36,6 +36,8 @@ const MENSAGENS = {
   gps_negado: 'Permita o acesso à localização no navegador para continuar.',
   nao_em_observacao: 'Esta conta já foi tratada.',
   nao_em_analise: 'Este problema já foi tratado.',
+  motivo_invalido: 'Este item precisa de outra decisão. Atualize a lista.',
+  decisao_invalida: 'Decisão inválida.',
   captcha_indisponivel: 'Não foi possível verificar que você não é um robô. Confira sua internet e tente de novo.',
   captcha_failed: 'Não foi possível verificar que você não é um robô. Confira sua internet e tente de novo.',
   desconhecido: 'Algo deu errado. Tente novamente.',

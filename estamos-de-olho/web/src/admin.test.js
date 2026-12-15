@@ -1,7 +1,12 @@
 import { describe, it, expect } from 'vitest'
-import { textoMotivo, textoSinal, textoConta, agruparSinais } from './admin.js'
+import { textoMotivoAnalise, textoMotivo, textoSinal, textoConta, agruparSinais } from './admin.js'
 
 describe('admin', () => {
+  it('textoMotivoAnalise', () => {
+    expect(textoMotivoAnalise('publicacao')).toBe('Para publicar')
+    expect(textoMotivoAnalise('verificacao')).toBe('Para verificar')
+    expect(textoMotivoAnalise('resolucao')).toBe('Para resolver')
+  })
   it('textoMotivo', () => {
     expect(textoMotivo('rajada')).toBe('Muitas ações em poucos minutos')
     expect(textoMotivo('confirmacao_em_massa')).toBe('Muitas confirmações de conserto no mesmo dia')

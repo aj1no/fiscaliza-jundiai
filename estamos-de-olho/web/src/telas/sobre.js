@@ -19,7 +19,8 @@ export function montar(el) {
   function textoComoFunciona(publicar, resolver) {
     comoFunciona.replaceChildren(
       no('h2', null, 'Como funciona'),
-      no('p', null, `Um problema só aparece no mapa quando ${quantas(publicar)} diferentes o relatam. Enquanto isso ele fica pendente, com a localização aproximada. Só vira resolvido quando ${quantas(resolver)} diferentes confirmam, no local, que foi resolvido. Esses números podem subir com o tempo, e o app sempre mostra o valor atual.`),
+      no('p', null, `Um problema só aparece no mapa depois que pessoas sorteadas confirmam, no local, que ele existe. Enquanto isso ele fica pendente, com a localização aproximada. Só vira resolvido quando ${quantas(resolver)} diferentes confirmam, no local, que foi resolvido. Esses números podem subir com o tempo, e o app sempre mostra o valor atual.`),
+      no('p', null, 'Quem confirma é escolhido por sorteio entre as pessoas que passam pelo local, para que ninguém consiga combinar confirmações. Depois de publicado, o app também pergunta, de vez em quando, a quem passa por perto se o problema continua lá.'),
       no('p', null, '"Eu também vi" é só um sinal de que o problema continua lá: não valida o problema, não conta para publicar nem para resolver e não dá pontos.'),
       no('p', null, 'Contestação: se um problema aberto tem confirmações de resolução em andamento e ainda não foi resolvido, quem estiver no local pode tocar em "Não está resolvido". Isso zera as confirmações pendentes daquele ciclo e fica registrado na linha do tempo.'),
     )

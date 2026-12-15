@@ -1,10 +1,10 @@
 import { no } from '../dom.js'
 import {
   adminResumo, adminListarObservacao, adminLiberar, adminBanir,
-  adminListarEmAnalise, adminDecidirAnalise,
+  adminListarEmAnalise, adminDecidirAnalise, adminDecidirVerificacao,
 } from '../api.js'
 import { categoria } from '../categorias.js'
-import { textoSinal, textoConta, agruparSinais } from '../admin.js'
+import { textoMotivoAnalise, textoSinal, textoConta, agruparSinais } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { montarSegundaEtapa } from './segunda-etapa.js'
 
@@ -109,10 +109,19 @@ export function montar(el) {
     const publicar = p.motivo === 'publicacao'
     li.append(
       link,
-      no('span', 'dica', `${p.bairro ?? 'Sem bairro'} · ${publicar ? 'Para publicar' : 'Para resolver'}`),
+      no('span', 'dica', `${p.bairro ?? 'Sem bairro'} · ${textoMotivoAnalise(p.motivo)}`),
     )
     const botoes = no('div', 'admin-botoes')
     const falhou = (t) => { erro.textContent = t }
+    if (p.motivo === 'verificacao') {
+      botoes.append(
+        botaoDireto('Continua no mapa', () => adminDecidirVerificacao(p.problema_id, 'continua'), null, falhou),
+        botaoDireto('Foi consertado', () => adminDecidirVerificacao(p.problema_id, 'resolvido'), 'secundario', falhou),
+        botaoDireto('Era falso', () => adminDecidirVerificacao(p.problema_id, 'falso'), 'secundario', falhou),
+      )
+      li.append(botoes, erro)
+      return li
+    }
     botoes.append(
       botaoDireto(publicar ? 'Publicar' : 'Resolver', () => adminDecidirAnalise(p.problema_id, true), null, falhou),
       botaoDireto('Recusar', () => adminDecidirAnalise(p.problema_id, false), 'secundario', falhou),

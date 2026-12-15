@@ -77,6 +77,9 @@ export const adminListarEmAnalise = () => rpc('admin_listar_em_analise')
 export const adminDecidirAnalise = (problemaId, aprovar) =>
   rpc('admin_decidir_analise', { p_problema: problemaId, p_aprovar: aprovar })
 
+export const adminDecidirVerificacao = (problemaId, decisao) =>
+  rpc('admin_decidir_verificacao', { p_problema: problemaId, p_decisao: decisao })
+
 export const perfilPublico = async (id) =>
   (await chamar(supabase.from('perfil_publico').select('*').eq('id', id).maybeSingle())) ?? null
 
