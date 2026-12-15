@@ -47,6 +47,27 @@ describe('situacao', () => {
     })
   })
 
+  it('pendente com sorteio e 0 sim mostra 0 de limiar', () => {
+    expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 0, limiar_sorteado: 2 }), agora).detalhe).toBe('0 de 2')
+    expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: null, limiar_sorteado: 2 }), agora)).toEqual({
+      cor: 'aguardando',
+      titulo: 'Esperando confirmação de quem passa pelo local',
+      detalhe: '0 de 2',
+    })
+  })
+
+  it('pendente sem sorteio (limiar_sorteado null) usa a regra antiga', () => {
+    expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 1, limiar_sorteado: null, relatores_ciclo: 2 }), agora).titulo)
+      .toBe('Esperando mais pessoas confirmarem')
+  })
+
+  it('aviso de verificação também com confirmação de resolução pendente', () => {
+    const b = blocoSituacao(caso({ status: 'aberto', em_verificacao: true, confirmacoes_pendentes: 1, limiar_resolucao: 3 }), agora)
+    expect(b.titulo).toBe('Alguém disse que foi consertado')
+    expect(b.aviso).toBe(AVISO_VERIFICACAO)
+    expect(blocoSituacao(caso({ status: 'aberto', confirmacoes_pendentes: 1, limiar_resolucao: 3 }), agora).aviso).toBeUndefined()
+  })
+
   it('aberto em verificação traz o aviso', () => {
     expect(AVISO_VERIFICACAO).toBe('Moradores disseram que talvez não esteja mais aqui')
     expect(blocoSituacao(caso({ status: 'aberto', em_verificacao: true }), agora).aviso).toBe(AVISO_VERIFICACAO)

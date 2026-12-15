@@ -12,6 +12,7 @@ describe('admin', () => {
     expect(textoMotivo('confirmacao_em_massa')).toBe('Muitas confirmações de conserto no mesmo dia')
     expect(textoMotivo('grupinho')).toBe('Sempre age junto com a mesma conta')
     expect(textoMotivo('contas_em_sequencia')).toBe('Criada junto com outras contas que agiram no mesmo lugar')
+    expect(textoMotivo('problema_falso')).toBe('Relatou ou confirmou um problema que era falso')
     expect(textoMotivo('qualquer')).toBe('Outro motivo')
     expect(textoMotivo('toString')).toBe('Outro motivo')
   })

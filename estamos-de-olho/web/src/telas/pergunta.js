@@ -3,7 +3,7 @@ import { responderPergunta, dispensarPergunta } from '../api.js'
 import { obterPosicao } from '../geo.js'
 import { urlIcone } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
-import { textoPergunta, TEXTO_OBRIGADO } from '../pergunta.js'
+import { textoPergunta, TEXTO_OBRIGADO, podeTentarDeNovo } from '../pergunta.js'
 
 const FECHA_APOS_MS = 3000
 const RESPOSTAS = [
@@ -18,6 +18,7 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
   let aberto = true
   let emVoo = false
   let respondida = false
+  let encerrada = false // erro terminal: a pergunta não vale mais
   let timer = null
 
   const folha = no('section', 'folha pergunta')
@@ -74,15 +75,15 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
 
   function dispensar() {
     if (emVoo) return
-    if (!respondida) dispensarPergunta(pergunta.id).catch(() => {})
+    if (!respondida && !encerrada) dispensarPergunta(pergunta.id).catch(() => {})
     fechar()
-    if (respondida) aoResponder()
+    if (respondida || encerrada) aoResponder()
   }
   x.addEventListener('click', dispensar)
 
 
   async function responder(valor) {
-    if (emVoo || respondida) return
+    if (emVoo || respondida || encerrada) return
     emVoo = true
     for (const b of botoes) b.disabled = true
     try {
@@ -97,9 +98,17 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
       timer = setTimeout(() => { fechar(); aoResponder() }, FECHA_APOS_MS)
     } catch (err) {
       if (!aberto) return
-      alerta.textContent = mensagemDe(err instanceof ErroApp ? err.codigo : 'desconhecido')
-      for (const b of botoes) b.disabled = false
-      botoes[0].focus()
+      const codigo = err instanceof ErroApp ? err.codigo : 'desconhecido'
+      alerta.textContent = mensagemDe(codigo)
+      if (podeTentarDeNovo(codigo)) {
+        for (const b of botoes) b.disabled = false
+        botoes[0].focus()
+      } else {
+        // a pergunta não vale mais: fica só a mensagem e o fechar (sem dispensar)
+        encerrada = true
+        acoes.hidden = true
+        x.focus()
+      }
     } finally {
       emVoo = false
     }

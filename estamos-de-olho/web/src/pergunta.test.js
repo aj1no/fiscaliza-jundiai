@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo } from './pergunta.js'
+import { textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo, podeTentarDeNovo } from './pergunta.js'
 
 describe('pergunta', () => {
   it('textoPergunta', () => {
@@ -17,5 +17,13 @@ describe('pergunta', () => {
     expect(deveSortearDeNovo(a, b, 30000, 0)).toBe(false)
     const c = { lat: -23.1857 + 50 / 111320, lng: -46.8978 }
     expect(deveSortearDeNovo(a, c, 61000, 0)).toBe(false)
+  })
+  it('podeTentarDeNovo: só erros de posição e de rede deixam responder de novo', () => {
+    for (const c of ['fora_do_raio', 'sem_gps', 'gps_negado', 'desconhecido', undefined, 'qualquer_outro']) {
+      expect(podeTentarDeNovo(c)).toBe(true)
+    }
+    for (const c of ['pergunta_expirada', 'ja_respondida', 'status_invalido', 'nao_encontrado']) {
+      expect(podeTentarDeNovo(c)).toBe(false)
+    }
   })
 })

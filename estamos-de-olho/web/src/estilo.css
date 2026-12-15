@@ -338,6 +338,7 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .selo-icone { color: var(--realce); flex: none; }
 .selo small { font-size: 15px; }
 .aviso-independente { padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--superficie); font-weight: 600; }
+.detalhe > p.aviso { margin: 0; padding: 10px 12px; border-left: 3px solid var(--destaque); background: var(--superficie); color: var(--texto); font-size: 16px; font-weight: 600; }
 
 /* Administração */
 .admin { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; }

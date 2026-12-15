@@ -1,8 +1,7 @@
 import { no } from '../dom.js'
 import { config } from '../config.js'
-import { lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
-
-const quantas = (n) => (n ? `${n} pessoas` : 'várias pessoas')
+import { lerValidacaoSorteio, lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
+import { paragrafosComoFunciona } from '../como-funciona.js'
 
 function secao(titulo, ...paragrafos) {
   const s = no('div', 'detalhe-secao')
@@ -16,19 +15,17 @@ export function montar(el) {
   const raiz = no('section', 'sobre')
   const comoFunciona = no('div', 'detalhe-secao')
 
-  function textoComoFunciona(publicar, resolver) {
+  function textoComoFunciona(opcoes) {
     comoFunciona.replaceChildren(
       no('h2', null, 'Como funciona'),
-      no('p', null, `Um problema só aparece no mapa depois que pessoas sorteadas confirmam, no local, que ele existe. Enquanto isso ele fica pendente, com a localização aproximada. Só vira resolvido quando ${quantas(resolver)} diferentes confirmam, no local, que foi resolvido. Esses números podem subir com o tempo, e o app sempre mostra o valor atual.`),
-      no('p', null, 'Quem confirma é escolhido por sorteio entre as pessoas que passam pelo local, para que ninguém consiga combinar confirmações. Depois de publicado, o app também pergunta, de vez em quando, a quem passa por perto se o problema continua lá.'),
-      no('p', null, '"Eu também vi" é só um sinal de que o problema continua lá: não valida o problema, não conta para publicar nem para resolver e não dá pontos.'),
-      no('p', null, 'Contestação: se um problema aberto tem confirmações de resolução em andamento e ainda não foi resolvido, quem estiver no local pode tocar em "Não está resolvido". Isso zera as confirmações pendentes daquele ciclo e fica registrado na linha do tempo.'),
+      ...paragrafosComoFunciona(opcoes).map((t) => no('p', null, t)),
     )
   }
-  textoComoFunciona(null, null)
-  Promise.all([lerRelatosParaPublicar(), lerConfirmacoesParaResolver()]).then(([p, r]) => {
-    if (ativo) textoComoFunciona(p, r)
-  })
+  textoComoFunciona({ sorteio: null, publicar: null, resolver: null })
+  Promise.all([lerValidacaoSorteio(), lerRelatosParaPublicar(), lerConfirmacoesParaResolver()])
+    .then(([sorteio, publicar, resolver]) => {
+      if (ativo) textoComoFunciona({ sorteio, publicar, resolver })
+    })
 
   const atrib = no('p')
   atrib.append('Mapa: ', config.tileAttribution, '. Bairros: © ')

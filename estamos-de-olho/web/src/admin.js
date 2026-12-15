@@ -7,6 +7,7 @@ const MOTIVOS = {
   confirmacao_em_massa: 'Muitas confirmações de conserto no mesmo dia',
   grupinho: 'Sempre age junto com a mesma conta',
   contas_em_sequencia: 'Criada junto com outras contas que agiram no mesmo lugar',
+  problema_falso: 'Relatou ou confirmou um problema que era falso',
 }
 
 const MOTIVOS_ANALISE = { publicacao: 'Para publicar', verificacao: 'Para verificar' }

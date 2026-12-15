@@ -34,11 +34,12 @@ function blocoResolvido(d) {
 
 export function blocoSituacao(d) {
   if (d.status === 'pendente') {
-    if (d.sorteadas_sim != null) {
+    // limiar_sorteado só vem com a validação por sorteio ligada
+    if (d.limiar_sorteado != null) {
       return {
         cor: 'aguardando',
         titulo: 'Esperando confirmação de quem passa pelo local',
-        detalhe: `${d.sorteadas_sim} de ${n0(d.limiar_sorteado)}`,
+        detalhe: `${n0(d.sorteadas_sim)} de ${d.limiar_sorteado}`,
       }
     }
     return {
@@ -53,20 +54,21 @@ export function blocoSituacao(d) {
   if (d.status === 'resolvido') {
     return blocoResolvido(d)
   }
+  const aviso = d.em_verificacao ? { aviso: AVISO_VERIFICACAO } : {}
   if (n0(d.confirmacoes_pendentes) >= 1) {
     return {
       cor: 'aguardando',
       titulo: 'Alguém disse que foi consertado',
       detalhe: `${n0(d.confirmacoes_pendentes)} de ${n0(d.limiar_resolucao)} confirmações`,
+      ...aviso,
     }
   }
-  const aberto = {
+  return {
     cor: 'aberto',
     titulo: tituloAberto(d.dias_aberto),
     detalhe: `${pessoas(pessoasViram(d))} já ${pessoasViram(d) === 1 ? 'viu' : 'viram'} este problema`,
+    ...aviso,
   }
-  if (d.em_verificacao) aberto.aviso = AVISO_VERIFICACAO
-  return aberto
 }
 
 // Situação por extenso na lista "Meus relatos": meus_relatos devolve só o status do problema,
