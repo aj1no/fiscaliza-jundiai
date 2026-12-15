@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(43);
+select plan(58);
 
 update config set valor = 1 where chave = 'validacao_sorteio';
 update config set valor = 3 where chave = 'relatos_para_publicar';
@@ -220,6 +220,91 @@ select throws_ok(format('select responder_pergunta(%L, %L, %s, %s)', :'qc1', 'si
                  'P0001', 'pergunta_expirada', 'resposta depois de 10 min: pergunta_expirada');
 select tests.como_admin_db();
 select tests.em('2026-12-16 12:00-03');
+
+-- ===== recálculo (observação, ban) com o sorteio =====
+-- Pendente com 2 relatores antigos de épocas diferentes; devolve o id.
+create function pg_temp.pendente2(p_norte_m float8, out p uuid, out r2 uuid) language plpgsql as $$
+begin
+  p := pg_temp.pendente('buraco', p_norte_m);
+  r2 := tests.criar_usuario('rel2_' || substr(gen_random_uuid()::text, 1, 8), true, '2026-02-01 12:00-03');
+  perform tests.relatar_em(r2, 'buraco', p_norte_m);
+end $$;
+
+-- publicado pelo sorteio continua publicado quando um relator entra em observação
+select p as pr1, r2 as pr1_r2 from pg_temp.pendente2(81000) \gset
+select pg_temp.conta() as s1 \gset
+select pg_temp.conta() as s2 \gset
+select pg_temp.responder(:'s1', pg_temp.sortear(:'s1', 81000), 'sim', 81000) is not null as ok \gset
+select is(pg_temp.responder(:'s2', pg_temp.sortear(:'s2', 81000), 'sim', 81000), 'aberto',
+          'recálculo: publicado por 2 relatores e 2 sim');
+select app.colocar_em_observacao(:'pr1_r2', 'rajada', '{}') is not null as ok \gset
+select is(pg_temp.status(:'pr1'), 'aberto', 'relator em observação: publicado pelo sorteio continua aberto');
+select is((select count(*)::int from eventos where problema_id = :'pr1' and tipo = 'publicado'), 1,
+          'relator em observação: evento publicado continua');
+
+-- um dos 2 sim em observação: volta a pendente, sem evento e sem os +5
+select app.colocar_em_observacao(:'s1', 'rajada', '{}') is not null as ok \gset
+select is(pg_temp.status(:'pr1'), 'pendente', 'um dos 2 sim em observação: volta a pendente');
+select is((select count(*)::int from eventos where problema_id = :'pr1' and tipo = 'publicado'), 0,
+          'um dos 2 sim em observação: evento publicado sai');
+select is((select count(*)::int from pontos_lancamentos where problema_id = :'pr1' and tipo = 'confirmacao_sorteada'),
+          0, 'um dos 2 sim em observação: os +5 saem');
+
+-- empate em análise sobrevive ao recálculo
+select p as pr2, r2 as pr2_r2 from pg_temp.pendente2(82000) \gset
+select pg_temp.sorteia_e_responde(82000, 'sim') is not null as ok \gset
+select pg_temp.sorteia_e_responde(82000, 'nao') is not null as ok \gset
+select pg_temp.sorteia_e_responde(82000, 'nao') is not null as ok \gset
+select pg_temp.sorteia_e_responde(82000, 'sim') is not null as ok \gset
+select is((select em_analise from problemas where id = :'pr2'), true, 'empate: em análise');
+select app.colocar_em_observacao(:'pr2_r2', 'rajada', '{}') is not null as ok \gset
+select is((select em_analise from problemas where id = :'pr2'), true, 'empate em análise sobrevive ao recálculo');
+
+-- admin aprova empate sem relator válido: não publica
+select tests.criar_usuario('rel_m1', true, '2026-01-01 12:00-03') as rm1 \gset
+select tests.relatar_em(:'rm1', 'buraco', 83000) as pr3 \gset
+select pg_temp.sorteia_e_responde(83000, 'sim') is not null as ok \gset
+select pg_temp.sorteia_e_responde(83000, 'nao') is not null as ok \gset
+select pg_temp.sorteia_e_responde(83000, 'nao') is not null as ok \gset
+select pg_temp.sorteia_e_responde(83000, 'sim') is not null as ok \gset
+update perfis set banido = true where id = :'rm1';
+select tests.como(:'adm');
+select is(admin_decidir_analise(:'pr3', true)::text, 'pendente', 'admin aprova sem relator válido: não publica');
+select tests.como_admin_db();
+
+-- empate aprovado pelo admin: um não em observação não despublica (o admin desempatou)
+select pg_temp.conta() as d1 \gset
+select pg_temp.conta() as d2 \gset
+select pg_temp.conta() as d3 \gset
+select pg_temp.conta() as d4 \gset
+select pg_temp.pendente('buraco', 84000) as pr4 \gset
+select pg_temp.responder(:'d1', pg_temp.sortear(:'d1', 84000), 'sim', 84000) is not null as ok \gset
+select pg_temp.responder(:'d2', pg_temp.sortear(:'d2', 84000), 'nao', 84000) is not null as ok \gset
+select pg_temp.responder(:'d3', pg_temp.sortear(:'d3', 84000), 'nao', 84000) is not null as ok \gset
+select pg_temp.responder(:'d4', pg_temp.sortear(:'d4', 84000), 'sim', 84000) is not null as ok \gset
+select tests.como(:'adm');
+select is(admin_decidir_analise(:'pr4', true)::text, 'aberto', 'admin desempata e publica');
+select tests.como_admin_db();
+select app.colocar_em_observacao(:'d2', 'rajada', '{}') is not null as ok \gset
+select is(pg_temp.status(:'pr4'), 'aberto', 'desempate do admin: um não em observação não despublica');
+
+-- liberar uma conta com o sorteio ligado não publica por 3 relatos
+select tests.criar_usuario('r5c', true, '2026-04-01 12:00-03') as r5c \gset
+select tests.relatar_em(tests.criar_usuario('r5a', true, '2026-01-01 12:00-03'), 'buraco', 85000) as pr5 \gset
+select tests.relatar_em(tests.criar_usuario('r5b', true, '2026-02-01 12:00-03'), 'buraco', 85000) is not null as ok \gset
+select tests.relatar_em(:'r5c', 'buraco', 85000) is not null as ok \gset
+select app.colocar_em_observacao(:'r5c', 'rajada', '{}') is not null as ok \gset
+select tests.como(:'adm');
+select is(admin_liberar(:'r5c'), 0, 'liberar com o sorteio: nenhum problema muda');
+select tests.como_admin_db();
+select is(pg_temp.status(:'pr5'), 'pendente', 'liberar com o sorteio: 3 relatos não publicam');
+
+-- baixar o limiar de relatos com o sorteio ligado não publica
+select tests.como(:'adm');
+select is(admin_definir_limiar('relatos_para_publicar', 2), 0, 'limiar com o sorteio: nenhum problema muda');
+select tests.como_admin_db();
+select is(pg_temp.status(:'pr5'), 'pendente', 'limiar com o sorteio: pendente com 3 relatos segue pendente');
+update config set valor = 3 where chave = 'relatos_para_publicar';
 
 -- nenhuma coluna de sorteios guarda posição
 select hasnt_column('public', 'sorteios', 'lat', 'sorteios não tem lat');

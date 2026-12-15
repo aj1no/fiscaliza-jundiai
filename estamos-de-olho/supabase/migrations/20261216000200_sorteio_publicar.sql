@@ -9,6 +9,13 @@ alter table public.pontos_lancamentos add constraint pontos_lancamentos_tipo_che
 create unique index pontos_lancamentos_confirmacao_sorteada
   on public.pontos_lancamentos (usuario_id, problema_id, ciclo) where tipo = 'confirmacao_sorteada';
 
+-- Publicado pelas respostas sorteadas: guarda o limiar de Sim em vigor (null = publicado por
+-- relatos, regra antiga) e se foi o admin que desempatou (aí S > N não é exigido).
+-- O recálculo (contas em observação, banidas) usa estas colunas para manter ou despublicar.
+alter table public.problemas
+  add column publicado_sorteio_limiar int,
+  add column publicado_sorteio_admin boolean not null default false;
+
 -- Respostas p_resposta de pessoas sorteadas no ciclo, só de contas que ainda são válidas.
 -- p_tipo separa as perguntas de publicar das de "continua lá?" (o ciclo não muda ao publicar).
 create function app.sorteadas(p_problema uuid, p_ciclo int, p_resposta text, p_tipo text default 'publicar')
@@ -77,6 +84,8 @@ begin
      and app.relatores_validos(p_problema, v_pr.ciclo_atual) >= 1 then
     -- tentar_publicar mantém as regras de em análise (contas novas) e de recusa anterior
     if app.tentar_publicar(p_problema) then
+      update public.problemas set publicado_sorteio_limiar = app.cfg('confirmacoes_sorteadas_publicar')::int
+       where id = p_problema;
       perform app.pontuar_sorteadas(p_problema, 'sim');
     end if;
     return;
@@ -422,8 +431,13 @@ begin
     if v_pr.analise_motivo = 'publicacao' then
       if app.cfg('validacao_sorteio') <> 0 then
         if v_pr.status = 'pendente'
+           and app.relatores_validos(v_pr.id, v_pr.ciclo_atual) >= 1
            and app.sorteadas(v_pr.id, v_pr.ciclo_atual, 'sim') >= app.cfg('confirmacoes_sorteadas_publicar') then
           perform app.publicar(v_pr.id);
+          update public.problemas
+             set publicado_sorteio_limiar = app.cfg('confirmacoes_sorteadas_publicar')::int,
+                 publicado_sorteio_admin = true
+           where id = v_pr.id;
           perform app.pontuar_sorteadas(v_pr.id, 'sim');
         end if;
       elsif v_pr.status = 'pendente'
@@ -437,5 +451,229 @@ begin
   end if;
 
   return (select pr.status from public.problemas pr where pr.id = p_problema);
+end;
+$$;
+
+-- ===== recálculo (observação, ban, varredura) com o sorteio =====
+
+-- Publicado pelo sorteio continua publicado enquanto tem 1 relator válido e os Sim sorteados
+-- válidos atingem o limiar gravado; S > N só não é exigido quando foi o admin que desempatou.
+create function app.publicacao_sorteada_vale(p_problema uuid, p_limiar int, p_admin boolean)
+returns boolean
+language sql stable
+set search_path = public, app, pg_temp
+as $$
+  select app.relatores_validos(p_problema, 1) >= 1
+     and app.sorteadas(p_problema, 1, 'sim') >= p_limiar
+     and (p_admin or app.sorteadas(p_problema, 1, 'sim') > app.sorteadas(p_problema, 1, 'nao'))
+$$;
+
+-- Pendente em análise (motivo publicacao) com o sorteio: ainda há o que analisar se as respostas
+-- sorteadas válidas atingem a publicação (em análise por contas novas) ou o empate.
+create function app.analise_sorteio_vale(p_problema uuid, p_ciclo int) returns boolean
+language sql stable
+set search_path = public, app, pg_temp
+as $$
+  select (s >= app.cfg('confirmacoes_sorteadas_publicar') and s > n
+          and app.relatores_validos(p_problema, p_ciclo) >= 1)
+      or (s >= 2 and n >= 2)
+    from (select app.sorteadas(p_problema, p_ciclo, 'sim') as s,
+                 app.sorteadas(p_problema, p_ciclo, 'nao') as n) x
+$$;
+
+-- Problemas tocados pela conta passam a incluir os que ela respondeu num sorteio: se ela entra em
+-- observação ou é banida, a resposta deixa de contar e o problema é recalculado.
+create or replace function app.problemas_tocados(p_usuario uuid) returns setof uuid
+language sql stable
+set search_path = public, pg_temp
+as $$
+  select x.problema_id from (
+    select r.problema_id from public.relatos r where r.usuario_id = p_usuario
+    union
+    select c.problema_id from public.confirmacoes_resolucao c where c.usuario_id = p_usuario
+    union
+    select s.problema_id from public.sorteios s
+     where s.usuario_id = p_usuario and s.sorteada and s.resposta is not null
+  ) x
+  order by x.problema_id
+$$;
+
+create or replace function app.recalcular_problema(p_problema uuid) returns void
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_pr public.problemas%rowtype;
+  v_limiar int;
+begin
+  select * into v_pr from public.problemas where id = p_problema for update;
+  if not found then
+    return;
+  end if;
+
+  if v_pr.status = 'resolvido' then
+    select c.limiar_resolucao into v_limiar
+      from public.ciclos c where c.problema_id = p_problema and c.numero = v_pr.ciclo_atual;
+    if app.confirmacoes_validas(p_problema, v_pr.ciclo_atual) < v_limiar then
+      update public.problemas set status = 'aberto', resolvido_em = null where id = p_problema;
+      update public.ciclos set fim = null, limiar_resolucao = null
+       where problema_id = p_problema and numero = v_pr.ciclo_atual;
+      delete from public.pontos_lancamentos
+       where problema_id = p_problema and ciclo = v_pr.ciclo_atual and tipo = 'confirmacao';
+      delete from public.eventos
+       where problema_id = p_problema and ciclo = v_pr.ciclo_atual and tipo = 'resolvido';
+      v_pr.status := 'aberto';
+    end if;
+  end if;
+
+  -- publicado por relatos (regra antiga) segue o limiar de relatos gravado; publicado pelo
+  -- sorteio segue a regra do sorteio (ver app.publicacao_sorteada_vale)
+  if v_pr.status = 'aberto' and v_pr.ciclo_atual = 1
+     and (case when v_pr.publicado_sorteio_limiar is null
+               then app.relatores_validos(p_problema, 1) < v_pr.limiar_publicacao
+               else not app.publicacao_sorteada_vale(p_problema, v_pr.publicado_sorteio_limiar,
+                                                    v_pr.publicado_sorteio_admin) end) then
+    update public.problemas set status = 'pendente', publicado_em = null, limiar_publicacao = null,
+                                publicado_sorteio_limiar = null, publicado_sorteio_admin = false
+     where id = p_problema;
+    delete from public.pontos_lancamentos
+     where problema_id = p_problema and tipo in ('relato', 'pioneiro');
+    if v_pr.publicado_sorteio_limiar is not null then
+      delete from public.pontos_lancamentos
+       where problema_id = p_problema and ciclo = 1 and tipo = 'confirmacao_sorteada';
+    end if;
+    delete from public.eventos where problema_id = p_problema and tipo = 'publicado';
+    v_pr.status := 'pendente';
+  end if;
+
+  -- Caiu abaixo do limiar: não há mais o que analisar. Com o sorteio ligado, o limiar de um
+  -- pendente é o das respostas sorteadas (publicar ou empate), não o de relatos.
+  if (v_pr.status = 'pendente'
+      and (case when app.cfg('validacao_sorteio') = 0
+                then app.relatores_validos(p_problema, v_pr.ciclo_atual) < app.cfg('relatos_para_publicar')
+                else not app.analise_sorteio_vale(p_problema, v_pr.ciclo_atual) end))
+     or (v_pr.status = 'aberto'
+         and app.confirmacoes_validas(p_problema, v_pr.ciclo_atual) < app.cfg('confirmacoes_para_resolver')) then
+    update public.problemas set em_analise = false, analise_motivo = null where id = p_problema;
+  end if;
+end;
+$$;
+
+-- ===== admin_liberar: com o sorteio, liberar a conta reavalia pelas respostas sorteadas =====
+
+create or replace function public.admin_liberar(p_usuario uuid) returns int
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_em boolean;
+  v_problemas uuid[];
+  v_problema uuid;
+  v_pr public.problemas%rowtype;
+  v_mudou int := 0;
+begin
+  perform app.exigir_admin();
+  select pf.em_observacao into v_em from public.perfis pf where pf.id = p_usuario;
+  if not found then
+    raise exception 'nao_encontrado';
+  end if;
+  if not v_em then
+    raise exception 'nao_em_observacao';
+  end if;
+
+  -- problemas primeiro (por id), depois a conta; a mesma lista é usada depois
+  select coalesce(array_agg(t order by t), '{}') into v_problemas from app.problemas_tocados(p_usuario) t;
+  foreach v_problema in array v_problemas loop
+    perform 1 from public.problemas pr where pr.id = v_problema for update;
+  end loop;
+
+  update public.perfis set em_observacao = false, liberada_em = app.agora()
+   where id = p_usuario and em_observacao;
+  if not found then
+    raise exception 'nao_em_observacao';
+  end if;
+
+  foreach v_problema in array v_problemas loop
+    select * into v_pr from public.problemas pr where pr.id = v_problema;
+    if v_pr.status = 'pendente' and app.cfg('validacao_sorteio') = 0
+       and app.relatores_validos(v_pr.id, v_pr.ciclo_atual) >= app.cfg('relatos_para_publicar') then
+      if app.tentar_publicar(v_pr.id) then
+        v_mudou := v_mudou + 1;
+      end if;
+    elsif v_pr.status = 'pendente' and app.cfg('validacao_sorteio') <> 0 then
+      -- com o sorteio, relatos não publicam: as respostas sorteadas dela voltam a contar
+      perform app.avaliar_pendente(v_pr.id);
+      if (select pr.status from public.problemas pr where pr.id = v_pr.id) <> 'pendente' then
+        v_mudou := v_mudou + 1;
+      end if;
+    elsif v_pr.status = 'aberto'
+          and app.confirmacoes_validas(v_pr.id, v_pr.ciclo_atual) >= app.cfg('confirmacoes_para_resolver') then
+      if app.tentar_resolver(v_pr.id) then
+        v_mudou := v_mudou + 1;
+      end if;
+    end if;
+  end loop;
+  return v_mudou;
+end;
+$$;
+
+-- ===== admin_definir_limiar: com o sorteio, baixar o limiar de relatos não publica =====
+
+create or replace function public.admin_definir_limiar(p_chave text, p_valor int) returns int
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_uid uuid;
+  v_antigo numeric;
+  v_id uuid;
+  v_mudou int := 0;
+begin
+  v_uid := app.exigir_admin();
+  if p_chave is null or p_chave not in ('relatos_para_publicar', 'confirmacoes_para_resolver')
+     or p_valor is null or p_valor not between 2 and 50 then
+    raise exception 'config_invalida';
+  end if;
+
+  -- uma mudança de limiar por vez
+  perform pg_advisory_xact_lock(hashtext('admin_limiar'));
+
+  select c.valor into v_antigo from public.config c where c.chave = p_chave for update;
+  update public.config set valor = p_valor where chave = p_chave;
+  insert into public.config_historico (chave, valor_antigo, valor_novo, alterado_por, alterado_em)
+  values (p_chave, v_antigo, p_valor, v_uid, app.agora());
+
+  -- ordem de id: a mesma ordem de travas de problemas do resto do sistema
+  if p_chave = 'relatos_para_publicar' then
+    for v_id in
+      select pr.id from public.problemas pr
+       where pr.status = 'pendente' and app.cfg('validacao_sorteio') = 0
+         and app.relatores_validos(pr.id, 1) >= p_valor
+       order by pr.id
+    loop
+      -- trava e confere de novo: um relato concorrente pode ter publicado antes
+      perform 1 from public.problemas pr where pr.id = v_id and pr.status = 'pendente' for update;
+      if found and app.relatores_validos(v_id, 1) >= p_valor then
+        if app.tentar_publicar(v_id) then
+          v_mudou := v_mudou + 1;
+        end if;
+      end if;
+    end loop;
+  else
+    for v_id in
+      select pr.id from public.problemas pr
+       where pr.status = 'aberto' and app.confirmacoes_validas(pr.id, pr.ciclo_atual) >= p_valor
+       order by pr.id
+    loop
+      perform 1 from public.problemas pr where pr.id = v_id and pr.status = 'aberto' for update;
+      if found and app.confirmacoes_validas(v_id, (select ciclo_atual from public.problemas where id = v_id)) >= p_valor then
+        if app.tentar_resolver(v_id) then
+          v_mudou := v_mudou + 1;
+        end if;
+      end if;
+    end loop;
+  end if;
+
+  return v_mudou;
 end;
 $$;
