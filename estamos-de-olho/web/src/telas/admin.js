@@ -1,11 +1,12 @@
 import { no } from '../dom.js'
 import {
   adminResumo, adminListarObservacao, adminLiberar, adminBanir,
-  adminListarEmAnalise, adminDecidirAnalise,
+  adminListarEmAnalise, adminDecidirAnalise, adminDecidirVerificacao,
 } from '../api.js'
 import { categoria } from '../categorias.js'
-import { textoSinal, textoConta } from '../admin.js'
+import { textoMotivoAnalise, textoSinal, textoConta, agruparSinais } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
+import { montarSegundaEtapa } from './segunda-etapa.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
@@ -83,9 +84,9 @@ export function montar(el) {
     const li = no('li', 'admin-item')
     const erro = no('p', 'erro')
     erro.setAttribute('role', 'alert')
-    li.append(no('strong', null, c.apelido ?? 'Sem apelido'), no('span', 'dica', ` · ${textoConta(c.conta_criada_em)}`))
+    li.append(no('strong', null, c.apelido ?? 'Sem apelido'), no('span', 'dica', textoConta(c.conta_criada_em)))
     const sinais = no('ul', 'admin-sinais')
-    for (const s of c.sinais ?? []) sinais.append(no('li', null, textoSinal(s)))
+    for (const s of agruparSinais(c.sinais)) sinais.append(no('li', null, textoSinal(s)))
     const falhou = (t) => { erro.textContent = t }
     li.append(
       sinais,
@@ -108,10 +109,19 @@ export function montar(el) {
     const publicar = p.motivo === 'publicacao'
     li.append(
       link,
-      no('span', 'dica', ` · ${p.bairro ?? 'Sem bairro'} · ${publicar ? 'Para publicar' : 'Para resolver'}`),
+      no('span', 'dica', `${p.bairro ?? 'Sem bairro'} · ${textoMotivoAnalise(p.motivo)}`),
     )
     const botoes = no('div', 'admin-botoes')
     const falhou = (t) => { erro.textContent = t }
+    if (p.motivo === 'verificacao') {
+      botoes.append(
+        botaoDireto('Continua no mapa', () => adminDecidirVerificacao(p.problema_id, 'continua'), null, falhou),
+        botaoDireto('Foi consertado', () => adminDecidirVerificacao(p.problema_id, 'resolvido'), 'secundario', falhou),
+        botaoDireto('Era falso', () => adminDecidirVerificacao(p.problema_id, 'falso'), 'secundario', falhou),
+      )
+      li.append(botoes, erro)
+      return li
+    }
     botoes.append(
       botaoDireto(publicar ? 'Publicar' : 'Resolver', () => adminDecidirAnalise(p.problema_id, true), null, falhou),
       botaoDireto('Recusar', () => adminDecidirAnalise(p.problema_id, false), 'secundario', falhou),
@@ -136,6 +146,13 @@ export function montar(el) {
         const voltar = no('a', 'btn secundario', 'Ir para o mapa')
         voltar.href = '#/mapa'
         raiz.replaceChildren(no('p', null, 'Esta página é só para administradores.'), voltar)
+        return
+      }
+      if (resumo.precisa_mfa) {
+        await montarSegundaEtapa(raiz, {
+          estaAtivo: () => ativo && minha === seq,
+          aoConcluir: () => carregar(),
+        })
         return
       }
       // uma lista que falha não derruba a outra

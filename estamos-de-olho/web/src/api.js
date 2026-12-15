@@ -48,6 +48,14 @@ export const problemasNoMapa = ({ userLat = null, userLng = null, categorias = n
 export const detalheProblema = (id, pos = null) =>
   rpc('detalhe_problema', { p_id: id, p_user_lat: pos?.lat ?? null, p_user_lng: pos?.lng ?? null })
 
+export const sortearPergunta = (lat, lng) =>
+  rpc('sortear_pergunta', { p_user_lat: lat, p_user_lng: lng })
+
+export const responderPergunta = (id, resposta, lat, lng) =>
+  rpc('responder_pergunta', { p_sorteio_id: id, p_resposta: resposta, p_user_lat: lat, p_user_lng: lng })
+
+export const dispensarPergunta = (id) => rpc('dispensar_pergunta', { p_sorteio_id: id })
+
 export const meusRelatos = () => rpc('meus_relatos')
 
 export const definirApelido = (apelido) => rpc('definir_apelido', { p_apelido: apelido })
@@ -69,17 +77,8 @@ export const adminListarEmAnalise = () => rpc('admin_listar_em_analise')
 export const adminDecidirAnalise = (problemaId, aprovar) =>
   rpc('admin_decidir_analise', { p_problema: problemaId, p_aprovar: aprovar })
 
-export const rankingBairros = () => chamar(supabase.from('ranking_bairros').select('*'))
-
-export const rankingCategorias = () => chamar(supabase.from('ranking_categorias').select('*'))
-
-export const rankingCidadaos = ({ mes = false } = {}) =>
-  chamar(
-    supabase.from('ranking_cidadaos').select('*')
-      .order(mes ? 'pontos_mes' : 'pontos_total', { ascending: false })
-      .order('apelido', { ascending: true })
-      .limit(100),
-  )
+export const adminDecidirVerificacao = (problemaId, decisao) =>
+  rpc('admin_decidir_verificacao', { p_problema: problemaId, p_decisao: decisao })
 
 export const perfilPublico = async (id) =>
   (await chamar(supabase.from('perfil_publico').select('*').eq('id', id).maybeSingle())) ?? null
@@ -90,3 +89,5 @@ export async function meuPerfil() {
   if (!uid) return null
   return perfilPublico(uid)
 }
+
+export const estatisticas = (periodo) => rpc('estatisticas', { p_periodo: periodo })

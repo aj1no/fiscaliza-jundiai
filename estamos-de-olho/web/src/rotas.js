@@ -1,6 +1,6 @@
 import { rotear } from './router.js'
 
-const EXIGEM_LOGIN = new Set(['relatar', 'eu', 'apelido'])
+const EXIGEM_LOGIN = new Set(['relatar', 'apelido'])
 
 function normalizar(rota) {
   const s = String(rota ?? '')
@@ -12,7 +12,10 @@ function normalizar(rota) {
 export function proximaRota({ usuario, perfil }, rotaPedida) {
   const hash = normalizar(rotaPedida)
   const { tela } = rotear(hash)
-  if (!usuario) return EXIGEM_LOGIN.has(tela) ? '#/entrar' : hash
+  if (!usuario) {
+    if (tela === 'relatar') return '#/eu'
+    return EXIGEM_LOGIN.has(tela) ? '#/entrar' : hash
+  }
   const semApelido = perfil != null && !perfil.apelido
   if (semApelido) return tela === 'apelido' ? hash : '#/apelido'
   if (tela === 'entrar' || tela === 'apelido') return '#/eu'

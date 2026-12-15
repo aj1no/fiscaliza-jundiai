@@ -7,11 +7,15 @@ const completo = { usuario: { id: 'u1' }, perfil: { apelido: 'ana' } }
 const bloqueado = { usuario: { id: 'u1' }, perfil: null } // banido/excluido: perfil some da view
 
 describe('proximaRota', () => {
-  it('sem usuario, rotas que exigem login vao para entrar', () => {
-    expect(proximaRota(anonimo, 'relatar')).toBe('#/entrar')
-    expect(proximaRota(anonimo, 'eu')).toBe('#/entrar')
+  it('sem usuario, apelido vai para entrar', () => {
     expect(proximaRota(anonimo, 'apelido')).toBe('#/entrar')
-    expect(proximaRota(anonimo, '#/relatar')).toBe('#/entrar')
+  })
+  it('deslogado pode abrir #/eu', () => {
+    expect(proximaRota(anonimo, '#/eu')).toBe('#/eu')
+  })
+  it('deslogado em #/relatar vai para #/eu', () => {
+    expect(proximaRota(anonimo, 'relatar')).toBe('#/eu')
+    expect(proximaRota(anonimo, '#/relatar')).toBe('#/eu')
   })
   it('sem usuario, rotas publicas passam', () => {
     expect(proximaRota(anonimo, 'mapa')).toBe('#/mapa')

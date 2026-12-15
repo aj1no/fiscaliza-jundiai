@@ -15,9 +15,6 @@ describe('rotear', () => {
     expect(rotear('#/mapa')).toEqual({ tela: 'mapa', params: {} })
     expect(rotear('#/p/abc')).toEqual({ tela: 'detalhe', params: { id: 'abc' } })
     expect(rotear('#/relatar')).toEqual({ tela: 'relatar', params: {} })
-    expect(rotear('#/ranking')).toEqual({ tela: 'ranking', params: {} })
-    expect(rotear('#/ranking/cidadaos')).toEqual({ tela: 'ranking', params: { aba: 'cidadaos' } })
-    expect(rotear('#/ranking/bairros')).toEqual({ tela: 'ranking', params: { aba: 'bairros' } })
     expect(rotear('#/eu')).toEqual({ tela: 'eu', params: {} })
     expect(rotear('#/u/xyz')).toEqual({ tela: 'perfil', params: { id: 'xyz' } })
     expect(rotear('#/entrar')).toEqual({ tela: 'entrar', params: {} })
@@ -34,8 +31,22 @@ describe('rotear', () => {
   })
   it('desconhecidas viram mapa', () => {
     expect(rotear('#/xyz')).toEqual({ tela: 'mapa', params: {} })
-    expect(rotear('#/ranking/outra')).toEqual({ tela: 'mapa', params: {} })
     expect(rotear('#/p')).toEqual({ tela: 'mapa', params: {} })
+  })
+})
+
+describe('rotas novas', () => {
+  it('numeros e e-agora são rotas', () => {
+    expect(rotear('#/numeros')).toEqual({ tela: 'numeros', params: {} })
+    expect(rotear('#/e-agora')).toEqual({ tela: 'e-agora', params: {} })
+    expect(rotear('#/e-agora/abc')).toEqual({ tela: 'e-agora', params: { id: 'abc' } })
+  })
+  it('ranking redireciona para numeros', () => {
+    expect(rotear('#/ranking')).toEqual({ tela: 'numeros', params: {} })
+    expect(rotear('#/ranking/bairros')).toEqual({ tela: 'numeros', params: {} })
+  })
+  it('e-agora com id inválido (%E0) volta ao mapa', () => {
+    expect(rotear('#/e-agora/%E0')).toEqual({ tela: 'mapa', params: {} })
   })
 })
 

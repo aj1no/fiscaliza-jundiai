@@ -3,7 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#141414" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#FFFFFF" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#141414" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="icon" type="image/png" href="/icons/icon-192.png" />
     <link rel="apple-touch-icon" href="/icons/icon-192.png" />
@@ -12,9 +13,8 @@
   <body>
     <div id="app">
       <header class="topo">
-        <a class="marca" href="#/mapa"><span class="marca-ponto" aria-hidden="true"></span>Estamos de olho</a>
-        <a class="link-sobre" href="#/sobre">Sobre</a>
-        <a id="btn-conta" class="btn-conta" href="#/entrar">Entrar</a>
+        <a class="marca" href="#/mapa">Estamos de olho</a>
+        <a id="btn-conta" class="btn-conta-icone" href="#/eu" aria-label="Minha conta">👤</a>
       </header>
       <main id="tela"></main>
       <nav class="abas" aria-label="Navegação principal">
@@ -22,9 +22,13 @@
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
           <span>Mapa</span>
         </a>
-        <a data-aba="ranking" href="#/ranking">
+        <a data-aba="numeros" href="#/numeros">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V11M12 20V4M18 20v-6"/></svg>
-          <span>Ranking</span>
+          <span>Números</span>
+        </a>
+        <a data-aba="e-agora" href="#/e-agora">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
+          <span>E agora?</span>
         </a>
         <a data-aba="eu" href="#/eu">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>

@@ -2,7 +2,7 @@ import { describe, it, expect } from 'vitest'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from './erros.js'
 
 const CODIGOS_T4 = ['nao_autenticado', 'email_nao_confirmado', 'sem_apelido', 'conta_banida', 'conta_excluida',
-  'fora_do_raio', 'limite_diario', 'ja_relatou', 'problema_incompativel', 'nao_encontrado', 'status_invalido',
+  'fora_do_raio', 'fora_da_area', 'limite_diario', 'ja_relatou', 'problema_incompativel', 'nao_encontrado', 'status_invalido',
   'ja_confirmou', 'sem_confirmacoes_pendentes', 'ja_contestou_hoje', 'ja_viu_hoje',
   'apelido_invalido', 'apelido_em_uso', 'foto_invalida', 'sem_permissao', 'config_ausente', 'config_invalida']
 
@@ -23,6 +23,9 @@ describe('erros', () => {
   })
   it('limite_diario é neutro (serve para relatar e para "eu também vi")', () => {
     expect(mensagemDe('limite_diario')).toBe('Você atingiu o limite de hoje. Tente amanhã.')
+  })
+  it('fora_da_area tem a mensagem de Jundiaí', () => {
+    expect(mensagemDe('fora_da_area')).toBe('Por enquanto o Estamos de olho funciona só em Jundiaí.')
   })
   it('ja_confirmou é sucesso equivalente', () => {
     expect(ehSucessoEquivalente('ja_confirmou')).toBe(true)

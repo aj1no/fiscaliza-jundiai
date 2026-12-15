@@ -21,3 +21,21 @@ export function obterPosicao({ timeoutMs = 15000 } = {}) {
     )
   })
 }
+
+// Acompanha a posição (precisão baixa basta) e chama aoMudar a cada leitura. Não pede permissão
+// por conta própria: chame só depois de já ter obtido uma posição. Erros são ignorados.
+// Devolve a função que para de acompanhar.
+export function observarPosicao(aoMudar) {
+  const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined
+  if (!geo || typeof geo.watchPosition !== 'function') return () => {}
+  let id = geo.watchPosition(
+    (p) => aoMudar({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy }),
+    () => {},
+    { enableHighAccuracy: false, maximumAge: 30000 },
+  )
+  return () => {
+    if (id == null) return
+    geo.clearWatch(id)
+    id = null
+  }
+}
