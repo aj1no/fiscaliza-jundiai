@@ -223,7 +223,7 @@ select is(app.chance_sorteio(:'u14', :'p14'), 50, 'chance_sorteio: 50 normal');
 select pg_temp.conta('2026-01-01 12:00-03') as u14old \gset
 insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos)
 values (:'u14old', :'p_ab', 1, 'relato', 10);
-select is(app.chance_sorteio(:'u14old', :'p14'), 100, 'chance_sorteio: 100 conta antiga com relato');
+select is(app.chance_sorteio(:'u14old', :'p14'), 75, 'chance_sorteio: dobrada até o teto (75) para conta antiga com relato');
 select tests.em('2026-12-23 12:01-03');
 select is(app.chance_sorteio(:'u14', :'p14'), 100, 'chance_sorteio: 100 pendente com 7 dias');
 select tests.em('2026-12-16 12:00-03');
