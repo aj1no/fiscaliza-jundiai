@@ -6,11 +6,8 @@ import { ErroApp, mensagemDe } from '../erros.js'
 import { seloVerificado } from '../selo.js'
 import { porcentagem, textoPorcentagem, textoConsertados, textoTempo } from '../numeros.js'
 
-const PERIODOS = [
-  { id: '30d', rotulo: 'Últimos 30 dias' },
-  { id: '12m', rotulo: '12 meses' },
-  { id: 'tudo', rotulo: 'Tudo' },
-]
+// Só os últimos 30 dias aqui; 12 meses e tudo ficam para a parte de relatórios.
+const PERIODO = '30d'
 const RODAPE = 'Os números contam só problemas confirmados por várias pessoas.'
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
@@ -52,41 +49,19 @@ function secao(titulo, filho) {
 export function montar(el) {
   let ativo = true
   let seq = 0
-  let periodo = '30d'
   let todos = false
 
   const raiz = no('section', 'numeros')
-  const botoes = no('div', 'numeros-periodos')
-  botoes.setAttribute('role', 'group')
-  botoes.setAttribute('aria-label', 'Período')
-  const mapaBotoes = new Map()
-  for (const p of PERIODOS) {
-    const b = no('button', 'chip', p.rotulo)
-    b.type = 'button'
-    b.addEventListener('click', () => {
-      if (periodo === p.id) return
-      periodo = p.id
-      todos = false
-      marcar()
-      carregar()
-    })
-    mapaBotoes.set(p.id, b)
-    botoes.append(b)
-  }
   const corpo = no('div', 'numeros-corpo')
-  raiz.append(no('h1', null, 'Números da cidade'), botoes, corpo)
+  raiz.append(no('h1', null, 'Números da cidade'), no('p', 'numeros-periodo', 'Últimos 30 dias'), corpo)
   el.replaceChildren(raiz)
-
-  function marcar() {
-    for (const [id, b] of mapaBotoes) b.setAttribute('aria-pressed', String(id === periodo))
-  }
 
   async function carregar() {
     const minha = ++seq
     corpo.replaceChildren(no('p', 'dica', 'Carregando...'))
     try {
       const [est, ranking] = await Promise.all([
-        estatisticas(periodo),
+        estatisticas(PERIODO),
         rankingCidadaos().catch(() => []),
       ])
       if (!ativo || minha !== seq) return
@@ -195,7 +170,6 @@ export function montar(el) {
     return secao('🏅 Quem mais ajuda a cidade', ol)
   }
 
-  marcar()
   carregar()
   return () => { ativo = false }
 }

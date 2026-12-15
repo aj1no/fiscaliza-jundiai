@@ -382,9 +382,7 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .numeros { max-width: 560px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
 .numeros h1 { margin: 0; font-size: 1.4rem; }
 .numeros h2 { margin: 8px 0 0; font-size: 1.1rem; }
-.numeros-periodos { display: flex; gap: 8px; }
-.numeros-periodos .chip { flex: 1; min-height: var(--toque); padding: 0 8px; border: 1px solid var(--borda); background: var(--superficie); color: var(--texto); font: inherit; font-size: 15px; }
-.numeros-periodos .chip[aria-pressed="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); font-weight: 700; }
+.numeros-periodo { margin: -8px 0 0; color: var(--texto-suave); font-size: 15px; }
 .numeros-grandes { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 0; }
 .numeros-grande { background: var(--superficie); border: 1px solid var(--borda); border-radius: 12px; padding: 12px; display: flex; flex-direction: column-reverse; gap: 2px; }
 .numeros-grande dt { color: var(--texto-suave); font-size: 15px; }
