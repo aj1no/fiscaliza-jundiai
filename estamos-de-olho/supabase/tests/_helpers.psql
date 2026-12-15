@@ -3,6 +3,9 @@ create schema tests;
 grant usage on schema tests to anon, authenticated;
 alter default privileges in schema tests grant execute on functions to anon, authenticated;
 
+-- Testes antigos seguem a regra antiga (relatos publicam); os do sorteio ligam a chave.
+update config set valor = 0 where chave = 'validacao_sorteio';
+
 create function tests.lng() returns float8 language sql immutable as $$ select -46.8978::float8 $$;
 
 create function tests.lat(p_norte_m float8) returns float8
