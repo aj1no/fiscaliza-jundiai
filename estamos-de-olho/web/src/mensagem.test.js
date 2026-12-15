@@ -12,8 +12,7 @@ describe('montarMensagem', () => {
 `Olá. Gostaria de pedir o conserto de um buraco no bairro Centro.
 Localização no mapa: https://www.google.com/maps?q=-23.18,-46.88
 
-O problema está aberto há 12 dias e foi confirmado por 5 moradores no
-Estamos de olho. Fotos e detalhes: https://app.test/#/p/abc
+O problema está aberto há 12 dias e foi confirmado por 5 moradores no Estamos de olho. Fotos e detalhes: https://app.test/#/p/abc
 
 Protocolo do 156: [escreva aqui]
 
