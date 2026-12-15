@@ -53,6 +53,7 @@
 3. **Resposta fora do raio ou depois de vencida.** É recusada (`fora_do_raio`, `pergunta_expirada`) e não conta.
 4. **Empate num pendente** (≥2 Sim e ≥2 Não). Vai para em análise com motivo `publicacao`. Não publica nem descarta.
 5. **Pendentes que já existiam quando a chave é ligada.** Não publicam só por terem 3 relatos. Passam a esperar 2 Sim sorteados.
+6. **Ler as regras do sorteio.** Um anônimo que consulta a tabela `config` não vê a chance, o limite diário nem as contagens de descarte e verificação.
 
 ---
 
@@ -71,6 +72,7 @@
     - RLS ligada, sem políticas;
     - sem grant de tabela para anon ou authenticated.
   - Linhas novas em `config`, com os valores da tabela de restrições globais.
+  - Política `config_leitura` recriada para esconder do público, além de `obs_%`, as chaves que permitiriam prever o sorteio: `sorteio_chance_pct`, `sorteio_max_dia`, `sorteio_validade_min`, `nao_para_descartar`, `nao_para_analise`, `dias_ampliar_sorteio` e `dias_limpar_sorteios`. `validacao_sorteio` e `confirmacoes_sorteadas_publicar` continuam públicas, porque a página do problema mostra "1 de 2".
   - `app.conta_elegivel_sorteio(p_usuario uuid) returns boolean`: verdadeiro se `app.conta_valida`, apelido não nulo e `not em_observacao`.
   - `app.independente(p_usuario uuid, p_problema uuid) returns boolean`: falso quando existe algum relator do ciclo atual (que não seja a própria conta) que se encaixa em pelo menos um destes casos:
     - |`perfis.criado_em` da conta − do relator| ≤ `obs_seq_minutos`;
@@ -120,6 +122,7 @@
     - `aberto perto vira pergunta tipo continua`;
     - `chance_sorteio: 50 normal, 100 conta antiga com relato, 100 pendente com 7 dias`;
     - `sorteios sem grant para anon/authenticated`, com `has_table_privilege` falso.
+    - `anon não lê sorteio_chance_pct em config, mas lê confirmacoes_sorteadas_publicar`.
   - No fim do arquivo, `select * from finish();`.
 
 - [ ] **Passo 2: rodar e ver os testes falharem.**

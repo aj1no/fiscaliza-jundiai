@@ -199,7 +199,39 @@ Quem é admin (seção 8) acessa `#/admin` no site. Ela mostra:
 - **Contas em observação**, com o motivo de cada uma (regra e há quanto tempo). Cada conta tem os botões **Liberar** (volta ao normal) e **Banir**, ambos com confirmação.
 - **Problemas em análise**, com **Publicar** ou **Resolver** (aceita) e **Recusar**.
 
-Quem não é admin vê apenas "Esta página é só para administradores."
+Quem não é admin vê apenas "Esta página é só para administradores." Digitar `#/admin` no endereço não dá acesso a nada: cada função de administração confere no banco se quem chama é admin.
+
+## 9.1. Segurança das contas
+
+### Verificação em duas etapas dos admins
+
+Toda função de administração exige, além da senha, um código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator etc.). Quem roubar só a senha de um admin não consegue fazer nada.
+
+- No primeiro acesso a `#/admin`, a tela mostra um QR code para cadastrar o aplicativo. Nos acessos seguintes, pede só o código.
+- No Supabase de produção, confirme em **Authentication > Multi-Factor** que **TOTP** está ativado.
+- **Perdeu o celular?** Outro admin, ou o dono pelo SQL Editor, apaga o fator. Na próxima vez, a pessoa cadastra de novo:
+
+```sql
+delete from auth.mfa_factors where user_id = (select id from perfis where apelido = 'fulano');
+```
+
+- **Emergência** (nenhum admin consegue entrar): `update config set valor = 0 where chave = 'admin_exige_mfa';` desliga a exigência. Volte para 1 assim que resolver.
+
+### Senhas
+
+No Supabase de produção, em **Authentication > Providers > Email** (e **Policies**), configure os mesmos valores do ambiente local:
+
+- **Minimum password length:** 8.
+- **Password requirements:** letras e números (`letters_digits`).
+- **Secure password change:** ligado. Quem está logado há mais de 24 horas precisa confirmar por e-mail antes de trocar a senha. Assim, quem pegar um celular desbloqueado com o app aberto não troca a senha do dono.
+
+Contas antigas com senha curta continuam entrando; a regra vale para senhas novas.
+
+### Cabeçalhos do site
+
+- O build põe no `index.html` uma política de segurança de conteúdo (CSP), gerada por `web/src/csp.js` a partir das variáveis `VITE_*`. Ela só deixa rodar scripts do próprio site e do Turnstile, e só deixa falar com o Supabase.
+- O arquivo `web/public/_headers` vale no Cloudflare Pages. Ele impede abrir o site dentro de outra página (golpe do clique escondido), restringe câmera e localização ao próprio site e força HTTPS.
+- Se trocar o provedor de tiles ou de captcha, rode `npm run build` e confira no console do navegador se nada foi bloqueado.
 
 ## 10. Plano grátis do Supabase
 
