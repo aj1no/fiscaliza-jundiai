@@ -1,5 +1,5 @@
 // Textos do serviço que a página "Sobre o projeto" da v5 não mostra (ela fica igual à referência).
-// TODO etapa 2: usar no diálogo "Dados do mapa" (privacidade, atribuições e regras de "Como funciona").
+// Aparecem no diálogo "Dados do mapa" (telas/mapa.js), depois do conteúdo da v5.
 export { paragrafosComoFunciona } from '../como-funciona.js'
 
 export const PRIVACIDADE = [

@@ -194,6 +194,217 @@
         </section>
       </main>
     </template>
+    <!-- Mapa e diálogo "Dados do mapa" copiados de juntos-verde/index.html (v5): div#atlas e dialog#info.
+         Ajustes: caminho da imagem (./olho.svg -> juntos/olho.svg, relativo à base) e sem o `inert` do #atlas. -->
+    <template id="v5-atlas">
+      <div id="atlas">
+        <main id="mapa" aria-label="Mapa interativo de Jundiaí"></main>
+        <div role="status" id="aguarde">Carregando Jundiaí…</div>
+        <section class="painel caixa" id="painel" aria-label="Explorar o mapa">
+          <header>
+            <button class="marca" id="inicio" title="Voltar ao centro de Jundiaí">
+              <img src="juntos/olho.svg" alt="" width="44" height="44" />
+              <span>
+                <strong>Juntos de Olho</strong>
+                <small>A gente fiscaliza</small>
+              </span>
+            </button>
+            <button
+              class="icone"
+              id="salvos"
+              data-i="star"
+              title="Locais salvos"
+              aria-label="Locais salvos"
+            ></button>
+            <button
+              class="icone"
+              id="tema"
+              data-i="moon"
+              title="Modo escuro"
+              aria-label="Modo escuro"
+            ></button>
+          </header>
+          <div id="explorar">
+            <div id="resumo">
+              <button class="pilula" id="relatar-painel">
+                <span data-i="plus"></span>Relatar um problema
+              </button>
+            </div>
+          </div>
+          <div id="lista" hidden></div>
+        </section>
+        <div class="direita" id="topo">
+          <button
+            class="caixa ferramenta"
+            id="voltar"
+            aria-label="Voltar à página inicial"
+            title="Voltar à página inicial"
+            data-i="home"
+          ></button>
+          <button
+            title="Camadas do mapa"
+            aria-label="Camadas do mapa"
+            class="caixa ferramenta"
+            id="camadas"
+            data-i="layers"
+          ></button>
+          <button
+            title="Ver toda Jundiaí"
+            aria-label="Ver toda Jundiaí"
+            class="caixa ferramenta"
+            id="cidade"
+            data-i="expand"
+          ></button>
+        </div>
+        <section id="opcoes" class="caixa" hidden aria-label="Camadas do mapa">
+          <div class="titulo">
+            <h2>Camadas do mapa</h2>
+            <button
+              class="icone"
+              id="sairCamadas"
+              data-i="x"
+              aria-label="Fechar camadas"
+            ></button>
+          </div>
+          <label
+            ><input type="checkbox" id="compartilhar-gps" />Mostrar minha
+            localização</label
+          >
+          <label><input type="checkbox" id="divisas" />Limites dos bairros</label>
+          <label><input type="checkbox" id="nomes" checked />Nomes no mapa</label>
+          <p>
+            Aproxime o mapa para ver praças, escolas e outros locais. As paradas
+            de ônibus aparecem de perto e têm cobertura parcial.
+          </p>
+          <button id="fontes">Fontes e privacidade</button>
+        </section>
+        <aside
+          class="caixa"
+          id="ficha"
+          aria-label="Detalhes do local"
+          hidden
+        ></aside>
+        <div class="direita" id="baixo">
+          <div class="caixa zoom">
+            <button
+              class="ferramenta"
+              id="mais"
+              title="Aproximar"
+              aria-label="Aproximar"
+              data-i="plus"
+            ></button>
+            <button
+              class="ferramenta"
+              id="menos"
+              title="Afastar"
+              aria-label="Afastar"
+              data-i="minus"
+            ></button>
+          </div>
+          <button class="caixa" id="gps" aria-label="Minha localização">
+            <span data-i="locate"></span><b>Minha localização</b>
+          </button>
+        </div>
+        <div id="barra-fiscal">
+          <button class="pilula" id="relatar-mapa">
+            <span data-i="plus"></span>Relatar problema
+          </button>
+        </div>
+        <div id="alvejo" hidden aria-hidden="true"></div>
+        <section
+          class="caixa"
+          id="escolher"
+          aria-label="Local do problema"
+          hidden
+        >
+          <div class="titulo">
+            <h2>Confirme o local</h2>
+            <button
+              id="cancelar-ponto"
+              class="icone"
+              data-i="x"
+              aria-label="Cancelar marcação"
+            ></button>
+          </div>
+          <p id="orientacao" role="status">Buscando sua localização…</p>
+          <button id="retomar-gps" class="pilula" hidden>
+            Usar minha localização
+          </button>
+          <button class="pilula" id="usar-ponto" disabled>
+            Confirmar este ponto <span data-i="next"></span>
+          </button>
+        </section>
+        <div id="mensagem" role="status" hidden></div>
+        <footer>
+          <button id="dados-mapa">Dados do mapa</button> ·
+          <a
+            href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/"
+            target="_blank"
+            rel="noopener"
+            >GeoJundiaí</a
+          >
+          ·
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >© OpenStreetMap</a
+          >
+        </footer>
+      </div>
+    </template>
+    <template id="v5-info">
+      <dialog id="info" aria-labelledby="info-titulo">
+        <div class="titulo">
+          <h2 id="info-titulo">Dados do mapa</h2>
+          <button
+            class="icone"
+            id="sairSobre"
+            data-i="x"
+            aria-label="Fechar"
+          ></button>
+        </div>
+        <p>
+          Uma iniciativa independente do Fiscaliza Jundiaí. Este mapa não é um
+          serviço oficial da Prefeitura.
+        </p>
+        <h3>Cartografia</h3>
+        <p>
+          Ruas, bairros, vegetação, água e equipamentos do
+          <a
+            href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/"
+            target="_blank"
+            rel="noopener"
+            >GeoJundiaí</a
+          >, Prefeitura de Jundiaí. Camadas de anos diferentes consultadas em
+          dezembro de 2026. Os pinos indicam áreas de referência, sem garantia de
+          localizar a entrada.
+        </p>
+        <h3>Ônibus</h3>
+        <p>
+          Linhas por terminal consultadas no
+          <a href="https://situ.jundiai.sp.gov.br/" target="_blank" rel="noopener"
+            >SITU</a
+          >. Paradas colaborativas de
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >© colaboradores do OpenStreetMap, ODbL</a
+          >, via Geofabrik. A cobertura é parcial e pode incluir outros serviços.
+          Sem previsão em tempo real ou vínculo confirmado de linha por parada.
+        </p>
+        <h3>Sua localização</h3>
+        <p>
+          Ao abrir o mapa, o navegador pede acesso à sua localização para mostrar
+          onde você está. Para relatar, você precisa estar a até 150 m do
+          problema, com margem de erro do GPS de até 100 m. A localização é
+          conferida novamente ao salvar. O ponto do relato pode coincidir com sua
+          posição e fica neste navegador. Desative a localização em Camadas do
+          mapa.
+        </p>
+      </dialog>
+    </template>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

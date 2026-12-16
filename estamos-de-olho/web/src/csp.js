@@ -17,7 +17,9 @@ export function politicaCsp(env = {}) {
   return [
     "default-src 'self'",
     `script-src ${lista("'self'", captcha)}`,
-    // o Leaflet posiciona o mapa com estilos inline
+    // o MapLibre roda o worker a partir de um blob:; 'self' mantém o service worker (sw.js)
+    "worker-src 'self' blob:",
+    "child-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
     `img-src ${lista("'self'", 'data:', 'blob:', supa, tilesCuringa)}`,
     `connect-src ${lista("'self'", supa, ws, captcha)}`,

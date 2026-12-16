@@ -13,3 +13,8 @@ it('servidor de mapas com {s} vira curinga', () => {
   const p = politicaCsp({ VITE_TILE_URL: 'https://{s}.tiles.exemplo.com/{z}/{x}/{y}.png' })
   expect(p).toContain('https://*.tiles.exemplo.com')
 })
+it('libera o worker do MapLibre (blob:) sem barrar o service worker', () => {
+  const p = politicaCsp({})
+  expect(p).toContain("worker-src 'self' blob:")
+  expect(p).toContain("child-src 'self' blob:")
+})

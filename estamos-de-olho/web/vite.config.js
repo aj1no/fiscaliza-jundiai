@@ -30,6 +30,8 @@ const swVersao = () => ({
 
 export default defineConfig(({ mode }) => ({
   plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_')), swVersao()],
+  // Fontes sempre como arquivo: a CSP (default-src 'self', sem font-src) barra fontes em data:.
+  build: { assetsInlineLimit: (arquivo) => (arquivo.endsWith('.woff2') ? false : undefined) },
   test: {
     environment: 'node',
     // os testes dos scripts de dados de teste ficam fora de web/
