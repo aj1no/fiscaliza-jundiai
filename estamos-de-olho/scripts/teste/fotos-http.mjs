@@ -99,7 +99,8 @@ async function main() {
   const criados = [] // paths enviados com sucesso, para apagar no fim
   let problema = null
   const subir = async (path) => {
-    const r = await a.storage.from('fotos').upload(path, JPEG, { contentType: 'image/jpeg', upsert: false })
+    // as mesmas opções do app (telas/relatar.js): cache de no máximo 600 s, a validade da URL
+    const r = await a.storage.from('fotos').upload(path, JPEG, { contentType: 'image/jpeg', cacheControl: '600', upsert: false })
     if (!r.error) criados.push(path)
     return r
   }
@@ -119,6 +120,7 @@ async function main() {
 
   try {
     const foto = `${randomUUID()}.jpg`
+    let urlAntesDeOcultar = null
 
     await passo('conta A sobe <uuid>.jpg e relata com a foto (pendente)', async () => {
       const up = await subir(foto)
@@ -138,7 +140,7 @@ async function main() {
       assert.ok(semUrl(await assinarAnon(foto)), 'anon recebeu URL de foto pendente')
     })
 
-    await passo('publicado: anon assina e o GET dá 200 image/jpeg', async () => {
+    await passo('publicado: anon assina e o GET dá 200 image/jpeg, com cache de até 600 s', async () => {
       sql(`update public.problemas set status = 'aberto', publicado_em = now() where id = ${lit(problema)}::uuid;`)
       const r = await assinarAnon(foto)
       assert.equal(r.error, null, `assinar: ${r.error?.message}`)
@@ -148,6 +150,33 @@ async function main() {
       assert.match(res.headers.get('content-type') ?? '', /^image\/jpeg/)
       const corpo = Buffer.from(await res.arrayBuffer())
       assert.ok(corpo.equals(JPEG), 'conteúdo diferente do enviado')
+      // O arquivo guarda o cache pedido no envio. O Storage local (arquivo em disco) não repete o
+      // cache-control na resposta assinada e manda só expires (o fim da URL); o hospedado repete.
+      // Com cache-control, max-age não passa de 600; sem ele, expires não passa de 600 s.
+      const meta = sql(`select metadata ->> 'cacheControl' from storage.objects where bucket_id = 'fotos' and name = ${lit(foto)}`)
+      assert.equal(meta, 'max-age=600', `cacheControl gravado: "${meta}"`)
+      const cache = res.headers.get('cache-control')
+      if (cache) {
+        const maxAge = /max-age=(\d+)/.exec(cache)
+        assert.ok(maxAge, `cache-control sem max-age: "${cache}"`)
+        assert.ok(Number(maxAge[1]) <= 600, `cache-control com max-age acima de 600: "${cache}"`)
+      } else {
+        const expira = Date.parse(res.headers.get('expires') ?? '')
+        const agora = Date.parse(res.headers.get('date') ?? '')
+        assert.ok(Number.isFinite(expira) && Number.isFinite(agora), 'resposta sem cache-control e sem expires/date')
+        assert.ok(expira - agora <= 600_000, `expires ${expira - agora} ms depois de date`)
+      }
+      urlAntesDeOcultar = r.data.signedUrl
+    })
+
+    await passo('URL assinada por 1 s deixa de abrir depois de expirar', async () => {
+      const r = await anon.storage.from('fotos').createSignedUrl(foto, 1)
+      assert.equal(r.error, null, `assinar: ${r.error?.message}`)
+      assert.ok(r.data?.signedUrl, 'sem URL assinada')
+      await new Promise((ok) => setTimeout(ok, 2500))
+      const res = await fetch(r.data.signedUrl)
+      await res.arrayBuffer()
+      assert.notEqual(res.status, 200, 'URL vencida ainda abriu')
     })
 
     await passo('o endereço público antigo não abre', async () => {
@@ -156,10 +185,15 @@ async function main() {
       assert.notEqual(res.status, 200)
     })
 
-    await passo('relato ocultado: nova assinatura de anon falha', async () => {
+    await passo('relato ocultado: nova assinatura de anon falha; a URL já emitida segue abrindo até vencer (janela de 10 min)', async () => {
       // equivalente ao admin_ocultar para a política (as RPCs de admin pedem aal2)
       sql(`update public.relatos set oculto = true where foto_path = ${lit(foto)};`)
       assert.ok(semUrl(await assinarAnon(foto)), 'anon recebeu URL de foto oculta')
+      // Risco registrado no desenho: a URL assinada antes de ocultar vale até expirar (600 s).
+      // Este GET documenta essa janela; não é o comportamento desejado, é o limite conhecido.
+      const res = await fetch(urlAntesDeOcultar)
+      await res.arrayBuffer()
+      assert.equal(res.status, 200, 'a URL emitida antes de ocultar parou de abrir (a janela mudou?)')
     })
 
     await passo('upload em <uid-da-conta>/<uuid>.jpg é recusado', async () => {
