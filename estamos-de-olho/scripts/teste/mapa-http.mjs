@@ -98,11 +98,15 @@ function quartos(c) {
 }
 
 // Percorre a grade; caixa incompleta é descartada e subdividida em 4.
+// As bordas das caixas vizinhas se tocam e o filtro do servidor é inclusivo (ST_Intersects):
+// um ponto exatamente na divisa vem nas duas caixas. Por isso a junção conta por id (Map) e
+// separa essas repetições de borda; qualquer outra repetição é erro.
 async function percorrerArea(env, area) {
   const fila = grade(area)
   const vistos = new Map() // id -> quantas vezes veio
   let consultas = 0
   let incompletas = 0
+  let bordas = 0
   let bytes = 0
   let ms = 0
   while (fila.length) {
@@ -120,9 +124,18 @@ async function percorrerArea(env, area) {
       fila.push(...quartos(c))
       continue
     }
-    for (const l of r.linhas) vistos.set(l.id, (vistos.get(l.id) ?? 0) + 1)
+    for (const l of r.linhas) {
+      const ja = vistos.get(l.id)
+      if (ja) {
+        const naBorda = [c.oeste, c.leste].includes(l.lng) || [c.sul, c.norte].includes(l.lat)
+        if (!naBorda) throw new ErroCurto(`id ${l.id} repetido fora da borda das caixas`)
+        bordas++
+        continue
+      }
+      vistos.set(l.id, 1)
+    }
   }
-  return { vistos, consultas, incompletas, bytes, ms }
+  return { vistos, consultas, incompletas, bordas, bytes, ms }
 }
 
 const kb = (b) => `${(b / 1024).toFixed(1)} KB`
@@ -164,13 +177,11 @@ async function main() {
 
       await passo(`N=${N}: problemas_na_area cobre todos sem repetir`, async () => {
         const r = await percorrerArea(env, area)
-        const repetidos = [...r.vistos.values()].filter((v) => v > 1).length
-        assert.equal(repetidos, 0, `${repetidos} id(s) vieram em mais de uma caixa`)
         const faltando = ids.filter((id) => !r.vistos.has(id)).length
         assert.equal(faltando, 0, `${faltando} sintético(s) não vieram`)
         assert.equal(r.vistos.size, total, `vieram ${r.vistos.size}, esperado ${total}`)
         assert.ok(r.incompletas >= 1, 'nenhuma caixa veio incompleta (o limite não foi exercitado)')
-        console.log(`OK ${n}. N=${N} · problemas_na_area: ${r.vistos.size} ids, sem repetição, em ${r.consultas} consultas`
+        console.log(`OK ${n}. N=${N} · problemas_na_area: ${r.vistos.size} ids únicos (${r.bordas} repetido(s) de borda), em ${r.consultas} consultas`
           + ` (${r.incompletas} incompleta(s), subdivididas) · ${tempo(r.ms)} · ${kb(r.bytes)}`)
       })
     }

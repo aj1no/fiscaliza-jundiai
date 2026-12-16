@@ -60,5 +60,7 @@ describe('pergunta', () => {
     expect(deveRecarregarPinos(a, a40, 0, 60000)).toBe(false)
     expect(deveRecarregarPinos(a, a60, 0, 10000)).toBe(false)
     expect(deveRecarregarPinos(a, a60, 0, 31000)).toBe(true)
+    expect(deveRecarregarPinos(a, null, 0, 31000)).toBe(false)
+    expect(deveRecarregarPinos(null, null, null, 0)).toBe(false)
   })
 })

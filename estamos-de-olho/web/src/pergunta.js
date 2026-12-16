@@ -35,8 +35,9 @@ export function podeRetomar(guardada, pos, agoraMs) {
 const PINOS_DISTANCIA_M = 50
 const PINOS_INTERVALO_MS = 30000
 
-// Ao andar, recarrega os pinos se nunca recarregou, ou se andou mais de 50 m e passaram 30 s.
+// Ao andar, recarrega os pinos (sem posição, não) se nunca recarregou, ou se andou mais de 50 m e passaram 30 s.
 export function deveRecarregarPinos(ultimaPos, pos, ultimaMs, agoraMs) {
+  if (!pos) return false
   if (!ultimaPos || ultimaMs == null) return true
   return distanciaMetros(ultimaPos, pos) > PINOS_DISTANCIA_M && agoraMs - ultimaMs >= PINOS_INTERVALO_MS
 }

@@ -64,6 +64,9 @@ begin
   -- Pré-filtro pelo índice do ponto real: a caixa com folga de 0,002° (mais de 200 m em
   -- Jundiaí) cobre todo centro aproximado (a menos de 100 m do ponto real). O filtro de verdade
   -- é o da posição mostrada, logo abaixo.
+  -- Atenção: essa folga depende de app.centro_aproximado deslocar o ponto menos de 100 m. Na
+  -- latitude de Jundiaí (~23° S), 0,002° de longitude são ~205 m e de latitude ~222 m. Se o
+  -- deslocamento máximo crescer, ou a área atendida mudar para latitudes altas, aumente a folga.
   v_busca := ST_Expand(v_caixa, 0.002)::geography;
 
   return query

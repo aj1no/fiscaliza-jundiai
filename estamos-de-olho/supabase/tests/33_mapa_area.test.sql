@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(29);
+select plan(30);
 
 select tests.em('2026-12-16 12:00-03');
 -- começa sem nenhum problema (os dados sintéticos de teste:criar voltam no rollback)
@@ -173,6 +173,13 @@ select ok(not exists (select 1 from problemas_na_area((:'so_real'::float8[])[1],
 select is((select aproximado from problemas_na_area((:'so_aprox'::float8[])[1], (:'so_aprox'::float8[])[2],
                                                     (:'so_aprox'::float8[])[3], (:'so_aprox'::float8[])[4]) where id = :'pe'),
           true, 'centro aproximado dentro e ponto real fora: aparece aproximado');
+select tests.como_admin_db();
+select ST_Y(app.centro_aproximado(id, ponto)::geometry) || ',' || ST_X(app.centro_aproximado(id, ponto)::geometry) as centro
+  from problemas where id = :'pe' \gset
+select tests.como(:'u1');
+select is((select lat || ',' || lng from problemas_na_area((:'so_aprox'::float8[])[1], (:'so_aprox'::float8[])[2],
+                                                          (:'so_aprox'::float8[])[3], (:'so_aprox'::float8[])[4]) where id = :'pe'),
+          :'centro', 'aproximado: lat e lng são as do centro aproximado');
 -- perto do pendente (ponto exato visível): o recorte usa o ponto real
 select is((select aproximado from problemas_na_area((:'so_real'::float8[])[1], (:'so_real'::float8[])[2],
                                                     (:'so_real'::float8[])[3], (:'so_real'::float8[])[4],
