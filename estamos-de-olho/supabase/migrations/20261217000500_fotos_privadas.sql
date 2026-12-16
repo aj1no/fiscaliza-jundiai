@@ -119,13 +119,15 @@ begin
   end if;
 
   -- 3. a foto precisa ser <uuid>.jpg (caminho opaco), um arquivo do bucket fotos enviado por
-  -- quem relata e ainda não usado por nenhum relato. A trava do usuário (passo 1) serializa dois
-  -- envios da mesma pessoa; o dono impede que outra conta use o mesmo arquivo.
+  -- quem relata há menos de 24 horas e ainda não usado por nenhum relato. A trava do usuário
+  -- (passo 1) serializa dois envios da mesma pessoa; o dono impede que outra conta use o mesmo
+  -- arquivo; o prazo impede anexar uma órfã que a limpeza já pode apagar (fotos_para_limpar).
   if p_foto_path is not null and (
        p_foto_path !~ '^[0-9a-f-]{36}\.jpg$'
        or not exists (select 1 from storage.objects o
                        where o.bucket_id = 'fotos' and o.name = p_foto_path
-                         and o.owner_id = v_uid::text)
+                         and o.owner_id = v_uid::text
+                         and o.created_at > now() - interval '24 hours')
        or exists (select 1 from public.relatos r where r.foto_path = p_foto_path)) then
     raise exception 'foto_invalida';
   end if;
@@ -234,7 +236,7 @@ create table public.fotos_retencao (
   desde timestamptz not null
 );
 alter table public.fotos_retencao enable row level security;
-revoke all on public.fotos_retencao from public, anon, authenticated;
+revoke all on public.fotos_retencao from public, anon, authenticated, service_role;
 
 -- Lista os arquivos do bucket fotos que deixaram de ser servidos:
 -- - 'orfa': nenhum relato aponta para ele; apagável 24 horas depois do envio (created_at);
@@ -249,12 +251,12 @@ language plpgsql volatile security definer
 set search_path = public, app, extensions, pg_temp
 as $$
 begin
-  create temp table if not exists _fotos_limpar (
+  create temp table if not exists pg_temp._fotos_limpar (
     path text primary key, bytes bigint, motivo text, criado timestamptz
   ) on commit drop;
-  truncate _fotos_limpar;
+  truncate pg_temp._fotos_limpar;
 
-  insert into _fotos_limpar (path, bytes, motivo, criado)
+  insert into pg_temp._fotos_limpar (path, bytes, motivo, criado)
   select o.name,
          (o.metadata ->> 'size')::bigint,
          case
@@ -279,22 +281,22 @@ begin
     ) m on true
    where o.bucket_id = 'fotos';
 
-  delete from _fotos_limpar t where t.motivo is null;
+  delete from pg_temp._fotos_limpar t where t.motivo is null;
 
   -- quem voltou a ser servido (ou mudou de estado para órfã) perde o registro antigo
   delete from public.fotos_retencao fr
-   where not exists (select 1 from _fotos_limpar t
+   where not exists (select 1 from pg_temp._fotos_limpar t
                       where t.path = fr.path and t.motivo <> 'orfa');
 
   insert into public.fotos_retencao as fr (path, motivo, desde)
-  select t.path, t.motivo, now() from _fotos_limpar t where t.motivo <> 'orfa'
+  select t.path, t.motivo, now() from pg_temp._fotos_limpar t where t.motivo <> 'orfa'
   on conflict on constraint fotos_retencao_pkey do update set motivo = excluded.motivo;
 
   return query
     select t.path, t.bytes, t.motivo,
            case when t.motivo = 'orfa' then t.criado < now() - interval '24 hours'
                 else fr.desde < now() - interval '30 days' end
-      from _fotos_limpar t
+      from pg_temp._fotos_limpar t
       left join public.fotos_retencao fr on fr.path = t.path
      order by t.path;
 end;

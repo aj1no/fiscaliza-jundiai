@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(58);
+select plan(65);
 
 -- Fotos privadas: leitura e envio por política (funções booleanas), relatar confere o dono do
 -- arquivo e a limpeza lista o que pode ser apagado. Os arquivos são simulados com linhas em
@@ -183,6 +183,34 @@ select lives_ok($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tes
 select tests.como_admin_db();
 select is((select count(*)::int from relatos where usuario_id = :'ur'), 2, 'relatar: só os dois relatos válidos');
 
+-- relatar_foto_prazo: uma órfã que a limpeza já pode apagar (25 h) não é anexada; 23 h ainda é
+select tests.criar_usuario('ft_pz') as upz \gset
+select tests.foto(:'upz', 25) as f_pz25 \gset
+select tests.foto(:'upz', 23) as f_pz23 \gset
+select tests.como(:'upz');
+select throws_ok(format($$select relatar('arvore', tests.lat(2400), tests.lng(), tests.lat(2400), tests.lng(), null, %L)$$, :'f_pz25'),
+                 'foto_invalida', 'relatar_foto_prazo: arquivo de 25 horas recusado');
+select lives_ok(format($$select relatar('arvore', tests.lat(2400), tests.lng(), tests.lat(2400), tests.lng(), null, %L)$$, :'f_pz23'),
+                'relatar_foto_prazo: arquivo de 23 horas aceito');
+select tests.como_admin_db();
+
+-- ===== sem update nem delete pelo cliente =====
+-- A trava storage.protect_delete barra DELETE direto sem esta opção; ligada aqui, o que sobra é
+-- a RLS: sem política de update/delete, nada é afetado (f_aberto é legível, então existe para eles).
+set local storage.allow_delete_query = 'true';
+select tests.como(:'a');
+with u as (update storage.objects set name = name where bucket_id = 'fotos' returning 1)
+select is(count(*)::int, 0, 'sem_update: authenticated não altera objetos') from u;
+with d as (delete from storage.objects where bucket_id = 'fotos' returning 1)
+select is(count(*)::int, 0, 'sem_delete: authenticated não apaga objetos') from d;
+select tests.como_anon();
+with u as (update storage.objects set name = name where bucket_id = 'fotos' returning 1)
+select is(count(*)::int, 0, 'sem_update: anon não altera objetos') from u;
+with d as (delete from storage.objects where bucket_id = 'fotos' returning 1)
+select is(count(*)::int, 0, 'sem_delete: anon não apaga objetos') from d;
+select tests.como_admin_db();
+reset storage.allow_delete_query;
+
 -- ===== limpar =====
 select tests.como_anon();
 select throws_ok($$select * from public.fotos_para_limpar()$$, '42501', null, 'limpar: anon não executa');
@@ -217,6 +245,9 @@ select is((select relrowsecurity from pg_class where oid = 'public.fotos_retenca
 select tests.como(:'a');
 select throws_ok($$select * from public.fotos_retencao$$, '42501', null, 'fotos_retencao: sem acesso para authenticated');
 select tests.como_admin_db();
+set local role service_role;
+select throws_ok($$select * from public.fotos_retencao$$, '42501', null, 'fotos_retencao: sem acesso direto para service_role');
+reset role;
 
 select * from finish();
 rollback;
