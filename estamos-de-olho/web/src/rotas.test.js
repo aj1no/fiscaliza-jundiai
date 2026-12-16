@@ -56,7 +56,7 @@ describe('acompanhar e retorno pos-login', () => {
   const g = (hash, ts = T) => ({ hash, ts })
   it('deslogado em rota de retorno guarda hash e hora', () => {
     expect(decidirRetorno(anonimo, '#mapa/lista-aberto', '#/entrar', null, T))
-      .toEqual({ guardar: g('#mapa/lista-aberto'), limpar: false, destino: '#/entrar' })
+      .toMatchObject({ guardar: g('#mapa/lista-aberto'), limpar: false, destino: '#/entrar' })
     expect(decidirRetorno(anonimo, 'relatar', '#/eu', null, T).guardar).toEqual(g('#/relatar'))
   })
   it('deslogado em entrar/apelido mantem a intencao', () => {
@@ -69,28 +69,52 @@ describe('acompanhar e retorno pos-login', () => {
   })
   it('intencao expirada nao redireciona e e limpa', () => {
     const r = decidirRetorno(completo, '#/entrar', '#/eu', g('#/relatar'), T + VALIDADE_RETORNO_MS + 1)
-    expect(r).toEqual({ guardar: null, limpar: true, destino: '#/eu' })
+    expect(r).toMatchObject({ guardar: null, limpar: true, destino: '#/eu' })
   })
   it('intencao valida redireciona uma vez', () => {
     const r = decidirRetorno(completo, '#/entrar', '#/eu', g('#mapa/lista-aberto'), T + 1000)
-    expect(r).toEqual({ guardar: null, limpar: true, destino: '#mapa/lista-aberto' })
+    expect(r).toMatchObject({ guardar: null, limpar: true, destino: '#mapa/lista-aberto' })
     expect(decidirRetorno(completo, '#/entrar', '#/eu', null, T + 2000).destino).toBe('#/eu')
     expect(decidirRetorno(completo, '#/apelido', '#/eu', g('#/relatar'), T).destino).toBe('#/relatar')
   })
   it('retorno de login do Google (recarrega na home) dispara uma vez', () => {
-    const r = decidirRetorno(completo, '', '#/', g('#/relatar'), T + 1000)
+    const r = decidirRetorno(completo, '', '#/', g('#/relatar'), T + 1000, true)
     expect(r.destino).toBe('#/relatar')
     expect(r.limpar).toBe(true)
   })
   it('retorno invalido (sem #, externo, nao retornavel) e ignorado e limpo', () => {
     for (const h of ['https://x.com', 'relatar', '#/eu', 5]) {
       const r = decidirRetorno(completo, '#/entrar', '#/eu', g(h), T)
-      expect(r).toEqual({ guardar: null, limpar: true, destino: '#/eu' })
+      expect(r).toMatchObject({ guardar: null, limpar: true, destino: '#/eu' })
     }
   })
   it('sem apelido nao consome; sem login nao dispara', () => {
     expect(decidirRetorno(semApelido, '#/entrar', '#/apelido', g('#/relatar'), T).destino).toBe('#/apelido')
     expect(decidirRetorno(semApelido, '#/entrar', '#/apelido', g('#/relatar'), T).limpar).toBe(false)
     expect(decidirRetorno(anonimo, '#/entrar', '#/entrar', g('#/relatar'), T).destino).toBe('#/entrar')
+  })
+  it('inicio sem a marca do OAuth nao dispara e consome a marca', () => {
+    const r = decidirRetorno(completo, '', '#/', g('#/relatar'), T + 1000, false)
+    expect(r.destino).toBe('#/')
+    expect(r.limpar).toBe(false)
+    expect(decidirRetorno(completo, '', '#/', g('#/relatar'), T, true).consumirOAuth).toBe(true)
+  })
+  it('cadeia completa: relatar deslogado -> eu -> entrar -> relatar uma vez', () => {
+    const r1 = decidirRetorno(anonimo, '#/relatar', '#/eu', null, T)
+    expect(r1.guardar).toEqual(g('#/relatar'))
+    const r2 = decidirRetorno(anonimo, '#/eu', '#/eu', r1.guardar, T + 1000)
+    expect(r2.limpar).toBe(false)
+    const r3 = decidirRetorno(anonimo, '#/entrar', '#/entrar', r1.guardar, T + 2000)
+    expect(r3.limpar).toBe(false)
+    const r4 = decidirRetorno(completo, '#/entrar', '#/eu', r1.guardar, T + 3000)
+    expect(r4).toMatchObject({ destino: '#/relatar', limpar: true })
+    expect(decidirRetorno(completo, '#/entrar', '#/eu', null, T + 4000).destino).toBe('#/eu')
+  })
+  it('cadeia com OAuth: relatar -> eu -> reabre na home com marca -> relatar', () => {
+    const r1 = decidirRetorno(anonimo, '#/relatar', '#/eu', null, T)
+    const r2 = decidirRetorno(anonimo, '#/eu', '#/eu', r1.guardar, T + 1000)
+    expect(r2.limpar).toBe(false)
+    const r3 = decidirRetorno(completo, '', '#/', r1.guardar, T + 5000, true)
+    expect(r3).toMatchObject({ destino: '#/relatar', limpar: true, consumirOAuth: true })
   })
 })

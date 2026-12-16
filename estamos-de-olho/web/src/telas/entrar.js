@@ -2,7 +2,7 @@ import { supabase } from '../supabase.js'
 import { mensagemDe } from '../erros.js'
 import { mensagemSenha } from '../senha.js'
 import { montarCaptcha } from '../captcha.js'
-import { emRecuperacaoDeSenha, encerrarRecuperacao } from '../sessao.js'
+import { emRecuperacaoDeSenha, encerrarRecuperacao, marcarOAuth } from '../sessao.js'
 
 export function mensagemAuth(error) {
   switch (error?.code) {
@@ -23,6 +23,7 @@ export function mensagemAuth(error) {
 
 // Login com Google: o navegador sai para o Google e volta para a origem do app.
 export function entrarComGoogle() {
+  marcarOAuth()
   return supabase.auth.signInWithOAuth({
     provider: 'google',
     options: { redirectTo: location.origin },

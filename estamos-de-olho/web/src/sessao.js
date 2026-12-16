@@ -34,6 +34,11 @@ export function guardaDeRota(hash) {
 
 // Borda do retorno pos-login: so { hash, ts } em sessionStorage; a decisao e de rotas.js.
 const CHAVE_RETORNO = 'jdo:retorno'
+const CHAVE_OAUTH = 'jdo:oauth'
+// Chamado ao iniciar o login com Google: so entao o retorno vale ao reabrir na home.
+export function marcarOAuth() {
+  try { globalThis.sessionStorage?.setItem(CHAVE_OAUTH, '1') } catch { /* sem armazenamento */ }
+}
 function comRetorno(hash, destino) {
   let armazem
   try { armazem = globalThis.sessionStorage } catch { return destino }
@@ -41,7 +46,8 @@ function comRetorno(hash, destino) {
   try {
     let guardado = null
     try { guardado = JSON.parse(armazem.getItem(CHAVE_RETORNO)) } catch { guardado = null }
-    const r = decidirRetorno(atual, hash, destino, guardado, Date.now())
+    const r = decidirRetorno(atual, hash, destino, guardado, Date.now(), armazem.getItem(CHAVE_OAUTH) === '1')
+    if (r.consumirOAuth) armazem.removeItem(CHAVE_OAUTH)
     if (r.limpar) armazem.removeItem(CHAVE_RETORNO)
     if (r.guardar) armazem.setItem(CHAVE_RETORNO, JSON.stringify(r.guardar))
     return r.destino

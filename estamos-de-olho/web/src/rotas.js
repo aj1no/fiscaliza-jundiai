@@ -36,24 +36,26 @@ function retornoValido(guardado, agoraMs) {
 
 // Decide o que fazer com a intencao de retorno a cada navegacao.
 //  estado: { usuario }; hashPedido: rota pedida; destino: resultado de proximaRota;
-//  guardado: { hash, ts } | null; agoraMs: relogio.
-// Devolve { guardar: {hash, ts} | null, limpar: boolean, destino }.
-export function decidirRetorno({ usuario }, hashPedido, destino, guardado, agoraMs) {
+//  guardado: { hash, ts } | null; agoraMs: relogio; vindoDoOAuth: marca de login Google em curso.
+// Devolve { guardar: {hash, ts} | null, limpar: boolean, destino, consumirOAuth: boolean }.
+export function decidirRetorno({ usuario }, hashPedido, destino, guardado, agoraMs, vindoDoOAuth = false) {
   const pedido = normalizar(hashPedido)
   const { tela } = rotear(pedido)
   const valido = retornoValido(guardado, agoraMs)
+  const consumirOAuth = tela === 'inicio' && vindoDoOAuth
   let limpar = guardado != null && !valido // expirada ou invalida
   if (!usuario) {
-    if (RETORNAVEIS.has(tela)) return { guardar: { hash: pedido, ts: agoraMs }, limpar: false, destino }
-    if (tela !== 'entrar' && tela !== 'apelido') limpar = limpar || guardado != null
-    return { guardar: null, limpar, destino }
+    if (RETORNAVEIS.has(tela)) return { guardar: { hash: pedido, ts: agoraMs }, limpar: false, destino, consumirOAuth }
+    // 'eu' e onde o login comeca (relatar deslogado cai aqui): nao apaga a intencao.
+    if (tela !== 'entrar' && tela !== 'apelido' && tela !== 'eu') limpar = limpar || guardado != null
+    return { guardar: null, limpar, destino, consumirOAuth }
   }
   // Logado: o retorno dispara ao sair de entrar/apelido para #/eu, ou ao voltar do login
   // do Google (recarrega na home, sem passar por entrar).
   const dispara = valido && (
     ((tela === 'entrar' || tela === 'apelido') && destino === '#/eu') ||
-    (tela === 'inicio' && destino === pedido)
+    (tela === 'inicio' && vindoDoOAuth && destino === pedido)
   )
-  if (dispara) return { guardar: null, limpar: true, destino: guardado.hash }
-  return { guardar: null, limpar, destino }
+  if (dispara) return { guardar: null, limpar: true, destino: guardado.hash, consumirOAuth }
+  return { guardar: null, limpar, destino, consumirOAuth }
 }
