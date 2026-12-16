@@ -3,7 +3,8 @@
 // antigas com as de antes da etapa (docs/v5/antes), confere o comportamento (14 links para o mapa,
 // nenhuma chamada a geolocation na home, #sobre com voltar/recarregar/foco, isolamento de estilo)
 // e roda o axe. Grava docs/v5/depois/, docs/v5/comparacao-etapa1.html e docs/v5/etapa1.md.
-// Uso: npm run v5:comparar   (exige `npm run build`; as telas antigas pedem o Supabase local com `teste:criar`)
+// Uso: V5_DIR=<pasta do pacote da v5> npm run v5:comparar   (V5_DIR é obrigatória: aponta para a pasta
+// Juntos-de-Olho-v5-Claude-Code, de onde saem as capturas de referência; exige `npm run build`; as telas antigas pedem o Supabase local com `teste:criar`)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -251,7 +252,7 @@ for (const x of resultados) {
 const grupos = [...new Set(resultados.map((x) => x.grupo))]
 let md = `# Etapa 1 · Identidade, home e página do projeto · Prova visual
 
-Gerado por \`npm run v5:comparar\` (Chrome instalado, \`vite preview\` do build, DPR 1). A diferença é a fração de pixels em que algum canal difere em mais de ${TOLERANCIA} (de 255), medida na área comum das duas imagens. Quando a altura muda, a coluna Tamanho mostra referência → app e a diferença cobre só a parte comum.
+Gerado por \`npm run v5:comparar\` (exige a variável de ambiente \`V5_DIR\`, com a pasta do pacote da v5; Chrome instalado, \`vite preview\` do build, DPR 1). A diferença é a fração de pixels em que algum canal difere em mais de ${TOLERANCIA} (de 255), medida na área comum das duas imagens. Quando a altura muda, a coluna Tamanho mostra referência → app e a diferença cobre só a parte comum.
 
 Capturas do app em \`docs/v5/depois/\`, referências copiadas em \`docs/v5/referencia/\`, mapas de diferença em \`docs/v5/diferenca/\` e lado a lado em \`docs/v5/comparacao-etapa1.html\`.
 
@@ -275,7 +276,7 @@ md += `## Acessibilidade (axe-core)\n\n`
 for (const [nome, v] of Object.entries(axeResultados)) {
   md += `- **${nome}**: ${v.length === 0 ? 'nenhuma violação.' : v.map((x) => `${x.id} (${x.impacto}, ${x.nos} nó(s))`).join('; ')}\n`
 }
-md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
+md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
 writeFileSync(DOCS + 'etapa1.md', md)
 
 const celula = (titulo, src) => `<figure><figcaption>${titulo}</figcaption>${src ? `<img loading="lazy" src="${src}" alt="${titulo}">` : '<p>sem diferença</p>'}</figure>`

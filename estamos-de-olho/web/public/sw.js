@@ -25,6 +25,10 @@ function guardavel(req) {
   return true
 }
 
+function podeGuardar(resp) {
+  return resp.status === 200 && resp.type === 'basic'
+}
+
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE)
@@ -58,11 +62,11 @@ self.addEventListener('fetch', (event) => {
     const cache = await caches.open(CACHE)
     const chave = req.mode === 'navigate' ? BASE : req
     const guardado = await cache.match(chave)
-    const rede = fetch(req).then((resp) => {
-      if (resp.status === 200 && resp.type === 'basic') event.waitUntil(cache.put(chave, resp.clone()).catch(() => {}))
-      return resp
-    })
-    if (guardado) { rede.catch(() => {}); return guardado }
-    return rede
+    const rede = fetch(req)
+    // Registrado já, com o evento ainda ativo (antes de respondWith resolver): atualiza o cache em segundo plano.
+    event.waitUntil(rede.then((resp) => {
+      if (podeGuardar(resp)) return cache.put(chave, resp.clone())
+    }).catch(() => {}))
+    return guardado || rede
   })())
 })

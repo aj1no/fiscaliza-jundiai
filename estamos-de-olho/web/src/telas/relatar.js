@@ -37,6 +37,15 @@ export function escolhaDoOnde(botao, parecido, recusados) {
   return { problemaId: null, recusados: [...recusados] }
 }
 
+// Como a tela começa: 'problema' (reabertura: a categoria vem dele e a do atalho é ignorada),
+// 'categoria' (atalho da home com categoria válida: pula a escolha) ou 'escolha' (grade de categorias).
+export function inicioDoRelato(params = {}, categorias = CATEGORIAS) {
+  if (params.problema) return { modo: 'problema', categoria: null }
+  const id = params.categoria
+  if (id && categorias.some((c) => c.id === id)) return { modo: 'categoria', categoria: id }
+  return { modo: 'escolha', categoria: null }
+}
+
 export function primeiroNaoRecusado(lista, recusados) {
   return (lista ?? []).find((p) => !recusados.includes(p.id)) ?? null
 }
@@ -211,7 +220,7 @@ export function montar(el, params = {}) {
   const irAoMapa = () => { location.hash = '#/mapa' }
 
   // Passo 1: O que você quer relatar?
-  function etapaCategoria() {
+  function etapaCategoria(preSelecionada = null) {
     prepararMapa()
     pinoEl.hidden = true
     dicaEl.hidden = true
@@ -253,6 +262,8 @@ export function montar(el, params = {}) {
     }
     trocarFolha('O que você quer relatar?', no('h2', 'folha-titulo', 'O que você quer relatar?'), grade, msg,
       botao('Cancelar', irAoMapa, 'secundario folha-botao'))
+    // Atalho com categoria: segue como se a pessoa a tivesse tocado (se a localização falhar, o aviso aparece aqui).
+    if (preSelecionada) escolher(preSelecionada)
   }
 
   // Passo 2: Onde?
@@ -583,10 +594,11 @@ export function montar(el, params = {}) {
     pagina(titulo('Pronto!'), ok, prefeitura, ver, mapaLink)
   }
 
+  const inicio = inicioDoRelato(params)
   if (fixo) etapaProblemaFixo()
   else {
     garantirPos() // começa a pedir a localização já; o passo 1 espera por ela se precisar
-    etapaCategoria()
+    etapaCategoria(inicio.categoria)
   }
 
   return () => {

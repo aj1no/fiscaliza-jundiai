@@ -109,4 +109,20 @@ describe('iniciarRoteador', () => {
     expect(el.textContent).toBe('Em construção')
     expect(typeof parar).toBe('function')
   })
+
+  it('redireciono da guarda usa location.replace (sem empilhar histórico) e limpa a tela', () => {
+    const replace = vi.fn()
+    const janela = { location: { hash: '#/eu', replace }, addEventListener() {} }
+    const el = { replaceChildren: vi.fn() }
+    const montar = vi.fn()
+    iniciarRoteador({ eu: { montar }, entrar: { montar } }, el, janela, () => '#/entrar')
+    expect(replace).toHaveBeenCalledWith('#/entrar')
+    expect(el.replaceChildren).toHaveBeenCalled()
+    expect(montar).not.toHaveBeenCalled()
+  })
+  it('sem replace (mocks), cai em location.hash', () => {
+    const janela = { location: { hash: '#/eu' }, addEventListener() {} }
+    iniciarRoteador({}, { replaceChildren() {} }, janela, () => '#/entrar')
+    expect(janela.location.hash).toBe('#/entrar')
+  })
 })

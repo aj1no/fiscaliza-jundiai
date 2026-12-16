@@ -1,6 +1,6 @@
 # Juntos de Olho v5 · integração no módulo estamos-de-olho
 
-Fonte da verdade: o documento do dono `JUNTOS-DE-OLHO-CLAUDE-CODE.md`, com o seu pacote `juntos-verde/` (v5, 16/12/2026), em `Juntos-de-Olho-v5-Claude-Code\` (84 arquivos conferidos pelo SHA256SUMS). Este desenho não repete o documento. Ele registra como a integração será feita, as decisões tomadas e a ordem das etapas.
+Fonte da verdade: o documento do dono `JUNTOS-DE-OLHO-CLAUDE-CODE.md`, com o seu pacote `juntos-verde/` (v5, 16/12/2026), na pasta indicada por `V5_DIR` (pasta do pacote da v5, `Juntos-de-Olho-v5-Claude-Code`) (84 arquivos conferidos pelo SHA256SUMS). Este desenho não repete o documento. Ele registra como a integração será feita, as decisões tomadas e a ordem das etapas.
 
 Decisão do dono: "Quero usar tudo isso que construímos juntos, quero exatamente assim como está."
 

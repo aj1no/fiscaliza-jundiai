@@ -11,7 +11,7 @@
 
 **Tech Stack:** Vite e JS puro, Vitest, Playwright e axe-core (só em desenvolvimento, para as capturas e a acessibilidade). Fontes `@fontsource-variable/league-spartan` e `manrope`. Ícones `lucide`.
 
-**Spec:** `docs/superpowers/specs/2026-12-16-juntos-de-olho-v5-design.md`. A referência é `V5 = Juntos-de-Olho-v5-Claude-Code`, que contém o documento do dono `JUNTOS-DE-OLHO-CLAUDE-CODE.md` e `juntos-verde/`.
+**Spec:** `docs/superpowers/specs/2026-12-16-juntos-de-olho-v5-design.md`. A referência é `V5_DIR` (pasta do pacote da v5, `Juntos-de-Olho-v5-Claude-Code`), que contém o documento do dono `JUNTOS-DE-OLHO-CLAUDE-CODE.md` e `juntos-verde/`.
 
 ## Global Constraints
 

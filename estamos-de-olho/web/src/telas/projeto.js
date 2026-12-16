@@ -8,13 +8,17 @@ export const TEXTO_SERVICO = 'O Juntos de Olho é uma iniciativa independente do
 
 export function montar(el) {
   const { conteudo: pagina, fechar } = abrirV5(el, 'v5-projeto', TITULO)
+  try {
+    // Só o parágrafo da prévia é trocado, no lugar, pelo do serviço conectado. Regras, privacidade e
+    // atribuições ficam em v5/textos-servico.js (etapa 2: diálogo "Dados do mapa").
+    pagina.querySelector('.transparencia > div p').textContent = TEXTO_SERVICO
 
-  // Só o parágrafo da prévia é trocado, no lugar, pelo do serviço conectado. Regras, privacidade e
-  // atribuições ficam em v5/textos-servico.js (etapa 2: diálogo "Dados do mapa").
-  pagina.querySelector('.transparencia > div p').textContent = TEXTO_SERVICO
+    window.scrollTo(0, 0)
+    pagina.querySelector('#titulo-projeto').focus({ preventScroll: true })
 
-  window.scrollTo(0, 0)
-  pagina.querySelector('#titulo-projeto').focus({ preventScroll: true })
-
-  return fechar
+    return fechar
+  } catch (e) {
+    fechar()
+    throw e
+  }
 }

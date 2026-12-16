@@ -7,6 +7,13 @@ function decodificar(s) {
   try { return decodeURIComponent(s) } catch { return null }
 }
 
+// Troca a rota sem empilhar histórico (o Voltar não cai de novo na rota barrada).
+export function redirecionar(janela, hash) {
+  const h = hash.startsWith('#') ? hash : '#' + hash
+  if (typeof janela.location.replace === 'function') janela.location.replace(h)
+  else janela.location.hash = hash
+}
+
 export function rotear(hash) {
   const [caminho, consulta = ''] = String(hash || '').replace(/^#\/?/, '').split('?', 2)
   const partes = caminho.split('/').filter(Boolean)
@@ -73,7 +80,8 @@ export function iniciarRoteador(telas, elemento, janela = window, guarda = null)
     const hash = janela.location.hash
     const destino = guarda ? guarda(hash) : null
     if (destino && JSON.stringify(rotear(destino)) !== JSON.stringify(rotear(hash))) {
-      janela.location.hash = destino
+      elemento.replaceChildren() // nenhum quadro do markup antigo sob o CSS da nova rota
+      redirecionar(janela, destino)
       return
     }
     const { tela, params } = rotear(hash)

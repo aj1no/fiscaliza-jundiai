@@ -1,6 +1,6 @@
 # Etapa 1 · Identidade, home e página do projeto · Prova visual
 
-Gerado por `npm run v5:comparar` (Chrome instalado, `vite preview` do build, DPR 1). A diferença é a fração de pixels em que algum canal difere em mais de 16 (de 255), medida na área comum das duas imagens. Quando a altura muda, a coluna Tamanho mostra referência → app e a diferença cobre só a parte comum.
+Gerado por `npm run v5:comparar` (exige a variável de ambiente `V5_DIR`, com a pasta do pacote da v5; Chrome instalado, `vite preview` do build, DPR 1). A diferença é a fração de pixels em que algum canal difere em mais de 16 (de 255), medida na área comum das duas imagens. Quando a altura muda, a coluna Tamanho mostra referência → app e a diferença cobre só a parte comum.
 
 Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referencia/`, mapas de diferença em `docs/v5/diferenca/` e lado a lado em `docs/v5/comparacao-etapa1.html`.
 
@@ -74,6 +74,10 @@ Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referenc
 ## Diferenças que restam e por quê
 
 Cada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão 0.5%) ou sem explicação reprova o script.
+
+## Limitações desta etapa
+
+- Os atalhos de lista da home (`#mapa/lista-<filtro>`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.
 
 ## Notas
 

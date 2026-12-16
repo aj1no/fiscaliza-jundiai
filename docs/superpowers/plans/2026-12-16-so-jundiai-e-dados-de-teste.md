@@ -165,7 +165,7 @@
   - `sql(texto) → string`, que roda `docker exec -i supabase_db_estamos-de-olho psql -U postgres -d postgres -At`;
   - `limpar() → { problemas, contas }`, exportada de `limpar.mjs` e chamada também por `criar.mjs`.
 
-**Como o `criar.mjs` funciona.** O roteiro atual do controlador fica em `C:/Users/takem/AppData/Local/Temp/claude/s/440118599341/scratchpad/e2e/seed.mjs` e é só uma referência de como chamar as RPCs.
+**Como o `criar.mjs` funciona.** O roteiro atual do controlador fica em uma pasta temporária local (`e2e/seed.mjs`) e é só uma referência de como chamar as RPCs.
 1. Durante a montagem, deixe `validacao_sorteio = 0` e as chaves `obs_*` em valores que não disparam observação. Guarde os valores originais e restaure-os num `finally`.
 2. Recue `perfis.criado_em` em 40 dias para as 6 contas.
 3. Os pontos são os `centro` de bairros diferentes dentro da área. Escolha-os por SQL, ordenados por id, para o resultado ser estável.

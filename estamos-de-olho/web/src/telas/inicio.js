@@ -35,47 +35,52 @@ function linkRodape(texto, href) {
 
 export function montar(el) {
   const { conteudo: capa, fechar } = abrirV5(el, 'v5-inicio', TITULO)
-  const $ = (id) => capa.querySelector('#' + id)
+  try {
+    const $ = (id) => capa.querySelector('#' + id)
 
-  for (const { id, rotulo } of ATALHOS) {
-    const link = no('a')
-    link.href = hrefAtalho(id)
-    link.append(desenho(SIMBOLOS[id]), no('span', null, rotulo), icon('link'))
-    $('tipos').append(link)
-  }
-  for (const { rotulo, filtro } of DESTINOS) {
-    const link = no('a')
-    link.href = hrefDestino(filtro)
-    link.append(no('span', null, rotulo), icon('link'))
-    $('destinos').append(link)
-  }
-
-  $('perto').addEventListener('click', () => { location.hash = 'mapa' })
-  $('relatar-capa').addEventListener('click', () => { location.hash = 'mapa/relatar' })
-
-  // Acesso às telas da conta e dos números: discretos, na linha de texto do rodapé.
-  const links = no('span', 'rodape-links')
-  links.append(linkRodape('Minha conta', '#/eu'), ' · ', linkRodape('Números da cidade', '#/numeros'))
-  capa.querySelector('.rodape > span').append(links)
-
-  // Foco ao chegar (navegar() da v5): nada na abertura da página; vindo do projeto, no link
-  // "Sobre o projeto"; vindo de um link da home, nele de novo; senão, no título.
-  const anterior = telaAnterior()
-  const guardado = focoGuardado && capa.querySelector(focoGuardado)
-  focoGuardado = null
-  if (anterior === 'sobre' && location.hash !== '#inicio-site') $('projeto').focus()
-  else if (anterior !== null && anterior !== 'sobre' && guardado) guardado.focus()
-  else if (anterior !== null) {
-    window.scrollTo(0, 0)
-    $('nome').focus({ preventScroll: true })
-  }
-
-  return () => {
-    const ativo = document.activeElement
-    if (ativo && capa.contains(ativo) && ativo !== $('projeto')) {
-      if (ativo.id) focoGuardado = '#' + ativo.id
-      else if (ativo.getAttribute('href')) focoGuardado = `a[href="${ativo.getAttribute('href')}"]`
+    for (const { id, rotulo } of ATALHOS) {
+      const link = no('a')
+      link.href = hrefAtalho(id)
+      link.append(desenho(SIMBOLOS[id]), no('span', null, rotulo), icon('link'))
+      $('tipos').append(link)
     }
+    for (const { rotulo, filtro } of DESTINOS) {
+      const link = no('a')
+      link.href = hrefDestino(filtro)
+      link.append(no('span', null, rotulo), icon('link'))
+      $('destinos').append(link)
+    }
+
+    $('perto').addEventListener('click', () => { location.hash = 'mapa' })
+    $('relatar-capa').addEventListener('click', () => { location.hash = 'mapa/relatar' })
+
+    // Acesso às telas da conta e dos números: discretos, na linha de texto do rodapé.
+    const links = no('span', 'rodape-links')
+    links.append(linkRodape('Minha conta', '#/eu'), ' · ', linkRodape('Números da cidade', '#/numeros'))
+    capa.querySelector('.rodape > span').append(links)
+
+    // Foco ao chegar (navegar() da v5): nada na abertura da página; vindo do projeto, no link
+    // "Sobre o projeto"; vindo de um link da home, nele de novo; senão, no título.
+    const anterior = telaAnterior()
+    const guardado = focoGuardado && capa.querySelector(focoGuardado)
+    focoGuardado = null
+    if (anterior === 'sobre' && location.hash !== '#inicio-site') $('projeto').focus()
+    else if (anterior !== null && anterior !== 'sobre' && guardado) guardado.focus()
+    else if (anterior !== null) {
+      window.scrollTo(0, 0)
+      $('nome').focus({ preventScroll: true })
+    }
+
+    return () => {
+      const ativo = document.activeElement
+      if (ativo && capa.contains(ativo) && ativo !== $('projeto')) {
+        if (ativo.id) focoGuardado = '#' + ativo.id
+        else if (ativo.getAttribute('href')) focoGuardado = `a[href="${ativo.getAttribute('href')}"]`
+      }
+      fechar()
+    }
+  } catch (e) {
     fechar()
+    throw e
   }
 }

@@ -7,7 +7,7 @@ import './v5/escopo/controles.css'
 import './v5/escopo/fiscalizacao.css'
 import './v5/escopo/projeto.css'
 import './v5/integracao.css'
-import { iniciarRoteador, rotear } from './router.js'
+import { iniciarRoteador, rotear, redirecionar } from './router.js'
 import { registrarTela } from './v5/casca.js'
 import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
 import * as entrar from './telas/entrar.js'
@@ -70,7 +70,7 @@ const destinoDaGuarda = guardaDeRota
 // assim a tela aberta (e o que o usuário digitou nela) não é recarregada à toa.
 function reavaliarRota() {
   const destino = destinoDaGuarda(location.hash)
-  if (JSON.stringify(rotear(destino)) !== JSON.stringify(rotear(location.hash))) location.hash = destino
+  if (JSON.stringify(rotear(destino)) !== JSON.stringify(rotear(location.hash))) redirecionar(window, destino)
 }
 
 function irPara(hash) {
