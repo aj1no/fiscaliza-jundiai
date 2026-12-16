@@ -15,6 +15,7 @@ import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
 import { urlIcone } from '../icones.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { consumirAviso } from '../aviso.js'
+import { TXT_NAO_CARREGA, TXT_LINK_RESTRITO } from '../mensagem.js'
 
 const ROTULOS_TEMPO = {
   relatado: 'Relatado',
@@ -94,14 +95,15 @@ export function montar(el, params = {}) {
     executar(() => denunciar(relatoId, motivo), 'Denúncia enviada. Obrigado.')
   }
 
-  async function compartilhar() {
+  async function compartilhar(pendente) {
     const url = `${location.origin}/#/p/${encodeURIComponent(id)}`
     try {
       if (navigator.share) {
         await navigator.share({ title: 'Estamos de olho', url })
+        if (pendente) mensagem(TXT_LINK_RESTRITO, 'ok')
       } else {
         await navigator.clipboard.writeText(url)
-        mensagem('Link copiado.', 'ok')
+        mensagem(pendente ? `Link copiado. ${TXT_LINK_RESTRITO}` : 'Link copiado.', 'ok')
       }
     } catch (err) {
       if (err?.name === 'AbortError') return
@@ -188,7 +190,7 @@ export function montar(el, params = {}) {
     voltar.href = '#/'
     const comp = no('button', 'secundario detalhe-compartilhar', 'Compartilhar')
     comp.type = 'button'
-    comp.addEventListener('click', compartilhar)
+    comp.addEventListener('click', () => compartilhar(d.status === 'pendente'))
     barraTopo.append(voltar, comp)
     filhos.push(barraTopo)
 
@@ -307,7 +309,7 @@ export function montar(el, params = {}) {
       desenhar(d)
     } catch (err) {
       if (!ativo || minha !== seq) return
-      const p = no('p', 'detalhe-msg erro', mensagemDe(codigoDe(err)))
+      const p = no('p', 'detalhe-msg erro', codigoDe(err) === 'nao_encontrado' ? TXT_NAO_CARREGA : mensagemDe(codigoDe(err)))
       p.setAttribute('role', 'alert')
       const voltar = no('a', 'detalhe-voltar', '← Voltar ao mapa')
       voltar.href = '#/'

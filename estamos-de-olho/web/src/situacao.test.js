@@ -165,6 +165,18 @@ describe('regraDePublicacao', () => {
       modo: 'classico', feitos: 2, meta: 3, texto: '2 de 3 relatos', titulo: 'Esperando mais pessoas relatarem',
     })
   })
+  it('meta atingida ou empate: esperando confirmação, mesmo modo', () => {
+    for (const [d, modo] of [
+      [{ limiar_sorteado: 2, sorteadas_sim: 2 }, 'sorteio'],
+      [{ limiar_sorteado: 2, sorteadas_sim: 3 }, 'sorteio'],
+      [{ limiar_publicacao: 3, relatores_ciclo: 3 }, 'classico'],
+    ]) {
+      const r = regraDePublicacao(d)
+      expect(r.modo).toBe(modo)
+      expect(r.titulo).toBe('Esperando confirmação')
+      expect(r.texto).toBe('As confirmações estão sendo conferidas.')
+    }
+  })
   it('neutro para {} e null', () => {
     for (const d of [{}, null]) {
       expect(regraDePublicacao(d)).toEqual({ modo: null, feitos: null, meta: null, texto: 'Esperando confirmação', titulo: 'Esperando confirmação' })

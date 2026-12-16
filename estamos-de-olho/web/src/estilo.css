@@ -374,6 +374,8 @@ main#tela:has(.relatar-tela) { padding: 0; overflow: hidden; }
 .eagora-texto { width: 100%; box-sizing: border-box; padding: 10px; font: inherit; font-size: 16px; line-height: 1.4; color: var(--texto); background: var(--fundo); border: 1px solid var(--borda); border-radius: 10px; resize: vertical; }
 .eagora label { font-weight: 700; }
 .eagora-nota, .eagora-aviso { color: var(--texto-suave); font-size: 15px; }
+.eagora-modos { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.eagora-modos [aria-pressed="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
 .eagora-pe { display: flex; flex-direction: column; gap: 10px; }
 .eagora-pe .btn { padding: 8px 14px; font-size: 16px; font-weight: 600; }
 .eagora .erro { color: var(--erro); }

@@ -43,7 +43,7 @@ export function montar(el) {
     secao('Privacidade',
       'É público: seu apelido, seus selos e os relatos, agregados por problema. Seu e-mail e o nome da sua conta Google nunca aparecem.',
       'Ao relatar ou confirmar, o app envia sua localização (GPS) só para conferir se você está perto do problema. Ela não fica guardada junto com o relato. O que fica guardado é o ponto do problema que você escolheu ou o ponto onde você deixou o 📍. Se você não mover o 📍, esse ponto é a posição em que você estava. O ponto do problema fica público, então quem conhece o lugar pode deduzir que alguém esteve ali. Enquanto um problema está pendente, ele aparece como uma área aproximada para quem está longe do local.',
-      'A checagem de GPS é feita no seu navegador e pode ser burlada. Ela é uma barreira contra trotes casuais, não uma garantia: a garantia real vem de exigir relatos de várias contas diferentes.',
+      'A checagem de GPS é feita no seu navegador e pode ser burlada. Ela é uma barreira contra trotes casuais, não uma garantia: a garantia real vem de exigir a confirmação de várias contas diferentes.',
       'As fotos têm os metadados (inclusive a localização) removidos antes do envio. Evite fotografar rostos e placas de veículos. Fotos e descrições podem ser denunciadas.'),
     secao('Atribuições', atrib),
   )

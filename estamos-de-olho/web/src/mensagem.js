@@ -2,6 +2,12 @@ import { CANAIS } from './canais.js'
 import { categoria } from './categorias.js'
 
 const PREFIXO = 'Assunto: '
+const CAMPO_VAZIO = '[escreva aqui]'
+
+export const TXT_NAO_CARREGA = 'Não foi possível carregar este problema. Ele pode estar esperando confirmação ou não existir mais.'
+export const TXT_LINK_RESTRITO = 'Enquanto o problema não for confirmado, só quem tem conta no Estamos de olho consegue abrir este link.'
+
+export const temCampoVazio = (texto) => String(texto ?? '').includes(CAMPO_VAZIO)
 
 const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
 
@@ -14,7 +20,8 @@ export function montarMensagem(d, { urlProblema, modo = 'primeiro' }) {
   if (d.status === 'resolvido') return null
   const cat = categoria(d.categoria)
   const lugar = d.bairro ? `no bairro ${d.bairro}` : 'em Jundiaí'
-  const assunto = `${cat.curto} ${lugar}`
+  const nomeCurto = d.categoria === 'outros' ? 'Problema' : cat.curto
+  const assunto = `${nomeCurto} ${lugar}`
   const maps = `https://www.google.com/maps?q=${d.lat},${d.lng}`
   const abertura = modo === 'cobrar'
     ? `Olá. Já pedi o conserto de ${cat.comArtigo} ${lugar} e ainda não foi resolvido.`
@@ -24,13 +31,15 @@ export function montarMensagem(d, { urlProblema, modo = 'primeiro' }) {
     : [`Localização no mapa: ${maps}`]
   let situacao
   if (d.status === 'pendente') {
-    situacao = ['O problema foi relatado no Estamos de Olho e ainda aguarda confirmação.', 'O que estou vendo: [escreva aqui]']
+    situacao = ['O problema foi relatado no Estamos de olho e ainda aguarda confirmação.', 'O que estou vendo: [escreva aqui]']
   } else if (d.ciclo_atual > 1 && d.reaberto_em) {
-    situacao = [`O problema voltou a ser relatado em ${dataBR(d.reaberto_em)} no Estamos de Olho.`, `Ver detalhes: ${urlProblema}`]
+    situacao = [`O problema voltou a ser relatado em ${dataBR(d.reaberto_em)} no Estamos de olho.`, `Ver detalhes: ${urlProblema}`]
   } else {
-    const t = d.dias_aberto != null
-      ? `O problema está aberto há ${dias(d.dias_aberto)} e foi confirmado pela comunidade no Estamos de Olho.`
-      : 'O problema foi confirmado pela comunidade no Estamos de Olho.'
+    const t = d.dias_aberto === 0
+      ? 'O problema foi confirmado hoje pela comunidade no Estamos de olho.'
+      : d.dias_aberto != null
+      ? `O problema está aberto há ${dias(d.dias_aberto)} e foi confirmado pela comunidade no Estamos de olho.`
+      : 'O problema foi confirmado pela comunidade no Estamos de olho.'
     situacao = [t, `Ver detalhes: ${urlProblema}`]
   }
   const corpo = [

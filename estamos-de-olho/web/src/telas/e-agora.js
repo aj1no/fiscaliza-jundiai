@@ -2,7 +2,7 @@ import { no } from '../dom.js'
 import { CANAIS } from '../canais.js'
 import { detalheProblema } from '../api.js'
 import { obterPosicao } from '../geo.js'
-import { montarMensagem, textoCompleto, separarTexto, linkEmail, linkWhatsApp, deveTrocarTexto } from '../mensagem.js'
+import { montarMensagem, textoCompleto, separarTexto, linkEmail, linkWhatsApp, deveTrocarTexto, temCampoVazio, TXT_NAO_CARREGA } from '../mensagem.js'
 
 function botaoLink(rotulo, href, secundario) {
   const a = no('a', secundario ? 'btn secundario' : 'btn', rotulo)
@@ -34,6 +34,7 @@ function passos() {
     no('h2', null, 'Passo 2: não resolveram?'),
     no('p', null, 'Escreva para a Ouvidoria e informe o número do protocolo.'),
     botaoLink('✉️ Escrever para a Ouvidoria', linkEmail({ assunto: '', corpo: '' })),
+    notaEmail(),
   )
   const pe = no('div', 'eagora-pe')
   pe.append(
@@ -45,7 +46,9 @@ function passos() {
 
 const AVISO_FIXO = 'O Estamos de olho não envia nada à prefeitura. O pedido só existe quando você enviar e receber o número do protocolo.'
 const TXT_RESOLVIDO = 'Este problema já foi consertado. Não há pedido a fazer.'
-const TXT_NAO_CARREGA = 'Não foi possível carregar este problema. Ele pode estar esperando confirmação ou não existir mais.'
+const notaEmail = () => no('p', 'eagora-nota', `Se o e-mail não abrir, copie a mensagem e envie para ${CANAIS.ouvidoria.email}.`)
+const TXT_CAMPO_VAZIO = 'A mensagem ainda tem campos [escreva aqui]. Preencha ou apague antes de enviar.'
+const TXT_NAO_TROCADA = 'Você editou a mensagem, então ela não foi trocada.'
 
 function blocoMensagem(d, id) {
   const urlProblema = `${location.origin}/#/p/${encodeURIComponent(id)}`
@@ -56,7 +59,7 @@ function blocoMensagem(d, id) {
   const sec = no('div', 'eagora-mensagem')
   const inicial = gerar('primeiro')
   if (inicial == null) {
-    sec.append(no('p', null, TXT_RESOLVIDO))
+    sec.append(no('p', null, TXT_RESOLVIDO), no('p', null, 'Se o problema voltou, relate de novo pelo app.'))
     return sec
   }
   let ultimoGerado = inicial
@@ -87,17 +90,25 @@ function blocoMensagem(d, id) {
   }
   atualizar()
   ta.addEventListener('input', atualizar)
+  const avisoModo = no('p', 'eagora-aviso')
+  avisoModo.setAttribute('role', 'status')
   const trocar = (modo) => {
-    marcar(modo)
     if (deveTrocarTexto(ta.value, ultimoGerado)) {
+      marcar(modo)
       ultimoGerado = gerar(modo)
       ta.value = ultimoGerado
+      avisoModo.textContent = ''
       aviso.textContent = ''
       atualizar()
     } else {
-      aviso.textContent = 'Você editou a mensagem, então ela não foi trocada.'
+      avisoModo.textContent = modo === 'cobrar'
+        ? `${TXT_NAO_TROCADA} Para cobrar, acrescente o número do protocolo no texto.`
+        : TXT_NAO_TROCADA
     }
   }
+  const avisarCampos = () => { if (temCampoVazio(ta.value)) aviso.textContent = TXT_CAMPO_VAZIO }
+  email.addEventListener('click', avisarCampos)
+  zap.addEventListener('click', avisarCampos)
   bPrimeiro.addEventListener('click', () => trocar('primeiro'))
   bCobrar.addEventListener('click', () => trocar('cobrar'))
   const modos = no('div', 'eagora-modos')
@@ -114,7 +125,7 @@ function blocoMensagem(d, id) {
       aviso.textContent = 'Não foi possível copiar. Selecione o texto e copie.'
     }
   })
-  sec.append(modos, rotulo, ta, email, copiar, zap, no('p', 'eagora-nota', AVISO_FIXO), aviso)
+  sec.append(modos, avisoModo, rotulo, ta, email, notaEmail(), copiar, zap, no('p', 'eagora-nota', AVISO_FIXO), aviso)
   return sec
 }
 

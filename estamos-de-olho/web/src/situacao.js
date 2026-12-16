@@ -7,11 +7,18 @@ const n0 = (v) => v ?? 0
 const pessoas = (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
 
 const NEUTRO = 'Esperando confirmação'
+const CONFERINDO = 'As confirmações estão sendo conferidas.'
+
+// Meta atingida (ou empate) e ainda pendente: não dá para pedir mais gente.
+const atingiu = (feitos, meta) => feitos >= meta
 
 // A regra de publicação, num lugar só: sorteio, clássico ou desconhecida.
 export function regraDePublicacao(d) {
   if (d && d.limiar_sorteado != null) {
     const feitos = n0(d.sorteadas_sim)
+    if (atingiu(feitos, d.limiar_sorteado)) {
+      return { modo: 'sorteio', feitos, meta: d.limiar_sorteado, texto: CONFERINDO, titulo: NEUTRO }
+    }
     return {
       modo: 'sorteio', feitos, meta: d.limiar_sorteado,
       texto: `${feitos} de ${d.limiar_sorteado} confirmações`,
@@ -20,6 +27,9 @@ export function regraDePublicacao(d) {
   }
   if (d && d.sorteadas_sim == null && d.limiar_sorteado == null && n0(d.limiar_publicacao) > 0) {
     const feitos = n0(d.relatores_ciclo)
+    if (atingiu(feitos, d.limiar_publicacao)) {
+      return { modo: 'classico', feitos, meta: d.limiar_publicacao, texto: CONFERINDO, titulo: NEUTRO }
+    }
     return {
       modo: 'classico', feitos, meta: d.limiar_publicacao,
       texto: `${feitos} de ${d.limiar_publicacao} relatos`,

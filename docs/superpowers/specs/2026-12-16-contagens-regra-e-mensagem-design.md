@@ -42,10 +42,10 @@ Itens 03, 04 e 05 do plano de correções do dono. Aprovado em 16/12/2026.
 
 - **Pendente:**
   - sem link para o app;
-  - "O problema foi relatado no Estamos de Olho e ainda aguarda confirmação.";
+  - "O problema foi relatado no Estamos de olho e ainda aguarda confirmação.";
   - um campo para a pessoa escrever o que está vendo.
-- **Aberto:** "O problema está aberto há N dias e foi confirmado pela comunidade no Estamos de Olho.", mais "Ver detalhes: <link>".
-- **Reaberto** (ciclo maior que 1): "O problema voltou a ser relatado em <data> no Estamos de Olho."
+- **Aberto:** "O problema está aberto há N dias e foi confirmado pela comunidade no Estamos de olho.", mais "Ver detalhes: <link>".
+- **Reaberto** (ciclo maior que 1): "O problema voltou a ser relatado em <data> no Estamos de olho."
 - **Resolvido:** não há mensagem. A página avisa que já foi consertado.
 - **Localização aproximada:** "Localização aproximada (área de cerca de <raio_m> m)" e uma linha "Rua ou ponto de referência: [escreva aqui]". O GPS de quem está usando nunca entra.
 - **Dois modos:**
