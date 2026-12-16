@@ -19,10 +19,11 @@ async function chamar(consulta) {
 
 const rpc = (nome, args) => chamar(supabase.rpc(nome, args))
 
-export const relatar = ({ categoria, lat, lng, userLat, userLng, descricao = null, fotoPath = null, problemaId = null }) =>
+export const relatar = ({ categoria, lat, lng, userLat, userLng, descricao = null, fotoPath = null, problemaId = null, recusados = null }) =>
   rpc('relatar', {
     p_categoria: categoria, p_lat: lat, p_lng: lng, p_user_lat: userLat, p_user_lng: userLng,
     p_descricao: descricao, p_foto_path: fotoPath, p_problema_id: problemaId,
+    p_recusados: recusados && recusados.length ? recusados : null,
   })
 
 export const problemasProximos = ({ categoria, lat, lng, userLat, userLng }) =>

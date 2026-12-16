@@ -30,6 +30,8 @@ const MENSAGENS = {
   apelido_em_uso: 'Este apelido já está em uso. Escolha outro.',
   foto_invalida: 'A foto enviada não é válida.',
   sem_permissao: 'Você não tem permissão para fazer isso.',
+  outro_parecido: 'Apareceu outro problema parecido aqui perto. Confira antes de enviar.',
+  parametros_invalidos: 'Não foi possível enviar. Tente de novo.',
   mfa_necessario: 'Confirme o código do aplicativo autenticador para continuar.',
   config_ausente: 'Configuração do sistema ausente. Tente novamente mais tarde.',
   config_invalida: 'Configuração do sistema inválida. Tente novamente mais tarde.',

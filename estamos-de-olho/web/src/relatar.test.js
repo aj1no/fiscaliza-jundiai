@@ -48,3 +48,40 @@ describe('mensagemDeSucesso', () => {
     expect(mensagemDeSucesso({ status: 'aberto' })).toBe('Relato enviado. Obrigado por ajudar!')
   })
 })
+
+import { escolhaDoOnde, primeiroNaoRecusado, pinoDaReabertura, aposErroDeEnvio } from './telas/relatar.js'
+
+describe('escolhaDoOnde', () => {
+  it('sim: usa o problema e zera os recusados', () => {
+    expect(escolhaDoOnde('sim', { id: 'A' }, ['X'])).toEqual({ problemaId: 'A', recusados: [] })
+  })
+  it('nao: recusa o parecido', () => {
+    expect(escolhaDoOnde('nao', { id: 'B' }, ['A'])).toEqual({ problemaId: null, recusados: ['A', 'B'] })
+  })
+  it('aqui: mantém os recusados', () => {
+    expect(escolhaDoOnde('aqui', null, ['A'])).toEqual({ problemaId: null, recusados: ['A'] })
+  })
+})
+
+describe('primeiroNaoRecusado', () => {
+  it('pula os recusados', () => {
+    expect(primeiroNaoRecusado([{ id: 'A' }, { id: 'B' }], ['A'])).toEqual({ id: 'B' })
+  })
+  it('sem sobra, devolve null', () => {
+    expect(primeiroNaoRecusado([{ id: 'A' }], ['A'])).toBeNull()
+  })
+})
+
+describe('pinoDaReabertura', () => {
+  it('usa o ponto do problema quando exato', () => {
+    expect(pinoDaReabertura({ aproximado: false, lat: 1, lng: 2 }, { lat: 3, lng: 4 })).toEqual({ lat: 1, lng: 2 })
+  })
+  it('usa a posição da pessoa quando aproximado', () => {
+    expect(pinoDaReabertura({ aproximado: true, lat: 1, lng: 2 }, { lat: 3, lng: 4 })).toEqual({ lat: 3, lng: 4 })
+  })
+})
+
+describe('aposErroDeEnvio', () => {
+  it('outro_parecido volta ao Onde', () => expect(aposErroDeEnvio('outro_parecido')).toBe('voltar_onde'))
+  it('outros erros mostram a mensagem', () => expect(aposErroDeEnvio('limite_diario')).toBe('mostrar_erro'))
+})

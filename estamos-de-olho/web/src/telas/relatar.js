@@ -29,6 +29,26 @@ export function limitarAoRaio(centro, ponto, raioM) {
   }
 }
 
+// Escolha do passo "Onde?": 'sim' (é esse), 'nao' (recusa o parecido), 'aqui' (sem parecido).
+export function escolhaDoOnde(botao, parecido, recusados) {
+  if (botao === 'sim') return { problemaId: parecido.id, recusados: [] }
+  if (botao === 'nao') return { problemaId: null, recusados: [...recusados, parecido.id] }
+  return { problemaId: null, recusados: [...recusados] }
+}
+
+export function primeiroNaoRecusado(lista, recusados) {
+  return (lista ?? []).find((p) => !recusados.includes(p.id)) ?? null
+}
+
+// Reaberto com o ponto exato: o pino é o do problema; aproximado: a posição da pessoa.
+export function pinoDaReabertura(detalhe, pos) {
+  return detalhe.aproximado ? { lat: pos.lat, lng: pos.lng } : { lat: detalhe.lat, lng: detalhe.lng }
+}
+
+export function aposErroDeEnvio(codigo) {
+  return codigo === 'outro_parecido' ? 'voltar_onde' : 'mostrar_erro'
+}
+
 export function mensagemDeSucesso(d, somou = false) {
   if (somou) return 'Obrigado! Seu relato foi somado a este problema.'
   const n = Number(d?.limiar_publicacao)
@@ -51,7 +71,7 @@ export function montar(el, params = {}) {
   const fixo = params.problema ?? null
   const s = {
     pos: null, erroPos: null, pino: null, categoria: null, problemaId: fixo,
-    foto: null, descricao: '', parecido: null, bairro: null,
+    foto: null, descricao: '', parecido: null, bairro: null, recusados: [], avisoOnde: null,
   }
 
   const raiz = no('section', 'relatar')
@@ -239,7 +259,7 @@ export function montar(el, params = {}) {
         categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng, userLat: s.pos.lat, userLng: s.pos.lng,
       }) ?? []
       if (!ativo || minha !== seq) return
-      s.parecido = lista[0] ?? null
+      s.parecido = primeiroNaoRecusado(lista, s.recusados)
       desenharOnde('pronto')
     } catch (err) {
       if (!ativo || minha !== seq) return
@@ -250,8 +270,13 @@ export function montar(el, params = {}) {
   function desenharOnde(estado, erro = null) {
     const titulo2 = no('h2', 'folha-titulo', 'Onde?')
     const filhos = [titulo2]
+    if (s.avisoOnde) {
+      const a = no('p', 'folha-aviso erro', s.avisoOnde)
+      a.setAttribute('role', 'alert')
+      filhos.push(a)
+    }
     const aquiNovo = (rotulo) => {
-      const b = botao(rotulo, () => { s.problemaId = null; etapaFoto() }, 'folha-botao')
+      const b = botao(rotulo, () => { Object.assign(s, aplicar(escolhaDoOnde('aqui', null, s.recusados))); etapaFoto() }, 'folha-botao')
       b.disabled = estado !== 'pronto'
       return b
     }
@@ -268,13 +293,13 @@ export function montar(el, params = {}) {
       p.setAttribute('role', 'status')
       filhos.push(
         p,
-        botao('Sim, é esse', () => { s.problemaId = s.parecido.id; etapaFoto() }, 'folha-botao'),
-        botao('Não, é aqui ✓', () => { s.problemaId = null; etapaFoto() }, 'secundario folha-botao'),
+        botao('Sim, é esse', () => { Object.assign(s, aplicar(escolhaDoOnde('sim', s.parecido, s.recusados))); etapaFoto() }, 'folha-botao'),
+        botao('Não, é aqui ✓', () => { Object.assign(s, aplicar(escolhaDoOnde('nao', s.parecido, s.recusados))); etapaFoto() }, 'secundario folha-botao'),
       )
     } else {
       filhos.push(aquiNovo('É aqui ✓'))
     }
-    filhos.push(botao('Trocar o tipo', () => { desfazerOnde(); etapaCategoria() }, 'secundario folha-botao'))
+    filhos.push(botao('Trocar o tipo', () => { desfazerOnde(); s.recusados = []; s.avisoOnde = null; etapaCategoria() }, 'secundario folha-botao'))
     trocarFolha('Onde?', ...filhos)
   }
 
@@ -300,7 +325,7 @@ export function montar(el, params = {}) {
       if (!ativo || minha !== seq) return
       s.categoria = d.categoria
       s.bairro = textoLugar(d)
-      s.pino = { lat: s.pos.lat, lng: s.pos.lng }
+      s.pino = pinoDaReabertura(d, s.pos)
       etapaFoto()
     } catch (err) {
       if (!ativo || minha !== seq) return
@@ -310,9 +335,12 @@ export function montar(el, params = {}) {
     }
   }
 
+  const aplicar = ({ problemaId, recusados }) => ({ problemaId, recusados, avisoOnde: null })
+
   function voltarDaFoto() {
     if (fixo) { location.hash = `#/p/${encodeURIComponent(fixo)}`; return }
     s.problemaId = null
+    s.avisoOnde = null
     limparMapa()
     prepararMapa()
     etapaOnde()
@@ -403,7 +431,7 @@ export function montar(el, params = {}) {
         const id = await relatar({
           categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng,
           userLat: s.pos.lat, userLng: s.pos.lng,
-          descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId,
+          descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId, recusados: s.recusados,
         })
         let d = null
         try { d = await detalheProblema(id, s.pos) } catch { d = null }
@@ -413,6 +441,15 @@ export function montar(el, params = {}) {
         if (!ativo) return
         enviando = false
         const cod = codigoDe(err)
+        if (aposErroDeEnvio(cod) === 'voltar_onde' && !fixo) {
+          // Mantém descrição, foto e recusados; volta ao mapa e busca de novo.
+          s.problemaId = null
+          s.avisoOnde = mensagemDe(cod)
+          limparMapa()
+          prepararMapa()
+          etapaOnde()
+          return
+        }
         if (ehSucessoEquivalente(cod)) {
           if (s.problemaId) {
             definirAviso(mensagemDe(cod))

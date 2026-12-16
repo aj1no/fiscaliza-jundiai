@@ -46,3 +46,10 @@ describe('erros', () => {
     expect(mensagemDe('nao_em_analise')).toBe('Este problema já foi tratado.')
   })
 })
+
+describe('mensagens do relatar com escolha', () => {
+  it('outro_parecido e parametros_invalidos', () => {
+    expect(mensagemDe('outro_parecido')).toBe('Apareceu outro problema parecido aqui perto. Confira antes de enviar.')
+    expect(mensagemDe('parametros_invalidos')).toBe('Não foi possível enviar. Tente de novo.')
+  })
+})
