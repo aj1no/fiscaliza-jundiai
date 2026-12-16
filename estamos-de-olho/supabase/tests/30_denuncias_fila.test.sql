@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(14);
+select plan(19);
 
 update config set valor = 1000 where chave in ('obs_rajada_acoes', 'obs_confirmacoes_dia');
 update config set valor = 1 where chave = 'relatos_para_publicar';
@@ -43,6 +43,10 @@ select throws_ok(format($$ select admin_decidir_denuncia(%L, 'ocultar') $$, gen_
 select admin_decidir_denuncia(:'rel', 'dispensar');
 select tests.como_admin_db();
 select is((select oculto from relatos where id = :'rel'), false, 'dispensar não oculta');
+select is((select count(*)::int from denuncias where relato_id = :'rel' and decidido_por = :'adm'::uuid), 2,
+          'decisão registra decidido_por (o admin)');
+select is((select count(*)::int from denuncias where relato_id = :'rel' and decidido_em is null), 0,
+          'decisão registra decidido_em');
 select tests.como(:'adm');
 select is(jsonb_array_length(admin_listar_denuncias()), 0, 'dispensar: sai da lista');
 
@@ -55,6 +59,26 @@ select admin_decidir_denuncia(:'rel', 'ocultar');
 select tests.como_admin_db();
 select is((select oculto from relatos where id = :'rel'), true, 'ocultar oculta');
 select is((select count(*) from denuncias where relato_id = :'rel' and decisao is null), 0::bigint, 'todas fechadas');
+
+-- motivos: no máximo 5 com 6 denúncias abertas
+select tests.relatar_em(:'autor', 'iluminacao', 900) as p2 \gset
+select id as rel2 from relatos where problema_id = :'p2' \gset
+select tests.como(:'d1');
+select denunciar(:'rel2', 'm' || g) from generate_series(1, 3) g;
+select tests.como(:'d2');
+select denunciar(:'rel2', 'n' || g) from generate_series(1, 3) g;
+select tests.como(:'adm');
+select is((select (e->>'quantidade')::int from jsonb_array_elements(admin_listar_denuncias()) e
+            where e->>'relato_id' = :'rel2'), 6, 'seis denúncias abertas');
+select is((select jsonb_array_length(e->'motivos') from jsonb_array_elements(admin_listar_denuncias()) e
+            where e->>'relato_id' = :'rel2'), 5, 'motivos limitados a 5');
+
+-- relato já oculto por outro caminho sai da fila
+select tests.como_admin_db();
+update relatos set oculto = true where id = :'rel2';
+select tests.como(:'adm');
+select is((select count(*)::int from jsonb_array_elements(admin_listar_denuncias()) e
+            where e->>'relato_id' = :'rel2'), 0, 'relato oculto não aparece na fila');
 
 select * from finish();
 rollback;

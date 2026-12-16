@@ -1,5 +1,6 @@
 -- Fila de denúncias com decisão registrada. Uma denúncia aberta tem decisao nula; decidir fecha
--- todas as abertas do relato. Uma denúncia nova depois da decisão abre o item de novo.
+-- todas as abertas do relato. Uma denúncia nova depois da decisão abre o item de novo. A fila
+-- mostra no máximo 50 relatos (os de denúncia mais recente) e deixa de fora os já ocultos.
 alter table public.denuncias
   add column decisao text null check (decisao in ('ocultado', 'dispensado')),
   add column decidido_em timestamptz null,
@@ -39,7 +40,10 @@ begin
           from public.denuncias d
           join public.relatos r on r.id = d.relato_id
          where d.decisao is null
+           and not r.oculto
          group by r.id
+         order by max(d.criado_em) desc, r.id
+         limit 50
       ) g
   ), '[]'::jsonb);
 end;
@@ -59,6 +63,8 @@ begin
     raise exception 'parametros_invalidos';
   end if;
   v_decisao := case p_decisao when 'ocultar' then 'ocultado' else 'dispensado' end;
+  -- trava o relato: duas decisões simultâneas sobre ele não passam juntas pela checagem abaixo
+  perform 1 from public.relatos where id = p_relato_id for update;
   if not exists (select 1 from public.denuncias d where d.relato_id = p_relato_id and d.decisao is null) then
     raise exception 'nao_encontrado';
   end if;

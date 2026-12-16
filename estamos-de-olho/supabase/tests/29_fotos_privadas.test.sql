@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(65);
+select plan(67);
 
 -- Fotos privadas: leitura e envio por política (funções booleanas), relatar confere o dono do
 -- arquivo e a limpeza lista o que pode ser apagado. Os arquivos são simulados com linhas em
@@ -177,11 +177,22 @@ select tests.relatar_foto(:'ur', 'lixo_entulho', 1200, :'f_r') as p_r \gset
 select is((select foto_path from relatos where problema_id = :'p_r' and usuario_id = :'ur'), :'f_r', 'relatar: foto própria no formato novo é aceita');
 select tests.como(:'ur');
 select throws_ok(format($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tests.lat(1800), tests.lng(), null, %L)$$, :'f_r'),
-                 'foto_invalida', 'relatar_foto_reuso: a mesma foto num segundo relato');
+                 'ja_relatou', 'relatar_foto_reuso: a mesma foto num segundo relato é envio repetido');
 select lives_ok($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tests.lat(1800), tests.lng(), 'sem foto')$$,
                 'relatar_sem_foto: continua igual');
 select tests.como_admin_db();
 select is((select count(*)::int from relatos where usuario_id = :'ur'), 2, 'relatar: só os dois relatos válidos');
+
+-- relatar_foto_reenvio: a resposta do primeiro envio se perdeu e o app repete a mesma chamada;
+-- a segunda dá ja_relatou (o app trata como sucesso) e só um relato fica gravado.
+select tests.criar_usuario('ft_re') as ure \gset
+select tests.foto(:'ure') as f_re \gset
+select tests.relatar_foto(:'ure', 'lixo_entulho', 3000, :'f_re') as p_re \gset
+select tests.como(:'ure');
+select throws_ok(format($$select relatar('lixo_entulho', tests.lat(3000), tests.lng(), tests.lat(3000), tests.lng(), null, %L)$$, :'f_re'),
+                 'ja_relatou', 'relatar_foto_reenvio: a mesma chamada de novo dá ja_relatou');
+select tests.como_admin_db();
+select is((select count(*)::int from relatos where usuario_id = :'ure'), 1, 'relatar_foto_reenvio: um relato só');
 
 -- relatar_foto_prazo: uma órfã que a limpeza já pode apagar (25 h) não é anexada; 23 h ainda é
 select tests.criar_usuario('ft_pz') as upz \gset

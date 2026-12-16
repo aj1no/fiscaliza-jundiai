@@ -119,17 +119,21 @@ begin
   end if;
 
   -- 3. a foto precisa ser <uuid>.jpg (caminho opaco), um arquivo do bucket fotos enviado por
-  -- quem relata há menos de 24 horas e ainda não usado por nenhum relato. A trava do usuário
-  -- (passo 1) serializa dois envios da mesma pessoa; o dono impede que outra conta use o mesmo
-  -- arquivo; o prazo impede anexar uma órfã que a limpeza já pode apagar (fotos_para_limpar).
+  -- quem relata há menos de 24 horas. A trava do usuário (passo 1) serializa dois envios da
+  -- mesma pessoa; o dono impede que outra conta use o mesmo arquivo; o prazo impede anexar uma
+  -- órfã que a limpeza já pode apagar (fotos_para_limpar).
   if p_foto_path is not null and (
        p_foto_path !~ '^[0-9a-f-]{36}\.jpg$'
        or not exists (select 1 from storage.objects o
                        where o.bucket_id = 'fotos' and o.name = p_foto_path
                          and o.owner_id = v_uid::text
-                         and o.created_at > now() - interval '24 hours')
-       or exists (select 1 from public.relatos r where r.foto_path = p_foto_path)) then
+                         and o.created_at > now() - interval '24 hours')) then
     raise exception 'foto_invalida';
+  end if;
+  -- Arquivo já usado por um relato: como o dono confere acima, o relato é de quem chama. É o
+  -- mesmo envio repetido depois de uma resposta perdida, e o app trata ja_relatou como sucesso.
+  if p_foto_path is not null and exists (select 1 from public.relatos r where r.foto_path = p_foto_path) then
+    raise exception 'ja_relatou';
   end if;
 
   -- 4. serializa relatos da mesma categoria para não criar duplicados
