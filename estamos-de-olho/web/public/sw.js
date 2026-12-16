@@ -59,7 +59,7 @@ self.addEventListener('fetch', (event) => {
     const chave = req.mode === 'navigate' ? BASE : req
     const guardado = await cache.match(chave)
     const rede = fetch(req).then((resp) => {
-      if (resp.status === 200 && resp.type === 'basic') cache.put(chave, resp.clone())
+      if (resp.status === 200 && resp.type === 'basic') event.waitUntil(cache.put(chave, resp.clone()).catch(() => {}))
       return resp
     })
     if (guardado) { rede.catch(() => {}); return guardado }

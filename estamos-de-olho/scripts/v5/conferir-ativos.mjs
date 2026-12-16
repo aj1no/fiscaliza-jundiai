@@ -6,7 +6,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const V5 = process.env.V5_DIR
-  || 'Juntos-de-Olho-v5-Claude-Code'
+if (!V5) throw new Error('Defina V5_DIR com a pasta do pacote da v5 (Juntos-de-Olho-v5-Claude-Code).')
 const WEB = fileURLToPath(new URL('../../web/', import.meta.url))
 
 // [pasta no pacote, pasta no módulo, arquivos]

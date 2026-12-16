@@ -12,14 +12,19 @@ import { chromium, subirPreview, WEB } from './comum.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const DOCS = join(RAIZ, 'docs/v5/')
-const V5 = process.env.V5_DIR || 'Juntos-de-Olho-v5-Claude-Code'
+const V5 = process.env.V5_DIR
+if (!V5) throw new Error('Defina V5_DIR com a pasta do pacote da v5 (Juntos-de-Olho-v5-Claude-Code).')
 const PREVIAS = join(V5, 'juntos-verde/previas/')
 const TOLERANCIA = 16 // por canal
+const TETO_PADRAO = 0.5 // % de pixels diferentes aceito por par
 
-// Por que cada par difere. Chave = id do par; vale só para o que sobra depois da comparação.
+// Por que cada par difere. Chave = id do par. O valor é o texto, ou { texto, teto } com o teto de
+// diferença em % daquele par. Sem teto, vale TETO_PADRAO. Diferença sem explicação reprova.
 const EXPLICACOES = JSON.parse(readFileSync(new URL('./comparar-explicacoes.json', import.meta.url), 'utf8'))
 
 for (const d of ['depois', 'referencia', 'diferenca']) mkdirSync(DOCS + d, { recursive: true })
+// Todas as imagens referenciadas pelo HTML ficam dentro de docs/v5 (caminhos relativos, sem caminho local).
+for (const arq of ['abertura', 'home-completa', 'home-celular-completa', 'rodape', 'projeto', 'projeto-celular']) copyFileSync(PREVIAS + arq + '.png', DOCS + `referencia/${arq}.png`)
 const salvar = (arq, buf) => writeFileSync(arq, buf)
 
 // ---- métrica de diferença (no navegador) ----
@@ -160,7 +165,7 @@ try {
   await p.waitForSelector('#capa', { state: 'visible' })
   await esperarEstavel(p)
   await p.screenshot({ path: DOCS + 'depois/inicio-apos-numeros.png' })
-  await par(utilitaria, { id: 'inicio-apos-numeros', grupo: 'Isolamento (home aberta depois de tela antiga)', tela: 'home depois de números (1440×900)', ref: PREVIAS + 'abertura.png', app: DOCS + 'depois/inicio-apos-numeros.png' })
+  await par(utilitaria, { id: 'inicio-apos-numeros', grupo: 'Isolamento (home aberta depois de tela antiga)', tela: 'home depois de números (1440×900)', ref: DOCS + 'referencia/abertura.png', app: DOCS + 'depois/inicio-apos-numeros.png' })
   await desk.close()
 
   // 4. celular
@@ -182,7 +187,6 @@ try {
   await cel.close()
 
   // 5. comparação com a referência da v5
-  for (const arq of ['abertura', 'home-completa', 'home-celular-completa', 'rodape', 'projeto', 'projeto-celular']) copyFileSync(PREVIAS + arq + '.png', DOCS + `referencia/${arq}.png`)
   const refs = [
     ['inicio-abertura', 'abertura', 'Home, primeira dobra (1440×900)'],
     ['inicio-completa', 'home-completa', 'Home inteira (1440)'],
@@ -230,6 +234,20 @@ const fmt = (n) => n.toLocaleString('pt-BR', { minimumFractionDigits: 3, maximum
 const tam = (r) => (r.larguraA === r.larguraB && r.alturaA === r.alturaB ? `${r.larguraA}×${r.alturaA}` : `${r.larguraA}×${r.alturaA} → ${r.larguraB}×${r.alturaB}`)
 const regiao = (r) => (r.pixels ? `linhas ${r.primeira}–${r.ultima}` : '—')
 
+
+const avaliados = new Map()
+for (const x of resultados) {
+    const info = EXPLICACOES[x.id]
+    const texto = typeof info === 'string' ? info : info?.texto
+    const teto = (typeof info === 'object' && info?.teto) || TETO_PADRAO
+    const mudouTamanho = x.r.alturaA !== x.r.alturaB || x.r.larguraA !== x.r.larguraB
+    const identica = x.pct === 0 && !mudouTamanho
+    if (!identica && !texto) { checagens.push({ nome: `Diferença sem explicação: ${x.id}`, ok: false }); console.log(`FALHA diferença sem explicação em ${x.id}`) }
+    if (x.pct > teto) { checagens.push({ nome: `Teto de diferença excedido: ${x.id}`, ok: false, detalhe: `${fmt(x.pct)}% > ${teto}%` }); console.log(`FALHA ${x.id}: ${fmt(x.pct)}% > teto ${teto}%`) }
+    const exp = identica ? 'Idêntica.' : `${texto || '**sem explicação**'} (teto ${String(teto).replace('.', ',')}%)`
+  avaliados.set(x.id, { exp })
+}
+
 const grupos = [...new Set(resultados.map((x) => x.grupo))]
 let md = `# Etapa 1 · Identidade, home e página do projeto · Prova visual
 
@@ -248,7 +266,7 @@ for (const g of grupos) {
   md += `## ${g}\n\n| Tela | Tamanho | Diferença | Onde | Explicação |\n|---|---|---|---|---|\n`
   for (const x of resultados.filter((y) => y.grupo === g)) {
     const pct = x.pct === 0 ? '0,000%' : `${fmt(x.pct)}%`
-    const exp = x.pct === 0 && x.r.alturaA === x.r.alturaB ? 'Idêntica.' : (EXPLICACOES[x.id] || '**sem explicação**')
+    const { exp } = avaliados.get(x.id)
     md += `| ${x.tela} | ${tam(x.r)} | ${pct} | ${regiao(x.r)} | ${exp} |\n`
   }
   md += '\n'
@@ -257,7 +275,7 @@ md += `## Acessibilidade (axe-core)\n\n`
 for (const [nome, v] of Object.entries(axeResultados)) {
   md += `- **${nome}**: ${v.length === 0 ? 'nenhuma violação.' : v.map((x) => `${x.id} (${x.impacto}, ${x.nos} nó(s))`).join('; ')}\n`
 }
-md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo na coluna Explicação. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (decisão de nome público), a home e o projeto têm os dois links novos no rodapé (Minha conta, Números da cidade) e a página do projeto ganhou as regras de "Como funciona" e a privacidade do serviço.\n`
+md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
 writeFileSync(DOCS + 'etapa1.md', md)
 
 const celula = (titulo, src) => `<figure><figcaption>${titulo}</figcaption>${src ? `<img loading="lazy" src="${src}" alt="${titulo}">` : '<p>sem diferença</p>'}</figure>`

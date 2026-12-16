@@ -19,6 +19,12 @@ describe('escopo-css: raiz só no primeiro composto', () => {
     expect(() => escopar('.a :root{x:y}', 'v5')).toThrow(/":root" fora do primeiro composto/)
     expect(() => escopar('a, .b + :root{x:y}', 'v5')).toThrow(/:root/)
   })
+  it('falha quando :root ou ::view-transition colam em outro seletor de um composto posterior', () => {
+    expect(() => escopar('.a b:root{x:y}', 'v5')).toThrow(/":root" fora/)
+    expect(() => escopar('.a b::view-transition-group(root){x:y}', 'v5')).toThrow(/::view-transition/)
+    expect(() => escopar('.a b:html{x:y}', 'v5')).not.toThrow()
+    expect(() => escopar('.a .html{x:y}', 'v5')).not.toThrow()
+  })
   it('falha com ::view-transition fora do primeiro composto ou sem html antes', () => {
     expect(() => escopar('.a ::view-transition-old(root){x:y}', 'v5')).toThrow(/::view-transition/)
     expect(() => escopar('::view-transition-old(root){x:y}', 'v5')).toThrow(/sem html\/:root/)

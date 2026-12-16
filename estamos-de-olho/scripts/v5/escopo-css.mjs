@@ -81,10 +81,10 @@ function fimDoComposto(sel) {
 // Tira strings e atributos para não confundir `[href$=".html"]` com o elemento.
 function conferirRaiz(corpo, primeiro, resto) {
   const limpo = (t) => t.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""').replace(/\[[^\]]*\]/g, '[]')
-  const RAIZ = /(^|[^\w-])(html(?![\w-])|:root(?![\w-])|::view-transition)/
+  const RAIZ = /(?<![\w\-.#:\\])(html)(?![\w-])|(:root)(?![\w-])|(::view-transition)/
   const emResto = RAIZ.exec(limpo(resto))
   if (emResto) {
-    throw new Error(`escopo-css: "${emResto[2]}" fora do primeiro composto no seletor "${corpo.trim()}"; a regra ficaria morta com o prefixo .v5`)
+    throw new Error(`escopo-css: "${emResto[1] || emResto[2] || emResto[3]}" fora do primeiro composto no seletor "${corpo.trim()}"; a regra ficaria morta com o prefixo .v5`)
   }
   if (/^::view-transition/.test(limpo(primeiro))) {
     throw new Error(`escopo-css: "::view-transition" sem html/:root antes no seletor "${corpo.trim()}"; a regra ficaria morta com o prefixo .v5`)

@@ -30,9 +30,9 @@ Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referenc
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| numeros depois da home (1440×900) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo (mesmo resultado da carga direta). |
-| eu depois da home (1440×900) | 1440×900 | 0,173% | linhas 20–359 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo. |
-| entrar depois da home (1440×900) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo (mesmo resultado da carga direta). |
+| numeros depois da home (1440×900) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo (mesmo resultado da carga direta). (teto 0,5%) |
+| eu depois da home (1440×900) | 1440×900 | 0,173% | linhas 20–359 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo. (teto 0,5%) |
+| entrar depois da home (1440×900) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo (mesmo resultado da carga direta). (teto 0,5%) |
 
 ## Isolamento (home aberta depois de tela antiga)
 
@@ -45,26 +45,26 @@ Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referenc
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
 | Home, primeira dobra (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
-| Home inteira (1440) | 1440×1593 | 0,066% | linhas 1534–1549 | Só a linha do rodapé (links novos "Minha conta" e "Números da cidade"). Mesma altura, resto idêntico. |
-| Home inteira no celular (390) | 390×1999 | 0,193% | linhas 1896–1911 | Só a linha do rodapé (links novos "Minha conta" e "Números da cidade"). Mesma altura, resto idêntico. |
-| Rodapé no celular (390×844) | 390×844 | 1,247% | linhas 741–817 | Só a área do rodapé: os links novos "Minha conta" e "Números da cidade" (acesso às telas antigas, que a v5 não tem) ocupam uma linha a mais do texto, e o texto abaixo desce junto. |
-| Página do projeto (1440) | 1440×1612 → 1440×2550 | 20,908% | linhas 1142–1611 | Idêntica até a linha 1141 (cabeçalho, apresentação e "Como funciona"). Dali em diante o app tem conteúdo que a v5 não tem: as regras do serviço (sorteio, "Eu também vi", números da cidade, contestação), o texto de privacidade do serviço conectado e a atribuição do mapa, no lugar do texto de prévia local da v5 (que o guia manda trocar quando há envio real). A altura passa de 1612 para 2550. |
-| Página do projeto no celular (390) | 390×1907 → 390×3604 | 28,413% | linhas 91–1906 | Dois motivos. (1) Linhas 91–180: o contorno de foco no título existe só na referência, que foi fotografada depois de uma navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) Da linha 1370 em diante, o mesmo conteúdo de serviço descrito no projeto de 1440: regras, privacidade e atribuição do mapa no lugar do texto de prévia da v5. A altura passa de 1907 para 3604. Cabeçalho, apresentação e "Como funciona" são idênticos. |
+| Home inteira (1440) | 1440×1593 | 0,066% | linhas 1534–1549 | Só a linha do rodapé (links novos "Minha conta" e "Números da cidade"). Mesma altura, resto idêntico. (teto 0,5%) |
+| Home inteira no celular (390) | 390×1999 | 0,193% | linhas 1896–1911 | Só a linha do rodapé (links novos "Minha conta" e "Números da cidade"). Mesma altura, resto idêntico. (teto 0,5%) |
+| Rodapé no celular (390×844) | 390×844 | 1,247% | linhas 741–817 | Só a área do rodapé: os links novos "Minha conta" e "Números da cidade" (acesso às telas antigas, que a v5 não tem) ocupam uma linha a mais do texto, e o texto abaixo desce junto. (teto 1,5%) |
+| Página do projeto (1440) | 1440×1612 | 0,653% | linhas 1261–1348 | Idêntica fora do parágrafo da seção "O que já dá para fazer": o texto da prévia da v5 (dados só no navegador) foi trocado, no lugar, pelo do serviço conectado, com tamanho parecido. Mesma altura. (teto 1%) |
+| Página do projeto no celular (390) | 390×1907 | 2,412% | linhas 91–1657 | Dois motivos. (1) Contorno de foco no título só na referência, que foi fotografada depois de navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) O mesmo parágrafo trocado da prévia pelo do serviço. Mesma altura. (teto 3%) |
 
 ## Telas antigas (antes × depois)
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| numeros (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| numeros (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| eu (desktop) | 1440×900 | 0,173% | linhas 20–359 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. |
-| eu (celular) | 390×844 | 0,681% | linhas 20–382 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. |
-| entrar (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| entrar (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| mapa (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| mapa (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| detalhe (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
-| detalhe (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. |
+| numeros (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| numeros (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| eu (desktop) | 1440×900 | 0,173% | linhas 20–359 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. (teto 0,5%) |
+| eu (celular) | 390×844 | 0,681% | linhas 20–382 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. (teto 1%) |
+| entrar (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| entrar (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| mapa (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| mapa (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| detalhe (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| detalhe (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
 
 ## Acessibilidade (axe-core)
 
@@ -73,4 +73,9 @@ Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referenc
 
 ## Diferenças que restam e por quê
 
-Cada linha com diferença nas tabelas acima traz o motivo na coluna Explicação. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (decisão de nome público), a home e o projeto têm os dois links novos no rodapé (Minha conta, Números da cidade) e a página do projeto ganhou as regras de "Como funciona" e a privacidade do serviço.
+Cada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão 0.5%) ou sem explicação reprova o script.
+
+## Notas
+
+- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.
+- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em `web/src/v5/textos-servico.js`, para o diálogo "Dados do mapa" da etapa 2.

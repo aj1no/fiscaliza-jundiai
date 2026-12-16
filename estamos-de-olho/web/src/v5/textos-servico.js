@@ -1,0 +1,20 @@
+// Textos do serviço que a página "Sobre o projeto" da v5 não mostra (ela fica igual à referência).
+// TODO etapa 2: usar no diálogo "Dados do mapa" (privacidade, atribuições e regras de "Como funciona").
+export { paragrafosComoFunciona } from '../como-funciona.js'
+
+export const PRIVACIDADE = [
+  'É público: seu apelido, seus selos e os relatos, agregados por problema. Seu e-mail e o nome da sua conta Google nunca aparecem.',
+  'Ao relatar ou confirmar, o app envia sua localização (GPS) só para conferir se você está perto do problema. Ela não fica guardada junto com o relato. O que fica guardado é o ponto do problema que você escolheu ou o ponto onde você deixou o 📍. Se você não mover o 📍, esse ponto é a posição em que você estava. O ponto do problema fica público, então quem conhece o lugar pode deduzir que alguém esteve ali. Enquanto um problema está pendente, ele aparece como uma área aproximada para quem está longe do local.',
+  'A checagem de GPS é feita no seu navegador e pode ser burlada. Ela é uma barreira contra trotes casuais, não uma garantia: a garantia real vem de exigir a confirmação de várias contas diferentes.',
+  'As fotos têm os metadados (inclusive a localização) removidos antes do envio. Evite fotografar rostos e placas de veículos. Fotos e descrições podem ser denunciadas.',
+]
+
+
+// Atribuição do mapa: `Mapa: ${config.tileAttribution}. Bairros: © <link>, ${licenca}`.
+export const ATRIBUICAO = {
+  inicio: 'Mapa: ',
+  bairros: '. Bairros: © ',
+  rotuloOsm: 'OpenStreetMap contributors',
+  urlOsm: 'https://www.openstreetmap.org/copyright',
+  fim: ', licença ODbL. A delimitação dos bairros é aproximada.',
+}
