@@ -15,6 +15,7 @@ import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
 import { urlIcone } from '../icones.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { consumirAviso } from '../aviso.js'
+import { urlsAssinadas } from '../fotos.js'
 import { TXT_NAO_CARREGA, TXT_LINK_RESTRITO } from '../mensagem.js'
 
 const ROTULOS_TEMPO = {
@@ -177,7 +178,8 @@ export function montar(el, params = {}) {
     return b
   }
 
-  function desenhar(d) {
+  function desenhar(d, urls = new Map()) {
+    const fotosVisiveis = (d.fotos ?? []).filter((f) => urls.has(f.path))
     if (mapa) { mapa.remove(); mapa = null }
     const cat = categoria(d.categoria)
     const dist = posicao && !d.aproximado ? distanciaMetros(posicao, { lat: d.lat, lng: d.lng }) : null
@@ -210,12 +212,12 @@ export function montar(el, params = {}) {
     filhos.push(bloco)
     if (sit.aviso) filhos.push(no('p', 'aviso', sit.aviso))
 
-    if (d.fotos?.length) {
+    if (fotosVisiveis.length) {
       filhos.push(no('div', 'detalhe-fotos'))
       const fotos = filhos[filhos.length - 1]
-      for (const f of d.fotos) {
+      for (const f of fotosVisiveis) {
         const el = no('img', 'detalhe-foto')
-        el.src = supabase.storage.from('fotos').getPublicUrl(f.path).data.publicUrl
+        el.src = urls.get(f.path)
         el.alt = `Foto do problema${cat ? `: ${cat.rotulo}` : ''}`
         el.loading = 'lazy'
         fotos.append(el)
@@ -263,12 +265,12 @@ export function montar(el, params = {}) {
         return quote
       }))
     }
-    if (d.fotos?.length) {
+    if (fotosVisiveis.length) {
       temHistorico = true
-      hist.append(secaoDenunciavel('Fotos', d.fotos, (f) => {
+      hist.append(secaoDenunciavel('Fotos', fotosVisiveis, (f) => {
         const fig = no('figure', 'detalhe-foto-item')
         const el = no('img')
-        el.src = supabase.storage.from('fotos').getPublicUrl(f.path).data.publicUrl
+        el.src = urls.get(f.path)
         el.alt = `Foto do problema${cat ? `: ${cat.rotulo}` : ''}`
         el.loading = 'lazy'
         fig.append(el, botaoDenunciar(f.relato_id))
@@ -306,7 +308,9 @@ export function montar(el, params = {}) {
     try {
       const d = await detalheProblema(id, posicao)
       if (!ativo || minha !== seq) return
-      desenhar(d)
+      const urls = await urlsAssinadas(supabase, (d.fotos ?? []).map((f) => f.path))
+      if (!ativo || minha !== seq) return
+      desenhar(d, urls)
     } catch (err) {
       if (!ativo || minha !== seq) return
       const p = no('p', 'detalhe-msg erro', codigoDe(err) === 'nao_encontrado' ? TXT_NAO_CARREGA : mensagemDe(codigoDe(err)))

@@ -116,3 +116,24 @@ describe('desfazerUltimaRecusa', () => {
     expect(desfazerUltimaRecusa(null)).toEqual([])
   })
 })
+
+import { estadoEnvio, caminhoParaEnvio } from './telas/relatar.js'
+
+describe('estadoEnvio', () => {
+  it('enviar só com foto pronta; sem foto sempre', () => {
+    expect(estadoEnvio({ preparando: true, temFoto: true })).toEqual({ enviarHabilitado: false, semFotoHabilitado: true })
+    expect(estadoEnvio({ preparando: false, temFoto: false })).toEqual({ enviarHabilitado: false, semFotoHabilitado: true })
+    expect(estadoEnvio({ preparando: false, temFoto: true })).toEqual({ enviarHabilitado: true, semFotoHabilitado: true })
+  })
+})
+
+describe('caminhoParaEnvio', () => {
+  const f1 = {}; const f2 = {}
+  it('reaproveitar, subir ou nenhum', () => {
+    expect(caminhoParaEnvio({ path: 'a.jpg', foto: f1 }, f1)).toBe('reaproveitar')
+    expect(caminhoParaEnvio({ path: 'a.jpg', foto: f1 }, f2)).toBe('subir')
+    expect(caminhoParaEnvio(null, f1)).toBe('subir')
+    expect(caminhoParaEnvio(null, null)).toBe('nenhum')
+    expect(caminhoParaEnvio({ path: 'a.jpg', foto: f1 }, null)).toBe('nenhum')
+  })
+})

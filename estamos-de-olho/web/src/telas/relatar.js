@@ -9,6 +9,7 @@ import { obterPosicao, distanciaMetros } from '../geo.js'
 import { CATEGORIAS, categoria, textoParecido, passoOnde } from '../categorias.js'
 import { urlIcone } from '../icones.js'
 import { textoLugar, regraDePublicacao } from '../situacao.js'
+import { caminhoNovaFoto } from '../fotos.js'
 import { comprimirImagem } from '../imagem.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
@@ -56,6 +57,15 @@ export function desfazerUltimaRecusa(recusados) {
   return (recusados ?? []).slice(0, -1)
 }
 
+export function estadoEnvio({ preparando, temFoto }) {
+  return { enviarHabilitado: !preparando && !!temFoto, semFotoHabilitado: true }
+}
+
+export function caminhoParaEnvio(fotoEnviada, foto) {
+  if (!foto) return 'nenhum'
+  return fotoEnviada && fotoEnviada.foto === foto ? 'reaproveitar' : 'subir'
+}
+
 export function aposErroDeEnvio(codigo) {
   return codigo === 'outro_parecido' ? 'voltar_onde' : 'mostrar_erro'
 }
@@ -76,13 +86,15 @@ export function montar(el, params = {}) {
   let raioM = RAIO_PADRAO
   let urlFoto = null
   let enviando = false
+  let preparando = false
+  let seqFoto = 0
   let seq = 0
   let pedidoPos = null
 
   const fixo = params.problema ?? null
   const s = {
     pos: null, erroPos: null, pino: null, categoria: null, problemaId: fixo,
-    foto: null, descricao: '', parecido: null, bairro: null, recusados: [], avisoOnde: null,
+    foto: null, fotoEnviada: null, descricao: '', parecido: null, bairro: null, recusados: [], avisoOnde: null,
   }
 
   const raiz = no('section', 'relatar')
@@ -395,50 +407,78 @@ export function montar(el, params = {}) {
     const semFoto = botao('Enviar sem foto', () => enviarRelato(false), 'secundario')
     const botoesEnvio = [enviar, semFoto]
 
+    const atualizarBotoes = () => {
+      if (enviando) return
+      const e = estadoEnvio({ preparando, temFoto: !!s.foto })
+      enviar.disabled = !e.enviarHabilitado
+      semFoto.disabled = !e.semFotoHabilitado
+    }
     const pintarPrevia = () => {
       previa.replaceChildren()
       semFoto.hidden = !!urlFoto
+      atualizarBotoes()
       if (!urlFoto) return
       const img = no('img')
       img.src = urlFoto
       img.alt = 'Prévia da foto escolhida'
-      previa.append(img, botao('Remover foto', () => { s.foto = null; limparFoto(); pintarPrevia() }, 'secundario'))
+      previa.append(img, botao('Remover foto', () => {
+        seqFoto += 1; preparando = false
+        s.foto = null; s.fotoEnviada = null; limparFoto(); msg.textContent = ''; pintarPrevia()
+      }, 'secundario'))
     }
     entrada.addEventListener('change', async () => {
       const arquivo = entrada.files?.[0]
       if (!arquivo) return
+      const minha = ++seqFoto
+      preparando = true
+      s.foto = null
+      s.fotoEnviada = null
+      limparFoto()
+      pintarPrevia()
       msg.textContent = 'Preparando a foto...'
       msg.className = 'detalhe-msg'
+      let blob = null
+      let falha = null
       try {
-        const blob = await comprimirImagem(arquivo)
-        if (!ativo) return
-        s.foto = blob
-        limparFoto()
-        urlFoto = URL.createObjectURL(blob)
-        msg.textContent = ''
-        pintarPrevia()
-      } catch {
-        if (!ativo) return
-        msg.textContent = 'Não foi possível usar esta foto. Escolha outra ou envie sem foto.'
-        msg.className = 'detalhe-msg erro'
+        blob = await comprimirImagem(arquivo)
+      } catch (err) {
+        falha = err
       }
+      if (!ativo || minha !== seqFoto) return
+      preparando = false
       entrada.value = ''
+      if (falha) {
+        msg.textContent = falha.message === 'foto_grande'
+          ? 'A foto ficou grande demais. Escolha outra ou envie sem foto.'
+          : 'Não foi possível usar esta foto. Escolha outra ou envie sem foto.'
+        msg.className = 'detalhe-msg erro'
+        pintarPrevia()
+        return
+      }
+      s.foto = blob
+      urlFoto = URL.createObjectURL(blob)
+      msg.textContent = ''
+      pintarPrevia()
     })
 
     async function enviarRelato(comFoto) {
       if (enviando) return
+      if (comFoto && (preparando || !s.foto)) return
       enviando = true
       for (const b of botoesEnvio) b.disabled = true
       msg.className = 'detalhe-msg'
       msg.textContent = 'Enviando...'
       let fotoPath = null
       try {
-        if (comFoto && s.foto) {
-          const uid = sessaoAtual().usuario?.id
-          if (!uid) throw new ErroApp('nao_autenticado')
-          const caminho = `${uid}/${crypto.randomUUID()}.jpg`
-          const { error } = await supabase.storage.from('fotos').upload(caminho, s.foto, { contentType: 'image/jpeg' })
+        const fotoDoEnvio = s.foto
+        const rumo = comFoto ? caminhoParaEnvio(s.fotoEnviada, fotoDoEnvio) : 'nenhum'
+        if (rumo === 'reaproveitar') fotoPath = s.fotoEnviada.path
+        else if (rumo === 'subir') {
+          if (!sessaoAtual().usuario?.id) throw new ErroApp('nao_autenticado')
+          const caminho = caminhoNovaFoto(crypto.randomUUID())
+          const { error } = await supabase.storage.from('fotos').upload(caminho, fotoDoEnvio, { contentType: 'image/jpeg' })
           if (error) throw new ErroApp('foto_invalida')
+          s.fotoEnviada = { path: caminho, foto: fotoDoEnvio }
           fotoPath = caminho
         }
         const id = await relatar({
@@ -450,7 +490,7 @@ export function montar(el, params = {}) {
         try { d = await detalheProblema(id, s.pos) } catch { d = null }
         if (ativo) etapaSucesso(id, mensagemDeSucesso(d, Boolean(s.problemaId)))
       } catch (err) {
-        // Se relatar falhar depois do upload, a foto fica órfã no bucket (aceitável).
+        // Se relatar falhar depois do upload, s.fotoEnviada guarda o caminho para a próxima tentativa.
         if (!ativo) return
         enviando = false
         const cod = codigoDe(err)
@@ -475,7 +515,7 @@ export function montar(el, params = {}) {
           pagina(titulo('Relatar um problema'), aviso(mensagemDe(cod), 'ok'), voltar)
           return
         }
-        for (const b of botoesEnvio) b.disabled = false
+        atualizarBotoes()
         msg.className = 'detalhe-msg erro'
         msg.setAttribute('role', 'alert')
         msg.textContent = mensagemDe(cod)
@@ -514,6 +554,7 @@ export function montar(el, params = {}) {
 
   return () => {
     ativo = false
+    seqFoto += 1
     limparMapa()
     limparFoto()
   }
