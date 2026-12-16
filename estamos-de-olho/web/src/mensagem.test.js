@@ -1,67 +1,122 @@
 import { describe, it, expect } from 'vitest'
-import { montarMensagem, linkEmail, linkWhatsApp, textoCompleto, separarTexto } from './mensagem.js'
+import { montarMensagem, linkEmail, linkWhatsApp, textoCompleto, separarTexto, deveTrocarTexto } from './mensagem.js'
 
 const base = { categoria: 'buraco', bairro: 'Centro', lat: -23.18, lng: -46.88, dias_aberto: 12, relatores_ciclo: 3, vistos_total: 2, status: 'aberto' }
 const url = 'https://app.test/#/p/abc'
 
+const MAPS = 'https://www.google.com/maps?q=-23.18,-46.88'
+
 describe('montarMensagem', () => {
-  it('monta a mensagem exata de um buraco aberto', () => {
+  it('aberto: texto exato, primeiro pedido, sem protocolo', () => {
     const { assunto, corpo } = montarMensagem(base, { urlProblema: url })
     expect(assunto).toBe('Buraco no bairro Centro')
     expect(corpo).toBe(
 `Olá. Gostaria de pedir o conserto de um buraco no bairro Centro.
-Localização no mapa: https://www.google.com/maps?q=-23.18,-46.88
+Localização no mapa: ${MAPS}
 
-O problema está aberto há 12 dias e foi confirmado por 5 moradores no Estamos de olho. Fotos e detalhes: https://app.test/#/p/abc
-
-Protocolo do 156: [escreva aqui]
+O problema está aberto há 12 dias e foi confirmado pela comunidade no Estamos de Olho.
+Ver detalhes: https://app.test/#/p/abc
 
 Obrigado(a).`)
+    expect(corpo).not.toContain('Protocolo')
+  })
+  it('aberto sem dias_aberto', () => {
+    const { corpo } = montarMensagem({ ...base, dias_aberto: null }, { urlProblema: url })
+    expect(corpo).toContain('O problema foi confirmado pela comunidade no Estamos de Olho.')
+    expect(corpo).not.toContain('aberto há')
+  })
+  it('pendente: sem link do app, sem fotos, sem protocolo, com o que estou vendo', () => {
+    const { corpo } = montarMensagem({ ...base, status: 'pendente' }, { urlProblema: url })
+    expect(corpo).toContain('O problema foi relatado no Estamos de Olho e ainda aguarda confirmação.')
+    expect(corpo).toContain('O que estou vendo: [escreva aqui]')
+    expect(corpo).not.toContain('http://')
+    expect(corpo).not.toContain('app.test')
+    expect(corpo).not.toContain('Ver detalhes')
+    expect(corpo).not.toContain('Fotos')
+    expect(corpo).not.toContain('Protocolo')
+    expect(corpo).not.toContain('confirmado')
+  })
+  it('pendente aproximado: raio e linha da referência', () => {
+    const { corpo } = montarMensagem({ ...base, status: 'pendente', aproximado: true, raio_m: 350 }, { urlProblema: url })
+    expect(corpo).toContain(`Localização aproximada (área de cerca de 350 m): ${MAPS}\nRua ou ponto de referência: [escreva aqui]`)
+    expect(corpo).not.toContain('Localização no mapa')
+    expect(corpo).not.toContain('app.test')
+  })
+  it('aproximado sem raio_m usa 200 m', () => {
+    const { corpo } = montarMensagem({ ...base, aproximado: true }, { urlProblema: url })
+    expect(corpo).toContain('área de cerca de 200 m')
+  })
+  it('exato continua como Localização no mapa', () => {
+    const { corpo } = montarMensagem({ ...base, aproximado: false }, { urlProblema: url })
+    expect(corpo).toContain(`Localização no mapa: ${MAPS}`)
+    expect(corpo).not.toContain('aproximada')
+    expect(corpo).not.toContain('Rua ou ponto')
+  })
+  it('reaberto: texto com a data e link', () => {
+    const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: '2026-12-10T15:00:00Z' }, { urlProblema: url })
+    expect(corpo).toContain('O problema voltou a ser relatado em 10/12/2026 no Estamos de Olho.')
+    expect(corpo).toContain('Ver detalhes: https://app.test/#/p/abc')
+    expect(corpo).not.toContain('aberto há')
+  })
+  it('data usa America/Sao_Paulo: 02:00Z do dia 11 ainda é dia 10', () => {
+    const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: '2026-12-11T02:00:00Z' }, { urlProblema: url })
+    expect(corpo).toContain('em 10/12/2026 no')
+  })
+  it('ciclo 2 sem reaberto_em (servidor antigo) cai no aberto', () => {
+    const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: null }, { urlProblema: url })
+    expect(corpo).toContain('foi confirmado pela comunidade')
+  })
+  it('ciclo 1 com reaberto_em não é reaberto', () => {
+    const { corpo } = montarMensagem({ ...base, ciclo_atual: 1, reaberto_em: '2026-12-10T15:00:00Z' }, { urlProblema: url })
+    expect(corpo).toContain('foi confirmado pela comunidade')
+  })
+  it('servidor antigo sem os campos novos não quebra', () => {
+    const { corpo } = montarMensagem(base, { urlProblema: url })
+    expect(corpo).toContain('Ver detalhes: ')
+  })
+  it('cobrar: abre com Já pedi e leva o protocolo', () => {
+    const { corpo } = montarMensagem(base, { urlProblema: url, modo: 'cobrar' })
+    expect(corpo.startsWith('Olá. Já pedi o conserto de um buraco no bairro Centro e ainda não foi resolvido.\n')).toBe(true)
+    expect(corpo).toContain('Protocolo do 156: [escreva aqui]')
+  })
+  it('primeiro explícito não leva protocolo', () => {
+    const { corpo } = montarMensagem(base, { urlProblema: url, modo: 'primeiro' })
+    expect(corpo).toContain('Olá. Gostaria de pedir o conserto de um buraco no bairro Centro.')
+    expect(corpo).not.toContain('Protocolo')
   })
   it('sem bairro usa "em Jundiaí"', () => {
     const { assunto, corpo } = montarMensagem({ ...base, bairro: null }, { urlProblema: url })
     expect(assunto).toBe('Buraco em Jundiaí')
-    expect(corpo).toContain('de um buraco em Jundiaí.')
+    expect(corpo).toContain('conserto de um buraco em Jundiaí.')
   })
-  it('singular: 1 dia e 1 morador', () => {
-    const { corpo } = montarMensagem({ ...base, dias_aberto: 1, relatores_ciclo: 1, vistos_total: 0 }, { urlProblema: url })
-    expect(corpo).toContain('aberto há 1 dia e foi confirmado por 1 morador no')
+  it('categoria Outros fica gramatical', () => {
+    const { assunto, corpo } = montarMensagem({ ...base, categoria: 'outros', bairro: null }, { urlProblema: url })
+    expect(assunto).toBe('Outro em Jundiaí')
+    expect(corpo).toContain('Gostaria de pedir o conserto de um problema em Jundiaí.')
   })
-  it('resolvido não diz que está aberto', () => {
-    const { corpo } = montarMensagem({ ...base, status: 'resolvido' }, { urlProblema: url })
-    expect(corpo).not.toContain('está aberto')
-    expect(corpo).toContain('O problema foi confirmado por 5 moradores no Estamos de olho. Fotos e detalhes:')
-    expect(corpo).toContain('Protocolo do 156')
+  it('resolvido devolve null', () => {
+    expect(montarMensagem({ ...base, status: 'resolvido' }, { urlProblema: url })).toBeNull()
   })
-  it('pendente diz só que foi relatado', () => {
-    const { corpo } = montarMensagem({ ...base, status: 'pendente' }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi relatado no Estamos de olho. Fotos e detalhes:')
-    expect(corpo).not.toContain('confirmado')
-    expect(corpo).not.toContain('está aberto')
-  })
-  it('M = 0 aberto: aberto há N dias e foi relatado', () => {
-    const { corpo } = montarMensagem({ ...base, relatores_ciclo: 0, vistos_total: null }, { urlProblema: url })
-    expect(corpo).toContain('O problema está aberto há 12 dias e foi relatado no Estamos de olho.')
-    expect(corpo).not.toContain('confirmado')
-  })
-  it('dias_aberto nulo omite o trecho de dias', () => {
-    const { corpo } = montarMensagem({ ...base, dias_aberto: null }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi confirmado por 5 moradores no Estamos de olho.')
-    expect(corpo).not.toContain('aberto há')
-  })
-  it('local aproximado não é apresentado como exato', () => {
-    const { corpo } = montarMensagem({ ...base, status: 'pendente', aproximado: true }, { urlProblema: url })
-    expect(corpo).toContain('Localização aproximada (área de cerca de 200 m): https://www.google.com/maps?q=-23.18,-46.88')
-    expect(corpo).not.toContain('Localização no mapa')
-  })
-  it('local exato continua como Localização no mapa', () => {
-    const { corpo } = montarMensagem({ ...base, aproximado: false }, { urlProblema: url })
-    expect(corpo).toContain('Localização no mapa: https://www.google.com/maps?q=-23.18,-46.88')
-    expect(corpo).not.toContain('aproximada')
+  it('nenhum corpo cita número de pessoas', () => {
+    const casos = [base, { ...base, status: 'pendente' }, { ...base, ciclo_atual: 2, reaberto_em: '2026-12-10T15:00:00Z' }, { ...base, aproximado: true }]
+    for (const d of casos) for (const modo of ['primeiro', 'cobrar']) {
+      const { corpo } = montarMensagem({ ...d, relatores_ciclo: 7, vistos_ciclo: 4 }, { urlProblema: url, modo })
+      expect(corpo).not.toMatch(/\d+ morador/)
+      expect(corpo).not.toMatch(/\d+ pessoa/)
+      expect(corpo).not.toMatch(/\d+ vezes/)
+    }
   })
   it('separarTexto desfaz textoCompleto', () => {
     const m = montarMensagem(base, { urlProblema: url })
     expect(separarTexto(textoCompleto(m))).toEqual(m)
+  })
+})
+
+describe('deveTrocarTexto', () => {
+  it('só quando o texto não foi editado', () => {
+    expect(deveTrocarTexto('abc', 'abc')).toBe(true)
+    expect(deveTrocarTexto('abcd', 'abc')).toBe(false)
+    expect(deveTrocarTexto('', 'abc')).toBe(false)
   })
 })
 

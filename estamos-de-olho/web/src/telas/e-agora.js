@@ -2,7 +2,7 @@ import { no } from '../dom.js'
 import { CANAIS } from '../canais.js'
 import { detalheProblema } from '../api.js'
 import { obterPosicao } from '../geo.js'
-import { montarMensagem, textoCompleto, separarTexto, linkEmail, linkWhatsApp } from '../mensagem.js'
+import { montarMensagem, textoCompleto, separarTexto, linkEmail, linkWhatsApp, deveTrocarTexto } from '../mensagem.js'
 
 function botaoLink(rotulo, href, secundario) {
   const a = no('a', secundario ? 'btn secundario' : 'btn', rotulo)
@@ -43,17 +43,42 @@ function passos() {
   return [p1, p2, pe]
 }
 
+const AVISO_FIXO = 'O Estamos de olho não envia nada à prefeitura. O pedido só existe quando você enviar e receber o número do protocolo.'
+const TXT_RESOLVIDO = 'Este problema já foi consertado. Não há pedido a fazer.'
+const TXT_NAO_CARREGA = 'Não foi possível carregar este problema. Ele pode estar esperando confirmação ou não existir mais.'
+
 function blocoMensagem(d, id) {
-  const sec = no('div', 'eagora-mensagem')
   const urlProblema = `${location.origin}/#/p/${encodeURIComponent(id)}`
+  const gerar = (modo) => {
+    const m = montarMensagem(d, { urlProblema, modo })
+    return m ? textoCompleto(m) : null
+  }
+  const sec = no('div', 'eagora-mensagem')
+  const inicial = gerar('primeiro')
+  if (inicial == null) {
+    sec.append(no('p', null, TXT_RESOLVIDO))
+    return sec
+  }
+  let ultimoGerado = inicial
   const ta = no('textarea', 'eagora-texto')
-  ta.value = textoCompleto(montarMensagem(d, { urlProblema }))
+  ta.value = inicial
   ta.rows = 14
   ta.id = 'eagora-texto'
   const rotulo = no('label', null, 'Mensagem pronta')
   rotulo.htmlFor = ta.id
-  const email = no('a', 'btn', '✉️ Abrir no meu e-mail')
-  const zap = no('a', 'btn secundario', '💬 Mandar pelo WhatsApp')
+  const aviso = no('p', 'eagora-aviso')
+  aviso.setAttribute('role', 'status')
+
+  const bPrimeiro = no('button', 'secundario', 'Primeiro pedido')
+  const bCobrar = no('button', 'secundario', 'Cobrar um pedido')
+  for (const b of [bPrimeiro, bCobrar]) b.type = 'button'
+  const marcar = (modo) => {
+    bPrimeiro.setAttribute('aria-pressed', String(modo === 'primeiro'))
+    bCobrar.setAttribute('aria-pressed', String(modo === 'cobrar'))
+  }
+  marcar('primeiro')
+  const email = no('a', 'btn', '✉️ Abrir no meu e-mail (Ouvidoria)')
+  const zap = no('a', 'btn secundario', '💬 Mandar pelo WhatsApp da prefeitura')
   zap.target = '_blank'
   zap.rel = 'noopener noreferrer'
   const atualizar = () => {
@@ -62,10 +87,24 @@ function blocoMensagem(d, id) {
   }
   atualizar()
   ta.addEventListener('input', atualizar)
+  const trocar = (modo) => {
+    marcar(modo)
+    if (deveTrocarTexto(ta.value, ultimoGerado)) {
+      ultimoGerado = gerar(modo)
+      ta.value = ultimoGerado
+      aviso.textContent = ''
+      atualizar()
+    } else {
+      aviso.textContent = 'Você editou a mensagem, então ela não foi trocada.'
+    }
+  }
+  bPrimeiro.addEventListener('click', () => trocar('primeiro'))
+  bCobrar.addEventListener('click', () => trocar('cobrar'))
+  const modos = no('div', 'eagora-modos')
+  modos.append(bPrimeiro, bCobrar)
+
   const copiar = no('button', 'secundario', '📋 Copiar a mensagem')
   copiar.type = 'button'
-  const aviso = no('p', 'eagora-aviso')
-  aviso.setAttribute('role', 'status')
   copiar.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(ta.value)
@@ -75,7 +114,7 @@ function blocoMensagem(d, id) {
       aviso.textContent = 'Não foi possível copiar. Selecione o texto e copie.'
     }
   })
-  sec.append(rotulo, ta, email, copiar, zap, aviso)
+  sec.append(modos, rotulo, ta, email, copiar, zap, no('p', 'eagora-nota', AVISO_FIXO), aviso)
   return sec
 }
 
@@ -100,7 +139,7 @@ export function montar(el, params = {}) {
       .then((d) => { if (ativo) lugarMensagem.replaceChildren(blocoMensagem(d, params.id)) })
       .catch(() => {
         if (!ativo) return
-        const erro = no('p', 'erro', 'Não foi possível carregar este problema.')
+        const erro = no('p', 'erro', TXT_NAO_CARREGA)
         erro.setAttribute('role', 'alert')
         lugarMensagem.replaceChildren(erro)
       })

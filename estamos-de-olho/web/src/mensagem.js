@@ -1,34 +1,52 @@
 import { CANAIS } from './canais.js'
 import { categoria } from './categorias.js'
-import { pessoasViram, textoLugar } from './situacao.js'
 
 const PREFIXO = 'Assunto: '
 
 const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
-const moradores = (n) => (n === 1 ? '1 morador' : `${n} moradores`)
 
-export function montarMensagem(d, { urlProblema }) {
+// DD/MM/AAAA no fuso de São Paulo, igual em qualquer máquina.
+const dataBR = (iso) =>
+  new Intl.DateTimeFormat('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric' })
+    .format(new Date(iso))
+
+export function montarMensagem(d, { urlProblema, modo = 'primeiro' }) {
+  if (d.status === 'resolvido') return null
   const cat = categoria(d.categoria)
   const lugar = d.bairro ? `no bairro ${d.bairro}` : 'em Jundiaí'
   const assunto = `${cat.curto} ${lugar}`
-  const m = pessoasViram(d)
-  const aberto = !d.status || d.status === 'aberto'
-  const confirmado = d.status !== 'pendente' && m >= 1
-  const fato = confirmado ? `foi confirmado por ${moradores(m)}` : 'foi relatado'
-  const tempo = aberto && d.dias_aberto != null ? `está aberto há ${dias(d.dias_aberto)} e ` : ''
-  const situacao = `O problema ${tempo}${fato} no Estamos de olho.`
+  const maps = `https://www.google.com/maps?q=${d.lat},${d.lng}`
+  const abertura = modo === 'cobrar'
+    ? `Olá. Já pedi o conserto de ${cat.comArtigo} ${lugar} e ainda não foi resolvido.`
+    : `Olá. Gostaria de pedir o conserto de ${cat.comArtigo} ${lugar}.`
+  const local = d.aproximado
+    ? [`Localização aproximada (área de cerca de ${d.raio_m ?? 200} m): ${maps}`, 'Rua ou ponto de referência: [escreva aqui]']
+    : [`Localização no mapa: ${maps}`]
+  let situacao
+  if (d.status === 'pendente') {
+    situacao = ['O problema foi relatado no Estamos de Olho e ainda aguarda confirmação.', 'O que estou vendo: [escreva aqui]']
+  } else if (d.ciclo_atual > 1 && d.reaberto_em) {
+    situacao = [`O problema voltou a ser relatado em ${dataBR(d.reaberto_em)} no Estamos de Olho.`, `Ver detalhes: ${urlProblema}`]
+  } else {
+    const t = d.dias_aberto != null
+      ? `O problema está aberto há ${dias(d.dias_aberto)} e foi confirmado pela comunidade no Estamos de Olho.`
+      : 'O problema foi confirmado pela comunidade no Estamos de Olho.'
+    situacao = [t, `Ver detalhes: ${urlProblema}`]
+  }
   const corpo = [
-    `Olá. Gostaria de pedir o conserto de ${cat.comArtigo} ${lugar}.`,
-    `${d.aproximado ? 'Localização aproximada (área de cerca de 200 m)' : 'Localização no mapa'}: https://www.google.com/maps?q=${d.lat},${d.lng}`,
+    abertura,
+    ...local,
     '',
-    `${situacao} Fotos e detalhes: ${urlProblema}`,
-    '',
-    'Protocolo do 156: [escreva aqui]',
+    ...situacao,
+    ...(modo === 'cobrar' ? ['', 'Protocolo do 156: [escreva aqui]'] : []),
     '',
     'Obrigado(a).',
   ].join('\n')
   return { assunto, corpo }
 }
+
+// Trocar o modo só reescreve o texto se a pessoa não mexeu nele.
+export const deveTrocarTexto = (atual, ultimoGerado) => atual === ultimoGerado
 
 export const textoCompleto = ({ assunto, corpo }) => `${PREFIXO}${assunto}\n\n${corpo}`
 

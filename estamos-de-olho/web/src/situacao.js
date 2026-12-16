@@ -6,11 +6,6 @@ const n0 = (v) => v ?? 0
 
 const pessoas = (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
 
-// Temporária: mensagem.js ainda usa; a Task 3 remove.
-export function pessoasViram(d) {
-  return n0(d.relatores_ciclo) + n0(d.vistos_total)
-}
-
 const NEUTRO = 'Esperando confirmação'
 
 // A regra de publicação, num lugar só: sorteio, clássico ou desconhecida.

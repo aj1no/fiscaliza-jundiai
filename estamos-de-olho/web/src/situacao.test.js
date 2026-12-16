@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pessoasViram, regraDePublicacao, contagemAberto, textoLugar, blocoSituacao, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
+import { regraDePublicacao, contagemAberto, textoLugar, blocoSituacao, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
 
 const agora = new Date('2026-12-10T15:00:00Z')
 const DIA = 86400000
@@ -18,13 +18,6 @@ const base = {
 const caso = (over) => ({ ...base, ...over })
 
 describe('situacao', () => {
-  it('pessoasViram soma relatores e vistos, com nulos valendo 0', () => {
-    expect(pessoasViram(caso({ relatores_ciclo: 2, vistos_total: 3 }))).toBe(5)
-    expect(pessoasViram(caso({ relatores_ciclo: null, vistos_total: 4 }))).toBe(4)
-    expect(pessoasViram(caso({ relatores_ciclo: 2, vistos_total: null }))).toBe(2)
-    expect(pessoasViram(caso({ relatores_ciclo: null, vistos_total: null }))).toBe(0)
-  })
-
   it('textoLugar usa o bairro ou Jundiaí', () => {
     expect(textoLugar({ bairro: 'Vila Arens' })).toBe('Vila Arens')
     expect(textoLugar({ bairro: null })).toBe('Jundiaí')
