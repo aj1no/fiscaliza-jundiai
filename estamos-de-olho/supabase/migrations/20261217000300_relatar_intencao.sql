@@ -1,5 +1,5 @@
 -- Relatar: o relato de um problema conhecido grava o ponto do problema (não o pino enviado) e
--- "Não, é aqui" (p_recusado_id) nunca reabre o problema recusado. problemas_proximos só sugere o
+-- "Não, é aqui" (p_recusados) nunca reabre o problema recusado. problemas_proximos só sugere o
 -- que o envio aceitaria: a até raio_presenca_m da pessoa. Corpos de area_checagens e reabertura.
 
 drop function public.relatar(public.categoria, float8, float8, float8, float8, text, text, uuid);
@@ -13,7 +13,7 @@ create function public.relatar(
   p_descricao text default null,
   p_foto_path text default null,
   p_problema_id uuid default null,
-  p_recusado_id uuid default null
+  p_recusados uuid[] default null
 ) returns uuid
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
@@ -31,7 +31,7 @@ begin
      or (p_problema_id is null and not coalesce(app.dentro_da_area(app.ponto_de(p_lat, p_lng)), false)) then
     raise exception 'fora_da_area';
   end if;
-  if p_problema_id is not null and p_recusado_id is not null then
+  if p_problema_id is not null and coalesce(cardinality(p_recusados), 0) > 0 then
     raise exception 'parametros_invalidos';
   end if;
   -- Trava por usuário antes de contar: sem ela, N relatos simultâneos do mesmo usuário
@@ -80,13 +80,13 @@ begin
      where pr.categoria = p_categoria
        and app.agrupavel(pr.status, pr.resolvido_em)
        and ST_DWithin(pr.ponto, v_pino, app.cfg('raio_agrupamento_m'))
-       and (p_recusado_id is null or pr.id <> p_recusado_id)
+       and (coalesce(cardinality(p_recusados), 0) = 0 or pr.id <> all(p_recusados))
      order by ST_Distance(pr.ponto, v_pino), pr.criado_em, pr.id
      limit 1
      for update;
-    -- "Não, é aqui": o recusado nunca é reaberto. Se outro problema parecido apareceu, nada é
+    -- "Não, é aqui": nenhum recusado (p_recusados, todos os já recusados no fluxo) é reaberto. Se outro problema parecido apareceu, nada é
     -- gravado: toque repetido (já há relato nele) dá ja_relatou, o resto pede conferência.
-    if p_recusado_id is not null and v_problema.id is not null then
+    if coalesce(cardinality(p_recusados), 0) > 0 and v_problema.id is not null then
       if exists (select 1 from public.relatos r
                   where r.problema_id = v_problema.id and r.ciclo = v_problema.ciclo_atual
                     and r.usuario_id = v_uid) then
@@ -147,8 +147,8 @@ begin
 end;
 $$;
 
-revoke all on function public.relatar(public.categoria, float8, float8, float8, float8, text, text, uuid, uuid) from public;
-grant execute on function public.relatar(public.categoria, float8, float8, float8, float8, text, text, uuid, uuid) to anon, authenticated;
+revoke all on function public.relatar(public.categoria, float8, float8, float8, float8, text, text, uuid, uuid[]) from public;
+grant execute on function public.relatar(public.categoria, float8, float8, float8, float8, text, text, uuid, uuid[]) to anon, authenticated;
 
 create or replace function public.problemas_proximos(
   p_categoria public.categoria,
