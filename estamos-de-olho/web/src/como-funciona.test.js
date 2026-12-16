@@ -27,6 +27,7 @@ describe('paragrafosComoFunciona', () => {
       const ps = paragrafosComoFunciona({ sorteio, publicar: 3, resolver: 3 })
       expect(ps.some((p) => p.startsWith('"Eu também vi"'))).toBe(true)
       expect(ps.some((p) => p.startsWith('Contestação:'))).toBe(true)
+      expect(ps.some((p) => p.includes('pendentes e expirados não entram'))).toBe(true)
     }
   })
 })

@@ -94,7 +94,7 @@ select is(pg_temp.vc(null, :'p4'), 0, 'anônimo: 0');
 
 -- ===== campos antigos =====
 select tests.como_anon();
-select ok((select array_agg(k order by k) from jsonb_object_keys(detalhe_problema(:'p1') - 'ciclo_atual' - 'reaberto_em' - 'vistos_ciclo') k)
+select ok((select array_agg(k order by k) from jsonb_object_keys(detalhe_problema(:'p1') - 'ciclo_atual' - 'reaberto_em' - 'vistos_ciclo' - 'ciclo_inicio') k)
           = array['aproximado','bairro','categoria','confirmacoes_pendentes','criado_em','descricoes','dias_aberto',
                   'em_verificacao','fotos','id','ja_confirmei','ja_relatei_ciclo','lat','limiar_publicacao','limiar_resolucao',
                   'limiar_sorteado','linha_do_tempo','lng','pode_contestar_hoje','publicado_em','raio_m',

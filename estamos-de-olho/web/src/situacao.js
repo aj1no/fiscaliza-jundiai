@@ -57,16 +57,33 @@ function tituloAberto(diasAberto) {
   return n === 1 ? 'Aberto há 1 dia' : `Aberto há ${n} dias`
 }
 
+// Arredondamento único, para baixo: 0 vira "menos de 1 dia".
+export function textoDias(n) {
+  const d = Math.max(0, Math.floor(n0(n)))
+  if (d === 0) return 'menos de 1 dia'
+  return d === 1 ? '1 dia' : `${d} dias`
+}
+
+const diasEntre = (de, ate) => Math.floor((ate - de) / DIA_MS)
+
 function blocoResolvido(d) {
   const publicado = new Date(d.publicado_em).getTime()
   const resolvido = new Date(d.resolvido_em).getTime()
   if (!d.publicado_em || !d.resolvido_em || Number.isNaN(publicado) || Number.isNaN(resolvido)) {
     return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: 'Consertado' }
   }
-  const dias = Math.max(1, Math.ceil((resolvido - publicado) / DIA_MS))
   const data = new Date(resolvido).toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
-  const tempo = dias === 1 ? '1 dia' : `${dias} dias`
-  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${tempo} aberto · consertado em ${data}` }
+  // O total vem do servidor (soma dos ciclos, sem os dias resolvidos); servidor antigo: publicação até conserto.
+  const total = d.dias_aberto != null ? d.dias_aberto : diasEntre(publicado, resolvido)
+  const inicio = d.ciclo_inicio ? new Date(d.ciclo_inicio).getTime() : NaN
+  if (n0(d.ciclo_atual) > 1 && !Number.isNaN(inicio)) {
+    return {
+      cor: 'resolvido',
+      titulo: '✓ Resolvido',
+      detalhe: `Último ciclo: ${textoDias(diasEntre(inicio, resolvido))} · ${textoDias(total)} aberto ao todo · consertado em ${data}`,
+    }
+  }
+  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${textoDias(total)} aberto · consertado em ${data}` }
 }
 
 export function blocoSituacao(d) {

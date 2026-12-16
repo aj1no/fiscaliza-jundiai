@@ -19,6 +19,7 @@ export function paragrafosComoFunciona({ sorteio, publicar, resolver }) {
   return [
     ...inicio,
     '"Eu também vi" é só um sinal de que o problema continua lá: não valida o problema, não conta para publicar nem para resolver e não dá pontos.',
+    'Nos números da cidade, problemas pendentes e expirados não entram, e um conserto só conta no tempo médio depois que o ciclo termina.',
     'Contestação: se um problema aberto tem confirmações de resolução em andamento e ainda não foi resolvido, quem estiver no local pode tocar em "Não está resolvido". Isso zera as confirmações pendentes daquele ciclo e fica registrado na linha do tempo.',
   ]
 }

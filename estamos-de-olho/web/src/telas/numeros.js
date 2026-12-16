@@ -3,7 +3,7 @@ import { estatisticas } from '../api.js'
 import { categoria } from '../categorias.js'
 import { urlIcone } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
-import { porcentagem, textoPorcentagem, textoConsertados, textoTempo, textoMoradores } from '../numeros.js'
+import { textoPeriodo, textoDeTotal, linhasConsertadas, textoTempo, textoMoradores } from '../numeros.js'
 
 // Só os últimos 30 dias aqui; 12 meses e tudo ficam para a parte de relatórios.
 const PERIODO = '30d'
@@ -71,22 +71,31 @@ export function montar(el) {
   }
 
   function desenhar(est) {
+    // Servidor antigo sem os campos novos: usa os antigos, sem "resolvidos hoje".
+    const publicados = est.publicados ?? est.relatados
+    const consertos = est.consertos ?? est.consertados
+    const quando = textoPeriodo(PERIODO)
     const filhos = []
     const grandes = no('dl', 'numeros-grandes')
     for (const [rotulo, valor] of [
-      ['Problemas relatados', String(est.relatados)],
-      ['Consertados', String(est.consertados)],
-      ['Ainda abertos', String(est.abertos)],
-      ['Tempo médio até o conserto', textoTempo(est.tempo_medio_dias)],
+      [`Publicados ${quando}`, String(publicados)],
+      [`Consertos confirmados ${quando}`, String(consertos)],
+      ['Abertos agora', String(est.abertos)],
+      ['Tempo médio por conserto', textoTempo(est.tempo_medio_dias)],
     ]) {
       const g = no('div', 'numeros-grande')
       g.append(no('dt', null, rotulo), no('dd', null, valor))
       grandes.append(g)
     }
     filhos.push(grandes)
+    if (est.publicados_resolvidos != null) {
+      const l = no('p', 'numeros-resolvidos')
+      l.append(`Dos publicados ${quando}, resolvidos hoje: `, no('strong', null, textoDeTotal(est.publicados_resolvidos, est.publicados)))
+      filhos.push(l)
+    }
 
-    const cats = est.por_categoria ?? []
-    if (est.relatados + est.consertados + est.abertos === 0) {
+    const cats = (est.por_categoria ?? []).map((c) => ({ ...c, publicados: c.publicados ?? c.relatados }))
+    if (publicados + consertos + est.abertos === 0) {
       filhos.push(no('p', 'dica', 'Ainda não há problemas neste período.'))
     } else {
       filhos.push(secaoRelatados(cats), secaoConsertados(cats), secaoBairros(est.bairros ?? []))
@@ -98,12 +107,12 @@ export function montar(el) {
   }
 
   function secaoRelatados(cats) {
-    const ordenadas = cats.filter((c) => c.relatados > 0).sort((a, b) => b.relatados - a.relatados)
-    const maior = ordenadas[0]?.relatados ?? 1
+    const ordenadas = cats.filter((c) => c.publicados > 0).sort((a, b) => b.publicados - a.publicados)
+    const maior = ordenadas[0]?.publicados ?? 1
     const ul = no('ul', 'numeros-lista')
     const desenhar = () => {
       ul.replaceChildren(...(todos ? ordenadas : ordenadas.slice(0, 3)).map((c) =>
-        item(c.categoria, linhaTexto(categoria(c.categoria)?.curto ?? c.categoria, String(c.relatados)), null, (100 * c.relatados) / maior, false)))
+        item(c.categoria, linhaTexto(categoria(c.categoria)?.curto ?? c.categoria, String(c.publicados)), null, (100 * c.publicados) / maior, false)))
     }
     desenhar()
     const s = secao('O que mais é relatado', ordenadas.length ? ul : no('p', 'dica', 'Nenhum problema novo neste período.'))
@@ -123,21 +132,16 @@ export function montar(el) {
   }
 
   function secaoConsertados(cats) {
-    const linhas = cats
-      .filter((c) => c.consertados + c.abertos > 0)
-      .map((c) => ({ c, pct: porcentagem(c.consertados, c.consertados + c.abertos) }))
-      .sort((a, b) => b.pct - a.pct)
     const ul = no('ul', 'numeros-lista')
-    for (const { c, pct } of linhas) {
-      ul.append(item(
-        c.categoria,
-        linhaTexto(categoria(c.categoria)?.curto ?? c.categoria, textoPorcentagem(pct)),
-        no('span', 'numeros-sub', textoConsertados(c)),
-        pct,
-        true,
-      ))
+    for (const c of linhasConsertadas(cats)) {
+      const nome = categoria(c.categoria)?.curto ?? c.categoria
+      const novo = c.publicados_resolvidos != null
+      const texto = novo
+        ? `${textoDeTotal(c.publicados_resolvidos, c.publicados)} resolvidos hoje`
+        : `${c.consertados} ${c.consertados === 1 ? 'conserto' : 'consertos'}`
+      ul.append(item(c.categoria, linhaTexto(nome, texto), null, novo ? (100 * c.publicados_resolvidos) / c.publicados : 0, true))
     }
-    return secao('O que a prefeitura mais conserta', ul.children.length ? ul : no('p', 'dica', 'Ainda não há conserto neste período.'))
+    return secao('O que mais foi consertado', ul.children.length ? ul : no('p', 'dica', 'Ainda não há conserto neste período.'))
   }
 
   function secaoBairros(bairros) {
@@ -147,7 +151,9 @@ export function montar(el) {
       li.append(linhaTexto(b.bairro, `${b.abertos} ${b.abertos === 1 ? 'aberto' : 'abertos'}`))
       ul.append(li)
     }
-    return secao('Bairros com mais problemas abertos', ul.children.length ? ul : no('p', 'dica', 'Nenhum bairro com problema aberto.'))
+    const s = secao('Bairros com mais problemas abertos', ul.children.length ? ul : no('p', 'dica', 'Nenhum bairro com problema aberto.'))
+    s.append(no('p', 'numeros-sub', 'Bairro pelo ponto marcado no mapa; perto da divisa pode ser o vizinho.'))
+    return s
   }
 
   carregar()

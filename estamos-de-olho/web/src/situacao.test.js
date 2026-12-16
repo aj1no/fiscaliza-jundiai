@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { regraDePublicacao, contagemAberto, textoLugar, blocoSituacao, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
+import { regraDePublicacao, contagemAberto, textoLugar, blocoSituacao, textoDias, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
 
 const agora = new Date('2026-12-10T15:00:00Z')
 const DIA = 86400000
@@ -95,32 +95,58 @@ describe('situacao', () => {
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: null, relatores_ciclo: null, vistos_total: null }), agora).titulo).toBe('Aberto desde hoje')
   })
 
-  it('resolvido com datas', () => {
+  it('resolvido com datas, servidor antigo: arredonda para baixo', () => {
     const publicado = new Date(agora.getTime() - 10 * DIA)
-    // 2.5 dias depois da publicação -> ceil = 3
-    const resolvido = new Date(publicado.getTime() + 2.5 * DIA)
+    const resolvido = new Date(publicado.getTime() + 3.9 * DIA)
     const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
-    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() }), agora)).toEqual({
+    expect(blocoSituacao(caso({ status: 'resolvido', dias_aberto: null, publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() }), agora)).toEqual({
       cor: 'resolvido',
       titulo: '✓ Resolvido',
       detalhe: `Ficou 3 dias aberto · consertado em ${data}`,
     })
   })
 
-  it('resolvido com 1 dia usa o singular', () => {
+  it('resolvido com 1 ciclo e menos de 24 h: menos de 1 dia', () => {
     const publicado = new Date(agora.getTime() - 10 * DIA)
     const resolvido = new Date(publicado.getTime() + 0.5 * DIA)
     const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
-    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() })).detalhe).toBe(`Ficou 1 dia aberto · consertado em ${data}`)
+    const d = caso({ status: 'resolvido', ciclo_atual: 1, dias_aberto: 0, publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() })
+    expect(blocoSituacao(d).detalhe).toBe(`Ficou menos de 1 dia aberto · consertado em ${data}`)
   })
 
-  it('resolvido no mesmo instante da publicação: pelo menos 1 dia', () => {
+  it('resolvido com 1 dia usa o singular', () => {
+    const publicado = new Date(agora.getTime() - 10 * DIA)
+    const resolvido = new Date(publicado.getTime() + 1.5 * DIA)
+    const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+    const d = caso({ status: 'resolvido', ciclo_atual: 1, dias_aberto: 1, publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() })
+    expect(blocoSituacao(d).detalhe).toBe(`Ficou 1 dia aberto · consertado em ${data}`)
+  })
+
+  it('resolvido com vários ciclos separa o último ciclo do total', () => {
+    const publicado = new Date(agora.getTime() - 30 * DIA)
+    const resolvido = new Date(agora.getTime() - 1 * DIA)
+    const inicio = new Date(resolvido.getTime() - 3 * DIA)
+    const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
+    const d = caso({
+      status: 'resolvido', ciclo_atual: 2, dias_aberto: 10, ciclo_inicio: inicio.toISOString(),
+      publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString(),
+    })
+    expect(blocoSituacao(d).detalhe).toBe(`Último ciclo: 3 dias · 10 dias aberto ao todo · consertado em ${data}`)
+  })
+
+  it('textoDias arredonda para baixo', () => {
+    expect(textoDias(0)).toBe('menos de 1 dia')
+    expect(textoDias(1)).toBe('1 dia')
+    expect(textoDias(3.9)).toBe('3 dias')
+  })
+
+  it('resolvido no mesmo instante da publicação: menos de 1 dia', () => {
     const publicado = new Date(agora.getTime() - 10 * DIA)
     const data = publicado.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
     const iso = publicado.toISOString()
-    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: iso })).detalhe).toBe(`Ficou 1 dia aberto · consertado em ${data}`)
+    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: iso })).detalhe).toBe(`Ficou menos de 1 dia aberto · consertado em ${data}`)
     const antes = new Date(publicado.getTime() - 60000).toISOString()
-    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: antes })).detalhe).toMatch(/^Ficou 1 dia aberto/)
+    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: antes })).detalhe).toMatch(/^Ficou menos de 1 dia aberto/)
   })
 
   it('resolvido sem datas mostra Consertado em vez de NaN', () => {

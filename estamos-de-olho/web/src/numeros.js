@@ -1,15 +1,21 @@
 const num = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 
-export const porcentagem = (n, m) => (m === 0 ? null : Math.round((100 * n) / m))
+export function textoPeriodo(p) {
+  if (p === '12m') return 'nos últimos 12 meses'
+  if (p === 'tudo') return 'desde o início'
+  return 'nos últimos 30 dias'
+}
 
-export const textoPorcentagem = (p) => (p == null ? '—' : `${p}%`)
+export const textoDeTotal = (x, y) => (!y ? 'Sem dados' : `${x} de ${y}`)
+
+// Tipos com publicados no período, pelos resolvidos hoje e depois pelos publicados (sem percentual).
+export function linhasConsertadas(cats) {
+  return (cats ?? [])
+    .filter((c) => c.publicados > 0)
+    .sort((a, b) => b.publicados_resolvidos - a.publicados_resolvidos || b.publicados - a.publicados)
+}
 
 export const textoTempo = (d) => (d == null ? '—' : `${num(d)} dias`)
-
-export function textoConsertados(c) {
-  const base = `${c.consertados} de ${c.consertados + c.abertos} consertados`
-  return c.tempo_medio_dias == null ? base : `${base} · em média ${textoTempo(c.tempo_medio_dias)}`
-}
 
 export function textoMoradores(n) {
   if (!n || n < 1) return null
