@@ -1,0 +1,534 @@
+.botoes-capa,
+.texto-mapa,
+.f-ver,
+.f-linha,
+.acao,
+#barra-fiscal {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+.botoes-capa {
+  gap: var(--s6);
+  flex-wrap: wrap;
+}
+#relatar-capa {
+  gap: var(--s2);
+  padding-inline: var(--s6);
+}
+.texto-mapa {
+  color: var(--floresta);
+  text-decoration: none;
+  font-weight: 800;
+  gap: var(--passo);
+  min-height: 44px;
+}
+.texto-mapa:hover,
+.f-ver:hover {
+  text-decoration: underline;
+}
+#atlas #resumo .pilula,
+#relatos .pilula,
+#escolher .pilula {
+  width: 100%;
+  min-height: 48px;
+  font-size: var(--md);
+  padding: var(--s3) var(--s4);
+}
+.noite :is(#resumo, #escolher, #ficha, #relatos, #barra-fiscal) .pilula {
+  background: var(--menta);
+  color: var(--floresta);
+}
+.f-ver {
+  min-height: 44px;
+  font-size: var(--md);
+  padding-block: var(--s2);
+  gap: var(--s2);
+}
+.f-vazio {
+  border-radius: var(--s4);
+  background: var(--soft);
+  padding: var(--s4);
+  font-size: var(--md);
+}
+.aviso-local {
+  display: block;
+  line-height: 1.5;
+  color: var(--muted);
+  font-size: var(--sm);
+  font-weight: 650;
+}
+#barra-fiscal,
+#escolher {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(44px + env(safe-area-inset-bottom));
+  z-index: 3;
+}
+#barra-fiscal {
+  display: none;
+}
+#escolher {
+  width: min(420px, calc(100vw - 40px));
+  padding: var(--s5);
+  border-radius: var(--bloco);
+}
+#escolher h2 {
+  font: 750 var(--lg)/1 var(--titulo);
+  letter-spacing: -0.03em;
+}
+#escolher p {
+  margin: var(--passo) 0 var(--s3);
+  font-size: var(--md);
+}
+#alvejo {
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -100%) rotate(-45deg);
+  background: var(--floresta);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 3px 12px #001e2844;
+}
+#alvejo:before {
+  position: absolute;
+  content: '';
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--menta);
+}
+#atlas.marcando #explorar,
+#atlas.marcando #barra-fiscal,
+#atlas.marcando #mapa:after,
+#atlas.marcando #topo,
+#atlas.marcando:has(#lista:not([hidden])) #escolher,
+#atlas.marcando:has(#lista:not([hidden])) #alvejo {
+  display: none;
+}
+#atlas.marcando #mapa canvas {
+  cursor: crosshair !important;
+}
+#atlas.marcando #mensagem {
+  bottom: auto;
+  top: 26%;
+  pointer-events: none;
+}
+#relatos {
+  width: min(456px, calc(100% - 24px));
+  border-radius: var(--bloco);
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+#relatos .titulo {
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+#relatos h2 {
+  flex: 1;
+}
+#relatos .f-corpo,
+.f-campo,
+#relatos details[open] > * + * {
+  display: grid;
+  gap: var(--s3);
+}
+#relatos details[open] > * + * {
+  margin-top: var(--s3);
+}
+.f-campo {
+  gap: var(--s2);
+  font-size: var(--md);
+  font-weight: 750;
+  min-width: 0;
+}
+#relatos :is(select, textarea, input) {
+  appearance: auto;
+  font: 550 var(--campo)/1.45 var(--leitura);
+  background: var(--fundo);
+  color: var(--ink);
+  border-radius: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--muted);
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+#relatos :is(textarea, select, input):focus-visible,
+#relatos summary:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--papel);
+}
+#relatos textarea {
+  resize: vertical;
+}
+#relatos img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: var(--s3);
+}
+#relatos .f-foto:empty,
+#relatos .f-erro:empty {
+  display: none;
+}
+.f-erro,
+.remover {
+  color: #973441;
+  font-weight: 800;
+  margin-top: var(--s3);
+}
+.noite .f-erro,
+.noite .remover {
+  color: #ffbfc2;
+}
+.remover {
+  min-height: 44px;
+  text-decoration: underline;
+}
+.f-ok,
+.acao,
+#relatos details {
+  padding: var(--s3) var(--s4);
+  background: var(--soft);
+  border-radius: var(--s4);
+}
+#relatos summary {
+  cursor: pointer;
+  font-weight: 800;
+  min-height: 28px;
+  line-height: 1.8;
+}
+#relatos details .acao {
+  background: var(--fundo);
+}
+#relatos .acao {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--muted);
+}
+#relatos .acao:hover {
+  background: var(--menta);
+  color: var(--floresta);
+}
+.f-linha {
+  border-top: 1px solid var(--borda);
+  padding: var(--s3) var(--passo);
+  width: 100%;
+  text-align: left;
+}
+.f-linha:hover {
+  background: var(--soft);
+}
+.f-linha span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+.f-linha small,
+.historico small {
+  display: block;
+  color: var(--muted);
+  margin-block: var(--passo);
+  font-size: var(--sm);
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.f-icon,
+.pino-relato {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  background: var(--tom);
+  color: white;
+}
+.pino-relato {
+  border: 3px solid white;
+  box-shadow: 0 2px 9px #002b2466;
+  cursor: pointer;
+  border-radius: 50% 50% 50% 12%;
+}
+.pino-relato:hover {
+  border-color: var(--menta);
+}
+.pendente {
+  --tom: #835009;
+}
+.aberto {
+  --tom: #963441;
+}
+.resolvido {
+  --tom: #036143;
+}
+.situacao {
+  display: block;
+  width: fit-content;
+  background: var(--tom);
+  color: white;
+  font-size: var(--sm);
+  font-weight: 750;
+  padding: var(--passo) var(--s3);
+  border-radius: var(--capsula);
+}
+.historico p {
+  border-left: 3px solid var(--menta);
+  padding-left: var(--s3);
+  margin-block: var(--s3);
+}
+:root #relatos button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  background: var(--soft);
+}
+@media (max-width: 1050px) {
+  .botoes-capa {
+    gap: var(--s2);
+  }
+  #relatar-capa {
+    padding-inline: var(--s4);
+    font-size: var(--md);
+  }
+}
+@media (max-width: 780px) {
+  .botoes-capa {
+    justify-content: center;
+    gap: var(--s3);
+  }
+  .botoes-capa .abrir {
+    margin: 0;
+  }
+  #relatar-capa {
+    font-size: var(--md);
+    padding-inline: var(--s4);
+  }
+  .texto-mapa {
+    font-size: var(--sm);
+  }
+  .texto-mapa svg {
+    width: var(--s4);
+  }
+}
+@media (max-width: 740px) {
+  #resumo {
+    display: none;
+  }
+  #barra-fiscal {
+    display: flex;
+    left: var(--s3);
+    transform: none;
+    bottom: calc(52px + env(safe-area-inset-bottom));
+    gap: var(--s2);
+  }
+  #barra-fiscal button {
+    font-size: var(--sm);
+    min-height: 52px;
+    border-radius: var(--capsula);
+    padding: var(--s3);
+    gap: var(--passo);
+    box-shadow: var(--sombra);
+  }
+  #barra-fiscal svg {
+    width: var(--s4);
+    height: var(--s4);
+  }
+  #atlas:has(#lista:not([hidden])) #barra-fiscal,
+  #atlas:has(#ficha:not([hidden])) #barra-fiscal,
+  #atlas:has(#opcoes:not([hidden])) #barra-fiscal {
+    display: none;
+  }
+  #atlas.marcando #baixo {
+    bottom: auto;
+    top: calc(88px + env(safe-area-inset-top));
+  }
+  #atlas.marcando .zoom {
+    display: none;
+  }
+  #escolher {
+    padding: var(--s4);
+    bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  #escolher p {
+    font-size: var(--sm);
+  }
+  #escolher h2 {
+    font-size: 20px;
+  }
+  #relatos {
+    padding: var(--s4);
+  }
+  #relatos :is(form, .f-corpo, details) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 365px) {
+  #barra-fiscal button {
+    font-size: var(--sm);
+    padding: var(--s2);
+  }
+  #barra-fiscal {
+    gap: var(--passo);
+  }
+}
+@media (max-height: 565px) {
+  #atlas.marcando .painel:not(:focus-within) {
+    display: none;
+  }
+  #atlas.marcando #escolher {
+    left: var(--s2);
+    transform: none;
+    bottom: var(--s8);
+    max-width: 42vw;
+    padding: var(--s2);
+  }
+  #atlas.marcando #escolher p {
+    display: none;
+  }
+  #atlas.marcando #baixo {
+    top: var(--s3);
+  }
+  #atlas #barra-fiscal {
+    bottom: var(--s8);
+  }
+}
+
+#relatos #foto-relato {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+}
+.anexar-foto {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--s3);
+  border: 1px dashed var(--muted);
+  background: var(--soft);
+}
+.anexar-foto svg {
+  width: 20px;
+  height: 20px;
+}
+#foto-relato:focus-visible + .anexar-foto {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+#relatos .f-foto .acao {
+  margin-top: var(--s2);
+}
+#relatos .f-foto:not(:empty) {
+  margin-bottom: var(--s2);
+}
+#relatos .f-foto:empty {
+  display: none;
+}
+#relatos .f-campo:has(+ .f-foto:empty) {
+  margin-bottom: -12px;
+}
+#atlas.marcando #gps.ativo {
+  background: var(--menta);
+}
+@media (min-width: 741px) and (max-width: 960px) {
+  #atlas.marcando .painel {
+    max-width: 42vw;
+    padding: var(--s3);
+  }
+  #atlas.marcando .marca strong {
+    font-size: var(--leitura-lg);
+  }
+  #atlas.marcando .marca img {
+    width: 36px;
+  }
+  #atlas.marcando #escolher {
+    bottom: var(--s12);
+  }
+}
+@media (max-width: 740px) {
+  #atlas .maplibregl-ctrl-bottom-left {
+    bottom: 100px;
+  }
+}
+
+#atlas #resumo {
+  margin-top: var(--s4);
+}
+
+#atlas .painel header {
+  margin-bottom: 0;
+}
+#atlas.marcando .painel {
+  display: none;
+}
+#atlas .me {
+  pointer-events: none;
+}
+#atlas #mensagem {
+  pointer-events: none;
+}
+#atlas #alvejo.invalido {
+  background: var(--muted);
+}
+#atlas #alvejo.invalido:before {
+  background: var(--papel);
+}
+#atlas #escolher #usar-ponto:disabled {
+  background: var(--soft);
+  color: var(--muted);
+}
+#relatos .f-checando {
+  font-size: var(--md);
+  font-weight: 700;
+  margin-top: var(--s3);
+}
+@media (max-width: 740px) {
+  #atlas #barra-fiscal {
+    right: calc(76px + var(--s2));
+  }
+  #atlas #relatar-mapa {
+    width: 100%;
+    max-width: 340px;
+    font-size: var(--md);
+    gap: var(--s2);
+  }
+  #atlas.marcando #baixo {
+    top: calc(var(--s3) + env(safe-area-inset-top));
+  }
+}
+@media (max-height: 565px) {
+  #atlas.marcando #escolher p {
+    display: block;
+    font-size: var(--sm);
+  }
+  #atlas.marcando #escolher h2 {
+    font-size: var(--campo);
+  }
+  #atlas.marcando #escolher {
+    max-height: calc(100dvh - 44px);
+    overflow: auto;
+  }
+}
+
+@media (max-width: 740px) {
+  #atlas:not(.marcando) #mensagem {
+    bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+}

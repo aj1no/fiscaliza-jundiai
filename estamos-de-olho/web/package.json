@@ -11,14 +11,23 @@
     "teste:criar": "node ../scripts/teste/criar.mjs",
     "teste:limpar": "node ../scripts/teste/limpar.mjs",
     "teste:fotos": "node ../scripts/teste/fotos-http.mjs",
-    "fotos:limpar": "node ../scripts/fotos/limpar.mjs"
+    "fotos:limpar": "node ../scripts/fotos/limpar.mjs",
+    "v5:conferir": "node ../scripts/v5/conferir-ativos.mjs",
+    "v5:capturas": "node ../scripts/v5/capturas.mjs"
   },
   "devDependencies": {
+    "axe-core": "4.14.1",
+    "playwright": "1.66.0",
     "vite": "^8.4.0",
     "vitest": "^5.1.2"
   },
   "dependencies": {
+    "@fontsource-variable/league-spartan": "5.3.1",
+    "@fontsource-variable/manrope": "5.3.2",
     "@supabase/supabase-js": "^2.120.0",
-    "leaflet": "^1.9.4"
+    "leaflet": "^1.9.4",
+    "lucide": "0.577.0",
+    "maplibre-gl": "5.24.2",
+    "pmtiles": "4.5.0"
   }
 }

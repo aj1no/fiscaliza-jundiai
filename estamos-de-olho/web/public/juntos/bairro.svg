@@ -1,0 +1,98 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 600" fill="none">
+<defs>
+ <g id="shine" fill="#03594d"><path d="M0-28Q3-3 20 0Q3 3 0 28Q-3 3-20 0Q-3-3 0-28Z"/></g>
+ <g id="plant" stroke="#03594d" stroke-width="3" stroke-linecap="round" fill="#82eda6"><path d="M0 0C-37-6-48-34-36-36Q-28-38-10-14C-26-62-3-76 0-15Q16-60 26-48T0 0Z"/></g>
+ <g id="shoe" stroke="#03594d" stroke-width="4.5" fill="#f9f8f4" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M-22 1Q-22-7-12-6L12-5Q21-5 22 7C44 4 60 11 62 27Q63 38 51 39L-15 38Q-26 38-25 26Z"/>
+  <path d="M-25 25Q27 31 62 24L62 32Q61 40 46 40L-17 39Q-26 39-25 25Z" fill="#82eda6"/>
+  <path d="M-22 6L20 7M29 5L26 14M39 6L36 14"/>
+ </g>
+ <g id="glove" stroke="#03594d" stroke-width="4" fill="#f9f8f4" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M-20 19C-38 9-46-16-35-19Q-28-21-22-10L-26-35C-27-50-12-51-10-37L-6-18L-4-48C-2-60 11-58 11-47L9-17L18-37C24-49 37-42 32-31L23-5Q20 14 10 21L-20 19Z"/>
+  <path d="M-23-11Q-11-11-7 2"/>
+  <rect x="-24" y="16" width="40" height="13" rx="6"/>
+ </g>
+</defs>
+<!-- A linha de morros da Serra do Japi -->
+<g stroke-linecap="round" stroke-linejoin="round">
+<path d="M42 412Q-4 259 162 196C233 169 247 60 396 55C516 51 560 146 599 217C640 292 705 342 648 439Q615 501 386 490L122 485Z" fill="#e0f6e4"/>
+<path d="M32 355Q112 293 154 302T302 320Q414 335 517 301T665 326L648 437H41Z" fill="#b6efc9"/>
+<g fill="#f9f8f4">
+ <path d="M106 228Q107 211 125 211C132 178 172 180 180 206Q210 197 215 228Z"/>
+ <path d="M456 129Q458 112 479 110C487 79 532 79 538 111Q558 112 561 129Z"/>
+ <path d="M237 146Q237 134 253 132C266 104 296 114 299 131Q315 132 318 146Z"/>
+</g>
+<!-- Silhuetas da cidade -->
+<g stroke="#529e84" stroke-width="2.4" fill="#e3f8e6">
+<path d="M46 420V326H105V419M54 326V314H97V326M139 413V283H177V440M566 438V305H612V434M576 304V288H602V304M617 436V356H651V422"/>
+<path stroke-dasharray="5 10" stroke-width="6" stroke-linecap="butt" d="M60 342V399M76 342V399M92 342V399M578 318V404M590 318V404M601 318V404M628 366V422M639 366V422"/>
+<path fill="#b6efc9" d="M90 427V306H120V424M90 306L105 244L120 306ZM105 249V236M99 240H111M118 347L148 321L184 346V424H117Z"/>
+<path d="M100 331V318Q105 309 110 318V331ZM99 370V354Q105 343 111 354V370Z"/>
+</g>
+<path d="M30 422Q22 367 60 385Q71 354 94 393C100 326 158 356 162 392L549 402Q551 353 584 365C595 294 654 314 645 390Q675 373 670 437L653 460H37Z" fill="#82eda6"/>
+<path d="M25 449Q71 403 179 421Q276 430 368 412Q485 384 675 435L648 482L63 486Z" fill="#66cf90"/>
+<ellipse cx="352" cy="473" rx="329" ry="66" fill="#82eda6"/>
+<path d="M22 461Q62 415 158 421M536 418Q612 411 672 449" stroke="#03594d" stroke-width="3"/>
+<g fill="#03594d">
+ <ellipse cx="204" cy="502" rx="124" ry="12"/><ellipse cx="459" cy="498" rx="140" ry="13"/>
+</g>
+<g stroke="#03594d" stroke-width="3">
+ <path d="M49 488l-7-7m15 5l4-8m570 1l5-8m-15 9l-5-6M371 527l4-8m-14 6l-4-7M117 526l6-5M104 525l-5-6"/>
+ <path d="M291 80q15-3 23 12q4-17 22-18M552 189q12-2 18 8q4-13 17-14" stroke-width="4"/>
+</g>
+<use href="#plant" transform="translate(89 456) rotate(-12) scale(1.07)"/>
+<use href="#plant" transform="translate(611 448) scale(-1.2 1.2)"/>
+<use href="#shine" transform="translate(76 205) scale(.8)"/>
+<use href="#shine" transform="translate(627 310) scale(.65)"/>
+<use href="#shine" transform="translate(547 52) scale(.67)"/>
+<use href="#shine" transform="translate(284 223) scale(.58)"/>
+<!-- Passos -->
+<g stroke="#03594d" stroke-width="21">
+ <path d="M186 348Q186 411 125 443M203 347Q200 411 248 467M404 332Q414 400 363 464M455 329Q461 437 534 430"/>
+</g>
+<use href="#shoe" transform="translate(124 439) rotate(55) scale(.84)"/>
+<use href="#shoe" transform="translate(248 467) rotate(-4) scale(.86)"/>
+<use href="#shoe" transform="translate(360 457) rotate(4)"/>
+<use href="#shoe" transform="translate(530 429) rotate(-55)"/>
+<!-- Braços -->
+<g stroke="#03594d" stroke-width="15">
+<path d="M132 301Q62 326 80 378M264 290Q285 351 317 365M345 286Q353 358 318 369M526 264Q593 302 616 219"/>
+</g>
+<use href="#glove" transform="translate(84 389) rotate(155) scale(.74)"/>
+<use href="#glove" transform="translate(628 198) rotate(24) scale(1.06)"/>
+<g stroke="#03594d" stroke-width="4.4" fill="#f9f8f4">
+ <path d="M277 356q-4-5 2-10l13-10q6-4 10 3l4 8q14-2 19 10q20-7 22 11q1 17-24 23q-22 7-33-28Z"/>
+ <path d="M350 362q7-2 3-10l-8-12q-3-5-10-1l-16 8q-18-4-19 9q1 8 14 5q18 22 33 9Z"/>
+ <path d="M315 379l4 9m-16-12 4 10"/>
+</g>
+<!-- Personagem marcador -->
+<g transform="rotate(9 192 270)">
+<path d="M192 400C182 400 92 325 92 267A100 100 0 1 1 292 267C292 325 202 400 192 400Z" fill="#03594d" stroke="#03594d" stroke-width="5"/>
+<g fill="#f9f8f4" stroke="#03594d" stroke-width="4">
+<ellipse cx="180" cy="248" rx="28" ry="43"/>
+<ellipse cx="233" cy="248" rx="28" ry="43"/>
+</g>
+<g fill="#03594d">
+ <ellipse cx="193" cy="248" rx="13" ry="24"/><ellipse cx="246" cy="248" rx="13" ry="24"/>
+</g>
+<g fill="#f9f8f4"><circle cx="197" cy="237" r="4"/><circle cx="250" cy="237" r="4"/></g>
+<path d="M169 306Q199 342 238 301M162 309l13-9m56-5l13 9" stroke="#f9f8f4" stroke-width="5"/>
+<path d="M142 285l-3 9m12-7-3 9m111-10-3 9m12-7-3 8" stroke="#82eda6" stroke-width="4"/>
+</g>
+<!-- Personagem em forma de flor -->
+<g transform="rotate(-8 437 226)" stroke="#03594d" stroke-width="5.5">
+<path d="M388 120C375 62 458 39 475 108C507 51 576 104 538 155C609 137 618 227 555 230C620 262 576 331 524 302C548 375 458 388 446 328C421 394 345 356 369 304C312 348 263 269 323 241C251 230 280 145 338 171C297 123 364 73 388 120Z" fill="#82eda6"/>
+<g fill="#f9f8f4" stroke-width="4.5">
+<ellipse cx="393" cy="204" rx="32" ry="48"/>
+<ellipse cx="454" cy="204" rx="32" ry="48"/>
+</g>
+<g stroke="none" fill="#03594d"><ellipse cx="380" cy="211" rx="15" ry="27"/><ellipse cx="441" cy="211" rx="15" ry="27"/></g>
+<g stroke="none" fill="#f9f8f4"><circle cx="385" cy="199" r="4.5"/><circle cx="446" cy="199" r="4.5"/></g>
+<path d="M372 154q8-15 23-14m48 0q15-1 24 12" stroke-width="5"/>
+<path d="M386 267Q425 280 472 262Q447 327 400 289Z" fill="#03594d"/>
+<path d="M410 293Q426 279 448 290Q430 307 410 293Z" fill="#f9f8f4" stroke="none"/>
+<path d="M379 272l11-11m74-5 13 12M349 247l-6 11m17-9-5 10m140-14-5 10m17-7-6 11" stroke-width="4"/>
+</g>
+<path d="M123 154l-21-22m48 7-9-27m-35 64-32-8M595 148l-13-16m72 1 10-20m3 37 19-10" stroke="#03594d" stroke-width="5.5"/>
+<path d="M207 139q36-47 76-8q13 13-8 29q-20 13-30-4q-11-21 2-44q15-29 33-44" stroke="#03594d" stroke-width="3.5" stroke-dasharray="6 10"/>
+</g></svg>
