@@ -17,19 +17,19 @@ Este desenho vem dos itens 01 e 02 do plano de correções colado pelo dono em 1
   - A checagem de área usa só a posição da pessoa, porque o problema já está dentro da cidade.
   - A presença é a pessoa a até `raio_presenca_m` do problema; essa regra continua.
   - Vale também para clientes antigos.
-- **Novo parâmetro opcional `p_recusado_id uuid`**, o problema que a pessoa recusou com "Não, é aqui":
-  - O agrupamento automático procura candidatos **excluindo** o recusado.
+- **Novo parâmetro opcional `p_recusados uuid[]`**, todos os problemas que a pessoa recusou com "Não, é aqui" neste relato. A lista evita que um problema recusado volte a ser oferecido depois de `outro_parecido`:
+  - O agrupamento automático procura candidatos **excluindo** todos os recusados. Lista vazia ou nula mantém a regra automática.
   - Se nenhum aparecer, cria um pendente novo. O problema recusado não muda: nem ciclo, nem pontos, nem status.
   - Se outro candidato aparecer e a mesma pessoa já tiver relato no ciclo atual dele, o erro é `ja_relatou`. Isso cobre o toque duplo.
   - Se outro candidato aparecer e não for esse caso, o erro é `outro_parecido`, e nada é gravado.
-  - Mandar `p_problema_id` e `p_recusado_id` juntos dá `parametros_invalidos`.
+  - Mandar `p_problema_id` junto com uma lista não vazia dá `parametros_invalidos`.
 - **Sem os dois parâmetros**, a regra automática continua igual. Assim as versões antigas do app seguem funcionando.
 - **Assinatura.** A função antiga é removida (`drop`) e a nova criada com o parâmetro extra, para não haver sobrecarga ambígua. Os grants são os mesmos da original: `revoke` de `public`, `grant execute` para `anon` e `authenticated`.
 - **`problemas_proximos`** só devolve candidatos a até `raio_presenca_m` **da pessoa**. A distância exibida continua sendo do pino.
 
 ### App
 
-- **"Não, é aqui ✓"** envia `recusadoId` com o candidato mostrado. Os botões "É aqui ✓" sem candidato e "Sim, é esse" não enviam `recusadoId`.
+- **"Não, é aqui ✓"** acrescenta o candidato mostrado à lista `recusados` e envia a lista inteira. A busca de parecidos não mostra quem já está na lista. "Sim, é esse" envia só o id escolhido, sem lista.
 - **Erro `outro_parecido`.** O app volta ao passo "Onde?", procura de novo e mostra o aviso "Apareceu outro problema parecido aqui perto. Confira antes de enviar." O texto, a foto e a descrição já preenchidos são preservados.
 - **Reabertura.** O pino vai com o ponto do problema quando o detalhe não é aproximado. Se for aproximado, vai a posição da pessoa, mas o servidor grava o ponto do problema de qualquer forma.
 - **Tela Sobre (privacidade).** Explica que o GPS é enviado só para conferir que a pessoa está perto, e que o ponto guardado é o do problema escolhido ou o pino marcado.
