@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "teste:criar": "node ../scripts/teste/criar.mjs",
-    "teste:limpar": "node ../scripts/teste/limpar.mjs"
+    "teste:limpar": "node ../scripts/teste/limpar.mjs",
+    "teste:fotos": "node ../scripts/teste/fotos-http.mjs",
+    "fotos:limpar": "node ../scripts/fotos/limpar.mjs"
   },
   "devDependencies": {
     "vite": "^8.4.0",
