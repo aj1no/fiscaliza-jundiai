@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(50);
+select plan(52);
 
 -- Raios fixos: agrupamento 40, presença 150, reabrir 90 dias. Sem observação, sem sorteio
 -- (ligado explicitamente onde importa: aqui nenhum caso depende dele, então fica desligado).
@@ -190,6 +190,8 @@ select is(public.relatar('sinalizacao', tests.lat(10), tests.lng(), tests.lat(10
 select tests.como_admin_db();
 select tests.abrir_em('calcada', 200) as fa \gset
 select tests.criar_usuario('rel_j') as j \gset
+select ok(ST_Distance(ponto, app.ponto_de(tests.lat(170), tests.lng())) < 40 and ST_Distance(ponto, app.ponto_de(tests.lat(30), tests.lng())) > 150,
+  'I1: sanidade A: candidato a <40 m do pino e >150 m da pessoa') from problemas where id = :'fa';
 select count(*) as nfa0 from relatos where problema_id = :'fa' \gset
 select tests.como(:'j'::uuid);
 select public.relatar('calcada', tests.lat(170), tests.lng(), tests.lat(30), tests.lng(), null, null, null,
@@ -200,6 +202,8 @@ select is((select status::text from problemas where id = :'nj'), 'pendente', 'I1
 select is((select count(*) from relatos where problema_id = :'fa'), :nfa0::bigint, 'I1: relatores do distante iguais');
 select tests.abrir_em('calcada', 400) as fb \gset
 select tests.criar_usuario('rel_k') as k \gset
+select ok(ST_Distance(ponto, app.ponto_de(tests.lat(370), tests.lng())) < 40 and ST_Distance(ponto, app.ponto_de(tests.lat(230), tests.lng())) > 150,
+  'I1: sanidade B: candidato a <40 m do pino e >150 m da pessoa') from problemas where id = :'fb';
 select tests.como(:'k'::uuid);
 select public.relatar('calcada', tests.lat(370), tests.lng(), tests.lat(230), tests.lng(), null, null, null) as nk \gset
 select tests.como_admin_db();
