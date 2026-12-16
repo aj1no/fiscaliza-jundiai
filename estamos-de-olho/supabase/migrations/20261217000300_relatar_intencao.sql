@@ -80,6 +80,8 @@ begin
      where pr.categoria = p_categoria
        and app.agrupavel(pr.status, pr.resolvido_em)
        and ST_DWithin(pr.ponto, v_pino, app.cfg('raio_agrupamento_m'))
+       -- só candidatos que a pessoa também vê em problemas_proximos (dentro do raio de presença)
+       and ST_DWithin(pr.ponto, app.ponto_de(p_user_lat, p_user_lng), app.cfg('raio_presenca_m'))
        and (coalesce(cardinality(p_recusados), 0) = 0 or pr.id <> all(p_recusados))
      order by ST_Distance(pr.ponto, v_pino), pr.criado_em, pr.id
      limit 1

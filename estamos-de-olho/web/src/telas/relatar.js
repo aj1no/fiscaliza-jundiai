@@ -45,6 +45,17 @@ export function pinoDaReabertura(detalhe, pos) {
   return detalhe.aproximado ? { lat: pos.lat, lng: pos.lng } : { lat: detalhe.lat, lng: detalhe.lng }
 }
 
+// Pino ao entrar em "Onde?": a posição da pessoa, ou o pino anterior (limitado ao raio) ao voltar de outro_parecido.
+export function pinoInicialDoOnde(pos, pinoAnterior, raio) {
+  if (!pinoAnterior) return { lat: pos.lat, lng: pos.lng }
+  return limitarAoRaio(pos, pinoAnterior, raio)
+}
+
+// Voltar da foto desfaz a última recusa, para a pessoa poder mudar de ideia.
+export function desfazerUltimaRecusa(recusados) {
+  return (recusados ?? []).slice(0, -1)
+}
+
 export function aposErroDeEnvio(codigo) {
   return codigo === 'outro_parecido' ? 'voltar_onde' : 'mostrar_erro'
 }
@@ -220,18 +231,19 @@ export function montar(el, params = {}) {
   }
 
   // Passo 2: Onde?
-  function etapaOnde() {
+  function etapaOnde(pinoInicial = null) {
     const centro = [s.pos.lat, s.pos.lng]
+    const inicio = pinoInicialDoOnde(s.pos, pinoInicial, raioM)
     pinoEl.hidden = false
     dicaEl.hidden = false
-    mapa.setView(centro, 18, { animate: false })
-    s.pino = { lat: s.pos.lat, lng: s.pos.lng }
+    mapa.setView([inicio.lat, inicio.lng], 18, { animate: false })
+    s.pino = inicio
     s.parecido = null
 
     camadaOnde = L.layerGroup().addTo(mapa)
     L.circle(centro, { radius: raioM, color: '#FFCC00', weight: 2, dashArray: '6 6', fillColor: '#FFCC00', fillOpacity: 0.08, interactive: false }).addTo(camadaOnde)
     L.circleMarker(centro, { radius: 8, color: '#fff', weight: 3, fillColor: '#2f7bff', fillOpacity: 1, interactive: false }).addTo(camadaOnde)
-    aoMover = () => { s.parecido = null; desenharOnde('procurando') }
+    aoMover = () => { s.parecido = null; s.avisoOnde = null; desenharOnde('procurando') }
     let recentrando = false
     aoParar = () => {
       if (recentrando) return // o moveend do próprio recentrar; quem recentrou segue o fluxo
@@ -269,7 +281,7 @@ export function montar(el, params = {}) {
 
   function desenharOnde(estado, erro = null) {
     const titulo2 = no('h2', 'folha-titulo', 'Onde?')
-    const filhos = [titulo2]
+    const filhos = [titulo2, no('p', 'dica', 'O ponto do 📍 é o que fica guardado no relato.')]
     if (s.avisoOnde) {
       const a = no('p', 'folha-aviso erro', s.avisoOnde)
       a.setAttribute('role', 'alert')
@@ -341,6 +353,7 @@ export function montar(el, params = {}) {
     if (fixo) { location.hash = `#/p/${encodeURIComponent(fixo)}`; return }
     s.problemaId = null
     s.avisoOnde = null
+    s.recusados = desfazerUltimaRecusa(s.recusados)
     limparMapa()
     prepararMapa()
     etapaOnde()
@@ -443,11 +456,12 @@ export function montar(el, params = {}) {
         const cod = codigoDe(err)
         if (aposErroDeEnvio(cod) === 'voltar_onde' && !fixo) {
           // Mantém descrição, foto e recusados; volta ao mapa e busca de novo.
+          const pinoAnterior = s.pino
           s.problemaId = null
           s.avisoOnde = mensagemDe(cod)
           limparMapa()
           prepararMapa()
-          etapaOnde()
+          etapaOnde(pinoAnterior)
           return
         }
         if (ehSucessoEquivalente(cod)) {

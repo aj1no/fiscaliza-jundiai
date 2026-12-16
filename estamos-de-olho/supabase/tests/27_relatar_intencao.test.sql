@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(44);
+select plan(50);
 
 -- Raios fixos: agrupamento 40, presença 150, reabrir 90 dias. Sem observação, sem sorteio
 -- (ligado explicitamente onde importa: aqui nenhum caso depende dele, então fica desligado).
@@ -81,6 +81,8 @@ select is(:'r2'::uuid, :'t02a'::uuid, 'T02: entra no problema');
 select is((select status::text from problemas where id = :'t02a'), 'aberto', 'T02: reaberto');
 select is((select ciclo_atual from problemas where id = :'t02a'), 2, 'T02: ciclo 2');
 select is((select count(*) from eventos where problema_id = :'t02a' and tipo = 'reaberto'), 1::bigint, 'T02: reaberto uma vez só');
+select ok((select ST_Distance(r.ponto, p.ponto) < 0.5 from relatos r join problemas p on p.id = r.problema_id
+  where r.problema_id = :'t02a' and r.ciclo = 2 and r.usuario_id = :'b'::uuid), 'T02: o relato de reabertura guarda o ponto do problema');
 
 -- auto_39m / auto_41m: sem parâmetros novos, a regra automática segue igual
 select is(tests.relatar_em(:'c', 'calcada', 39), :'c39'::uuid, 'auto_39m: agrupa a 39 m');
@@ -183,6 +185,26 @@ select tests.criar_usuario('rel_i') as i \gset
 select tests.como(:'i'::uuid);
 select is(public.relatar('sinalizacao', tests.lat(10), tests.lng(), tests.lat(10), tests.lng(), null, null, null, '{}'::uuid[]), :'ps'::uuid,
   'array vazio: agrupa como antes');
+
+-- I1: candidato a 30 m do pino mas a 170 m da pessoa (fora do raio de presença): o automático não o vê
+select tests.como_admin_db();
+select tests.abrir_em('calcada', 200) as fa \gset
+select tests.criar_usuario('rel_j') as j \gset
+select count(*) as nfa0 from relatos where problema_id = :'fa' \gset
+select tests.como(:'j'::uuid);
+select public.relatar('calcada', tests.lat(170), tests.lng(), tests.lat(30), tests.lng(), null, null, null,
+  array[:'c39']::uuid[]) as nj \gset
+select tests.como_admin_db();
+select isnt(:'nj'::uuid, :'fa'::uuid, 'I1: com recusados, candidato fora do raio de presença não dá outro_parecido');
+select is((select status::text from problemas where id = :'nj'), 'pendente', 'I1: com recusados, pendente novo');
+select is((select count(*) from relatos where problema_id = :'fa'), :nfa0::bigint, 'I1: relatores do distante iguais');
+select tests.abrir_em('calcada', 400) as fb \gset
+select tests.criar_usuario('rel_k') as k \gset
+select tests.como(:'k'::uuid);
+select public.relatar('calcada', tests.lat(370), tests.lng(), tests.lat(230), tests.lng(), null, null, null) as nk \gset
+select tests.como_admin_db();
+select isnt(:'nk'::uuid, :'fb'::uuid, 'I1: sem recusados, também não agrupa no distante');
+select is((select status::text from problemas where id = :'nk'), 'pendente', 'I1: sem recusados, pendente novo');
 
 select * from finish();
 rollback;

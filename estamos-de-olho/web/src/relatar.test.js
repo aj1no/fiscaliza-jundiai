@@ -3,7 +3,7 @@ import { describe, it, expect, vi } from 'vitest'
 vi.mock('./supabase.js', () => ({ supabase: {} }))
 vi.mock('leaflet', () => ({ default: {} }))
 
-import { limitarAoRaio } from './telas/relatar.js'
+import { limitarAoRaio, pinoInicialDoOnde, desfazerUltimaRecusa } from './telas/relatar.js'
 import { distanciaMetros } from './geo.js'
 
 const centro = { lat: -23.1857, lng: -46.8978 }
@@ -84,4 +84,32 @@ describe('pinoDaReabertura', () => {
 describe('aposErroDeEnvio', () => {
   it('outro_parecido volta ao Onde', () => expect(aposErroDeEnvio('outro_parecido')).toBe('voltar_onde'))
   it('outros erros mostram a mensagem', () => expect(aposErroDeEnvio('limite_diario')).toBe('mostrar_erro'))
+})
+
+describe('pinoInicialDoOnde', () => {
+  it('sem pino anterior devolve a posição', () => {
+    expect(pinoInicialDoOnde(centro, null, 150)).toEqual(centro)
+  })
+  it('mantém o pino anterior dentro do raio', () => {
+    const p = aoNorte(80)
+    const r = pinoInicialDoOnde(centro, p, 150)
+    expect(r.lat).toBeCloseTo(p.lat, 8)
+    expect(r.lng).toBeCloseTo(p.lng, 8)
+  })
+  it('limita o pino anterior fora do raio à borda', () => {
+    const r = pinoInicialDoOnde(centro, aoNorte(400), 150)
+    expect(distanciaMetros(centro, r)).toBeCloseTo(150, 0)
+  })
+})
+
+describe('desfazerUltimaRecusa', () => {
+  it('remove só a última e não altera a entrada', () => {
+    const a = ['x', 'y']
+    expect(desfazerUltimaRecusa(a)).toEqual(['x'])
+    expect(a).toEqual(['x', 'y'])
+  })
+  it('lista vazia ou nula dá vazio', () => {
+    expect(desfazerUltimaRecusa([])).toEqual([])
+    expect(desfazerUltimaRecusa(null)).toEqual([])
+  })
 })
