@@ -1,5 +1,5 @@
 import { rotear } from './router.js'
-import { proximaRota, intencaoParaGuardar, aplicarRetorno } from './rotas.js'
+import { proximaRota, decidirRetorno } from './rotas.js'
 import { supabase } from './supabase.js'
 import { meuPerfil } from './api.js'
 
@@ -32,17 +32,18 @@ export function guardaDeRota(hash) {
   return comRetorno(hash, destino)
 }
 
-// Borda do retorno pos-login: so o hash pedido, em sessionStorage, uso unico.
+// Borda do retorno pos-login: so { hash, ts } em sessionStorage; a decisao e de rotas.js.
 const CHAVE_RETORNO = 'jdo:retorno'
 function comRetorno(hash, destino) {
   let armazem
   try { armazem = globalThis.sessionStorage } catch { return destino }
   if (!armazem) return destino
   try {
-    const intencao = intencaoParaGuardar(atual, hash)
-    if (intencao) armazem.setItem(CHAVE_RETORNO, intencao)
-    const r = aplicarRetorno(atual, hash, destino, armazem.getItem(CHAVE_RETORNO))
+    let guardado = null
+    try { guardado = JSON.parse(armazem.getItem(CHAVE_RETORNO)) } catch { guardado = null }
+    const r = decidirRetorno(atual, hash, destino, guardado, Date.now())
     if (r.limpar) armazem.removeItem(CHAVE_RETORNO)
+    if (r.guardar) armazem.setItem(CHAVE_RETORNO, JSON.stringify(r.guardar))
     return r.destino
   } catch { return destino }
 }

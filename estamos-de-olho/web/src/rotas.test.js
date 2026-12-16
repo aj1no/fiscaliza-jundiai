@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { proximaRota, intencaoParaGuardar, aplicarRetorno } from './rotas.js'
+import { proximaRota, decidirRetorno, VALIDADE_RETORNO_MS } from './rotas.js'
 
 const anonimo = { usuario: null, perfil: null }
 const semApelido = { usuario: { id: 'u1' }, perfil: { apelido: null } }
@@ -52,25 +52,45 @@ describe('acompanhar e retorno pos-login', () => {
     expect(proximaRota(completo, '#mapa/lista-aberto')).toBe('#mapa/lista-aberto')
     expect(proximaRota(semApelido, '#mapa/lista-aberto')).toBe('#/apelido')
   })
-  it('intencaoParaGuardar so para deslogado em rota de retorno', () => {
-    expect(intencaoParaGuardar(anonimo, '#mapa/lista-aberto')).toBe('#mapa/lista-aberto')
-    expect(intencaoParaGuardar(anonimo, '#mapa/relatar-buraco')).toBe('#mapa/relatar-buraco')
-    expect(intencaoParaGuardar(anonimo, 'relatar')).toBe('#/relatar')
-    expect(intencaoParaGuardar(anonimo, '#/mapa')).toBeNull()
-    expect(intencaoParaGuardar(anonimo, '#/eu')).toBeNull()
-    expect(intencaoParaGuardar(completo, '#mapa/lista-aberto')).toBeNull()
+  const T = 1_000_000
+  const g = (hash, ts = T) => ({ hash, ts })
+  it('deslogado em rota de retorno guarda hash e hora', () => {
+    expect(decidirRetorno(anonimo, '#mapa/lista-aberto', '#/entrar', null, T))
+      .toEqual({ guardar: g('#mapa/lista-aberto'), limpar: false, destino: '#/entrar' })
+    expect(decidirRetorno(anonimo, 'relatar', '#/eu', null, T).guardar).toEqual(g('#/relatar'))
   })
-  it('aplicarRetorno consome o retorno ao sair de entrar/apelido', () => {
-    expect(aplicarRetorno(completo, '#/entrar', '#/eu', '#mapa/lista-aberto'))
-      .toEqual({ destino: '#mapa/lista-aberto', limpar: true })
-    expect(aplicarRetorno(completo, '#/apelido', '#/eu', '#/relatar'))
-      .toEqual({ destino: '#/relatar', limpar: true })
+  it('deslogado em entrar/apelido mantem a intencao', () => {
+    expect(decidirRetorno(anonimo, '#/entrar', '#/entrar', g('#/relatar'), T + 1000).limpar).toBe(false)
   })
-  it('aplicarRetorno ignora sem retorno, retorno invalido ou outras rotas', () => {
-    expect(aplicarRetorno(completo, '#/entrar', '#/eu', null)).toEqual({ destino: '#/eu', limpar: false })
-    expect(aplicarRetorno(completo, '#/entrar', '#/eu', 'https://x.com')).toEqual({ destino: '#/eu', limpar: false })
-    expect(aplicarRetorno(completo, '#/eu', '#/eu', '#/relatar')).toEqual({ destino: '#/eu', limpar: false })
-    expect(aplicarRetorno(semApelido, '#/entrar', '#/apelido', '#/relatar')).toEqual({ destino: '#/apelido', limpar: false })
-    expect(aplicarRetorno(anonimo, '#/entrar', '#/entrar', '#/relatar')).toEqual({ destino: '#/entrar', limpar: false })
+  it('intencao abandonada: ir a rota alheia limpa; login depois nao redireciona', () => {
+    const r = decidirRetorno(anonimo, '#/mapa', '#/mapa', g('#/relatar'), T + 1000)
+    expect(r.limpar).toBe(true)
+    expect(decidirRetorno(completo, '#/entrar', '#/eu', null, T + 2000).destino).toBe('#/eu')
+  })
+  it('intencao expirada nao redireciona e e limpa', () => {
+    const r = decidirRetorno(completo, '#/entrar', '#/eu', g('#/relatar'), T + VALIDADE_RETORNO_MS + 1)
+    expect(r).toEqual({ guardar: null, limpar: true, destino: '#/eu' })
+  })
+  it('intencao valida redireciona uma vez', () => {
+    const r = decidirRetorno(completo, '#/entrar', '#/eu', g('#mapa/lista-aberto'), T + 1000)
+    expect(r).toEqual({ guardar: null, limpar: true, destino: '#mapa/lista-aberto' })
+    expect(decidirRetorno(completo, '#/entrar', '#/eu', null, T + 2000).destino).toBe('#/eu')
+    expect(decidirRetorno(completo, '#/apelido', '#/eu', g('#/relatar'), T).destino).toBe('#/relatar')
+  })
+  it('retorno de login do Google (recarrega na home) dispara uma vez', () => {
+    const r = decidirRetorno(completo, '', '#/', g('#/relatar'), T + 1000)
+    expect(r.destino).toBe('#/relatar')
+    expect(r.limpar).toBe(true)
+  })
+  it('retorno invalido (sem #, externo, nao retornavel) e ignorado e limpo', () => {
+    for (const h of ['https://x.com', 'relatar', '#/eu', 5]) {
+      const r = decidirRetorno(completo, '#/entrar', '#/eu', g(h), T)
+      expect(r).toEqual({ guardar: null, limpar: true, destino: '#/eu' })
+    }
+  })
+  it('sem apelido nao consome; sem login nao dispara', () => {
+    expect(decidirRetorno(semApelido, '#/entrar', '#/apelido', g('#/relatar'), T).destino).toBe('#/apelido')
+    expect(decidirRetorno(semApelido, '#/entrar', '#/apelido', g('#/relatar'), T).limpar).toBe(false)
+    expect(decidirRetorno(anonimo, '#/entrar', '#/entrar', g('#/relatar'), T).destino).toBe('#/entrar')
   })
 })

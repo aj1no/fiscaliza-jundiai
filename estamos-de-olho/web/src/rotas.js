@@ -23,23 +23,37 @@ export function proximaRota({ usuario, perfil }, rotaPedida) {
 }
 
 // Retorno pos-login. Logica pura; o armazenamento (sessionStorage) fica na borda (sessao.js).
-// Guarda so o hash pedido, nunca coordenadas.
+// Guarda so o hash pedido e a hora, nunca coordenadas.
 const RETORNAVEIS = new Set(['relatar', 'acompanhar'])
+export const VALIDADE_RETORNO_MS = 30 * 60 * 1000
 
-// Hash a lembrar quando um visitante deslogado e desviado de uma rota que exige login; senao null.
-export function intencaoParaGuardar({ usuario }, rotaPedida) {
-  if (usuario) return null
-  const hash = normalizar(rotaPedida)
-  return RETORNAVEIS.has(rotear(hash).tela) ? hash : null
+function retornoValido(guardado, agoraMs) {
+  if (!guardado || typeof guardado.hash !== 'string' || !guardado.hash.startsWith('#')) return false
+  if (typeof guardado.ts !== 'number' || guardado.ts > agoraMs) return false
+  if (agoraMs - guardado.ts > VALIDADE_RETORNO_MS) return false
+  return RETORNAVEIS.has(rotear(guardado.hash).tela)
 }
 
-// Se a guarda mandou um usuario logado de entrar/apelido para o destino padrao (#/eu) e ha um
-// retorno valido guardado, devolve-o e pede para limpar (uso unico). Caso contrario, mantem o destino.
-export function aplicarRetorno({ usuario }, rotaPedida, destino, retorno) {
-  const { tela } = rotear(normalizar(rotaPedida))
-  const valido = typeof retorno === 'string' && RETORNAVEIS.has(rotear(retorno).tela)
-  if (usuario && (tela === 'entrar' || tela === 'apelido') && destino === '#/eu' && valido) {
-    return { destino: retorno, limpar: true }
+// Decide o que fazer com a intencao de retorno a cada navegacao.
+//  estado: { usuario }; hashPedido: rota pedida; destino: resultado de proximaRota;
+//  guardado: { hash, ts } | null; agoraMs: relogio.
+// Devolve { guardar: {hash, ts} | null, limpar: boolean, destino }.
+export function decidirRetorno({ usuario }, hashPedido, destino, guardado, agoraMs) {
+  const pedido = normalizar(hashPedido)
+  const { tela } = rotear(pedido)
+  const valido = retornoValido(guardado, agoraMs)
+  let limpar = guardado != null && !valido // expirada ou invalida
+  if (!usuario) {
+    if (RETORNAVEIS.has(tela)) return { guardar: { hash: pedido, ts: agoraMs }, limpar: false, destino }
+    if (tela !== 'entrar' && tela !== 'apelido') limpar = limpar || guardado != null
+    return { guardar: null, limpar, destino }
   }
-  return { destino, limpar: false }
+  // Logado: o retorno dispara ao sair de entrar/apelido para #/eu, ou ao voltar do login
+  // do Google (recarrega na home, sem passar por entrar).
+  const dispara = valido && (
+    ((tela === 'entrar' || tela === 'apelido') && destino === '#/eu') ||
+    (tela === 'inicio' && destino === pedido)
+  )
+  if (dispara) return { guardar: null, limpar: true, destino: guardado.hash }
+  return { guardar: null, limpar, destino }
 }
