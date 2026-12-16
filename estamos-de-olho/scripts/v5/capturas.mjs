@@ -58,7 +58,7 @@ try {
   for (const tam of TAMANHOS) {
     const ctx = await browser.newContext({
       viewport: { width: tam.width, height: tam.height }, deviceScaleFactor: 1,
-      geolocation: undefined, permissions: [], locale: 'pt-BR',
+      permissions: [], locale: 'pt-BR',
     })
     for (const tela of telas) {
       const page = await ctx.newPage()
