@@ -21,7 +21,7 @@ export async function montarSegundaEtapa(raiz, { estaAtivo, aoConcluir, cliente 
 
   if (!fator) {
     for (const f of fatoresPendentes(fatores)) await cliente.auth.mfa.unenroll({ factorId: f.id })
-    const { data, error: e2 } = await cliente.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Estamos de olho' })
+    const { data, error: e2 } = await cliente.auth.mfa.enroll({ factorType: 'totp', friendlyName: 'Juntos de Olho' })
     if (!estaAtivo()) return
     if (e2) {
       raiz.replaceChildren(no('h1', null, 'Administração'), msg)

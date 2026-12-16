@@ -44,7 +44,7 @@ function passos() {
   return [p1, p2, pe]
 }
 
-const AVISO_FIXO = 'O Estamos de olho não envia nada à prefeitura. O pedido só existe quando você enviar e receber o número do protocolo.'
+const AVISO_FIXO = 'O Juntos de Olho não envia nada à prefeitura. O pedido só existe quando você enviar e receber o número do protocolo.'
 const TXT_RESOLVIDO = 'Este problema já foi consertado. Não há pedido a fazer.'
 const notaEmail = () => no('p', 'eagora-nota', `Se o e-mail não abrir, copie a mensagem e envie para ${CANAIS.ouvidoria.email}.`)
 const TXT_CAMPO_VAZIO = 'A mensagem ainda tem campos [escreva aqui]. Preencha ou apague antes de enviar.'
@@ -135,7 +135,7 @@ export function montar(el, params = {}) {
   raiz.append(
     no('h1', null, 'Relatou. E agora?'),
   )
-  const frase = no('p', 'eagora-frase', 'O Estamos de olho mostra o problema para a cidade, mas ')
+  const frase = no('p', 'eagora-frase', 'O Juntos de Olho mostra o problema para a cidade, mas ')
   frase.append(no('strong', null, 'não é a prefeitura'), '.')
   raiz.append(frase)
   const lugarMensagem = no('div')

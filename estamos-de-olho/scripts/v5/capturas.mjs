@@ -1,21 +1,16 @@
 // v5:capturas — fotografa as telas do app (vite preview + Chrome instalado).
 // Uso: npm run v5:capturas -- --saida <pasta> [--telas a,b,...] [--problema <id>]
 // Exige `npm run build` feito antes e, para `detalhe`, o Supabase local com `teste:criar` rodado.
-import { spawn, execFileSync } from 'node:child_process'
-import { createServer } from 'node:net'
 import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { fileURLToPath } from 'node:url'
-import { createRequire } from 'node:module'
+import { chromium, subirPreview, primeiroProblema } from './comum.mjs'
 
-const WEB = fileURLToPath(new URL('../../web/', import.meta.url))
-const { chromium } = createRequire(WEB + 'x.js')('playwright')
 const TELAS = ['inicio', 'sobre', 'numeros', 'eu', 'entrar', 'mapa', 'detalhe']
 const TAMANHOS = [
   { nome: 'desktop', width: 1440, height: 900, inteira: false },
   { nome: 'celular', width: 390, height: 844, inteira: true },
 ]
-const ROTAS = { inicio: '#/', sobre: '#/sobre', numeros: '#/numeros', eu: '#/eu', entrar: '#/entrar', mapa: '' }
+const ROTAS = { inicio: '#/', sobre: '#/sobre', numeros: '#/numeros', eu: '#/eu', entrar: '#/entrar', mapa: '#mapa' }
 
 function args() {
   const a = process.argv.slice(2)
@@ -27,29 +22,9 @@ function args() {
   return { saida: resolve(process.cwd(), saida), telas, problema: pega('--problema') }
 }
 
-const portaLivre = () => new Promise((ok, falha) => {
-  const s = createServer()
-  s.listen(0, '127.0.0.1', () => { const { port } = s.address(); s.close(() => ok(port)) })
-  s.on('error', falha)
-})
-
-function primeiroProblema() {
-  const out = execFileSync('docker', ['exec', '-i', 'supabase_db_estamos-de-olho', 'psql', '-U', 'postgres', '-d', 'postgres',
-    '-At', '-c', "select id from problemas where status='aberto' order by id limit 1"], { encoding: 'utf8' }).trim()
-  if (!out) throw new Error('Nenhum problema aberto: rode `npm run teste:criar`.')
-  return out
-}
-
 const { saida, telas, problema } = args()
 mkdirSync(saida, { recursive: true })
-const porta = await portaLivre()
-const vite = spawn(process.execPath, ['node_modules/vite/bin/vite.js', 'preview', '--host', '127.0.0.1', '--port', String(porta), '--strictPort'],
-  { cwd: WEB, stdio: ['ignore', 'pipe', 'pipe'] })
-let pronto = false
-vite.stdout.on('data', (d) => { if (String(d).includes(String(porta))) pronto = true })
-for (let i = 0; i < 100 && !pronto; i++) await new Promise((r) => setTimeout(r, 100))
-if (!pronto) { vite.kill(); throw new Error('vite preview não subiu') }
-const base = `http://127.0.0.1:${porta}/`
+const { base, parar } = await subirPreview()
 
 let browser
 try {
@@ -76,5 +51,5 @@ try {
   }
 } finally {
   if (browser) await browser.close()
-  vite.kill()
+  parar()
 }

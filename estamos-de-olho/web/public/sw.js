@@ -1,15 +1,42 @@
-// Service worker: guarda só a casca do app (HTML, JS, CSS e ícones do próprio site).
-// Supabase (API, auth, storage) e tiles são de outras origens e vão sempre direto à rede.
-const CACHE = 'edo-v1'
+// Service worker: guarda só a casca do app (HTML, JS, CSS, fontes e ícones do próprio site).
+// Nunca passam pelo cache: tiles (*.pmtiles), requisições com Range e tudo do Supabase
+// (auth, rest, storage, functions). O Supabase fica em outra origem, que este worker ignora;
+// os caminhos /auth, /rest, /storage e /functions ficam barrados também no caso de um proxy
+// na mesma origem.
+// A versão abaixo é trocada no build (plugin `swVersao` em vite.config.js).
+const VERSAO = '__VERSAO__'
+const PREFIXO = 'jdo-'
+const CACHE = PREFIXO + VERSAO
+// Cache da versão anterior do app (antes do prefixo): apagado uma vez na ativação.
+const CACHE_LEGADO = 'edo-v1'
+
+// Tudo relativo à base onde este arquivo está publicado (o worker fica na raiz da base).
+const BASE = new URL('./', self.location).href
+const BARRADOS = ['auth/', 'rest/', 'storage/', 'functions/']
+
+function guardavel(req) {
+  if (req.method !== 'GET') return false
+  if (req.headers.has('range')) return false
+  const url = new URL(req.url)
+  if (url.origin !== self.location.origin) return false
+  if (/\.pmtiles$/i.test(url.pathname)) return false
+  const rel = url.href.startsWith(BASE) ? url.href.slice(BASE.length) : null
+  if (rel !== null && BARRADOS.some((p) => rel.startsWith(p))) return false
+  return true
+}
 
 self.addEventListener('install', (event) => {
   event.waitUntil((async () => {
     const cache = await caches.open(CACHE)
-    const resp = await fetch('/', { cache: 'reload' })
-    await cache.put('/', resp.clone())
+    const resp = await fetch(BASE, { cache: 'reload' })
+    if (!resp.ok) throw new Error('index indisponível')
+    await cache.put(BASE, resp.clone())
     // Os nomes dos arquivos gerados pelo build têm hash: descobre-os lendo o HTML.
     const html = await resp.text()
-    const urls = [...html.matchAll(/(?:src|href)="(\/[^"]+\.(?:js|css|webmanifest|png))"/g)].map((m) => m[1])
+    const urls = [...html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|webmanifest|png|svg|woff2))"/g)]
+      .map((m) => new URL(m[1], BASE))
+      .filter((u) => u.origin === self.location.origin)
+      .map((u) => u.href)
     await Promise.all(urls.map((u) => cache.add(u).catch(() => {})))
     await self.skipWaiting()
   })())
@@ -17,22 +44,22 @@ self.addEventListener('install', (event) => {
 
 self.addEventListener('activate', (event) => {
   event.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== CACHE) await caches.delete(k)
+    for (const k of await caches.keys()) {
+      if (k === CACHE_LEGADO || (k.startsWith(PREFIXO) && k !== CACHE)) await caches.delete(k)
+    }
     await self.clients.claim()
   })())
 })
 
 self.addEventListener('fetch', (event) => {
   const req = event.request
-  if (req.method !== 'GET') return
-  const url = new URL(req.url)
-  if (url.origin !== self.location.origin) return // Supabase e tiles: rede, sem cache
+  if (!guardavel(req)) return // rede direta, sem cache
   event.respondWith((async () => {
     const cache = await caches.open(CACHE)
-    const chave = req.mode === 'navigate' ? '/' : req
+    const chave = req.mode === 'navigate' ? BASE : req
     const guardado = await cache.match(chave)
     const rede = fetch(req).then((resp) => {
-      if (resp.ok && (resp.type === 'basic')) cache.put(chave, resp.clone())
+      if (resp.status === 200 && resp.type === 'basic') cache.put(chave, resp.clone())
       return resp
     })
     if (guardado) { rede.catch(() => {}); return guardado }

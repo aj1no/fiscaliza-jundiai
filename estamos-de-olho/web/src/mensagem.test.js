@@ -14,7 +14,7 @@ describe('montarMensagem', () => {
 `Olá. Gostaria de pedir o conserto de um buraco no bairro Centro.
 Localização no mapa: ${MAPS}
 
-O problema está aberto há 12 dias e foi confirmado pela comunidade no Estamos de olho.
+O problema está aberto há 12 dias e foi confirmado pela comunidade no Juntos de Olho.
 Ver detalhes: https://app.test/#/p/abc
 
 Obrigado(a).`)
@@ -22,17 +22,17 @@ Obrigado(a).`)
   })
   it('aberto sem dias_aberto', () => {
     const { corpo } = montarMensagem({ ...base, dias_aberto: null }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi confirmado pela comunidade no Estamos de olho.')
+    expect(corpo).toContain('O problema foi confirmado pela comunidade no Juntos de Olho.')
     expect(corpo).not.toContain('aberto há')
   })
   it('confirmado hoje quando dias_aberto é 0', () => {
     const { corpo } = montarMensagem({ ...base, dias_aberto: 0 }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi confirmado hoje pela comunidade no Estamos de olho.')
+    expect(corpo).toContain('O problema foi confirmado hoje pela comunidade no Juntos de Olho.')
     expect(corpo).not.toContain('0 dias')
   })
   it('pendente: sem link do app, sem fotos, sem protocolo, com o que estou vendo', () => {
     const { corpo } = montarMensagem({ ...base, status: 'pendente' }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi relatado no Estamos de olho e ainda aguarda confirmação.')
+    expect(corpo).toContain('O problema foi relatado no Juntos de Olho e ainda aguarda confirmação.')
     expect(corpo).toContain('O que estou vendo: [escreva aqui]')
     expect(corpo).not.toContain('http://')
     expect(corpo).not.toContain('app.test')
@@ -59,7 +59,7 @@ Obrigado(a).`)
   })
   it('reaberto: texto com a data e link', () => {
     const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: '2026-12-10T15:00:00Z' }, { urlProblema: url })
-    expect(corpo).toContain('O problema voltou a ser relatado em 10/12/2026 no Estamos de olho.')
+    expect(corpo).toContain('O problema voltou a ser relatado em 10/12/2026 no Juntos de Olho.')
     expect(corpo).toContain('Ver detalhes: https://app.test/#/p/abc')
     expect(corpo).not.toContain('aberto há')
   })

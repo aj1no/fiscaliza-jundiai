@@ -14,7 +14,9 @@
     "fotos:limpar": "node ../scripts/fotos/limpar.mjs",
     "v5:conferir": "node ../scripts/v5/conferir-ativos.mjs",
     "v5:capturas": "node ../scripts/v5/capturas.mjs",
-    "v5:escopo": "node ../scripts/v5/escopo-css.mjs"
+    "v5:escopo": "node ../scripts/v5/escopo-css.mjs",
+    "v5:icones": "node ../scripts/v5/icones.mjs",
+    "v5:comparar": "node ../scripts/v5/comparar.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

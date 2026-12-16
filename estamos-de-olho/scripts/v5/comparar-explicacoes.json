@@ -1,0 +1,20 @@
+{
+  "numeros-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "numeros-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "entrar-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "entrar-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "mapa-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "mapa-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "detalhe-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "detalhe-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "eu-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). Mais a linha de rodapé \"Sobre o Estamos de olho\", que virou \"Sobre o Juntos de Olho\". O resto da tela é idêntico.",
+  "eu-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). Mais a linha de rodapé \"Sobre o Estamos de olho\", que virou \"Sobre o Juntos de Olho\". O resto da tela é idêntico.",
+  "apos-inicio-numeros-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo (mesmo resultado da carga direta).",
+  "apos-inicio-entrar-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo (mesmo resultado da carga direta).",
+  "apos-inicio-eu-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). Mais a linha de rodapé \"Sobre o Estamos de olho\", que virou \"Sobre o Juntos de Olho\". O resto da tela é idêntico. Abrir a tela depois da home não muda o estilo.",
+  "rodape": "Só a área do rodapé: os links novos \"Minha conta\" e \"Números da cidade\" (acesso às telas antigas, que a v5 não tem) ocupam uma linha a mais do texto, e o texto abaixo desce junto.",
+  "inicio-completa": "Só a linha do rodapé (links novos \"Minha conta\" e \"Números da cidade\"). Mesma altura, resto idêntico.",
+  "inicio-celular-completa": "Só a linha do rodapé (links novos \"Minha conta\" e \"Números da cidade\"). Mesma altura, resto idêntico.",
+  "projeto-completa": "Idêntica até a linha 1141 (cabeçalho, apresentação e \"Como funciona\"). Dali em diante o app tem conteúdo que a v5 não tem: as regras do serviço (sorteio, \"Eu também vi\", números da cidade, contestação), o texto de privacidade do serviço conectado e a atribuição do mapa, no lugar do texto de prévia local da v5 (que o guia manda trocar quando há envio real). A altura passa de 1612 para 2550.",
+  "projeto-celular": "Dois motivos. (1) Linhas 91–180: o contorno de foco no título existe só na referência, que foi fotografada depois de uma navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) Da linha 1370 em diante, o mesmo conteúdo de serviço descrito no projeto de 1440: regras, privacidade e atribuição do mapa no lugar do texto de prévia da v5. A altura passa de 1907 para 3604. Cabeçalho, apresentação e \"Como funciona\" são idênticos."
+}

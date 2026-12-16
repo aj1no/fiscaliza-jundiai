@@ -13,7 +13,7 @@ const MENSAGENS = {
   conta_banida: 'Esta conta foi suspensa.',
   conta_excluida: 'Esta conta foi excluída.',
   fora_do_raio: 'Você precisa estar perto do local para fazer isso.',
-  fora_da_area: 'Por enquanto o Estamos de olho funciona só em Jundiaí.',
+  fora_da_area: 'Por enquanto o Juntos de Olho funciona só em Jundiaí.',
   limite_diario: 'Você atingiu o limite de hoje. Tente amanhã.',
   ja_relatou: 'Seu relato já está registrado.',
   problema_incompativel: 'Este problema não é compatível com o relato enviado.',

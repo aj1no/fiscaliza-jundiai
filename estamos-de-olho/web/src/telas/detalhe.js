@@ -100,7 +100,7 @@ export function montar(el, params = {}) {
     const url = `${location.origin}/#/p/${encodeURIComponent(id)}`
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'Estamos de olho', url })
+        await navigator.share({ title: 'Juntos de Olho', url })
         if (pendente) mensagem(TXT_LINK_RESTRITO, 'ok')
       } else {
         await navigator.clipboard.writeText(url)

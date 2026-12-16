@@ -25,7 +25,7 @@ describe('erros', () => {
     expect(mensagemDe('limite_diario')).toBe('Você atingiu o limite de hoje. Tente amanhã.')
   })
   it('fora_da_area tem a mensagem de Jundiaí', () => {
-    expect(mensagemDe('fora_da_area')).toBe('Por enquanto o Estamos de olho funciona só em Jundiaí.')
+    expect(mensagemDe('fora_da_area')).toBe('Por enquanto o Juntos de Olho funciona só em Jundiaí.')
   })
   it('ja_confirmou é sucesso equivalente', () => {
     expect(ehSucessoEquivalente('ja_confirmou')).toBe(true)

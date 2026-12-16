@@ -76,15 +76,34 @@ function fimDoComposto(sel) {
   return sel.length
 }
 
+// `html`, `:root` e `::view-transition*` só fazem sentido no primeiro composto: o prefixo vai antes
+// do seletor, então depois de um combinador eles nunca casariam e a regra ficaria morta em silêncio.
+// Tira strings e atributos para não confundir `[href$=".html"]` com o elemento.
+function conferirRaiz(corpo, primeiro, resto) {
+  const limpo = (t) => t.replace(/"(?:\\.|[^"\\])*"|'(?:\\.|[^'\\])*'/g, '""').replace(/\[[^\]]*\]/g, '[]')
+  const RAIZ = /(^|[^\w-])(html(?![\w-])|:root(?![\w-])|::view-transition)/
+  const emResto = RAIZ.exec(limpo(resto))
+  if (emResto) {
+    throw new Error(`escopo-css: "${emResto[2]}" fora do primeiro composto no seletor "${corpo.trim()}"; a regra ficaria morta com o prefixo .v5`)
+  }
+  if (/^::view-transition/.test(limpo(primeiro))) {
+    throw new Error(`escopo-css: "::view-transition" sem html/:root antes no seletor "${corpo.trim()}"; a regra ficaria morta com o prefixo .v5`)
+  }
+}
+
 function seletor(sel, modo) {
   const m = sel.match(/^(\s*)([\s\S]*?)(\s*)$/)
   const [, antes, corpo, depois] = m
   if (!corpo || JA_ESCOPADO[modo].some((x) => corpo.includes(x))) return sel
   const fim = fimDoComposto(corpo)
   const primeiro = corpo.slice(0, fim)
+  conferirRaiz(corpo, primeiro, corpo.slice(fim))
   let novo
   if (/^(:root|html)(?![\w-])/.test(primeiro)) {
-    novo = primeiro + NA_RAIZ[modo] + corpo.slice(fim)
+    // o filtro vai antes do primeiro pseudo-elemento (`html::view-transition…`): depois dele seria inválido
+    const pe = primeiro.indexOf('::')
+    const corte = pe < 0 ? primeiro.length : pe
+    novo = primeiro.slice(0, corte) + NA_RAIZ[modo] + primeiro.slice(corte) + corpo.slice(fim)
   } else if (modo === 'v5' && CLASSES_DA_RAIZ.some((c) => new RegExp(`^\\.${c}(?![\\w-])`).test(primeiro))) {
     novo = ':where(:root.v5)' + corpo
   } else {

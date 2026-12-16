@@ -1,3 +1,6 @@
+import { createHash } from 'node:crypto'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import { politicaCsp } from './src/csp.js'
 
@@ -11,11 +14,25 @@ const csp = (env) => ({
   ),
 })
 
+// Só no build: grava no sw.js publicado uma versão derivada dos nomes (com hash) dos arquivos gerados,
+// para que cada build novo troque o cache e o worker antigo seja descartado.
+const swVersao = () => ({
+  name: 'sw-versao',
+  apply: 'build',
+  writeBundle(opcoes, bundle) {
+    const versao = createHash('sha256').update(Object.keys(bundle).sort().join('\n')).digest('hex').slice(0, 10)
+    const arquivo = resolve(opcoes.dir || 'dist', 'sw.js')
+    const fonte = readFileSync(arquivo, 'utf8')
+    if (!fonte.includes('__VERSAO__')) throw new Error('sw.js sem o marcador __VERSAO__')
+    writeFileSync(arquivo, fonte.replace('__VERSAO__', versao))
+  },
+})
+
 export default defineConfig(({ mode }) => ({
-  plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_'))],
+  plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_')), swVersao()],
   test: {
     environment: 'node',
     // os testes dos scripts de dados de teste ficam fora de web/
-    include: ['src/**/*.test.js', '../scripts/teste/*.test.js', '../scripts/fotos/*.test.js'],
+    include: ['src/**/*.test.js', '../scripts/teste/*.test.js', '../scripts/fotos/*.test.js', '../scripts/v5/*.test.js'],
   },
 }))

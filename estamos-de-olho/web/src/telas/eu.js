@@ -28,7 +28,7 @@ function telaSemLogin(el, ativo) {
 
   const email = no('a', 'btn secundario', '✉️ Entrar com e-mail')
   email.href = '#/entrar'
-  const sobre = no('a', 'eu-linha', 'Sobre o Estamos de olho')
+  const sobre = no('a', 'eu-linha', 'Sobre o Juntos de Olho')
   sobre.href = '#/sobre'
 
   raiz.append(
@@ -96,7 +96,7 @@ function telaLogada(el, { ativo, recarregar }, p, relatos, resumo, avisoOk) {
   })
   apelidoLinha.append(mudar)
 
-  const sobre = no('a', 'eu-linha', 'Sobre o Estamos de olho')
+  const sobre = no('a', 'eu-linha', 'Sobre o Juntos de Olho')
   sobre.href = '#/sobre'
   const sair = no('button', 'eu-linha', 'Sair')
   sair.type = 'button'

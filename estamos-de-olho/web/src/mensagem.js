@@ -5,7 +5,7 @@ const PREFIXO = 'Assunto: '
 const CAMPO_VAZIO = '[escreva aqui]'
 
 export const TXT_NAO_CARREGA = 'Não foi possível carregar este problema. Ele pode estar esperando confirmação ou não existir mais.'
-export const TXT_LINK_RESTRITO = 'Enquanto o problema não for confirmado, só quem tem conta no Estamos de olho consegue abrir este link.'
+export const TXT_LINK_RESTRITO = 'Enquanto o problema não for confirmado, só quem tem conta no Juntos de Olho consegue abrir este link.'
 
 export const temCampoVazio = (texto) => String(texto ?? '').includes(CAMPO_VAZIO)
 
@@ -31,15 +31,15 @@ export function montarMensagem(d, { urlProblema, modo = 'primeiro' }) {
     : [`Localização no mapa: ${maps}`]
   let situacao
   if (d.status === 'pendente') {
-    situacao = ['O problema foi relatado no Estamos de olho e ainda aguarda confirmação.', 'O que estou vendo: [escreva aqui]']
+    situacao = ['O problema foi relatado no Juntos de Olho e ainda aguarda confirmação.', 'O que estou vendo: [escreva aqui]']
   } else if (d.ciclo_atual > 1 && d.reaberto_em) {
-    situacao = [`O problema voltou a ser relatado em ${dataBR(d.reaberto_em)} no Estamos de olho.`, `Ver detalhes: ${urlProblema}`]
+    situacao = [`O problema voltou a ser relatado em ${dataBR(d.reaberto_em)} no Juntos de Olho.`, `Ver detalhes: ${urlProblema}`]
   } else {
     const t = d.dias_aberto === 0
-      ? 'O problema foi confirmado hoje pela comunidade no Estamos de olho.'
+      ? 'O problema foi confirmado hoje pela comunidade no Juntos de Olho.'
       : d.dias_aberto != null
-      ? `O problema está aberto há ${dias(d.dias_aberto)} e foi confirmado pela comunidade no Estamos de olho.`
-      : 'O problema foi confirmado pela comunidade no Estamos de olho.'
+      ? `O problema está aberto há ${dias(d.dias_aberto)} e foi confirmado pela comunidade no Juntos de Olho.`
+      : 'O problema foi confirmado pela comunidade no Juntos de Olho.'
     situacao = [t, `Ver detalhes: ${urlProblema}`]
   }
   const corpo = [
