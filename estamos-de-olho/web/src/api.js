@@ -92,3 +92,8 @@ export async function meuPerfil() {
 }
 
 export const estatisticas = (periodo) => rpc('estatisticas', { p_periodo: periodo })
+
+export const adminListarDenuncias = () => rpc('admin_listar_denuncias')
+
+export const adminDecidirDenuncia = (relatoId, decisao) =>
+  rpc('admin_decidir_denuncia', { p_relato_id: relatoId, p_decisao: decisao })

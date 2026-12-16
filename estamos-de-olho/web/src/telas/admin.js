@@ -1,10 +1,12 @@
 import { no } from '../dom.js'
+import { supabase } from '../supabase.js'
 import {
   adminResumo, adminListarObservacao, adminLiberar, adminBanir,
   adminListarEmAnalise, adminDecidirAnalise, adminDecidirVerificacao,
+  adminListarDenuncias, adminDecidirDenuncia,
 } from '../api.js'
 import { categoria } from '../categorias.js'
-import { textoMotivoAnalise, textoSinal, textoConta, agruparSinais } from '../admin.js'
+import { textoMotivoAnalise, textoSinal, textoConta, agruparSinais, textoDenuncia } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { montarSegundaEtapa } from './segunda-etapa.js'
 
@@ -130,6 +132,53 @@ export function montar(el) {
     return li
   }
 
+  // A foto é privada: assina o caminho por 600 s. Se falhar, o item aparece sem foto.
+  async function assinarFoto(path) {
+    try {
+      const { data, error } = await supabase.storage.from('fotos').createSignedUrls([path], 600)
+      if (error) return null
+      return data?.[0]?.signedUrl ?? null
+    } catch {
+      return null
+    }
+  }
+
+  function itemDenuncia(d, urlFoto) {
+    const li = no('li', 'admin-item')
+    const erro = no('p', 'erro')
+    erro.setAttribute('role', 'alert')
+    const link = no('a', null, categoria(d.categoria)?.rotulo ?? 'Relato')
+    link.href = `#/p/${encodeURIComponent(d.problema_id)}`
+    li.append(link, no('span', 'dica', textoDenuncia(d)))
+    if (d.descricao) li.append(no('p', null, d.descricao))
+    if (urlFoto) {
+      const img = no('img', 'admin-foto')
+      img.src = urlFoto
+      img.alt = 'Foto do relato'
+      li.append(img)
+    }
+    const motivos = no('ul', 'admin-sinais')
+    for (const m of d.motivos ?? []) motivos.append(no('li', null, m))
+    const falhou = (t) => { erro.textContent = t }
+    const botoes = no('div', 'admin-botoes')
+    botoes.append(
+      botaoDireto('Ocultar', () => adminDecidirDenuncia(d.relato_id, 'ocultar'), null, falhou),
+      botaoDireto('Dispensar', () => adminDecidirDenuncia(d.relato_id, 'dispensar'), 'secundario', falhou),
+    )
+    li.append(motivos, botoes, erro)
+    return li
+  }
+
+  async function secaoDenuncias(r) {
+    if (r.status !== 'fulfilled') return aviso(mensagemDe(codigoDe(r.reason)))
+    const itens = r.value ?? []
+    const urls = await Promise.all(itens.map((d) => (d.foto_path ? assinarFoto(d.foto_path) : null)))
+    if (!itens.length) return no('p', 'dica', 'Nada para revisar agora.')
+    const ul = no('ul', 'admin-lista')
+    itens.forEach((d, i) => ul.append(itemDenuncia(d, urls[i])))
+    return ul
+  }
+
   const lista = (itens, fazer) => {
     if (!itens.length) return no('p', 'dica', 'Nada para revisar agora.')
     const ul = no('ul', 'admin-lista')
@@ -156,7 +205,8 @@ export function montar(el) {
         return
       }
       // uma lista que falha não derruba a outra
-      const [obs, analise] = await Promise.allSettled([adminListarObservacao(), adminListarEmAnalise()])
+      const [obs, analise, den] = await Promise.allSettled([adminListarObservacao(), adminListarEmAnalise(), adminListarDenuncias()])
+      const blocoDenuncias = await secaoDenuncias(den)
       if (!ativo || minha !== seq) return
       const conteudo = (r, fazer) =>
         (r.status === 'fulfilled' ? lista(r.value ?? [], fazer) : aviso(mensagemDe(codigoDe(r.reason))))
@@ -164,6 +214,7 @@ export function montar(el) {
         no('h1', null, 'Administração'),
         secao('Contas em observação', conteudo(obs, itemObservacao)),
         secao('Problemas em análise', conteudo(analise, itemAnalise)),
+        secao('Denúncias', blocoDenuncias),
       )
     } catch (err) {
       if (!ativo || minha !== seq) return

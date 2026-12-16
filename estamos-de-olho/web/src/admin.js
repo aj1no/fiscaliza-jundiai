@@ -40,3 +40,10 @@ export function textoConta(criadoEm, agora = new Date()) {
   if (n === 0) return 'conta criada hoje'
   return `conta criada há ${n === 1 ? '1 dia' : `${n} dias`}`
 }
+
+const FORMATO_DATA = new Intl.DateTimeFormat('pt-BR', {
+  timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', year: 'numeric',
+})
+
+export const textoDenuncia = (item) =>
+  `${item.quantidade} ${item.quantidade === 1 ? 'denúncia' : 'denúncias'} · última em ${FORMATO_DATA.format(new Date(item.ultima))}`

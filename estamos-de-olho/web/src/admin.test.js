@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { textoMotivoAnalise, textoMotivo, textoSinal, textoConta, agruparSinais } from './admin.js'
+import { textoMotivoAnalise, textoMotivo, textoSinal, textoConta, agruparSinais, textoDenuncia } from './admin.js'
 
 describe('admin', () => {
   it('textoMotivoAnalise', () => {
@@ -48,5 +48,10 @@ describe('admin', () => {
       .toBe('Muitas ações em poucos minutos · 2 vezes · há 2 dias')
     expect(textoSinal({ regra: 'rajada', criado_em: '2026-12-08T15:00:00Z', vezes: 1 }, agora))
       .toBe('Muitas ações em poucos minutos · há 2 dias')
+  })
+  it('textoDenuncia', () => {
+    expect(textoDenuncia({ quantidade: 3, ultima: '2026-12-12T15:00:00Z' })).toBe('3 denúncias · última em 12/12/2026')
+    expect(textoDenuncia({ quantidade: 1, ultima: '2026-12-12T15:00:00Z' })).toBe('1 denúncia · última em 12/12/2026')
+    expect(textoDenuncia({ quantidade: 2, ultima: '2026-12-13T01:00:00Z' })).toBe('2 denúncias · última em 12/12/2026')
   })
 })
