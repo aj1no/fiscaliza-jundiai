@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { proximaRota } from './rotas.js'
+import { proximaRota, intencaoParaGuardar, aplicarRetorno } from './rotas.js'
 
 const anonimo = { usuario: null, perfil: null }
 const semApelido = { usuario: { id: 'u1' }, perfil: { apelido: null } }
@@ -41,5 +41,36 @@ describe('proximaRota', () => {
     expect(proximaRota(bloqueado, 'eu')).toBe('#/eu')
     expect(proximaRota(bloqueado, 'mapa')).toBe('#/mapa')
     expect(proximaRota(bloqueado, '#/relatar')).toBe('#/relatar')
+  })
+})
+
+describe('acompanhar e retorno pos-login', () => {
+  it('deslogado em acompanhar vai para entrar', () => {
+    expect(proximaRota(anonimo, '#mapa/lista-aberto')).toBe('#/entrar')
+  })
+  it('logado completo abre acompanhar; sem apelido vai para apelido', () => {
+    expect(proximaRota(completo, '#mapa/lista-aberto')).toBe('#mapa/lista-aberto')
+    expect(proximaRota(semApelido, '#mapa/lista-aberto')).toBe('#/apelido')
+  })
+  it('intencaoParaGuardar so para deslogado em rota de retorno', () => {
+    expect(intencaoParaGuardar(anonimo, '#mapa/lista-aberto')).toBe('#mapa/lista-aberto')
+    expect(intencaoParaGuardar(anonimo, '#mapa/relatar-buraco')).toBe('#mapa/relatar-buraco')
+    expect(intencaoParaGuardar(anonimo, 'relatar')).toBe('#/relatar')
+    expect(intencaoParaGuardar(anonimo, '#/mapa')).toBeNull()
+    expect(intencaoParaGuardar(anonimo, '#/eu')).toBeNull()
+    expect(intencaoParaGuardar(completo, '#mapa/lista-aberto')).toBeNull()
+  })
+  it('aplicarRetorno consome o retorno ao sair de entrar/apelido', () => {
+    expect(aplicarRetorno(completo, '#/entrar', '#/eu', '#mapa/lista-aberto'))
+      .toEqual({ destino: '#mapa/lista-aberto', limpar: true })
+    expect(aplicarRetorno(completo, '#/apelido', '#/eu', '#/relatar'))
+      .toEqual({ destino: '#/relatar', limpar: true })
+  })
+  it('aplicarRetorno ignora sem retorno, retorno invalido ou outras rotas', () => {
+    expect(aplicarRetorno(completo, '#/entrar', '#/eu', null)).toEqual({ destino: '#/eu', limpar: false })
+    expect(aplicarRetorno(completo, '#/entrar', '#/eu', 'https://x.com')).toEqual({ destino: '#/eu', limpar: false })
+    expect(aplicarRetorno(completo, '#/eu', '#/eu', '#/relatar')).toEqual({ destino: '#/eu', limpar: false })
+    expect(aplicarRetorno(semApelido, '#/entrar', '#/apelido', '#/relatar')).toEqual({ destino: '#/apelido', limpar: false })
+    expect(aplicarRetorno(anonimo, '#/entrar', '#/entrar', '#/relatar')).toEqual({ destino: '#/entrar', limpar: false })
   })
 })

@@ -1,5 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 import { rotear, iniciarRoteador } from './router.js'
+import { CATEGORIAS } from './categorias.js'
 
 describe('rotear com hash malformado', () => {
   it('percent-encoding inválido cai no mapa', () => {
@@ -8,10 +9,53 @@ describe('rotear com hash malformado', () => {
   })
 })
 
+describe('rotear: rotas da v5', () => {
+  const INICIO = { tela: 'inicio', params: {} }
+  it.each(['', '#', '#/', '#inicio-site'])('%j abre a home', (h) => {
+    expect(rotear(h)).toEqual(INICIO)
+  })
+  it.each(['#mapa', '#/mapa'])('%s abre o mapa', (h) => {
+    expect(rotear(h)).toEqual({ tela: 'mapa', params: {} })
+  })
+  it('#mapa/relatar abre relatar sem categoria', () => {
+    expect(rotear('#mapa/relatar')).toEqual({ tela: 'relatar', params: {} })
+  })
+  it.each(CATEGORIAS.map((c) => c.id))('#mapa/relatar-%s', (cat) => {
+    expect(rotear(`#mapa/relatar-${cat}`)).toEqual({ tela: 'relatar', params: { categoria: cat } })
+  })
+  it.each(['#mapa/relatar-xyz', '#mapa/relatar-', '#mapa/outra', '#mapa/relatar-buraco/x'])('%s cai no mapa', (h) => {
+    expect(rotear(h)).toEqual({ tela: 'mapa', params: {} })
+  })
+  it.each(['todos', 'pendente', 'aberto', 'resolvido'])('#mapa/lista-%s', (filtro) => {
+    expect(rotear(`#mapa/lista-${filtro}`)).toEqual({ tela: 'acompanhar', params: { filtro } })
+  })
+  it('lista com filtro invalido cai no mapa', () => {
+    expect(rotear('#mapa/lista-xyz')).toEqual({ tela: 'mapa', params: {} })
+    expect(rotear('#mapa/lista-')).toEqual({ tela: 'mapa', params: {} })
+  })
+  it('#sobre e #/sobre', () => {
+    expect(rotear('#sobre')).toEqual({ tela: 'sobre', params: {} })
+    expect(rotear('#/sobre')).toEqual({ tela: 'sobre', params: {} })
+  })
+  it('rotas antigas seguem iguais', () => {
+    expect(rotear('#/p/abc')).toEqual({ tela: 'detalhe', params: { id: 'abc' } })
+    expect(rotear('#/u/xyz')).toEqual({ tela: 'perfil', params: { id: 'xyz' } })
+    expect(rotear('#/relatar?problema=p1')).toEqual({ tela: 'relatar', params: { problema: 'p1' } })
+    expect(rotear('#/relatar')).toEqual({ tela: 'relatar', params: {} })
+    for (const t of ['eu', 'entrar', 'apelido', 'admin', 'numeros']) {
+      expect(rotear(`#/${t}`)).toEqual({ tela: t, params: {} })
+    }
+    expect(rotear('#/ranking')).toEqual({ tela: 'numeros', params: {} })
+    expect(rotear('#/e-agora')).toEqual({ tela: 'e-agora', params: {} })
+    expect(rotear('#/e-agora/7')).toEqual({ tela: 'e-agora', params: { id: '7' } })
+  })
+  it('rota desconhecida cai no mapa', () => {
+    expect(rotear('#/qualquer')).toEqual({ tela: 'mapa', params: {} })
+  })
+})
+
 describe('rotear', () => {
   it('rotas conhecidas', () => {
-    expect(rotear('#/')).toEqual({ tela: 'mapa', params: {} })
-    expect(rotear('')).toEqual({ tela: 'mapa', params: {} })
     expect(rotear('#/mapa')).toEqual({ tela: 'mapa', params: {} })
     expect(rotear('#/p/abc')).toEqual({ tela: 'detalhe', params: { id: 'abc' } })
     expect(rotear('#/relatar')).toEqual({ tela: 'relatar', params: {} })

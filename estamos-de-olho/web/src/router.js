@@ -1,4 +1,7 @@
+import { CATEGORIAS } from './categorias.js'
+
 const MAPA = { tela: 'mapa', params: {} }
+const FILTROS_LISTA = ['todos', 'pendente', 'aberto', 'resolvido']
 
 function decodificar(s) {
   try { return decodeURIComponent(s) } catch { return null }
@@ -11,8 +14,25 @@ export function rotear(hash) {
   if (resto !== undefined) return { ...MAPA }
   switch (a) {
     case undefined:
-    case 'mapa':
+    case 'inicio-site':
+      return { tela: 'inicio', params: {} }
+    case 'mapa': {
+      if (b === undefined) return { ...MAPA }
+      if (b === 'relatar') return { tela: 'relatar', params: {} }
+      if (b.startsWith('relatar-')) {
+        const cat = b.slice('relatar-'.length)
+        return CATEGORIAS.some((c) => c.id === cat)
+          ? { tela: 'relatar', params: { categoria: cat } }
+          : { ...MAPA }
+      }
+      if (b.startsWith('lista-')) {
+        const filtro = b.slice('lista-'.length)
+        return FILTROS_LISTA.includes(filtro)
+          ? { tela: 'acompanhar', params: { filtro } }
+          : { ...MAPA }
+      }
       return { ...MAPA }
+    }
     case 'p':
     case 'u': {
       const id = b ? decodificar(b) : null

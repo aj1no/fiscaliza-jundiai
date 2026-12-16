@@ -1,5 +1,5 @@
 import { rotear } from './router.js'
-import { proximaRota } from './rotas.js'
+import { proximaRota, intencaoParaGuardar, aplicarRetorno } from './rotas.js'
 import { supabase } from './supabase.js'
 import { meuPerfil } from './api.js'
 
@@ -28,7 +28,23 @@ export function guardaDeRota(hash) {
     if (rotear(hash).tela === 'entrar') return hash
     recuperando = false
   }
-  return proximaRota(atual, hash)
+  const destino = proximaRota(atual, hash)
+  return comRetorno(hash, destino)
+}
+
+// Borda do retorno pos-login: so o hash pedido, em sessionStorage, uso unico.
+const CHAVE_RETORNO = 'jdo:retorno'
+function comRetorno(hash, destino) {
+  let armazem
+  try { armazem = globalThis.sessionStorage } catch { return destino }
+  if (!armazem) return destino
+  try {
+    const intencao = intencaoParaGuardar(atual, hash)
+    if (intencao) armazem.setItem(CHAVE_RETORNO, intencao)
+    const r = aplicarRetorno(atual, hash, destino, armazem.getItem(CHAVE_RETORNO))
+    if (r.limpar) armazem.removeItem(CHAVE_RETORNO)
+    return r.destino
+  } catch { return destino }
 }
 
 // Assine ANTES de qualquer await: o auth-js entrega PASSWORD_RECOVERY logo apos o initialize().

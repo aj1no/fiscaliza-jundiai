@@ -14,9 +14,15 @@ import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/sobre.js'
 import * as admin from './telas/admin.js'
 
-const telas = { entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin }
+// Provisorio: 'inicio' e 'acompanhar' ganham telas proprias na Tarefa 3 e estes apelidos saem.
+const telas = {
+  entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin,
+  inicio: mapa,
+  acompanhar: eu,
+}
 
 const ABA_DA_TELA = {
+  inicio: 'mapa', acompanhar: 'eu',
   mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa',
   numeros: 'numeros', 'e-agora': 'e-agora', eu: 'eu', perfil: 'numeros',
   admin: 'eu', sobre: 'eu', entrar: 'eu', apelido: 'eu',
