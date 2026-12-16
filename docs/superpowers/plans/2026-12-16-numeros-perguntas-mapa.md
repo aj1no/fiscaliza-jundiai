@@ -8,6 +8,8 @@
 
 **Tech Stack:** Postgres 17 + PostGIS (Supabase CLI), pgTAP, Vite + JS puro + Leaflet, Vitest, Node (scripts).
 
+> **Situação (16/12/2026):** Tarefa 1 concluída em 5d3c2bb. Por decisão do dono, as Tarefas 2 e 3 não foram executadas aqui: suas regras foram levadas para a integração da v5 (mapa MapLibre).
+
 **Spec:** `docs/superpowers/specs/2026-12-16-numeros-perguntas-mapa-design.md`
 
 ## Global Constraints
