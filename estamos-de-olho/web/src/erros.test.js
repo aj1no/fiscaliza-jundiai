@@ -47,6 +47,13 @@ describe('erros', () => {
   })
 })
 
+describe('foto_nao_enviada', () => {
+  it('diz que a foto não subiu e oferece enviar sem ela', () => {
+    expect(mensagemDe('foto_nao_enviada')).toBe('Não foi possível enviar a foto. Tente de novo ou remova a foto e envie sem ela.')
+    expect(ehSucessoEquivalente('foto_nao_enviada')).toBe(false)
+  })
+})
+
 describe('mensagens do relatar com escolha', () => {
   it('outro_parecido e parametros_invalidos', () => {
     expect(mensagemDe('outro_parecido')).toBe('Apareceu outro problema parecido aqui perto. Confira antes de enviar.')

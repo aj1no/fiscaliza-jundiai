@@ -117,13 +117,33 @@ describe('desfazerUltimaRecusa', () => {
   })
 })
 
-import { estadoEnvio, caminhoParaEnvio } from './telas/relatar.js'
+import { estadoEnvio, caminhoParaEnvio, retentarComFotoNova } from './telas/relatar.js'
 
 describe('estadoEnvio', () => {
-  it('enviar só com foto pronta; sem foto sempre', () => {
-    expect(estadoEnvio({ preparando: true, temFoto: true })).toEqual({ enviarHabilitado: false, semFotoHabilitado: true })
-    expect(estadoEnvio({ preparando: false, temFoto: false })).toEqual({ enviarHabilitado: false, semFotoHabilitado: true })
-    expect(estadoEnvio({ preparando: false, temFoto: true })).toEqual({ enviarHabilitado: true, semFotoHabilitado: true })
+  it('Enviar relato some sem foto e sem preparo; aparece desabilitado enquanto prepara', () => {
+    expect(estadoEnvio({ preparando: false, temFoto: false })).toMatchObject({ enviarVisivel: false, enviarHabilitado: false })
+    expect(estadoEnvio({ preparando: true, temFoto: false })).toMatchObject({ enviarVisivel: true, enviarHabilitado: false })
+    expect(estadoEnvio({ preparando: true, temFoto: true })).toMatchObject({ enviarVisivel: true, enviarHabilitado: false })
+    expect(estadoEnvio({ preparando: false, temFoto: true })).toMatchObject({ enviarVisivel: true, enviarHabilitado: true })
+  })
+  it('fora do envio, sem foto e foto ficam liberados', () => {
+    expect(estadoEnvio({ preparando: false, temFoto: true })).toMatchObject({ semFotoHabilitado: true, fotoHabilitada: true })
+    expect(estadoEnvio({ preparando: true, temFoto: false })).toMatchObject({ semFotoHabilitado: true, fotoHabilitada: true })
+  })
+  it('enquanto envia, trava tudo, inclusive tirar e remover a foto', () => {
+    expect(estadoEnvio({ preparando: false, temFoto: true, enviando: true })).toEqual({
+      enviarVisivel: true, enviarHabilitado: false, semFotoHabilitado: false, fotoHabilitada: false,
+    })
+  })
+})
+
+describe('retentarComFotoNova', () => {
+  it('só foto_invalida com caminho reaproveitado sobe outra foto', () => {
+    expect(retentarComFotoNova('foto_invalida', 'reaproveitar')).toBe(true)
+    expect(retentarComFotoNova('foto_invalida', 'subir')).toBe(false)
+    expect(retentarComFotoNova('foto_invalida', 'nenhum')).toBe(false)
+    expect(retentarComFotoNova('limite_diario', 'reaproveitar')).toBe(false)
+    expect(retentarComFotoNova('ja_relatou', 'reaproveitar')).toBe(false)
   })
 })
 

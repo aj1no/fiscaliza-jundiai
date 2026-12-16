@@ -29,6 +29,7 @@ const MENSAGENS = {
   apelido_invalido: 'Apelido inválido. Use de 3 a 20 letras, números ou _.',
   apelido_em_uso: 'Este apelido já está em uso. Escolha outro.',
   foto_invalida: 'A foto enviada não é válida.',
+  foto_nao_enviada: 'Não foi possível enviar a foto. Tente de novo ou remova a foto e envie sem ela.',
   sem_permissao: 'Você não tem permissão para fazer isso.',
   outro_parecido: 'Apareceu outro problema parecido aqui perto. Confira antes de enviar.',
   parametros_invalidos: 'Não foi possível enviar. Tente de novo.',

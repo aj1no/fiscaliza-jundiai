@@ -57,8 +57,21 @@ export function desfazerUltimaRecusa(recusados) {
   return (recusados ?? []).slice(0, -1)
 }
 
-export function estadoEnvio({ preparando, temFoto }) {
-  return { enviarHabilitado: !preparando && !!temFoto, semFotoHabilitado: true }
+// "Enviar relato" só aparece com foto pronta ou em preparo; enquanto envia, nada se mexe
+// (nem tirar nem remover a foto), para o arquivo enviado ser o que está na tela.
+export function estadoEnvio({ preparando, temFoto, enviando = false }) {
+  return {
+    enviarVisivel: !!preparando || !!temFoto,
+    enviarHabilitado: !enviando && !preparando && !!temFoto,
+    semFotoHabilitado: !enviando,
+    fotoHabilitada: !enviando,
+  }
+}
+
+// O caminho reaproveitado pode ter passado do prazo de 24 horas (relatar dá foto_invalida):
+// sobe a mesma foto de novo, uma vez só.
+export function retentarComFotoNova(codigo, rumo) {
+  return codigo === 'foto_invalida' && rumo === 'reaproveitar'
 }
 
 export function caminhoParaEnvio(fotoEnviada, foto) {
@@ -405,30 +418,36 @@ export function montar(el, params = {}) {
 
     const enviar = botao('Enviar relato', () => enviarRelato(true))
     const semFoto = botao('Enviar sem foto', () => enviarRelato(false), 'secundario')
-    const botoesEnvio = [enviar, semFoto]
 
+    let remover = null
     const atualizarBotoes = () => {
-      if (enviando) return
-      const e = estadoEnvio({ preparando, temFoto: !!s.foto })
+      const e = estadoEnvio({ preparando, temFoto: !!s.foto, enviando })
+      enviar.hidden = !e.enviarVisivel
       enviar.disabled = !e.enviarHabilitado
       semFoto.disabled = !e.semFotoHabilitado
+      tirar.disabled = !e.fotoHabilitada
+      if (remover) remover.disabled = !e.fotoHabilitada
     }
     const pintarPrevia = () => {
       previa.replaceChildren()
       semFoto.hidden = !!urlFoto
+      remover = null
+      if (urlFoto) {
+        const img = no('img')
+        img.src = urlFoto
+        img.alt = 'Prévia da foto escolhida'
+        remover = botao('Remover foto', () => {
+          if (enviando) return
+          seqFoto += 1; preparando = false
+          s.foto = null; s.fotoEnviada = null; limparFoto(); msg.textContent = ''; pintarPrevia()
+        }, 'secundario')
+        previa.append(img, remover)
+      }
       atualizarBotoes()
-      if (!urlFoto) return
-      const img = no('img')
-      img.src = urlFoto
-      img.alt = 'Prévia da foto escolhida'
-      previa.append(img, botao('Remover foto', () => {
-        seqFoto += 1; preparando = false
-        s.foto = null; s.fotoEnviada = null; limparFoto(); msg.textContent = ''; pintarPrevia()
-      }, 'secundario'))
     }
     entrada.addEventListener('change', async () => {
       const arquivo = entrada.files?.[0]
-      if (!arquivo) return
+      if (!arquivo || enviando) return
       const minha = ++seqFoto
       preparando = true
       s.foto = null
@@ -465,27 +484,45 @@ export function montar(el, params = {}) {
       if (enviando) return
       if (comFoto && (preparando || !s.foto)) return
       enviando = true
-      for (const b of botoesEnvio) b.disabled = true
+      atualizarBotoes()
       msg.className = 'detalhe-msg'
       msg.textContent = 'Enviando...'
-      let fotoPath = null
+      // Qualquer falha do Storage vira foto_nao_enviada; o caminho só é guardado depois do envio.
+      const subirFoto = async (foto) => {
+        if (!sessaoAtual().usuario?.id) throw new ErroApp('nao_autenticado')
+        const caminho = caminhoNovaFoto(crypto.randomUUID())
+        let falhou = false
+        try {
+          const { error } = await supabase.storage.from('fotos')
+            .upload(caminho, foto, { contentType: 'image/jpeg', cacheControl: '600' })
+          falhou = Boolean(error)
+        } catch {
+          falhou = true
+        }
+        if (falhou) throw new ErroApp('foto_nao_enviada')
+        s.fotoEnviada = { path: caminho, foto }
+        return caminho
+      }
+      const pedir = (fotoPath) => relatar({
+        categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng,
+        userLat: s.pos.lat, userLng: s.pos.lng,
+        descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId, recusados: s.recusados,
+      })
       try {
         const fotoDoEnvio = s.foto
         const rumo = comFoto ? caminhoParaEnvio(s.fotoEnviada, fotoDoEnvio) : 'nenhum'
+        let fotoPath = null
         if (rumo === 'reaproveitar') fotoPath = s.fotoEnviada.path
-        else if (rumo === 'subir') {
-          if (!sessaoAtual().usuario?.id) throw new ErroApp('nao_autenticado')
-          const caminho = caminhoNovaFoto(crypto.randomUUID())
-          const { error } = await supabase.storage.from('fotos').upload(caminho, fotoDoEnvio, { contentType: 'image/jpeg' })
-          if (error) throw new ErroApp('foto_invalida')
-          s.fotoEnviada = { path: caminho, foto: fotoDoEnvio }
-          fotoPath = caminho
+        else if (rumo === 'subir') fotoPath = await subirFoto(fotoDoEnvio)
+        let id
+        try {
+          id = await pedir(fotoPath)
+        } catch (err) {
+          if (!ativo || !retentarComFotoNova(codigoDe(err), rumo)) throw err
+          // uma tentativa só: a nova foto acabou de subir, então não cai de novo neste caminho
+          s.fotoEnviada = null
+          id = await pedir(await subirFoto(fotoDoEnvio))
         }
-        const id = await relatar({
-          categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng,
-          userLat: s.pos.lat, userLng: s.pos.lng,
-          descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId, recusados: s.recusados,
-        })
         let d = null
         try { d = await detalheProblema(id, s.pos) } catch { d = null }
         if (ativo) etapaSucesso(id, mensagemDeSucesso(d, Boolean(s.problemaId)))

@@ -8,6 +8,7 @@ import {
 import { categoria } from '../categorias.js'
 import { textoMotivoAnalise, textoSinal, textoConta, agruparSinais, textoDenuncia } from '../admin.js'
 import { ErroApp, mensagemDe } from '../erros.js'
+import { urlsAssinadas } from '../fotos.js'
 import { montarSegundaEtapa } from './segunda-etapa.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
@@ -64,10 +65,12 @@ export function montar(el) {
     }
   }
 
-  function botaoDireto(rotulo, acao, classe, aoFalhar) {
+  // Com pergunta, só age se a pessoa confirmar.
+  function botaoDireto(rotulo, acao, classe, aoFalhar, pergunta = null) {
     const b = no('button', classe, rotulo)
     b.type = 'button'
     b.addEventListener('click', async () => {
+      if (pergunta && !confirm(pergunta)) return
       b.disabled = true
       try {
         await acao()
@@ -132,17 +135,6 @@ export function montar(el) {
     return li
   }
 
-  // A foto é privada: assina o caminho por 600 s. Se falhar, o item aparece sem foto.
-  async function assinarFoto(path) {
-    try {
-      const { data, error } = await supabase.storage.from('fotos').createSignedUrls([path], 600)
-      if (error) return null
-      return data?.[0]?.signedUrl ?? null
-    } catch {
-      return null
-    }
-  }
-
   function itemDenuncia(d, urlFoto) {
     const li = no('li', 'admin-item')
     const erro = no('p', 'erro')
@@ -162,21 +154,28 @@ export function montar(el) {
     const falhou = (t) => { erro.textContent = t }
     const botoes = no('div', 'admin-botoes')
     botoes.append(
-      botaoDireto('Ocultar', () => adminDecidirDenuncia(d.relato_id, 'ocultar'), null, falhou),
+      botaoDireto('Ocultar', () => adminDecidirDenuncia(d.relato_id, 'ocultar'), null, falhou,
+        'Ocultar este relato? Isso não pode ser desfeito pelo app.'),
       botaoDireto('Dispensar', () => adminDecidirDenuncia(d.relato_id, 'dispensar'), 'secundario', falhou),
     )
     li.append(motivos, botoes, erro)
     return li
   }
 
-  async function secaoDenuncias(r) {
-    if (r.status !== 'fulfilled') return aviso(mensagemDe(codigoDe(r.reason)))
-    const itens = r.value ?? []
-    const urls = await Promise.all(itens.map((d) => (d.foto_path ? assinarFoto(d.foto_path) : null)))
-    if (!itens.length) return no('p', 'dica', 'Nada para revisar agora.')
-    const ul = no('ul', 'admin-lista')
-    itens.forEach((d, i) => ul.append(itemDenuncia(d, urls[i])))
-    return ul
+  // As fotos são privadas: uma só chamada assina todas (600 s). Sem assinatura, o item aparece
+  // sem foto. A seção mostra "Carregando..." até lá; as outras já estão na tela.
+  async function preencherDenuncias(marcador, r, minha) {
+    let bloco
+    if (r.status !== 'fulfilled') bloco = aviso(mensagemDe(codigoDe(r.reason)))
+    else if (!(r.value ?? []).length) bloco = no('p', 'dica', 'Nada para revisar agora.')
+    else {
+      const itens = r.value
+      const urls = await urlsAssinadas(supabase, itens.map((d) => d.foto_path).filter(Boolean))
+      if (!ativo || minha !== seq) return
+      bloco = no('ul', 'admin-lista')
+      for (const d of itens) bloco.append(itemDenuncia(d, d.foto_path ? urls.get(d.foto_path) ?? null : null))
+    }
+    marcador.replaceWith(bloco)
   }
 
   const lista = (itens, fazer) => {
@@ -206,16 +205,17 @@ export function montar(el) {
       }
       // uma lista que falha não derruba a outra
       const [obs, analise, den] = await Promise.allSettled([adminListarObservacao(), adminListarEmAnalise(), adminListarDenuncias()])
-      const blocoDenuncias = await secaoDenuncias(den)
       if (!ativo || minha !== seq) return
       const conteudo = (r, fazer) =>
         (r.status === 'fulfilled' ? lista(r.value ?? [], fazer) : aviso(mensagemDe(codigoDe(r.reason))))
+      const marcador = no('p', 'dica', 'Carregando...')
       raiz.replaceChildren(
         no('h1', null, 'Administração'),
         secao('Contas em observação', conteudo(obs, itemObservacao)),
         secao('Problemas em análise', conteudo(analise, itemAnalise)),
-        secao('Denúncias', blocoDenuncias),
+        secao('Denúncias', marcador),
       )
+      preencherDenuncias(marcador, den, minha)
     } catch (err) {
       if (!ativo || minha !== seq) return
       raiz.replaceChildren(aviso(mensagemDe(codigoDe(err))))
