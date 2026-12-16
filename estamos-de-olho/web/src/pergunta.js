@@ -16,6 +16,31 @@ export function deveSortearDeNovo(ultima, atual, agoraMs, ultimaMs) {
   return distanciaMetros(ultima, atual) > DISTANCIA_MIN_M && agoraMs - ultimaMs >= INTERVALO_MIN_MS
 }
 
+// Sorteia só com a tela visível, sem cartão (.folha) aberto e sem outra chamada em curso.
+export function podeSortearAgora({ visivel, cartaoAberto, emCurso }) {
+  return Boolean(visivel) && !cartaoAberto && !emCurso
+}
+
+const RAIO_RETOMAR_M = 100
+
+// A pergunta guardada (chegou com um cartão aberto) abre ao fechar o cartão se ainda não venceu
+// e se a pessoa está a até 100 m de onde ela foi sorteada. Retomar não chama o servidor.
+export function podeRetomar(guardada, pos, agoraMs) {
+  if (!guardada?.pergunta || !guardada.pos || !pos) return false
+  const expira = Date.parse(guardada.pergunta.expira_em)
+  if (!Number.isFinite(expira) || expira <= agoraMs) return false
+  return distanciaMetros(guardada.pos, pos) <= RAIO_RETOMAR_M
+}
+
+const PINOS_DISTANCIA_M = 50
+const PINOS_INTERVALO_MS = 30000
+
+// Ao andar, recarrega os pinos se nunca recarregou, ou se andou mais de 50 m e passaram 30 s.
+export function deveRecarregarPinos(ultimaPos, pos, ultimaMs, agoraMs) {
+  if (!ultimaPos || ultimaMs == null) return true
+  return distanciaMetros(ultimaPos, pos) > PINOS_DISTANCIA_M && agoraMs - ultimaMs >= PINOS_INTERVALO_MS
+}
+
 // Depois destes erros a pergunta não vale mais: o cartão mostra a mensagem e fica só o fechar.
 const ERROS_TERMINAIS = new Set(['pergunta_expirada', 'ja_respondida', 'status_invalido', 'nao_encontrado'])
 

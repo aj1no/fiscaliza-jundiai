@@ -46,6 +46,15 @@ export const problemasNoMapa = ({ userLat = null, userLng = null, categorias = n
     p_status: status,
   })
 
+// Pinos de uma caixa {oeste, sul, leste, norte}: até limite + 1 linhas (a mais é o sinal de incompleto).
+export const problemasNaArea = ({ caixa, userLat = null, userLng = null, categorias = null, status = null, limite = 500 }) =>
+  rpc('problemas_na_area', {
+    p_oeste: caixa.oeste, p_sul: caixa.sul, p_leste: caixa.leste, p_norte: caixa.norte,
+    p_user_lat: userLat, p_user_lng: userLng,
+    p_categorias: categorias && categorias.length ? categorias : null,
+    p_status: status, p_limite: limite,
+  })
+
 export const detalheProblema = (id, pos = null) =>
   rpc('detalhe_problema', { p_id: id, p_user_lat: pos?.lat ?? null, p_user_lng: pos?.lng ?? null })
 
@@ -57,6 +66,8 @@ export const responderPergunta = (id, resposta, lat, lng) =>
 
 export const dispensarPergunta = (id) => rpc('dispensar_pergunta', { p_sorteio_id: id })
 
+export const marcarPerguntaExibida = (id) => rpc('marcar_pergunta_exibida', { p_sorteio_id: id })
+
 export const meusRelatos = () => rpc('meus_relatos')
 
 export const definirApelido = (apelido) => rpc('definir_apelido', { p_apelido: apelido })
@@ -66,6 +77,8 @@ export const excluirMinhaConta = () => rpc('excluir_minha_conta')
 export const denunciar = (relatoId, motivo) => rpc('denunciar', { p_relato_id: relatoId, p_motivo: motivo })
 
 export const adminResumo = () => rpc('admin_resumo')
+
+export const adminMetricasPerguntas = (dias = 30) => rpc('admin_metricas_perguntas', { p_dias: dias })
 
 export const adminListarObservacao = () => rpc('admin_listar_observacao')
 

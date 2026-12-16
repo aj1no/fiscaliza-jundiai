@@ -3,7 +3,7 @@ import { supabase } from '../supabase.js'
 import {
   adminResumo, adminListarObservacao, adminLiberar, adminBanir,
   adminListarEmAnalise, adminDecidirAnalise, adminDecidirVerificacao,
-  adminListarDenuncias, adminDecidirDenuncia,
+  adminListarDenuncias, adminDecidirDenuncia, adminMetricasPerguntas,
 } from '../api.js'
 import { categoria } from '../categorias.js'
 import { textoMotivoAnalise, textoSinal, textoConta, agruparSinais, textoDenuncia } from '../admin.js'
@@ -178,6 +178,29 @@ export function montar(el) {
     marcador.replaceWith(bloco)
   }
 
+  // Métricas das perguntas: chegam depois das listas, sem segurar a primeira pintura. Sem taxa:
+  // "exibidas" só conta a partir desta versão do app.
+  async function preencherPerguntas(marcador, minha) {
+    let bloco
+    try {
+      const m = await adminMetricasPerguntas(30)
+      if (!ativo || minha !== seq) return
+      bloco = no('div')
+      const ul = no('ul', 'admin-lista')
+      for (const [rotulo, chave] of [
+        ['Geradas', 'geradas'], ['Exibidas', 'exibidas'], ['Respondidas', 'respondidas'],
+        ['Dispensadas', 'dispensadas'], ['Vencidas', 'vencidas'],
+      ]) {
+        ul.append(no('li', 'admin-item', `${rotulo}: ${Number(m?.[chave] ?? 0)}`))
+      }
+      bloco.append(ul, no('p', 'dica', 'Exibidas: contadas a partir desta versão do app.'))
+    } catch (err) {
+      if (!ativo || minha !== seq) return
+      bloco = aviso(mensagemDe(codigoDe(err)))
+    }
+    marcador.replaceWith(bloco)
+  }
+
   const lista = (itens, fazer) => {
     if (!itens.length) return no('p', 'dica', 'Nada para revisar agora.')
     const ul = no('ul', 'admin-lista')
@@ -209,13 +232,16 @@ export function montar(el) {
       const conteudo = (r, fazer) =>
         (r.status === 'fulfilled' ? lista(r.value ?? [], fazer) : aviso(mensagemDe(codigoDe(r.reason))))
       const marcador = no('p', 'dica', 'Carregando...')
+      const marcadorPerguntas = no('p', 'dica', 'Carregando...')
       raiz.replaceChildren(
         no('h1', null, 'Administração'),
         secao('Contas em observação', conteudo(obs, itemObservacao)),
         secao('Problemas em análise', conteudo(analise, itemAnalise)),
         secao('Denúncias', marcador),
+        secao('Perguntas (30 dias)', marcadorPerguntas),
       )
       preencherDenuncias(marcador, den, minha)
+      preencherPerguntas(marcadorPerguntas, minha)
     } catch (err) {
       if (!ativo || minha !== seq) return
       raiz.replaceChildren(aviso(mensagemDe(codigoDe(err))))

@@ -33,6 +33,7 @@ const MENSAGENS = {
   sem_permissao: 'Você não tem permissão para fazer isso.',
   outro_parecido: 'Apareceu outro problema parecido aqui perto. Confira antes de enviar.',
   parametros_invalidos: 'Não foi possível enviar. Tente de novo.',
+  area_invalida: 'Aproxime o mapa para ver os problemas desta área.',
   mfa_necessario: 'Confirme o código do aplicativo autenticador para continuar.',
   config_ausente: 'Configuração do sistema ausente. Tente novamente mais tarde.',
   config_invalida: 'Configuração do sistema inválida. Tente novamente mais tarde.',

@@ -1,5 +1,8 @@
 import { describe, it, expect } from 'vitest'
-import { textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo, podeTentarDeNovo } from './pergunta.js'
+import {
+  textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo, podeTentarDeNovo,
+  podeSortearAgora, podeRetomar, deveRecarregarPinos,
+} from './pergunta.js'
 
 describe('pergunta', () => {
   it('textoPergunta', () => {
@@ -25,5 +28,37 @@ describe('pergunta', () => {
     for (const c of ['pergunta_expirada', 'ja_respondida', 'status_invalido', 'nao_encontrado']) {
       expect(podeTentarDeNovo(c)).toBe(false)
     }
+  })
+  it('podeSortearAgora: só visível, sem cartão aberto e sem chamada em curso', () => {
+    for (const visivel of [true, false]) {
+      for (const cartaoAberto of [true, false]) {
+        for (const emCurso of [true, false]) {
+          expect(podeSortearAgora({ visivel, cartaoAberto, emCurso }))
+            .toBe(visivel && !cartaoAberto && !emCurso)
+        }
+      }
+    }
+  })
+  it('podeRetomar: válida e a até 100 m de onde foi sorteada', () => {
+    const agora = Date.parse('2026-12-16T15:00:00Z')
+    const pos = { lat: -23.1857, lng: -46.8978 }
+    const valida = { pergunta: { id: 's', expira_em: '2026-12-16T15:05:00Z' }, pos }
+    const vencida = { pergunta: { id: 's', expira_em: '2026-12-16T14:59:59Z' }, pos }
+    const a80 = { lat: -23.1857 + 80 / 111320, lng: -46.8978 }
+    const a150 = { lat: -23.1857 + 150 / 111320, lng: -46.8978 }
+    expect(podeRetomar(vencida, pos, agora)).toBe(false)
+    expect(podeRetomar(valida, a150, agora)).toBe(false)
+    expect(podeRetomar(valida, a80, agora)).toBe(true)
+    expect(podeRetomar(null, pos, agora)).toBe(false)
+    expect(podeRetomar(valida, null, agora)).toBe(false)
+  })
+  it('deveRecarregarPinos: nunca recarregou, ou mais de 50 m e 30 s', () => {
+    const a = { lat: -23.1857, lng: -46.8978 }
+    const a40 = { lat: -23.1857 + 40 / 111320, lng: -46.8978 }
+    const a60 = { lat: -23.1857 + 60 / 111320, lng: -46.8978 }
+    expect(deveRecarregarPinos(null, a, null, 0)).toBe(true)
+    expect(deveRecarregarPinos(a, a40, 0, 60000)).toBe(false)
+    expect(deveRecarregarPinos(a, a60, 0, 10000)).toBe(false)
+    expect(deveRecarregarPinos(a, a60, 0, 31000)).toBe(true)
   })
 })
