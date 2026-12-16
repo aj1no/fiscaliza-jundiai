@@ -6,8 +6,40 @@ const n0 = (v) => v ?? 0
 
 const pessoas = (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
 
+// Temporária: mensagem.js ainda usa; a Task 3 remove.
 export function pessoasViram(d) {
   return n0(d.relatores_ciclo) + n0(d.vistos_total)
+}
+
+const NEUTRO = 'Esperando confirmação'
+
+// A regra de publicação, num lugar só: sorteio, clássico ou desconhecida.
+export function regraDePublicacao(d) {
+  if (d && d.limiar_sorteado != null) {
+    const feitos = n0(d.sorteadas_sim)
+    return {
+      modo: 'sorteio', feitos, meta: d.limiar_sorteado,
+      texto: `${feitos} de ${d.limiar_sorteado} confirmações`,
+      titulo: 'Esperando confirmação de quem passa pelo local',
+    }
+  }
+  if (d && d.sorteadas_sim == null && d.limiar_sorteado == null && n0(d.limiar_publicacao) > 0) {
+    const feitos = n0(d.relatores_ciclo)
+    return {
+      modo: 'classico', feitos, meta: d.limiar_publicacao,
+      texto: `${feitos} de ${d.limiar_publicacao} relatos`,
+      titulo: 'Esperando mais pessoas relatarem',
+    }
+  }
+  return { modo: null, feitos: null, meta: null, texto: NEUTRO, titulo: NEUTRO }
+}
+
+// Relatos e vistos nunca se somam; vistos_ciclo pode faltar num servidor antigo.
+export function contagemAberto(d) {
+  const r = n0(d.relatores_ciclo)
+  const base = r === 1 ? '1 relato' : `${r} relatos`
+  const v = n0(d.vistos_ciclo)
+  return v > 0 ? `${base} · visto de novo por ${pessoas(v)}` : base
 }
 
 export function textoLugar(d) {
@@ -34,19 +66,8 @@ function blocoResolvido(d) {
 
 export function blocoSituacao(d) {
   if (d.status === 'pendente') {
-    // limiar_sorteado só vem com a validação por sorteio ligada
-    if (d.limiar_sorteado != null) {
-      return {
-        cor: 'aguardando',
-        titulo: 'Esperando confirmação de quem passa pelo local',
-        detalhe: `${n0(d.sorteadas_sim)} de ${d.limiar_sorteado}`,
-      }
-    }
-    return {
-      cor: 'aguardando',
-      titulo: 'Esperando mais pessoas confirmarem',
-      detalhe: `${n0(d.relatores_ciclo)} de ${n0(d.limiar_publicacao)}`,
-    }
+    const r = regraDePublicacao(d)
+    return { cor: 'aguardando', titulo: r.titulo, detalhe: r.texto }
   }
   if (d.status === 'expirado') {
     return { cor: 'aguardando', titulo: 'Expirado', detalhe: 'Não teve confirmações suficientes' }
@@ -66,7 +87,7 @@ export function blocoSituacao(d) {
   return {
     cor: 'aberto',
     titulo: tituloAberto(d.dias_aberto),
-    detalhe: `${pessoas(pessoasViram(d))} já ${pessoasViram(d) === 1 ? 'viu' : 'viram'} este problema`,
+    detalhe: contagemAberto(d),
     ...aviso,
   }
 }
@@ -75,7 +96,7 @@ export function blocoSituacao(d) {
 // sem as contagens que blocoSituacao precisa.
 const TEXTO_SITUACAO_RELATO = {
   aberto: 'Aberto',
-  pendente: 'Esperando mais pessoas confirmarem',
+  pendente: 'Esperando confirmação',
   resolvido: '✓ Resolvido',
   expirado: 'Expirado',
 }

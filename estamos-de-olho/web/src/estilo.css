@@ -433,3 +433,5 @@ button.eu-linha { width: 100%; border-radius: 0; background: none; font-weight: 
 .pergunta .folha-aviso:empty { display: none; }
 .pergunta .folha-titulo:focus { outline: none; }
 .pergunta .folha-titulo:focus-visible { outline: 3px solid var(--foco, currentColor); outline-offset: 2px; }
+
+.detalhe-acao .dica { margin: 4px 0 0; color: var(--texto-suave); font-size: 15px; }

@@ -16,9 +16,10 @@ describe('paragrafosComoFunciona', () => {
     expect(ps.some((p) => p.includes('sorte'))).toBe(false)
   })
 
-  it('sem os números usa "várias pessoas"; chave desconhecida (null) usa o texto antigo', () => {
+  it('chave desconhecida (null) usa texto neutro, sem a regra clássica', () => {
     const ps = paragrafosComoFunciona({ sorteio: null, publicar: null, resolver: null })
-    expect(ps[0]).toMatch(/^Um problema só aparece no mapa quando várias pessoas diferentes o relatam\./)
+    expect(ps[0]).not.toContain('diferentes o relatam')
+    expect(ps[0]).toMatch(/^Um problema só aparece no mapa depois de ser confirmado por moradores\. Enquanto isso ele fica pendente, com a localização aproximada\./)
   })
 
   it('sempre explica "Eu também vi" e a contestação', () => {

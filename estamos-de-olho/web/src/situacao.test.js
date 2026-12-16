@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { pessoasViram, textoLugar, blocoSituacao, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
+import { pessoasViram, regraDePublicacao, contagemAberto, textoLugar, blocoSituacao, textoSituacaoRelato, AVISO_VERIFICACAO } from './situacao.js'
 
 const agora = new Date('2026-12-10T15:00:00Z')
 const DIA = 86400000
@@ -33,32 +33,32 @@ describe('situacao', () => {
   it('pendente', () => {
     expect(blocoSituacao(caso({ status: 'pendente', relatores_ciclo: 2, limiar_publicacao: 3 }), agora)).toEqual({
       cor: 'aguardando',
-      titulo: 'Esperando mais pessoas confirmarem',
-      detalhe: '2 de 3',
+      titulo: 'Esperando mais pessoas relatarem',
+      detalhe: '2 de 3 relatos',
     })
-    expect(blocoSituacao(caso({ status: 'pendente', relatores_ciclo: null, limiar_publicacao: null }), agora).detalhe).toBe('0 de 0')
+    expect(blocoSituacao(caso({ status: 'pendente', relatores_ciclo: null, limiar_publicacao: null }), agora).detalhe).toBe('Esperando confirmação')
   })
 
   it('pendente com sorteio mostra sim sorteados', () => {
     expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 1, limiar_sorteado: 2 }), agora)).toEqual({
       cor: 'aguardando',
       titulo: 'Esperando confirmação de quem passa pelo local',
-      detalhe: '1 de 2',
+      detalhe: '1 de 2 confirmações',
     })
   })
 
   it('pendente com sorteio e 0 sim mostra 0 de limiar', () => {
-    expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 0, limiar_sorteado: 2 }), agora).detalhe).toBe('0 de 2')
+    expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 0, limiar_sorteado: 2 }), agora).detalhe).toBe('0 de 2 confirmações')
     expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: null, limiar_sorteado: 2 }), agora)).toEqual({
       cor: 'aguardando',
       titulo: 'Esperando confirmação de quem passa pelo local',
-      detalhe: '0 de 2',
+      detalhe: '0 de 2 confirmações',
     })
   })
 
   it('pendente sem sorteio (limiar_sorteado null) usa a regra antiga', () => {
     expect(blocoSituacao(caso({ status: 'pendente', sorteadas_sim: 1, limiar_sorteado: null, relatores_ciclo: 2 }), agora).titulo)
-      .toBe('Esperando mais pessoas confirmarem')
+      .toBe('Esperando confirmação')
   })
 
   it('aviso de verificação também com confirmação de resolução pendente', () => {
@@ -87,17 +87,17 @@ describe('situacao', () => {
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 0, relatores_ciclo: 0, vistos_total: 0 }), agora)).toEqual({
       cor: 'aberto',
       titulo: 'Aberto desde hoje',
-      detalhe: '0 pessoas já viram este problema',
+      detalhe: '0 relatos',
     })
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 1, relatores_ciclo: 1, vistos_total: 0 }), agora)).toEqual({
       cor: 'aberto',
       titulo: 'Aberto há 1 dia',
-      detalhe: '1 pessoa já viu este problema',
+      detalhe: '1 relato',
     })
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 12, relatores_ciclo: 2, vistos_total: 5 }), agora)).toEqual({
       cor: 'aberto',
       titulo: 'Aberto há 12 dias',
-      detalhe: '7 pessoas já viram este problema',
+      detalhe: '2 relatos',
     })
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: null, relatores_ciclo: null, vistos_total: null }), agora).titulo).toBe('Aberto desde hoje')
   })
@@ -149,12 +149,61 @@ describe('situacao', () => {
 describe('textoSituacaoRelato', () => {
   it('mapeia cada status do banco para a situação por extenso', () => {
     expect(textoSituacaoRelato('aberto')).toBe('Aberto')
-    expect(textoSituacaoRelato('pendente')).toBe('Esperando mais pessoas confirmarem')
+    expect(textoSituacaoRelato('pendente')).toBe('Esperando confirmação')
     expect(textoSituacaoRelato('resolvido')).toBe('✓ Resolvido')
     expect(textoSituacaoRelato('expirado')).toBe('Expirado')
   })
 
   it('status desconhecido não mostra undefined', () => {
     expect(textoSituacaoRelato('xyz')).toBe('Aberto')
+  })
+})
+
+describe('regraDePublicacao', () => {
+  it('sorteio: X de Y confirmações', () => {
+    expect(regraDePublicacao({ limiar_sorteado: 2, sorteadas_sim: 0 })).toEqual({
+      modo: 'sorteio', feitos: 0, meta: 2, texto: '0 de 2 confirmações', titulo: 'Esperando confirmação de quem passa pelo local',
+    })
+    expect(regraDePublicacao({ limiar_sorteado: 2, sorteadas_sim: 1 }).texto).toBe('1 de 2 confirmações')
+    expect(regraDePublicacao({ limiar_sorteado: 3, sorteadas_sim: 2 }).texto).toBe('2 de 3 confirmações')
+  })
+  it('clássico: X de Y relatos', () => {
+    expect(regraDePublicacao({ limiar_publicacao: 3, relatores_ciclo: 2 })).toEqual({
+      modo: 'classico', feitos: 2, meta: 3, texto: '2 de 3 relatos', titulo: 'Esperando mais pessoas relatarem',
+    })
+  })
+  it('neutro para {} e null', () => {
+    for (const d of [{}, null]) {
+      expect(regraDePublicacao(d)).toEqual({ modo: null, feitos: null, meta: null, texto: 'Esperando confirmação', titulo: 'Esperando confirmação' })
+    }
+  })
+})
+
+describe('contagemAberto', () => {
+  it('relatos e vistos separados, sem soma', () => {
+    expect(contagemAberto({ relatores_ciclo: 1 })).toBe('1 relato')
+    expect(contagemAberto({ relatores_ciclo: 3, vistos_ciclo: 0 })).toBe('3 relatos')
+    expect(contagemAberto({ relatores_ciclo: 1, vistos_ciclo: 1, vistos_total: 9 })).toBe('1 relato · visto de novo por 1 pessoa')
+    expect(contagemAberto({ relatores_ciclo: 2, vistos_ciclo: 3 })).toBe('2 relatos · visto de novo por 3 pessoas')
+  })
+  it('servidor antigo sem vistos_ciclo não soma vistos_total', () => {
+    expect(contagemAberto({ relatores_ciclo: 2, vistos_total: 5 })).toBe('2 relatos')
+  })
+})
+
+describe('blocoSituacao com a regra única', () => {
+  it('pendente com sorteio', () => {
+    const b = blocoSituacao(caso({ limiar_sorteado: 2, sorteadas_sim: 1 }))
+    expect(b.titulo).toBe('Esperando confirmação de quem passa pelo local')
+    expect(b.detalhe).toBe('1 de 2 confirmações')
+  })
+  it('pendente clássico', () => {
+    const b = blocoSituacao(caso({ relatores_ciclo: 1 }))
+    expect(b.titulo).toBe('Esperando mais pessoas relatarem')
+    expect(b.detalhe).toBe('1 de 3 relatos')
+  })
+  it('aberto: autor com relato e visto nunca vira 2', () => {
+    const b = blocoSituacao(caso({ status: 'aberto', relatores_ciclo: 1, vistos_ciclo: 1, vistos_total: 1, dias_aberto: 2 }))
+    expect(b.detalhe).toBe('1 relato · visto de novo por 1 pessoa')
   })
 })

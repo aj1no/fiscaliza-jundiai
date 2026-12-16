@@ -4,7 +4,11 @@ const quantas = (n) => (n ? `${n} pessoas` : 'várias pessoas')
 // (false) ou desconhecida (null, usa o texto da regra antiga, que vale com a chave em 0).
 export function paragrafosComoFunciona({ sorteio, publicar, resolver }) {
   const resolvido = `Só vira resolvido quando ${quantas(resolver)} diferentes confirmam, no local, que foi resolvido. Esses números podem subir com o tempo, e o app sempre mostra o valor atual.`
-  const inicio = sorteio
+  const inicio = sorteio == null
+    ? [
+        `Um problema só aparece no mapa depois de ser confirmado por moradores. Enquanto isso ele fica pendente, com a localização aproximada. ${resolvido}`,
+      ]
+    : sorteio
     ? [
         `Um problema só aparece no mapa depois que pessoas sorteadas confirmam, no local, que ele existe. Enquanto isso ele fica pendente, com a localização aproximada. ${resolvido}`,
         'Quem confirma é escolhido por sorteio entre as pessoas que passam pelo local, para que ninguém consiga combinar confirmações. Depois de publicado, o app também pergunta, de vez em quando, a quem passa por perto se o problema continua lá.',

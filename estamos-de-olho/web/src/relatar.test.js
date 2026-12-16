@@ -32,20 +32,23 @@ describe('limitarAoRaio', () => {
 import { mensagemDeSucesso } from './telas/relatar.js'
 
 describe('mensagemDeSucesso', () => {
-  const pendente = { status: 'pendente', limiar_publicacao: 3 }
-  it('relato novo pendente diz quantas pessoas faltam confirmar', () => {
-    expect(mensagemDeSucesso(pendente)).toBe('Relato enviado. Ele aparece no mapa quando 3 pessoas confirmarem.')
+  const SORTEIO = 'Relato recebido. Quem passar pelo local poderá ser convidado a confirmar.'
+  const CLASSICO = 'Relato recebido. Ele precisa ser relatado por outras pessoas para aparecer no mapa.'
+  it('relato novo pendente com sorteio', () => {
+    expect(mensagemDeSucesso({ status: 'pendente', limiar_sorteado: 2 })).toBe(SORTEIO)
+  })
+  it('relato novo pendente no clássico', () => {
+    expect(mensagemDeSucesso({ status: 'pendente', limiar_publicacao: 3 })).toBe(CLASSICO)
   })
   it('somou a um problema existente, mesmo pendente', () => {
-    expect(mensagemDeSucesso(pendente, true)).toBe('Obrigado! Seu relato foi somado a este problema.')
+    expect(mensagemDeSucesso({ status: 'pendente', limiar_publicacao: 3 }, true)).toBe('Obrigado! Seu relato foi somado a este problema.')
     expect(mensagemDeSucesso({ status: 'aberto' }, true)).toBe('Obrigado! Seu relato foi somado a este problema.')
   })
-  it('sem detalhe (d = null) nunca diz "somado" para relato novo', () => {
-    expect(mensagemDeSucesso(null)).toBe('Relato enviado. Obrigado por ajudar!')
+  it('sem dados', () => {
+    expect(mensagemDeSucesso(null)).toBe('Relato recebido.')
     expect(mensagemDeSucesso(null, true)).toBe('Obrigado! Seu relato foi somado a este problema.')
-  })
-  it('relato novo já publicado não diz "somado"', () => {
-    expect(mensagemDeSucesso({ status: 'aberto' })).toBe('Relato enviado. Obrigado por ajudar!')
+    expect(mensagemDeSucesso({ status: 'aberto' })).toBe('Relato recebido.')
+    expect(mensagemDeSucesso({ status: 'pendente' })).toBe('Relato recebido.')
   })
 })
 

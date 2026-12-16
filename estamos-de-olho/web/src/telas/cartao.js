@@ -181,6 +181,7 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     if (b.ativo) {
       botao.addEventListener('click', aoClicar(b.acao, d))
       bloco.append(botao)
+      if (b.acao === 'vi') bloco.append(no('p', 'dica', 'Registra que você viu. Não conta para publicar nem para resolver.'))
       return bloco
     }
     const idMotivo = `cartao-motivo-${b.acao}`
@@ -191,6 +192,7 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     if (!logado) motivo.href = '#/eu'
     motivo.id = idMotivo
     bloco.append(botao, motivo)
+    if (b.acao === 'vi') bloco.append(no('p', 'dica', 'Registra que você viu. Não conta para publicar nem para resolver.'))
     return bloco
   }
 

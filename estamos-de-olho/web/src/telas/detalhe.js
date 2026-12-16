@@ -153,9 +153,11 @@ export function montar(el, params = {}) {
       if (!sessaoLogada) motivo.href = '#/eu'
       motivo.id = idMotivo
       bloco.append(botao, motivo)
+      if (b.acao === 'vi') bloco.append(no('p', 'dica', 'Registra que você viu. Não conta para publicar nem para resolver.'))
       return bloco
     }
     bloco.append(botao)
+    if (b.acao === 'vi') bloco.append(no('p', 'dica', 'Registra que você viu. Não conta para publicar nem para resolver.'))
     return bloco
   }
 

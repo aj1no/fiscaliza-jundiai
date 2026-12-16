@@ -8,7 +8,7 @@ import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { CATEGORIAS, categoria, textoParecido, passoOnde } from '../categorias.js'
 import { urlIcone } from '../icones.js'
-import { textoLugar } from '../situacao.js'
+import { textoLugar, regraDePublicacao } from '../situacao.js'
 import { comprimirImagem } from '../imagem.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
@@ -62,12 +62,12 @@ export function aposErroDeEnvio(codigo) {
 
 export function mensagemDeSucesso(d, somou = false) {
   if (somou) return 'Obrigado! Seu relato foi somado a este problema.'
-  const n = Number(d?.limiar_publicacao)
-  if (d && d.status === 'pendente' && Number.isFinite(n) && n > 0) {
-    return `Relato enviado. Ele aparece no mapa quando ${n} pessoas confirmarem.`
+  if (d && d.status === 'pendente') {
+    const { modo } = regraDePublicacao(d)
+    if (modo === 'sorteio') return 'Relato recebido. Quem passar pelo local poderá ser convidado a confirmar.'
+    if (modo === 'classico') return 'Relato recebido. Ele precisa ser relatado por outras pessoas para aparecer no mapa.'
   }
-  if (d && d.status === 'pendente') return 'Relato enviado. Ele aparece no mapa quando outras pessoas confirmarem.'
-  return 'Relato enviado. Obrigado por ajudar!'
+  return 'Relato recebido.'
 }
 
 export function montar(el, params = {}) {
