@@ -1,6 +1,14 @@
 import 'leaflet/dist/leaflet.css'
 import './estilo.css'
+// CSS da v5 na ordem original, restrito às telas da v5 (classe `v5` no <html>).
+import './v5/escopo/estilo.css'
+import './v5/escopo/verde.css'
+import './v5/escopo/controles.css'
+import './v5/escopo/fiscalizacao.css'
+import './v5/escopo/projeto.css'
+import './v5/integracao.css'
 import { iniciarRoteador, rotear } from './router.js'
+import { registrarTela } from './v5/casca.js'
 import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
 import * as entrar from './telas/entrar.js'
 import * as apelido from './telas/apelido.js'
@@ -11,13 +19,13 @@ import * as eu from './telas/eu.js'
 import * as numeros from './telas/numeros.js'
 import * as eAgora from './telas/e-agora.js'
 import * as perfil from './telas/perfil.js'
-import * as sobre from './telas/sobre.js'
+import * as sobre from './telas/projeto.js'
+import * as inicio from './telas/inicio.js'
 import * as admin from './telas/admin.js'
 
-// Provisorio: 'inicio' e 'acompanhar' ganham telas proprias na Tarefa 3 e estes apelidos saem.
+// Nesta etapa, `acompanhar` (listas da home) abre a tela da conta; o filtro vai junto nos params.
 const telas = {
-  entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin,
-  inicio: mapa,
+  inicio, entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin,
   acompanhar: eu,
 }
 
@@ -52,7 +60,10 @@ function atualizarBotaoConta({ usuario, perfil }) {
   }
 }
 
-window.addEventListener('tela', (e) => marcarAba(e.detail.tela))
+window.addEventListener('tela', (e) => {
+  marcarAba(e.detail.tela)
+  registrarTela(e.detail.tela)
+})
 const destinoDaGuarda = guardaDeRota
 
 // Depois de uma mudança de sessão/perfil, só navega se a rota atual passou a ser proibida;

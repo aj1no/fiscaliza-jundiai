@@ -1,0 +1,48 @@
+/* Encaixe das telas da v5 no app (não vem da v5). Escrito à mão com o mesmo escopo de
+   v5/escopo/*.css: todo seletor começa em :where(.v5), que não soma especificidade e só vale
+   com a classe `v5` no <html>. Carrega depois de projeto.css. */
+
+/* Casca antiga: o cabeçalho e a barra de abas não aparecem nas telas da v5. */
+:where(.v5) #app > .topo,
+:where(.v5) #app > .abas {
+  display: none;
+}
+
+/* Rodapé da home: "Minha conta" e "Números da cidade" na linha de texto, antes de
+   "Sobre o projeto". */
+:where(.v5) .rodape-links {
+  margin-left: var(--s4);
+  white-space: nowrap;
+}
+:where(.v5) .rodape-link {
+  text-underline-offset: var(--passo);
+}
+:where(.v5) .rodape-link:hover {
+  text-decoration-thickness: 2px;
+}
+
+/* Página do projeto: regras de "Como funciona" abaixo dos três passos. */
+:where(.v5) #pagina-projeto .regras {
+  margin-top: var(--s10);
+  columns: 2;
+  column-gap: var(--s12);
+}
+:where(.v5) #pagina-projeto .regras p {
+  break-inside: avoid;
+  margin-bottom: var(--s4);
+}
+:where(.v5) #pagina-projeto .regras p + p {
+  margin-top: 0;
+}
+:where(.v5) #pagina-projeto .transparencia h3 {
+  margin-top: var(--s8);
+}
+:where(.v5) #pagina-projeto .atribuicoes {
+  font-size: var(--md);
+}
+@media (max-width: 780px) {
+  :where(.v5) #pagina-projeto .regras {
+    columns: 1;
+    margin-top: var(--s6);
+  }
+}

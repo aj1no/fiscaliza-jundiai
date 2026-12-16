@@ -13,7 +13,8 @@
     "teste:fotos": "node ../scripts/teste/fotos-http.mjs",
     "fotos:limpar": "node ../scripts/fotos/limpar.mjs",
     "v5:conferir": "node ../scripts/v5/conferir-ativos.mjs",
-    "v5:capturas": "node ../scripts/v5/capturas.mjs"
+    "v5:capturas": "node ../scripts/v5/capturas.mjs",
+    "v5:escopo": "node ../scripts/v5/escopo-css.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

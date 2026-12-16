@@ -13,10 +13,10 @@
   <body>
     <div id="app">
       <header class="topo">
-        <a class="marca" href="#/mapa">Estamos de olho</a>
+        <a class="marca" href="#/" title="Voltar ao início" aria-label="Estamos de olho: voltar ao início">Estamos de olho</a>
         <a id="btn-conta" class="btn-conta-icone" href="#/eu" aria-label="Minha conta">👤</a>
       </header>
-      <main id="tela"></main>
+      <div id="tela" role="main"></div>
       <nav class="abas" aria-label="Navegação principal">
         <a data-aba="mapa" href="#/mapa">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
@@ -36,6 +36,164 @@
         </a>
       </nav>
     </div>
+    <!-- Markup da home e da página do projeto copiado de juntos-verde/index.html (v5).
+         Ajustes: caminhos das imagens (./olho.svg e ./bairro.svg -> juntos/…, relativos à base) e sem `hidden`. -->
+    <template id="v5-inicio">
+      <main id="capa">
+        <div class="abertura">
+          <nav class="cabecalho largura" aria-label="Navegação principal">
+            <div class="assinatura">
+              <img alt="" src="juntos/olho.svg" width="56" height="48" />Fiscaliza
+              Jundiaí
+            </div>
+            <button class="pilula" id="perto">
+              <span data-i="locate"></span> Perto de mim
+            </button>
+          </nav>
+          <div class="destaque largura">
+            <div class="chamada">
+              <h1 tabindex="-1" id="nome">
+                Juntos<br />de Olho<span aria-hidden="true" class="pingo">.</span>
+              </h1>
+              <p class="lema">A gente fiscaliza</p>
+              <p class="apoio">
+                Viu um problema em Jundiaí? Marque no mapa e acompanhe com seus
+                vizinhos até a solução.
+              </p>
+              <div class="botoes-capa">
+                <button class="pilula abrir" id="relatar-capa">
+                  <span data-i="plus"></span>Relatar um problema
+                </button>
+                <a href="#mapa" id="explorar-mapa" class="texto-mapa"
+                  >Ver ocorrências <span data-i="link"></span
+                ></a>
+              </div>
+            </div>
+            <img
+              src="juntos/bairro.svg"
+              class="arte"
+              width="700"
+              height="600"
+              alt="Um marcador de mapa e uma flor caminham de mãos dadas por Jundiaí."
+            />
+          </div>
+          <svg
+            class="onda"
+            viewBox="0 0 1440 82"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 38C196 -23 383 20 568 46S877 77 1095 34Q1292 -4 1440 32V82H0Z"
+            />
+          </svg>
+        </div>
+        <section id="atalhos" aria-labelledby="titulo-atalhos" class="largura">
+          <h2 id="titulo-atalhos">O que precisa de atenção?</h2>
+          <div id="tipos"></div>
+          <h3>Acompanhe as ocorrências</h3>
+          <div id="destinos"></div>
+        </section>
+        <nav class="rodape largura" aria-label="Rodapé">
+          <span
+            >Juntos de Olho · Uma iniciativa independente do Fiscaliza
+            Jundiaí.</span
+          >
+          <a href="#sobre" id="projeto"
+            >Sobre o projeto <span data-i="link"></span
+          ></a>
+        </nav>
+      </main>
+    </template>
+    <template id="v5-projeto">
+      <main id="pagina-projeto" aria-labelledby="titulo-projeto">
+        <nav class="cabecalho largura" aria-label="Navegação do projeto">
+          <div class="assinatura">
+            <img alt="" src="juntos/olho.svg" width="56" height="48" />Fiscaliza
+            Jundiaí
+          </div>
+          <a class="retorno" href="#inicio-site"
+            ><span data-i="next"></span>Voltar ao início</a
+          >
+        </nav>
+        <section class="historia largura">
+          <div>
+            <h1 id="titulo-projeto" tabindex="-1">
+              Sobre o<br /><span>projeto</span>
+            </h1>
+            <p>
+              Quem passa todo dia pela mesma rua sabe quando um poste se apaga ou
+              um buraco volta a abrir.
+            </p>
+            <p>
+              O <strong>Juntos de Olho</strong> nasceu para que os moradores de
+              Jundiaí possam registrar esses problemas e acompanhar a solução
+              juntos.
+            </p>
+          </div>
+          <img
+            class="parceria"
+            src="juntos/bairro.svg"
+            alt=""
+            width="700"
+            height="600"
+          />
+        </section>
+        <section class="etapas" aria-labelledby="passos">
+          <div class="largura">
+            <h2 id="passos">Como funciona</h2>
+            <ol>
+              <li>
+                <span data-i="pin"></span>
+                <h3>Você aponta</h3>
+                <p>
+                  No local do problema, permita o acesso à localização. Confira o
+                  pino, escolha a categoria e indique uma referência. Se quiser,
+                  inclua uma foto sem rostos nem placas.
+                </p>
+              </li>
+              <li>
+                <span data-i="check"></span>
+                <h3>Os vizinhos conferem</h3>
+                <p>
+                  Se já houver um relato do mesmo problema, abra a ocorrência e
+                  toque em “Eu também vi”. Isso indica que o problema continua. A
+                  validação é uma etapa separada.
+                </p>
+              </li>
+              <li>
+                <span data-i="flag"></span>
+                <h3>Todos acompanham</h3>
+                <p>
+                  Anote o protocolo e a resposta da Prefeitura. Confira o conserto
+                  no local. Se o problema voltar, reabra a ocorrência sem perder o
+                  histórico.
+                </p>
+              </li>
+            </ol>
+          </div>
+        </section>
+        <section class="transparencia largura" aria-labelledby="titulo-previa">
+          <h2 id="titulo-previa">O que já dá para fazer?</h2>
+          <div>
+            <p>
+              Esta é uma prévia independente do Fiscaliza Jundiaí. Os relatos,
+              fotos e anotações ficam neste navegador. Você pode testar a
+              participação dos vizinhos com perfis simulados. A prévia não envia
+              dados à Prefeitura nem a outros moradores.
+            </p>
+            <p>
+              O projeto não é um canal oficial da Prefeitura. Para solicitar
+              atendimento, copie o texto do relato e encaminhe pelo canal
+              municipal. Salvar no mapa não gera protocolo.
+            </p>
+            <a class="pilula" href="#mapa"
+              >Ver ocorrências <span data-i="link"></span
+            ></a>
+          </div>
+        </section>
+      </main>
+    </template>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>
