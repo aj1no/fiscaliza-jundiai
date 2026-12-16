@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(30);
+select plan(31);
 
 update config set valor = 3 where chave = 'relatos_para_publicar';
 update config set valor = 20 where chave = 'verificado_relatos';
@@ -113,11 +113,13 @@ select throws_ok($$select * from app.selos_usuario$$, '42501', null, 'anon não 
 select tests.como_admin_db();
 
 -- ===== storage =====
-select ok(exists(select 1 from storage.buckets where id = 'fotos' and public and file_size_limit = 2097152
-                  and allowed_mime_types = '{image/jpeg}'), 'bucket fotos público, 2 MB, jpeg');
+select ok(exists(select 1 from storage.buckets where id = 'fotos' and not public and file_size_limit = 2097152
+                  and allowed_mime_types = '{image/jpeg}'), 'bucket fotos privado, 2 MB, jpeg');
 select tests.como(:'u1');
-select lives_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, :'u1' || '/a.jpg', :'u1'),
-                'upload na própria pasta');
+select lives_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, gen_random_uuid()::text || '.jpg', :'u1'),
+                'upload com caminho opaco <uuid>.jpg');
+select throws_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, :'u1' || '/' || gen_random_uuid()::text || '.jpg', :'u1'),
+                 '42501', null, 'upload na própria pasta (formato antigo): negado');
 select throws_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, :'u2' || '/a.jpg', :'u1'),
                  '42501', null, 'upload na pasta de outro: negado');
 select throws_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('outro', %L, %L)$$, :'u1' || '/a.jpg', :'u1'),

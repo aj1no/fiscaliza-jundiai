@@ -77,14 +77,16 @@ select tests.como_admin_db();
 select is(current_user::text, 'postgres', 'relatar_em volta para o papel do banco mesmo depois de erro');
 
 -- ===== foto =====
+-- arquivos no bucket com caminho opaco: um de a, um de b
+insert into storage.objects (bucket_id, name, owner_id) values ('fotos', '11111111-2222-3333-4444-555555555555.jpg', :'a'), ('fotos', '22222222-2222-3333-4444-555555555555.jpg', :'b');
 select tests.como(:'a');
-select throws_ok(format($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, %L)$$, :'b' || '/x.jpg'),
+select throws_ok(format($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, %L)$$, '22222222-2222-3333-4444-555555555555.jpg'),
                  'foto_invalida', 'foto de outro usuário');
 select throws_ok($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, 'x.jpg')$$,
-                 'foto_invalida', 'foto fora da pasta do usuário');
-select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), 'galho caído', :'a' || '/11111111-2222-3333-4444-555555555555.jpg') as foto_p \gset
+                 'foto_invalida', 'nome fora do formato <uuid>.jpg');
+select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), 'galho caído', '11111111-2222-3333-4444-555555555555.jpg') as foto_p \gset
 select tests.como_admin_db();
-select is((select foto_path from relatos where problema_id=:'foto_p'), :'a' || '/11111111-2222-3333-4444-555555555555.jpg', 'foto na pasta do próprio usuário é aceita');
+select is((select foto_path from relatos where problema_id=:'foto_p'), '11111111-2222-3333-4444-555555555555.jpg', 'foto do próprio usuário (caminho opaco) é aceita');
 
 -- ===== limite diário com virada de dia em São Paulo =====
 select tests.em('2026-12-11 02:00+00'); -- 23h em SP, ainda dia 10
