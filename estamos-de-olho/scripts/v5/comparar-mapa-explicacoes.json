@@ -1,0 +1,14 @@
+{
+  "noite": {
+    "texto": "Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca \"Juntos de Olho\" (#inicio). O app e o main.js da v5 põem o foco em #inicio ao abrir o mapa; na página da v5 o Chrome tira esse foco cerca de 0,4 s depois, sem script nem mudança no DOM (focusout sem pilha), e a prévia sai sem contorno. No app o foco fica e o :focus-visible desenha o contorno da v5. Diferença real, mantida: é o foco que a v5 pede. O resto da tela é idêntico.",
+    "teto": 0.4
+  },
+  "dia": {
+    "texto": "Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca \"Juntos de Olho\" (#inicio). O app e o main.js da v5 põem o foco em #inicio ao abrir o mapa; na página da v5 o Chrome tira esse foco cerca de 0,4 s depois, sem script nem mudança no DOM (focusout sem pilha), e a prévia sai sem contorno. No app o foco fica e o :focus-visible desenha o contorno da v5. Diferença real, mantida: é o foco que a v5 pede. O resto da tela é idêntico.",
+    "teto": 0.2
+  },
+  "telefone": {
+    "texto": "Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca \"Juntos de Olho\" (#inicio). O app e o main.js da v5 põem o foco em #inicio ao abrir o mapa; na página da v5 o Chrome tira esse foco cerca de 0,4 s depois, sem script nem mudança no DOM (focusout sem pilha), e a prévia sai sem contorno. No app o foco fica e o :focus-visible desenha o contorno da v5. Diferença real, mantida: é o foco que a v5 pede. O resto da tela é idêntico.",
+    "teto": 1.35
+  }
+}
