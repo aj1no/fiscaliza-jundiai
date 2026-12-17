@@ -12,6 +12,7 @@ import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, subirPreview, WEB, sqlLocal, compararImagens, avaliarPares } from './comum.mjs'
+import { NOMES_PINOS } from '../../web/src/v5/pinos.js'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const DOCS = join(RAIZ, 'docs/v5/')
@@ -470,6 +471,15 @@ try {
     const p = await ctx.newPage(); vigiar(p, 'pinos')
     const respostas = []
     p.on('response', async (r) => { if (r.url().includes('/rpc/problemas_na_area') && r.ok()) respostas.push(await r.json().catch(() => [])) })
+    // Desenhos do dono (juntos/pinos/*.svg): quais chegaram com 200 e se algum caiu no desenho antigo.
+    const desenhos = new Set()
+    const reservas = []
+    p.on('response', (r) => {
+      const m = r.url().match(/\/juntos\/pinos\/(pino-[a-z_-]+)\.svg/)
+      if (m && r.status() === 200) desenhos.add(m[1])
+    })
+    p.on('console', (m) => { if (m.type() === 'warning' && m.text().includes('sem o desenho novo')) reservas.push(m.text()) })
+    const imagensNoMapa = () => p.evaluate((nomes) => nomes.filter((n) => !window.__mapa.hasImage(n)), NOMES_PINOS)
     await abrirMapa(p)
     await p.waitForSelector('.me')
     await esperarMapa(p, 0)
@@ -480,6 +490,12 @@ try {
     const noMapa = await p.evaluate(() => window.__mapa.queryRenderedFeatures({ layers: ['ocorrencias'] }).map((f) => f.properties.id))
     checar('Pinos: problemas_na_area devolve o problema e o pino aparece na camada ocorrencias', linhas.some((l) => l.id === id) && noMapa.includes(id),
       `${respostas.length} consulta(s), última com ${linhas.length} linha(s); ${noMapa.length} pino(s) desenhado(s)`)
+    const faltam = await imagensNoMapa()
+    const semArquivo = NOMES_PINOS.filter((n) => !desenhos.has(n))
+    checar(`Pinos: as ${NOMES_PINOS.length} imagens (estado × categoria) estão no mapa, vindas dos desenhos do dono em juntos/pinos/`,
+      NOMES_PINOS.length === 27 && faltam.length === 0 && semArquivo.length === 0 && reservas.length === 0,
+      `faltam no mapa: ${faltam.length ? faltam.join(', ') : 'nenhuma'}; arquivos sem 200: ${semArquivo.length ? semArquivo.join(', ') : 'nenhum'}; desenho antigo usado: ${reservas.length}`)
+    await p.screenshot({ path: SAIDA + 'app/pinos.png' })
     const xy = await p.evaluate(([x, y]) => window.__mapa.project([x, y]), [Number(lng), Number(lat)])
     const caixa = await p.locator('#mapa canvas').boundingBox()
     await p.mouse.click(caixa.x + xy.x, caixa.y + xy.y - 20)
@@ -493,6 +509,8 @@ try {
     await esperarMapa(p, 300)
     const depoisDoTema = await p.evaluate(() => ({ camada: !!window.__mapa.getLayer('ocorrencias'), ids: window.__mapa.queryRenderedFeatures({ layers: ['ocorrencias'] }).map((f) => f.properties.id) }))
     checar('Tema trocado com pinos reais: a camada ocorrencias continua e desenha o pino', depoisDoTema.camada && depoisDoTema.ids.includes(id), `${depoisDoTema.ids.length} pino(s) depois da troca`)
+    const faltamDepois = await imagensNoMapa()
+    checar(`Tema trocado: as ${NOMES_PINOS.length} imagens dos pinos voltam ao estilo novo`, faltamDepois.length === 0, faltamDepois.length ? 'faltam ' + faltamDepois.join(', ') : 'todas')
     await ctx.close()
   })
 

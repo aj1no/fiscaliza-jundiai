@@ -54,8 +54,10 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 | GPS negado: o mapa continua consultável (zoom pelo botão, sem tela de erro) | ok | zoom 12.90 → 13.90 |
 | GPS fora do recorte: mostra a mensagem e para o GPS | ok | "Você está fora da área deste mapa de Jundiaí."; watch 1, clearWatch 1 |
 | Pinos: problemas_na_area devolve o problema e o pino aparece na camada ocorrencias | ok | 2 consulta(s), última com 1 linha(s); 1 pino(s) desenhado(s) |
+| Pinos: as 27 imagens (estado × categoria) estão no mapa, vindas dos desenhos do dono em juntos/pinos/ | ok | faltam no mapa: nenhuma; arquivos sem 200: nenhum; desenho antigo usado: 0 |
 | Pinos: tocar no pino abre o cartão do problema | ok | h2 "Buraco na via" |
 | Tema trocado com pinos reais: a camada ocorrencias continua e desenha o pino | ok | 1 pino(s) depois da troca |
+| Tema trocado: as 27 imagens dos pinos voltam ao estilo novo | ok | todas |
 | axe em mapa (1280×800): sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 | axe em mapa no celular (390×844): sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 | Capturas e verificações sem erro de script nem recurso externo | ok |  |
@@ -81,12 +83,12 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 ## `npm run teste:mapa`
 
 ```
-OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 126 ms · 229.2 KB
-OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 225 ms · 345.2 KB
-OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 82 ms · 229.2 KB
-OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 230 ms · 345.4 KB
-OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 81 ms · 229.2 KB
-OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 198 ms · 345.6 KB
+OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 143 ms · 229.2 KB
+OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 233 ms · 345.2 KB
+OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 80 ms · 229.2 KB
+OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 201 ms · 345.4 KB
+OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 79 ms · 229.2 KB
+OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 180 ms · 345.6 KB
 OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 ```
 

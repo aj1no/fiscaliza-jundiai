@@ -31,7 +31,7 @@ import {
   areasDosPinos,
   desenharPinos,
   pinoMaisPerto,
-  PINO,
+  CENTRO_DO_PINO,
   DESLOCAMENTO_PINO,
   TONS,
 } from '../v5/pinos.js'
@@ -686,9 +686,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         )
         const f = pinoMaisPerto(
           achados.map((valor) => {
-            // Centro do ícone: a ponta fica no ponto e o pino (40 px) sobe a partir dela.
+            // Centro da cabeça do pino: a ponta fica no ponto e a cabeça, CENTRO_DO_PINO px acima.
             const { x, y } = map.project(valor.geometry.coordinates)
-            return { xy: [x, y - PINO.lado / 2], valor }
+            return { xy: [x, y - CENTRO_DO_PINO], valor }
           }),
           [cx, cy],
         )

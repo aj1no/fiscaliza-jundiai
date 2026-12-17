@@ -1,4 +1,5 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { readdirSync, readFileSync } from 'node:fs'
 import {
   featuresDosPinos,
   areasDosPinos,
@@ -10,6 +11,11 @@ import {
   ESTADOS,
   CATEGORIAS_PINO,
   DESLOCAMENTO_PINO,
+  CENTRO_DO_PINO,
+  NOMES_PINOS,
+  PINO,
+  urlDoPino,
+  imagemDoPino,
   pinoMaisPerto,
 } from './pinos.js'
 import { distanciaMetros } from '../geo.js'
@@ -104,17 +110,70 @@ describe('imagens dos pinos', () => {
     expect(CATEGORIAS_PINO).toHaveLength(9)
     expect(Object.keys(ESTADOS)).toEqual(Object.keys(TONS))
   })
-  it('o SVG tem o tom do estado, a borda branca e o ícone em branco', () => {
+  it('o desenho de reserva (svgDoPino) tem o tom do estado, a borda branca e o ícone em branco', () => {
     const svg = svgDoPino('pendente', 'buraco')
     expect(svg).toMatch(/^<svg /)
     expect(svg).toContain('fill="#835009"')
     expect(svg).toContain('fill="#fff"')
     expect(svg).toContain('stroke="#fff"')
     expect(svg).toContain('<rect x="2" y="6" width="20" height="8" rx="1"/>')
+    expect(svg).toContain('width="116" height="120" viewBox="0 0 58 60"')
     expect(svg).not.toMatch(/undefined|NaN/)
+    // a ponta do desenho de reserva fica na mesma altura da do dono
+    expect(PINO.y + PINO.lado).toBe(PINO.ponta)
   })
-  it('a ponta do pino fica no ponto (âncora embaixo com deslocamento positivo)', () => {
-    expect(DESLOCAMENTO_PINO).toBeGreaterThan(0)
+  it('âncora embaixo com 13 px de deslocamento; a cabeça fica 23,5 px acima do ponto', () => {
+    expect(DESLOCAMENTO_PINO).toBe(13)
+    expect(CENTRO_DO_PINO).toBe(23.5)
+  })
+})
+
+describe('desenhos do dono (public/juntos/pinos)', () => {
+  const PASTA = new URL('../../public/juntos/pinos/', import.meta.url)
+  const svgs = readdirSync(PASTA).filter((f) => f.endsWith('.svg')).sort()
+
+  it('um arquivo para cada um dos 27 nomes, e nada além deles', () => {
+    expect(NOMES_PINOS).toHaveLength(27)
+    expect(svgs).toEqual(NOMES_PINOS.map((n) => n + '.svg').sort())
+  })
+  it('116 x 120 px, viewBox 58 x 60, sem script nem referência externa', () => {
+    for (const f of svgs) {
+      const svg = readFileSync(new URL(f, PASTA), 'utf8')
+      expect(svg, f).toMatch(/^<svg [^>]*width="116" height="120" viewBox="0 0 58 60"/)
+      expect(svg, f).not.toMatch(/<script|\bon[a-z]+=|href=/i)
+    }
+  })
+  it('a situação vai escrita no rótulo do desenho, não só na cor', () => {
+    for (const nome of NOMES_PINOS) {
+      const estado = nome.split('-')[1]
+      const svg = readFileSync(new URL(nome + '.svg', PASTA), 'utf8')
+      expect(svg, nome).toMatch(new RegExp(`aria-label="[^"]+ · ${ESTADOS[estado]}"`))
+    }
+  })
+  it('endereço relativo à base do app', () => {
+    expect(urlDoPino('aberto', 'buraco', '/app/')).toBe('/app/juntos/pinos/pino-aberto-buraco.svg')
+    expect(urlDoPino('expirado', 'xyz', '/')).toBe('/juntos/pinos/pino-aberto-outros.svg')
+  })
+})
+
+describe('imagemDoPino', () => {
+  beforeEach(() => vi.stubGlobal('location', { href: 'https://x.test/app/' }))
+  afterEach(() => vi.unstubAllGlobals())
+  it('usa o arquivo do dono quando ele carrega', async () => {
+    const carregar = vi.fn(async (src) => ({ src }))
+    const img = await imagemDoPino('resolvido', 'arvore', carregar)
+    expect(img.src).toBe('https://x.test/juntos/pinos/pino-resolvido-arvore.svg')
+    expect(carregar).toHaveBeenCalledTimes(1)
+  })
+  it('se o arquivo falha, usa o desenho antigo; se os dois falham, nenhuma imagem', async () => {
+    const aviso = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    const soReserva = vi.fn(async (src) => {
+      if (!src.startsWith('data:')) throw new Error('404')
+      return { src }
+    })
+    expect((await imagemDoPino('pendente', 'buraco', soReserva)).src).toMatch(/^data:image\/svg\+xml/)
+    expect(await imagemDoPino('pendente', 'buraco', async () => { throw new Error('x') })).toBeNull()
+    aviso.mockRestore()
   })
 })
 

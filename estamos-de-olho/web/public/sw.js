@@ -7,8 +7,8 @@
 const VERSAO = '__VERSAO__'
 const PREFIXO = 'jdo-'
 const CACHE = PREFIXO + VERSAO
-// Pedaços carregados sob demanda (o mapa e o MapLibre), que o HTML não cita: a lista entra no
-// build (plugin `swVersao`); fora dele fica vazia.
+// Pedaços carregados sob demanda (o mapa e o MapLibre) e desenhos dos pinos (juntos/pinos/), que
+// o HTML não cita: a lista entra no build (plugin `swVersao`); fora dele fica vazia.
 const SOB_DEMANDA = [/* __SOB_DEMANDA__ */]
 // Cache da versão anterior do app (antes do prefixo): apagado uma vez na ativação.
 const CACHE_LEGADO = 'edo-v1'
