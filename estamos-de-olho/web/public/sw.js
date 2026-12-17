@@ -7,6 +7,9 @@
 const VERSAO = '__VERSAO__'
 const PREFIXO = 'jdo-'
 const CACHE = PREFIXO + VERSAO
+// Pedaços carregados sob demanda (o mapa e o MapLibre), que o HTML não cita: a lista entra no
+// build (plugin `swVersao`); fora dele fica vazia.
+const SOB_DEMANDA = [/* __SOB_DEMANDA__ */]
 // Cache da versão anterior do app (antes do prefixo): apagado uma vez na ativação.
 const CACHE_LEGADO = 'edo-v1'
 
@@ -37,10 +40,11 @@ self.addEventListener('install', (event) => {
     await cache.put(BASE, resp.clone())
     // Os nomes dos arquivos gerados pelo build têm hash: descobre-os lendo o HTML.
     const html = await resp.text()
-    const urls = [...html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|webmanifest|png|svg|woff2))"/g)]
-      .map((m) => new URL(m[1], BASE))
+    const citados = [...html.matchAll(/(?:src|href)="([^"#]+\.(?:js|css|webmanifest|png|svg|woff2))"/g)].map((m) => m[1])
+    const urls = [...new Set([...citados, ...SOB_DEMANDA]
+      .map((u) => new URL(u, BASE))
       .filter((u) => u.origin === self.location.origin)
-      .map((u) => u.href)
+      .map((u) => u.href))]
     await Promise.all(urls.map((u) => cache.add(u).catch(() => {})))
     await self.skipWaiting()
   })())

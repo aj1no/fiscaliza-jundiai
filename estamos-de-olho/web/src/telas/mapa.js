@@ -1,11 +1,11 @@
 // Mapa da v5 (div#atlas e dialog#info de juntos-verde/index.html), rota `mapa`. Porta o main.js da
 // v5: base e lugares (v5/base.js e v5/lugares.js, intactos), tema, favoritos, camadas, ficha de
 // lugar, compartilhar, teclado, escala, zoom, cidade, GPS ao entrar (v5/gps.js) e o diálogo
-// "Dados do mapa". Os pinos das ocorrências, o cartão e as perguntas entram na Tarefa 3, pelo
-// gancho de ganchoDoMapa().
+// "Dados do mapa". Os pinos das ocorrências, o cartão e as perguntas entram na Tarefa 3, pelos
+// pontos de encaixe `aoCarregarEstilo`, `antesDoClique` e `limpezas`. Carregado sob demanda por
+// telas/mapa-carregador.js, para o MapLibre ficar fora do pacote da home.
 import maplibregl from 'maplibre-gl'
 import { no } from '../dom.js'
-import { config } from '../config.js'
 import { lerValidacaoSorteio, lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
 import { criarMapa, base, limite, origem, dentroDoRecorte } from '../v5/base.js'
@@ -67,10 +67,12 @@ function carregarDados() {
 let gancho = null
 export const ganchoDoMapa = () => gancho
 
-export function montar(el) {
+// primeiraTela: o mapa é a primeira tela da página. O carregador mede isso antes do import, porque
+// a troca de tela já foi registrada quando o módulo chega.
+export function montar(el, params = {}, { primeiraTela = telaAnterior() === null } = {}) {
   // Link de consulta (?local= ou ?p=) só vale quando o mapa é a primeira tela da página, como no
   // iniciar() da v5, que só o lê uma vez, ao carregar.
-  const aplicarLink = telaAnterior() === null
+  const aplicarLink = primeiraTela
   const { conteudo: atlas, fechar: fecharCasca } = abrirV5(el, 'v5-atlas', TITULO, { mapa: true })
   const $ = (id) => atlas.querySelector('#' + id)
   let ativo = true,
@@ -80,10 +82,12 @@ export function montar(el) {
     info = null,
     marcador = null,
     eu = null
-  const ouvintes = []
+  // Tudo o que desmontar() desfaz antes de remover o mapa (ouvintes globais e, na Tarefa 3, os
+  // timers e as consultas dos pinos e das perguntas).
+  const limpezas = []
   const ouvir = (alvo, tipo, fn) => {
     alvo.addEventListener(tipo, fn)
-    ouvintes.push(() => alvo.removeEventListener(tipo, fn))
+    limpezas.push(() => alvo.removeEventListener(tipo, fn))
   }
 
   function desmontar() {
@@ -92,7 +96,7 @@ export function montar(el) {
     gancho = null
     clearTimeout(timer)
     gps?.destruir()
-    for (const tirar of ouvintes) tirar()
+    for (const limpar of limpezas) limpar()
     marcador?.remove()
     eu?.remove()
     map?.remove()
@@ -112,6 +116,7 @@ export function montar(el) {
       return b
     }
     function aviso(txt, ms = 4200) {
+      if (!ativo) return
       clearTimeout(timer)
       $('mensagem').textContent = txt
       $('mensagem').hidden = !txt
@@ -167,11 +172,15 @@ export function montar(el) {
     function filtros() {
       filtrar(map, atual?.id)
     }
+    // Camadas próprias recolocadas a cada estilo novo (setStyle do tema apaga todas). A Tarefa 3
+    // registra aqui as dos pinos das ocorrências.
+    const aoCarregarEstilo = []
     function montarLocais() {
       if (!imagens || map.getSource('pontos')) return
       adicionarLocais(map, lista, imagens, escuro)
       filtros()
       precisao()
+      for (const fn of aoCarregarEstilo) fn()
     }
     map.on('style.load', montarLocais)
     carregarDados()
@@ -254,7 +263,7 @@ export function montar(el) {
     osm.href = ATRIBUICAO.urlOsm
     osm.target = '_blank'
     osm.rel = 'noopener'
-    atribuicao.append(ATRIBUICAO.inicio, config.tileAttribution, ATRIBUICAO.bairros, osm, ATRIBUICAO.fim)
+    atribuicao.append(ATRIBUICAO.bairros, osm, ATRIBUICAO.fim)
     info.append(
       no('h3', null, 'Como funciona'),
       regrasServico,
@@ -370,8 +379,10 @@ export function montar(el) {
           return
         }
         await navigator.clipboard.writeText(url.href)
+        if (!ativo) return
         aviso('Link do local copiado.')
       } catch (e) {
+        if (!ativo) return
         if (e.name !== 'AbortError') prompt('Copie o link deste local', url.href)
       }
     }
@@ -460,8 +471,12 @@ export function montar(el) {
       if (aproximar) mover(p.pt, p.cat === 'bairro' ? 14.5 : p.cat === 'rua' ? 16.2 : 16.7)
     }
     const pins = Object.keys(regras)
+    // Antes da consulta aos lugares: quem devolver true fica com o clique (na Tarefa 3, o toque
+    // num pino de ocorrência tem prioridade sobre a ficha de lugar e o toque livre).
+    const antesDoClique = []
     map.on('click', (e) => {
       if (e.originalEvent.target.closest('.pino-relato')) return
+      if (antesDoClique.some((fn) => fn(e))) return
       if (!$('opcoes').hidden) {
         camadas(false)
         return
@@ -567,6 +582,8 @@ export function montar(el) {
         if (atual) $('coords').textContent = textoCoords(atual)
         if (centralizar && !atual) map.jumpTo({ center: pt, zoom: m <= 150 ? 16.8 : 14 })
       }
+      // TODO etapa 3: 'expirou' (leitura passou da validade) atualiza "Confirme o local", como o
+      // fiscal.atualizarGps() da v5. Sem a marcação do relato, nada muda na tela.
     }
     gps = criarGps({
       geolocation: window.isSecureContext ? navigator.geolocation ?? null : null,

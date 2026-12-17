@@ -10,10 +10,10 @@ export const PRIVACIDADE = [
 ]
 
 
-// Atribuição do mapa: `Mapa: ${config.tileAttribution}. Bairros: © <link>, ${licenca}`.
+// Atribuição dos bairros: `Bairros: © <link>, licença ODbL. …`. A cartografia do mapa (GeoJundiaí,
+// OpenStreetMap e SITU) já tem crédito no próprio "Dados do mapa" da v5.
 export const ATRIBUICAO = {
-  inicio: 'Mapa: ',
-  bairros: '. Bairros: © ',
+  bairros: 'Bairros: © ',
   rotuloOsm: 'OpenStreetMap contributors',
   urlOsm: 'https://www.openstreetmap.org/copyright',
   fim: ', licença ODbL. A delimitação dos bairros é aproximada.',

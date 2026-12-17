@@ -49,3 +49,35 @@ describe('sw: cache que atualiza', () => {
     expect(cache.put).not.toHaveBeenCalled()
   })
 })
+
+describe('sw: instalação', () => {
+  // Instala o sw.js com a lista de pedaços sob demanda que o plugin swVersao grava no build.
+  async function instalar(trocar) {
+    const adicionados = []
+    const cache = { put: vi.fn(async () => {}), add: vi.fn(async (u) => { adicionados.push(u) }) }
+    const ouvintes = {}
+    const self = { location: new URL('https://x.test/app/sw.js'), addEventListener: (n, f) => { ouvintes[n] = f }, skipWaiting: async () => {} }
+    const html = '<script type="module" src="./assets/index-a.js"></script><link href="./assets/index-a.css" rel="stylesheet">'
+    const resp = { ok: true, clone: () => ({}), text: async () => html }
+    const ctx = { self, URL, Set, caches: { open: async () => cache }, fetch: vi.fn(async () => resp) }
+    vm.runInNewContext(trocar(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8')), ctx)
+    let espera
+    ouvintes.install({ waitUntil: (p) => { espera = p } })
+    await espera
+    return adicionados
+  }
+
+  it('guarda os arquivos citados no HTML e os pedaços sob demanda', async () => {
+    const urls = await instalar((s) => s.replace('/* __SOB_DEMANDA__ */', '"assets/mapa-b.js", "assets/index-a.js"'))
+    expect(urls.sort()).toEqual([
+      'https://x.test/app/assets/index-a.css',
+      'https://x.test/app/assets/index-a.js',
+      'https://x.test/app/assets/mapa-b.js',
+    ])
+  })
+
+  it('sem build (marcador intacto), guarda só o que o HTML cita', async () => {
+    const urls = await instalar((s) => s)
+    expect(urls).toHaveLength(2)
+  })
+})

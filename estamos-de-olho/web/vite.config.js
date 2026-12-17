@@ -15,7 +15,13 @@ const csp = (env) => ({
 })
 
 // Só no build: grava no sw.js publicado uma versão derivada dos nomes (com hash) dos arquivos gerados,
-// para que cada build novo troque o cache e o worker antigo seja descartado.
+// para que cada build novo troque o cache e o worker antigo seja descartado, e a lista dos pedaços
+// carregados sob demanda (que o HTML não cita), para o worker guardá-los na instalação.
+export const pedacosSobDemanda = (bundle) =>
+  Object.values(bundle)
+    .filter((s) => s.type === 'chunk' && !s.isEntry && s.isDynamicEntry)
+    .flatMap((s) => [s.fileName, ...(s.imports ?? []), ...(s.viteMetadata?.importedCss ?? [])])
+    .sort()
 const swVersao = () => ({
   name: 'sw-versao',
   apply: 'build',
@@ -24,7 +30,9 @@ const swVersao = () => ({
     const arquivo = resolve(opcoes.dir || 'dist', 'sw.js')
     const fonte = readFileSync(arquivo, 'utf8')
     if (!fonte.includes('__VERSAO__')) throw new Error('sw.js sem o marcador __VERSAO__')
-    writeFileSync(arquivo, fonte.replace('__VERSAO__', versao))
+    if (!fonte.includes('/* __SOB_DEMANDA__ */')) throw new Error('sw.js sem o marcador __SOB_DEMANDA__')
+    const lista = pedacosSobDemanda(bundle).map((f) => JSON.stringify(f)).join(', ')
+    writeFileSync(arquivo, fonte.replace('__VERSAO__', versao).replace('/* __SOB_DEMANDA__ */', lista))
   },
 })
 

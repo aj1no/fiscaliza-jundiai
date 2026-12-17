@@ -195,7 +195,8 @@
       </main>
     </template>
     <!-- Mapa e diálogo "Dados do mapa" copiados de juntos-verde/index.html (v5): div#atlas e dialog#info.
-         Ajustes: caminho da imagem (./olho.svg -> juntos/olho.svg, relativo à base) e sem o `inert` do #atlas. -->
+         Ajustes: caminho da imagem (./olho.svg -> juntos/olho.svg, relativo à base), sem o `inert` do #atlas e,
+         em "Sua localização", a frase da prévia ("fica neste navegador") trocada pela do serviço conectado. -->
     <template id="v5-atlas">
       <div id="atlas">
         <main id="mapa" aria-label="Mapa interativo de Jundiaí"></main>
@@ -400,8 +401,9 @@
           onde você está. Para relatar, você precisa estar a até 150 m do
           problema, com margem de erro do GPS de até 100 m. A localização é
           conferida novamente ao salvar. O ponto do relato pode coincidir com sua
-          posição e fica neste navegador. Desative a localização em Camadas do
-          mapa.
+          posição e fica público. Sua localização não é guardada com o relato, e
+          enquanto o problema está pendente quem está longe vê só uma área
+          aproximada. Desative a localização em Camadas do mapa.
         </p>
       </dialog>
     </template>
