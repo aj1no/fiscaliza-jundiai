@@ -22,10 +22,17 @@ import {
   vemDoLinkDoPonto,
 } from '../v5/atlas.js'
 import { PRIVACIDADE, ATRIBUICAO, paragrafosComoFunciona } from '../v5/textos-servico.js'
-import { featuresDosPinos, areasDosPinos, desenharPinos, DESLOCAMENTO_PINO, TONS } from '../v5/pinos.js'
+import {
+  featuresDosPinos,
+  areasDosPinos,
+  desenharPinos,
+  pinoMaisPerto,
+  DESLOCAMENTO_PINO,
+  TONS,
+} from '../v5/pinos.js'
 import { problemasNaArea, sortearPergunta } from '../api.js'
 import { caixaComMargem, chaveConsulta, resultadoDaArea, AVISO_INCOMPLETO } from '../area.js'
-import { podeSortearAgora, podeRetomar, deveRecarregarPinos, deveSortearDeNovo } from '../pergunta.js'
+import { podeSortearAgora, destinoDaGuardada, deveRecarregarPinos, deveSortearDeNovo } from '../pergunta.js'
 import { sessaoAtual } from '../sessao.js'
 import { abrirCartao } from './cartao.js'
 import { abrirPergunta } from './pergunta.js'
@@ -176,7 +183,8 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       sorteando = false,
       ultimaSorteada = null,
       ultimaSorteadaMs = null,
-      timerRetomar = null
+      timerRetomar = null,
+      avisoDeFalha = null
 
     function tema() {
       document.documentElement.classList.toggle('noite', escuro)
@@ -229,6 +237,12 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         if (aplicarLink && !location.hash.startsWith('#mapa/')) {
           const p = lerLinkDeLocal(location.search, indice, dentroDoRecorte)
           if (p) selecionar(p)
+          // Aplicado, o ?p= sai do endereço (o hash fica); um recarregar não volta ao ponto.
+          const url = new URL(location.href)
+          if (url.searchParams.has('p')) {
+            url.searchParams.delete('p')
+            history.replaceState(history.state, '', url.pathname + url.search + url.hash)
+          }
         }
       })
       .catch((e) => {
@@ -350,6 +364,8 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       $('explorar').hidden = false
       $('salvos').setAttribute('aria-pressed', 'false')
       filtros()
+      // Ficha e lista fechadas: a pergunta guardada pode voltar.
+      retomarDepois()
     }
     const distanciaTexto = (pt) => textoDistancia(distancia(pt, pos.pt))
     function subtitulo(p) {
@@ -533,7 +549,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         selecionar(lista[f.properties.id])
         return
       }
-      if (atual || modo) {
+      if (atual || modo || fecharCartao) {
         reset()
         return
       }
@@ -631,7 +647,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         if (centralizar && !atual) map.jumpTo({ center: pt, zoom: m <= 150 ? 16.8 : 14 })
         // Ao andar: pinos de novo (sem recentralizar) e, se der, uma pergunta.
         if (deveRecarregarPinos(posPinos, posLatLng(), posPinosMs, Date.now())) consultarPinos()
-        tentarSortear()
+        retomarDepois()
       }
       // TODO etapa 3: 'expirou' (leitura passou da validade) atualiza "Confirme o local", como o
       // fiscal.atualizarGps() da v5. Sem a marcação do relato, nada muda na tela.
@@ -665,10 +681,33 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     const canvas = map.getCanvas()
     canvas.setAttribute(
       'aria-label',
-      'Mapa de Jundiaí. Mova com as setas, amplie com mais e menos e marque o centro com Enter.',
+      'Mapa de Jundiaí. Mova com as setas, amplie com mais e menos e marque o centro com Enter. Com um problema no centro, Enter abre o problema.',
     )
     canvas.addEventListener('keydown', (e) => {
       if (e.key !== 'Enter') return
+      // Um pino de problema a até 20 px do centro abre o cartão, como o toque.
+      if (map.getLayer('ocorrencias')) {
+        const cx = canvas.clientWidth / 2
+        const cy = canvas.clientHeight / 2
+        const achados = map.queryRenderedFeatures(
+          [
+            [cx - 20, cy - 20],
+            [cx + 20, cy + 20],
+          ],
+          { layers: ['ocorrencias'] },
+        )
+        const f = pinoMaisPerto(
+          achados.map((valor) => {
+            const { x, y } = map.project(valor.geometry.coordinates)
+            return { xy: [x, y], valor }
+          }),
+          [cx, cy],
+        )
+        if (f) {
+          abrirOcorrencia(f.properties)
+          return
+        }
+      }
       const pt = map.getCenter().toArray()
       if (dentroDoRecorte(pt)) selecionar(ponto(pt))
       else aviso('Mova o centro para a área de Jundiaí.')
@@ -679,8 +718,11 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     const posLatLng = () => (pos ? { lat: pos.pt[1], lng: pos.pt[0] } : null)
 
     // Camadas dos pinos, recolocadas a cada estilo novo (o setStyle do tema e das camadas apaga).
+    // Só depois dos lugares (ou sem eles, se falharam): os pinos ficam acima dos ícones dos lugares
+    // e a área, abaixo. montarLocais() chama de novo por aoCarregarEstilo.
     function montarPinos() {
       if (!ativo || !estiloPronto) return
+      if (!map.getSource('pontos') && !semLocais) return
       if (imgsPinos)
         for (const [id, img] of Object.entries(imgsPinos))
           if (!map.hasImage(id)) map.addImage(id, img, { pixelRatio: 2 })
@@ -689,18 +731,26 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       if (!map.getSource('ocorrencias'))
         map.addSource('ocorrencias', { type: 'geojson', data: featuresDosPinos(linhasPinos) })
       if (!map.getLayer('ocorrencias-area')) {
-        map.addLayer({
-          id: 'ocorrencias-area',
-          type: 'fill',
-          source: 'ocorrencias-area',
-          paint: { 'fill-color': TONS.pendente, 'fill-opacity': 0.16 },
-        })
-        map.addLayer({
-          id: 'ocorrencias-area-borda',
-          type: 'line',
-          source: 'ocorrencias-area',
-          paint: { 'line-color': TONS.pendente, 'line-width': 2, 'line-dasharray': [3, 2] },
-        })
+        // Abaixo da primeira camada de lugares (paradas, a de baixo em lugares.js).
+        const abaixo = map.getLayer('paradas') ? 'paradas' : undefined
+        map.addLayer(
+          {
+            id: 'ocorrencias-area',
+            type: 'fill',
+            source: 'ocorrencias-area',
+            paint: { 'fill-color': TONS.pendente, 'fill-opacity': 0.16 },
+          },
+          abaixo,
+        )
+        map.addLayer(
+          {
+            id: 'ocorrencias-area-borda',
+            type: 'line',
+            source: 'ocorrencias-area',
+            paint: { 'line-color': TONS.pendente, 'line-width': 2, 'line-dasharray': [3, 2] },
+          },
+          abaixo,
+        )
       }
       if (imgsPinos && !map.getLayer('ocorrencias'))
         map.addLayer({
@@ -755,12 +805,16 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         linhasPinos = novos
         atualizarPinos()
         if (incompleto) aviso(AVISO_INCOMPLETO, 6500)
+        else if (avisoDeFalha?.isConnected) aviso('', 0)
       } catch {
         if (!ativo || minha !== seqPinos) return
         if (chavePinos === chave) chavePinos = null
+        // Fica até a próxima consulta boa ou até a pessoa fechar (sem prazo).
         const canais = no('a', null, 'E agora?')
         canais.href = '#/e-agora'
-        aviso(FALHA_PINOS, 9000, canais, '.')
+        const fechar = btn('Fechar aviso', 'x', () => aviso('', 0))
+        avisoDeFalha = canais
+        aviso(FALHA_PINOS, 0, canais, '. ', fechar)
       }
     }
     function agendarPinos() {
@@ -847,15 +901,14 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     }
     function retomar() {
       if (!ativo || !visivel() || algoAberto()) return
-      if (guardada) {
+      const destino = destinoDaGuardada(guardada, posLatLng(), Date.now())
+      if (destino === 'retomar') {
         const g = guardada
-        if (podeRetomar(g, posLatLng(), Date.now())) {
-          guardada = null
-          mostrarPergunta(g.pergunta, g.pos)
-          return
-        }
-        if (!(Date.parse(g.pergunta.expira_em) > Date.now())) guardada = null
+        guardada = null
+        mostrarPergunta(g.pergunta, g.pos)
+        return
       }
+      if (destino === 'descartar') guardada = null
       tentarSortear()
     }
     function retomarDepois() {

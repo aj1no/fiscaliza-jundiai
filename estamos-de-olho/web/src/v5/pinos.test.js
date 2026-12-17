@@ -10,6 +10,7 @@ import {
   ESTADOS,
   CATEGORIAS_PINO,
   DESLOCAMENTO_PINO,
+  pinoMaisPerto,
 } from './pinos.js'
 import { distanciaMetros } from '../geo.js'
 
@@ -114,5 +115,22 @@ describe('imagens dos pinos', () => {
   })
   it('a ponta do pino fica no ponto (âncora embaixo com deslocamento positivo)', () => {
     expect(DESLOCAMENTO_PINO).toBeGreaterThan(0)
+  })
+})
+
+describe('pinoMaisPerto', () => {
+  it('escolhe o ponto mais perto do centro', () => {
+    const itens = [
+      { xy: [130, 100], valor: 'longe' },
+      { xy: [104, 97], valor: 'perto' },
+      { xy: [90, 112], valor: 'meio' },
+    ]
+    expect(pinoMaisPerto(itens, [100, 100])).toBe('perto')
+  })
+  it('empate fica com o primeiro; sem itens ou com xy inválido, null', () => {
+    expect(pinoMaisPerto([{ xy: [1, 0], valor: 'a' }, { xy: [-1, 0], valor: 'b' }], [0, 0])).toBe('a')
+    expect(pinoMaisPerto([], [0, 0])).toBeNull()
+    expect(pinoMaisPerto(null, [0, 0])).toBeNull()
+    expect(pinoMaisPerto([{ xy: [NaN, 0], valor: 'x' }], [0, 0])).toBeNull()
   })
 })

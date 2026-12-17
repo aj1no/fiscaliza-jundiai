@@ -78,8 +78,14 @@ export function rotear(hash) {
 export function iniciarRoteador(telas, elemento, janela = window, guarda = null) {
   let desmontar = null
   let busca = janela.location.search
+  // Endereço (busca + hash) da última montagem: um hashchange de verdade para o mesmo endereço
+  // (já montado pelo popstate) não monta de novo. O hashchange sintético (irPara, "Ver ponto no
+  // mapa") sempre monta.
+  let montado = null
+  const endereco = () => (janela.location.search ?? '') + janela.location.hash
   const ir = () => {
     busca = janela.location.search
+    montado = endereco()
     if (typeof desmontar === 'function') desmontar()
     desmontar = null
     const hash = janela.location.hash
@@ -102,11 +108,15 @@ export function iniciarRoteador(telas, elemento, janela = window, guarda = null)
   const aoVoltar = () => {
     if (janela.location.search !== busca) ir()
   }
-  janela.addEventListener('hashchange', ir)
+  const aoMudarHash = (e) => {
+    if (e?.isTrusted && endereco() === montado) return
+    ir()
+  }
+  janela.addEventListener('hashchange', aoMudarHash)
   janela.addEventListener('popstate', aoVoltar)
   ir()
   return () => {
-    janela.removeEventListener?.('hashchange', ir)
+    janela.removeEventListener?.('hashchange', aoMudarHash)
     janela.removeEventListener?.('popstate', aoVoltar)
     if (typeof desmontar === 'function') desmontar()
     desmontar = null

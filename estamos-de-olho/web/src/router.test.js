@@ -140,6 +140,27 @@ describe('iniciarRoteador', () => {
     ouvintes.popstate()
     expect(montar).toHaveBeenCalledTimes(3)
   })
+  it('hashchange de verdade para o endereço já montado não monta de novo; o sintético monta', () => {
+    const ouvintes = {}
+    const janela = { location: { hash: '#/p/1', search: '' }, addEventListener: (n, f) => { ouvintes[n] = f } }
+    const montar = vi.fn()
+    iniciarRoteador({ detalhe: { montar }, mapa: { montar } }, { replaceChildren() {} }, janela)
+    expect(montar).toHaveBeenCalledTimes(1)
+    // popstate que troca a busca já montou; o hashchange real que vem junto é ignorado
+    janela.location.search = '?p=1,2'
+    janela.location.hash = '#mapa'
+    ouvintes.popstate()
+    expect(montar).toHaveBeenCalledTimes(2)
+    ouvintes.hashchange({ isTrusted: true })
+    expect(montar).toHaveBeenCalledTimes(2)
+    // sintético (irPara para a mesma rota) monta
+    ouvintes.hashchange({ isTrusted: false })
+    expect(montar).toHaveBeenCalledTimes(3)
+    // real, com endereço novo, monta
+    janela.location.hash = '#/p/2'
+    ouvintes.hashchange({ isTrusted: true })
+    expect(montar).toHaveBeenCalledTimes(4)
+  })
   it('sem replace (mocks), cai em location.hash', () => {
     const janela = { location: { hash: '#/eu' }, addEventListener() {} }
     iniciarRoteador({}, { replaceChildren() {} }, janela, () => '#/entrar')

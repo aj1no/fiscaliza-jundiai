@@ -21,9 +21,25 @@
   text-decoration-thickness: 2px;
 }
 
-/* Mapa: o aviso (#mensagem) não pega toques, mas o link para os canais dentro dele, sim. */
-:where(.v5) #atlas #mensagem a {
+/* Mapa: o aviso (#mensagem) não pega toques, mas o link para os canais e o fechar dentro dele,
+   sim. */
+:where(.v5) #atlas #mensagem :is(a, button) {
   pointer-events: auto;
   color: inherit;
+}
+:where(.v5) #atlas #mensagem a {
   text-decoration: underline;
+}
+:where(.v5) #atlas #mensagem button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: var(--s2);
+  vertical-align: middle;
+  border-radius: var(--capsula);
+}
+:where(.v5) #atlas #mensagem button svg {
+  width: 18px;
+  height: 18px;
 }

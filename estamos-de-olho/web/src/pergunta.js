@@ -32,6 +32,16 @@ export function podeRetomar(guardada, pos, agoraMs) {
   return distanciaMetros(guardada.pos, pos) <= RAIO_RETOMAR_M
 }
 
+// O que fazer com a pergunta guardada quando a ficha fica livre: 'retomar' (podeRetomar),
+// 'descartar' (venceu ou sem data válida) ou 'manter' (longe ou sem posição: espera). Sem guardada,
+// 'nenhuma'. Em 'manter' e 'nenhuma' a tela pode tentar sortear (o sorteio exige andar 100 m).
+export function destinoDaGuardada(guardada, pos, agoraMs) {
+  if (!guardada?.pergunta) return 'nenhuma'
+  if (podeRetomar(guardada, pos, agoraMs)) return 'retomar'
+  const expira = Date.parse(guardada.pergunta.expira_em)
+  return Number.isFinite(expira) && expira > agoraMs ? 'manter' : 'descartar'
+}
+
 const PINOS_DISTANCIA_M = 50
 const PINOS_INTERVALO_MS = 30000
 

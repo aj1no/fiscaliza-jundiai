@@ -93,6 +93,22 @@ export function areasDosPinos(linhas) {
   }
 }
 
+// Enter no mapa: dos pinos achados perto do centro ({ xy: [x, y] em pixels, valor }), o de ponto
+// mais perto do centro (empate: o primeiro). null sem nenhum.
+export function pinoMaisPerto(itens, [cx, cy]) {
+  let melhor = null
+  let menor = Infinity
+  for (const item of itens ?? []) {
+    const [x, y] = item?.xy ?? []
+    const d = Math.hypot(x - cx, y - cy)
+    if (Number.isFinite(d) && d < menor) {
+      menor = d
+      melhor = item.valor
+    }
+  }
+  return melhor
+}
+
 // Imagem do pino: 58 x 60 px lógicos; o pino de 40 px fica em (9, 7) e sobra espaço para a
 // sombra. A camada usa `icon-anchor: bottom` com este deslocamento, para a ponta tocar o ponto.
 export const PINO = { largura: 58, altura: 60, x: 9, y: 7, lado: 40, borda: 3 }

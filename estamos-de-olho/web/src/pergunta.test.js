@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo, podeTentarDeNovo,
-  podeSortearAgora, podeRetomar, deveRecarregarPinos,
+  podeSortearAgora, podeRetomar, deveRecarregarPinos, destinoDaGuardada,
 } from './pergunta.js'
 
 describe('pergunta', () => {
@@ -51,6 +51,20 @@ describe('pergunta', () => {
     expect(podeRetomar(valida, a80, agora)).toBe(true)
     expect(podeRetomar(null, pos, agora)).toBe(false)
     expect(podeRetomar(valida, null, agora)).toBe(false)
+  })
+  it('destinoDaGuardada: retoma perto, espera longe ou sem posição, descarta vencida', () => {
+    const agora = Date.parse('2026-12-16T15:00:00Z')
+    const pos = { lat: -23.1857, lng: -46.8978 }
+    const valida = { pergunta: { id: 's', expira_em: '2026-12-16T15:05:00Z' }, pos }
+    const vencida = { pergunta: { id: 's', expira_em: '2026-12-16T14:59:59Z' }, pos }
+    const semData = { pergunta: { id: 's' }, pos }
+    const a150 = { lat: -23.1857 + 150 / 111320, lng: -46.8978 }
+    expect(destinoDaGuardada(valida, pos, agora)).toBe('retomar')
+    expect(destinoDaGuardada(valida, a150, agora)).toBe('manter')
+    expect(destinoDaGuardada(valida, null, agora)).toBe('manter')
+    expect(destinoDaGuardada(vencida, pos, agora)).toBe('descartar')
+    expect(destinoDaGuardada(semData, pos, agora)).toBe('descartar')
+    expect(destinoDaGuardada(null, pos, agora)).toBe('nenhuma')
   })
   it('deveRecarregarPinos: nunca recarregou, ou mais de 50 m e 30 s', () => {
     const a = { lat: -23.1857, lng: -46.8978 }
