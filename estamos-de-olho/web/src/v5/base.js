@@ -104,25 +104,33 @@ export const base = (escuro = false, divisas = false, nomes = true) => {
       v * 4.9,
     )
   const widths = [3.6, 4.6, 6.3, 7.5, 8.7]
-  for (let k = 0; k <= 4; k++) {
+  // Nas vias urbanas desenhar as bordas primeiro. Assim uma borda de
+  // avenida não atravessa a boca de uma rua. Manter rodovias em separado.
+  for (const grupo of [[0, 1, 2, 3], [4]]) {
+    for (const k of grupo) {
+      line(
+        'borda' + k,
+        'vias',
+        k >= 3 ? cor('#aaca9e', '#082821') : cor('#cfdcd1', '#102e2b'),
+        w(widths[k] + 1.25),
+        opcoesVia(k),
+      )
+    }
+    for (const k of grupo) {
+      const fill = [
+        cor('#ffffff', '#2c5650'),
+        cor('#ffffff', '#2c5650'),
+        cor('#f9f8f4', '#345c54'),
+        cor('#ddedbf', '#3c725c'),
+        cor('#d0ebae', '#48866a'),
+      ][k]
+      line('rua' + k, 'vias', fill, w(widths[k]), opcoesVia(k))
+    }
+  }
+  function opcoesVia(k) {
     const filter = ['==', ['get', 'k'], k]
     const minzoom = [11.9, 11.2, 10.5, 9, 9][k]
-    const fill =
-      k === 4
-        ? cor('#d0ebae', '#48866a')
-        : k === 3
-          ? cor('#ddedbf', '#3c725c')
-          : k === 2
-            ? cor('#f9f8f4', '#345c54')
-            : cor('#ffffff', '#2c5650')
-    line(
-      'borda' + k,
-      'vias',
-      k >= 3 ? cor('#aaca9e', '#082821') : cor('#cfdcd1', '#102e2b'),
-      w(widths[k] + 1.25),
-      { filter, minzoom },
-    )
-    line('rua' + k, 'vias', fill, w(widths[k]), { filter, minzoom })
+    return { filter, minzoom }
   }
   line(
     'trem',

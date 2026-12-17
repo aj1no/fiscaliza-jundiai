@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { posInicial, lerLinkDeLocal, textoDistancia, chaveLugar, ponto, linkDoPonto, vemDoLinkDoPonto } from './atlas.js'
+import { posInicial, lerLinkDeLocal, textoDistancia, chaveLugar, ponto, linkDoPonto, vemDoLinkDoPonto, temaInicial, urlDoPmtiles } from './atlas.js'
 
 const dentro = ([x, y]) => x >= -47.03 && x <= -46.785 && y >= -23.33 && y <= -23.075
 const CENTRO = [-46.8858, -23.189]
@@ -83,5 +83,30 @@ describe('vemDoLinkDoPonto', () => {
     expect(vemDoLinkDoPonto({ pontoNoMapa: 'sim' })).toBe(false)
     expect(vemDoLinkDoPonto({ cartao: true })).toBe(false)
     expect(vemDoLinkDoPonto(null)).toBe(false)
+  })
+})
+
+describe('temaInicial', () => {
+  it('abre no noturno sem escolha salva (v5 de 17/12)', () => {
+    expect(temaInicial(undefined)).toBe(true)
+    expect(temaInicial(null)).toBe(true)
+  })
+  it('respeita a escolha salva no aparelho', () => {
+    expect(temaInicial(false)).toBe(false)
+    expect(temaInicial(true)).toBe(true)
+  })
+})
+
+describe('urlDoPmtiles', () => {
+  const pasta = new URL('http://localhost:4173/juntos/')
+  it('põe a versão do arquivo no endereço, para o navegador pedir os blocos novos', () => {
+    expect(urlDoPmtiles(pasta, 'abc123')).toBe('pmtiles://http://localhost:4173/juntos/jundiai.pmtiles?v=abc123')
+  })
+  it('sem versão, fica o endereço simples', () => {
+    expect(urlDoPmtiles(pasta, '')).toBe('pmtiles://http://localhost:4173/juntos/jundiai.pmtiles')
+  })
+  it('o endereço com versão ainda casa com o padrão de blocos do protocolo pmtiles', () => {
+    const m = (urlDoPmtiles(pasta, 'abc123') + '/15/1/2').match(/pmtiles:\/\/(.+)\/(\d+)\/(\d+)\/(\d+)/)
+    expect(m[1]).toBe('http://localhost:4173/juntos/jundiai.pmtiles?v=abc123')
   })
 })

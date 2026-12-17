@@ -45,6 +45,14 @@ dialog,
   width: 40px;
   height: 40px;
 }
+.noite #atlas #tema {
+  background: var(--menta);
+  color: var(--floresta);
+  border-radius: var(--capsula);
+}
+.noite #atlas #tema:hover {
+  background: var(--papel);
+}
 #atlas .ferramenta {
   width: 48px;
   height: 48px;

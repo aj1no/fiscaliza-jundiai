@@ -20,6 +20,8 @@ import {
   chaveLugar as key,
   ponto,
   vemDoLinkDoPonto,
+  temaInicial,
+  urlDoPmtiles,
 } from '../v5/atlas.js'
 import { PRIVACIDADE, ATRIBUICAO, paragrafosComoFunciona } from '../v5/textos-servico.js'
 import {
@@ -48,6 +50,8 @@ export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
 // Dados públicos da v5 em web/public/juntos/, relativos à base do app.
 const pastaJuntos = () => new URL(import.meta.env.BASE_URL + 'juntos/', location.href)
+// SHA-256 curto de public/juntos/jundiai.pmtiles, gravado no build (vite.config.js).
+const VERSAO_PMTILES = typeof __VERSAO_PMTILES__ === 'string' ? __VERSAO_PMTILES__ : ''
 
 function obter(chave, valor) {
   try {
@@ -115,6 +119,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
   // Tudo o que desmontar() desfaz antes de remover o mapa (ouvintes globais, timers e o cartão
   // ou a pergunta abertos; as respostas que chegarem depois são descartadas por `ativo`).
   const limpezas = []
+  // <meta name="theme-color"> do index.html e a cor de cada um, devolvida ao sair do mapa (a home
+  // e a página do projeto ficam claras).
+  const coresDaBarra = [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => [m, m.content])
   const ouvir = (alvo, tipo, fn) => {
     alvo.addEventListener(tipo, fn)
     limpezas.push(() => alvo.removeEventListener(tipo, fn))
@@ -132,6 +139,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     if (info?.open) info.close()
     info?.remove()
     document.documentElement.classList.remove('noite')
+    for (const [meta, cor] of coresDaBarra) meta.content = cor
     fecharCasca()
   }
 
@@ -163,7 +171,8 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     const posInicial = () =>
       calcularPosInicial({ largura: innerWidth, altura: innerHeight, mobile: mobile(), centro: origem })
 
-    let escuro = obter('jdo-verde-tema', false),
+    // Noturno por padrão, salvo a escolha guardada no aparelho (v5 de 17/12/2026).
+    let escuro = temaInicial(obter('jdo-verde-tema', null)),
       salvos = obter('edo-salvos', []),
       modo = '',
       atual = null,
@@ -193,18 +202,25 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       timerRetomar = null,
       avisoDeFalha = null
 
+    // Como o tema() da v5: a classe `noite` e a cor da barra do navegador (`--fundo` no noturno,
+    // `--papel` no claro), só enquanto o mapa está aberto.
     function tema() {
       document.documentElement.classList.toggle('noite', escuro)
+      const cor = getComputedStyle(atlas)
+        .getPropertyValue(escuro ? '--fundo' : '--papel')
+        .trim()
+      if (cor) for (const [meta] of coresDaBarra) meta.content = cor
       $('tema').replaceChildren(icon(escuro ? 'sun' : 'moon'))
       $('tema').title = escuro ? 'Modo claro' : 'Modo escuro'
       $('tema').setAttribute('aria-label', $('tema').title)
     }
     tema()
 
-    // Estilo da v5 com o PMTiles da pasta juntos/ (base.js aponta para a raiz da página).
+    // Estilo da v5 com o PMTiles da pasta juntos/ (base.js aponta para a raiz da página), com a
+    // versão do arquivo no endereço: uma cartografia nova não reaproveita o cache HTTP da antiga.
     function atualizarEstilo() {
       const estilo = base(escuro, $('divisas').checked, $('nomes').checked)
-      estilo.sources.cidade.url = 'pmtiles://' + new URL('jundiai.pmtiles', pastaJuntos()).href
+      estilo.sources.cidade.url = urlDoPmtiles(pastaJuntos(), VERSAO_PMTILES)
       return estilo
     }
     const centro = posInicial()

@@ -50,3 +50,15 @@ export function linkDoPonto(d) {
 // ser a primeira tela da página.
 export const ESTADO_PONTO_NO_MAPA = 'pontoNoMapa'
 export const vemDoLinkDoPonto = (estado) => estado?.[ESTADO_PONTO_NO_MAPA] === true
+
+// Tema do mapa (`escuro`), como o main.js da v5 de 17/12/2026: noturno, salvo se o aparelho
+// guardou a escolha pelo claro (`jdo-verde-tema` = false).
+export const temaInicial = (salvo) => salvo !== false
+
+// Fonte `pmtiles://` do mapa com a versão do arquivo na consulta (`?v=`). Uma cartografia nova
+// muda o endereço, e o navegador não reaproveita os pedaços do arquivo antigo no cache HTTP.
+export function urlDoPmtiles(pasta, versao) {
+  const url = new URL('jundiai.pmtiles', pasta)
+  if (versao) url.searchParams.set('v', versao)
+  return 'pmtiles://' + url.href
+}
