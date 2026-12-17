@@ -39,8 +39,16 @@ const swVersao = () => ({
 // Versão da cartografia: os 10 primeiros hexadecimais do SHA-256 de public/juntos/jundiai.pmtiles.
 // Vai para o endereço do PMTiles (telas/mapa.js, `?v=`), para um arquivo novo não sair do cache
 // HTTP do arquivo antigo. Como o código do mapa muda, o pedaço do mapa e o sw.js também mudam.
-export const versaoDoPmtiles = (arquivo = resolve(import.meta.dirname, 'public/juntos/jundiai.pmtiles')) =>
-  createHash('sha256').update(readFileSync(arquivo)).digest('hex').slice(0, 10)
+// Sem o arquivo (um clone sem os dados grandes, por exemplo), a versão fica vazia em vez de
+// derrubar a configuração inteira (testes, dev e build).
+export const versaoDoPmtiles = (arquivo = resolve(import.meta.dirname, 'public/juntos/jundiai.pmtiles')) => {
+  try {
+    return createHash('sha256').update(readFileSync(arquivo)).digest('hex').slice(0, 10)
+  } catch (e) {
+    if (e?.code === 'ENOENT') return ''
+    throw e
+  }
+}
 
 export default defineConfig(({ mode }) => ({
   plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_')), swVersao()],

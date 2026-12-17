@@ -43,6 +43,7 @@ import {
   acaoAoRetomar,
   deveRecarregarPinos,
   deveSortearDeNovo,
+  fichaOcupada,
 } from '../pergunta.js'
 import { sessaoAtual } from '../sessao.js'
 import { abrirCartao } from './cartao.js'
@@ -846,7 +847,14 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     // chamada em curso. A que chega com algo aberto fica guardada e volta quando a ficha fica
     // livre (podeRetomar). Sair do mapa fecha sem dispensar.
     const algoAberto = () =>
-      fecharCartao !== null || pergunta !== null || atual !== null || !!document.querySelector('dialog[open]')
+      fichaOcupada({
+        cartao: fecharCartao !== null,
+        pergunta: pergunta !== null,
+        local: atual !== null,
+        // A lista (busca, salvos) ocupa o mesmo lugar: a pergunta não abre por cima dela.
+        listaVisivel: !$('lista').hidden,
+        dialogo: !!document.querySelector('dialog[open]'),
+      })
     const visivel = () => document.visibilityState === 'visible'
     function mostrarPergunta(dados, p) {
       const esta = { dados, pos: p, abertura: null }

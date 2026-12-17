@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo, podeTentarDeNovo,
   podeSortearAgora, podeRetomar, deveRecarregarPinos, destinoDaGuardada, acaoAoRetomar,
+  fichaOcupada,
 } from './pergunta.js'
 
 describe('pergunta', () => {
@@ -82,5 +83,11 @@ describe('pergunta', () => {
     expect(deveRecarregarPinos(a, a60, 0, 31000)).toBe(true)
     expect(deveRecarregarPinos(a, null, 0, 31000)).toBe(false)
     expect(deveRecarregarPinos(null, null, null, 0)).toBe(false)
+  })
+
+  it('fichaOcupada: a lista à vista (busca, salvos) também segura a pergunta', () => {
+    const livre = { cartao: false, pergunta: false, local: false, listaVisivel: false, dialogo: false }
+    expect(fichaOcupada(livre)).toBe(false)
+    for (const k of Object.keys(livre)) expect(fichaOcupada({ ...livre, [k]: true })).toBe(true)
   })
 })

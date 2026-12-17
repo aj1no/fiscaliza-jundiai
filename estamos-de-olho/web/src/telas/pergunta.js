@@ -16,7 +16,9 @@ const RESPOSTAS = [
   { valor: 'nao_sei', rotulo: 'Não sei' },
 ]
 
-// Abre a pergunta em `caixa`. aoResponder: depois de responder (ou de um erro terminal) e fechar.
+// Abre a pergunta em `caixa`. aoResponder: uma vez, depois de fechar, se a resposta foi gravada (ou
+// houve erro terminal), por qualquer caminho: a pausa do "Obrigado" no fim, o X, ou o fechar de fora
+// (guardar a pergunta, sair do mapa) no meio da pausa ou com a resposta ainda em voo.
 // aoFechar: chamado uma vez, ao fechar por qualquer caminho. Devolve { fechar, dispensar, encerrada }.
 export function abrirPergunta(caixa, pergunta, { aoResponder = () => {}, aoFechar = () => {}, devolverFoco = null } = {}) {
   const anterior = document.activeElement
@@ -25,6 +27,12 @@ export function abrirPergunta(caixa, pergunta, { aoResponder = () => {}, aoFecha
   let respondida = false
   let encerrada = false // erro terminal: a pergunta não vale mais
   let timer = null
+  let avisada = false
+  function avisarResposta() {
+    if (avisada || !(respondida || encerrada)) return
+    avisada = true
+    aoResponder()
+  }
 
   const simbolo = no('span', 'f-icon ' + (pergunta.tipo === 'continua' ? 'aberto' : 'pendente'))
   simbolo.append(simboloDaCategoria(pergunta.categoria))
@@ -75,6 +83,7 @@ export function abrirPergunta(caixa, pergunta, { aoResponder = () => {}, aoFecha
       destino?.focus?.({ preventScroll: true })
     }
     aoFechar()
+    avisarResposta()
   }
 
   function aoTecla(e) {
@@ -86,7 +95,6 @@ export function abrirPergunta(caixa, pergunta, { aoResponder = () => {}, aoFecha
     if (emVoo) return
     if (!respondida && !encerrada) dispensarPergunta(pergunta.id).catch(() => {})
     fechar()
-    if (respondida || encerrada) aoResponder()
   }
   x.onclick = dispensar
 
@@ -97,13 +105,14 @@ export function abrirPergunta(caixa, pergunta, { aoResponder = () => {}, aoFecha
     try {
       const q = await obterPosicao()
       await responderPergunta(pergunta.id, valor, q.lat, q.lng)
-      if (!aberto) return
       respondida = true
+      // Fechada por fora enquanto a resposta estava em voo: a resposta valeu, os pinos atualizam.
+      if (!aberto) return avisarResposta()
       acoes.hidden = true
       alerta.textContent = ''
       status.textContent = TEXTO_OBRIGADO
       titulo.focus()
-      timer = setTimeout(() => { fechar(); aoResponder() }, FECHA_APOS_MS)
+      timer = setTimeout(fechar, FECHA_APOS_MS)
     } catch (err) {
       if (!aberto) return
       const codigo = err instanceof ErroApp ? err.codigo : 'desconhecido'

@@ -5,6 +5,7 @@ export { paragrafosComoFunciona } from '../como-funciona.js'
 export const PRIVACIDADE = [
   'É público: seu apelido, seus selos e os relatos, agregados por problema. Seu e-mail e o nome da sua conta Google nunca aparecem.',
   'Ao relatar ou confirmar, o app envia sua localização (GPS) só para conferir se você está perto do problema. Ela não fica guardada junto com o relato. O que fica guardado é o ponto do problema que você escolheu ou o ponto onde você deixou o 📍. Se você não mover o 📍, esse ponto é a posição em que você estava. O ponto do problema fica público, então quem conhece o lugar pode deduzir que alguém esteve ali. Enquanto um problema está pendente, ele aparece como uma área aproximada para quem está longe do local.',
+  'Com a localização ligada, o mapa também envia sua posição ao servidor enquanto você navega por ele, para mostrar o ponto exato dos problemas pendentes perto de você e para sortear perguntas. Essa posição não fica guardada: o que fica registrado de uma pergunta sorteada é só qual problema foi perguntado e a sua resposta.',
   'A checagem de GPS é feita no seu navegador e pode ser burlada. Ela é uma barreira contra trotes casuais, não uma garantia: a garantia real vem de exigir a confirmação de várias contas diferentes.',
   'As fotos têm os metadados (inclusive a localização) removidos antes do envio. Evite fotografar rostos e placas de veículos. Fotos e descrições podem ser denunciadas.',
 ]

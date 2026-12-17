@@ -1,5 +1,5 @@
-import { describe, it, expect, vi } from 'vitest'
-import { criarCarregador } from './mapa-carregador.js'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { criarCarregador, FALHA_AO_CARREGAR, MARCA_RECARGA } from './mapa-carregador.js'
 import { registrarTela } from '../v5/casca.js'
 
 function adiado() {
@@ -59,5 +59,74 @@ describe('criarCarregador', () => {
     d.resolver(modulo)
     await esperar()
     expect(modulo.montar.mock.calls[0][2]).toEqual({ primeiraTela: false })
+  })
+
+  describe('falha do import (publicação nova com a página antiga aberta)', () => {
+    function memoria() {
+      const m = new Map()
+      return {
+        getItem: (k) => (m.has(k) ? m.get(k) : null),
+        setItem: (k, v) => m.set(k, String(v)),
+        removeItem: (k) => m.delete(k),
+        m,
+      }
+    }
+    // Ambiente node: o aviso é criado com document.createElement.
+    beforeEach(() => {
+      vi.stubGlobal('document', { createElement: () => ({ className: '', textContent: '' }) })
+    })
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('recarrega a página uma vez e não mostra o aviso', async () => {
+      const guardar = memoria()
+      const recarregar = vi.fn()
+      const el = { replaceChildren: vi.fn() }
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+      criarCarregador(() => Promise.reject(new Error('404')), { guardar, recarregar })(el, {})
+      await esperar()
+      expect(recarregar).toHaveBeenCalledTimes(1)
+      expect(guardar.getItem(MARCA_RECARGA)).toBe('1')
+      expect(el.replaceChildren).not.toHaveBeenCalled()
+      erro.mockRestore()
+    })
+
+    it('na segunda falha seguida mostra o aviso e não recarrega de novo', async () => {
+      const guardar = memoria()
+      guardar.setItem(MARCA_RECARGA, '1')
+      const recarregar = vi.fn()
+      const el = { replaceChildren: vi.fn() }
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+      criarCarregador(() => Promise.reject(new Error('404')), { guardar, recarregar })(el, {})
+      await esperar()
+      expect(recarregar).not.toHaveBeenCalled()
+      expect(el.replaceChildren).toHaveBeenCalledTimes(1)
+      expect(el.replaceChildren.mock.calls[0][0].textContent).toBe(FALHA_AO_CARREGAR)
+      erro.mockRestore()
+    })
+
+    it('um carregamento bem-sucedido apaga a marca, e a próxima falha recarrega de novo', async () => {
+      const guardar = memoria()
+      guardar.setItem(MARCA_RECARGA, '1')
+      const recarregar = vi.fn()
+      criarCarregador(() => Promise.resolve({ montar: () => null }), { guardar, recarregar })({}, {})
+      await esperar()
+      expect(guardar.getItem(MARCA_RECARGA)).toBeNull()
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+      criarCarregador(() => Promise.reject(new Error('404')), { guardar, recarregar })({ replaceChildren: vi.fn() }, {})
+      await esperar()
+      expect(recarregar).toHaveBeenCalledTimes(1)
+      erro.mockRestore()
+    })
+
+    it('sem sessionStorage (bloqueado) mostra o aviso, sem recarregar', async () => {
+      const recarregar = vi.fn()
+      const el = { replaceChildren: vi.fn() }
+      const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+      criarCarregador(() => Promise.reject(new Error('404')), { guardar: null, recarregar })(el, {})
+      await esperar()
+      expect(recarregar).not.toHaveBeenCalled()
+      expect(el.replaceChildren).toHaveBeenCalledTimes(1)
+      erro.mockRestore()
+    })
   })
 })

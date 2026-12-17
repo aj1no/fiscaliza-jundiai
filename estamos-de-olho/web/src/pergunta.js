@@ -16,6 +16,12 @@ export function deveSortearDeNovo(ultima, atual, agoraMs, ultimaMs) {
   return distanciaMetros(ultima, atual) > DISTANCIA_MIN_M && agoraMs - ultimaMs >= INTERVALO_MIN_MS
 }
 
+// A ficha do mapa está ocupada (a pergunta não abre agora e fica guardada) com o cartão de um pino,
+// outra pergunta, a ficha de um local, a lista (busca, salvos) à vista ou um diálogo aberto.
+export function fichaOcupada({ cartao, pergunta, local, listaVisivel, dialogo }) {
+  return Boolean(cartao || pergunta || local || listaVisivel || dialogo)
+}
+
 // Sorteia só com a tela visível, sem cartão nem ficha aberta e sem outra chamada em curso.
 export function podeSortearAgora({ visivel, cartaoAberto, emCurso }) {
   return Boolean(visivel) && !cartaoAberto && !emCurso

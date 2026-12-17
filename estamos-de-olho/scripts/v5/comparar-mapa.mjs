@@ -421,7 +421,14 @@ try {
     await p.evaluate(() => { location.hash = '#/numeros' })
     await p.waitForFunction(() => !document.documentElement.classList.contains('v5'))
     const antigas = await p.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content))
-    checar('Tela antiga depois da home: theme-color de volta às cores originais', JSON.stringify(antigas) === JSON.stringify(['#f9f8f4', '#141414']), JSON.stringify(antigas))
+    // As cores originais são as do index.html servido, lidas antes de a home trocá-las (o dono
+    // pode mudá-las, como fez com a escura, de #141414 para #092f2a).
+    const originais = await p.evaluate(async () => {
+      const html = await (await fetch(location.pathname, { cache: 'no-store' })).text()
+      const doc = new DOMParser().parseFromString(html, 'text/html')
+      return [...doc.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content)
+    })
+    checar('Tela antiga depois da home: theme-color de volta às cores originais do index.html', originais.length === 2 && JSON.stringify(antigas) === JSON.stringify(originais), `${JSON.stringify(antigas)}; originais ${JSON.stringify(originais)}`)
     await ctx.close()
   })
 
@@ -577,6 +584,7 @@ ${resumoTesteMapa}
 - Os pinos são uma camada de símbolos do MapLibre, não botões: pelo teclado, Enter com um pino no centro do mapa abre o problema.
 - O tema do app é o do aparelho (\`prefers-color-scheme\`): o app não tem escolha própria de tema, então o caso "escolha do app diferente da do sistema" da matriz de aceite não se aplica. A chave \`jdo-verde-tema\`, da escolha manual de antes, é apagada ao abrir o mapa.
 - Linhas da matriz de aceite do pacote, no escopo da etapa 2, ainda sem prova no navegador (só revisão de código ou testes unitários): Tab, Shift+Tab, Escape e setas no mapa; retorno do foco ao fechar fichas e diálogos; avisos anunciados (\`#mensagem\` com \`role="status"\`); a mira recentrando na pessoa; desligar \`compartilhar-gps\` em Camadas; aba escondida interrompendo o \`watchPosition\` (coberto só por testes unitários de \`v5/gps.js\`); texto a 200%.
+- Conferidos uma vez à mão na tarefa 3, mas fora da prova de navegador gravada: o ciclo da pergunta sorteada (guardada quando outra coisa ocupa a ficha, retomada depois, sem \`dispensar\` ao sair do mapa, \`marcar\` ao exibir) e o "Ver ponto no mapa" do detalhe com Voltar e Avançar do navegador.
 - A comparação de pixels vale para o WebGL por software (\`--enable-unsafe-swiftshader\`) das prévias; com a GPU da máquina, o antisserrilhado das vias muda alguns pixels.
 `
 writeFileSync(DOCS + 'etapa2.md', md)

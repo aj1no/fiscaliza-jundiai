@@ -49,7 +49,7 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 | watchPosition e clearWatch balanceados (fora do mapa, nenhum watch ativo) | ok | watch 10, clearWatch 10 |
 | Ouvintes em window/document não acumulam (1ª saída = 10ª saída) | ok | depois da 1ª: 22; da 10ª: 22 |
 | 10 entradas e saídas sem erro de script | ok |  |
-| Tela antiga depois da home: theme-color de volta às cores originais | ok | ["#f9f8f4","#141414"] |
+| Tela antiga depois da home: theme-color de volta às cores originais do index.html | ok | ["#f9f8f4","#092f2a"]; originais ["#f9f8f4","#092f2a"] |
 | GPS negado: mostra a mensagem da v5 | ok | "Permita a localização no navegador para relatar." |
 | GPS negado: o mapa continua consultável (zoom pelo botão, sem tela de erro) | ok | zoom 12.90 → 13.90 |
 | GPS fora do recorte: mostra a mensagem e para o GPS | ok | "Você está fora da área deste mapa de Jundiaí."; watch 1, clearWatch 1 |
@@ -81,12 +81,12 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 ## `npm run teste:mapa`
 
 ```
-OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 120 ms · 229.2 KB
-OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 222 ms · 345.2 KB
-OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 86 ms · 229.2 KB
-OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 204 ms · 345.4 KB
-OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 78 ms · 229.2 KB
-OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 216 ms · 345.6 KB
+OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 126 ms · 229.2 KB
+OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 225 ms · 345.2 KB
+OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 82 ms · 229.2 KB
+OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 230 ms · 345.4 KB
+OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 81 ms · 229.2 KB
+OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 198 ms · 345.6 KB
 OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 ```
 
@@ -97,4 +97,5 @@ OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 - Os pinos são uma camada de símbolos do MapLibre, não botões: pelo teclado, Enter com um pino no centro do mapa abre o problema.
 - O tema do app é o do aparelho (`prefers-color-scheme`): o app não tem escolha própria de tema, então o caso "escolha do app diferente da do sistema" da matriz de aceite não se aplica. A chave `jdo-verde-tema`, da escolha manual de antes, é apagada ao abrir o mapa.
 - Linhas da matriz de aceite do pacote, no escopo da etapa 2, ainda sem prova no navegador (só revisão de código ou testes unitários): Tab, Shift+Tab, Escape e setas no mapa; retorno do foco ao fechar fichas e diálogos; avisos anunciados (`#mensagem` com `role="status"`); a mira recentrando na pessoa; desligar `compartilhar-gps` em Camadas; aba escondida interrompendo o `watchPosition` (coberto só por testes unitários de `v5/gps.js`); texto a 200%.
+- Conferidos uma vez à mão na tarefa 3, mas fora da prova de navegador gravada: o ciclo da pergunta sorteada (guardada quando outra coisa ocupa a ficha, retomada depois, sem `dispensar` ao sair do mapa, `marcar` ao exibir) e o "Ver ponto no mapa" do detalhe com Voltar e Avançar do navegador.
 - A comparação de pixels vale para o WebGL por software (`--enable-unsafe-swiftshader`) das prévias; com a GPU da máquina, o antisserrilhado das vias muda alguns pixels.
