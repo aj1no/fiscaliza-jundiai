@@ -13,21 +13,24 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 - `revisao/paulino-depois.png` e `revisao/paulino-noite.png` (`scripts/revisao-mapa.mjs`): 1360×820, sem GPS, ponto da ponte, zoom 18,2 no claro e 19 no escuro (o zoom em que o script da v5 termina antes de fotografar; o tema passa a escuro pelo aparelho), recorte 560×460 em (400, 180).
 - Pinos de ocorrências não aparecem nas prévias da v5. Nas capturas, a consulta `problemas_na_area` responde vazia (interceptada pelo teste), e nenhum pino aparece no quadro. Os pinos são provados à parte, com os dados reais de `teste:criar`.
 - A instância do MapLibre é lida por uma armadilha no `addInitScript` do teste; o app não expõe o mapa.
-- O app e a v5 põem o foco na marca (`#inicio`) ao abrir o mapa. Na página da v5 o Chrome tira esse foco logo depois, sem script, e as prévias saem sem o contorno; no app ele fica. É a única diferença nos pares que não são idênticos.
+- O contorno de foco na marca (`#inicio`) aparece porque o app mantém o foco que a v5 também põe nela ao abrir o mapa. Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e as prévias saem sem o contorno. É a única diferença nos pares que não são idênticos.
 - Não há par para `sem-gps.png`: ela mostra o formulário de relato da v5, que entra na etapa 3.
 
 ## Verificações de comportamento
 
 | Verificação | Resultado | Detalhe |
 |---|---|---|
-| Aparelho escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barra":"#092f2a","chave":null} |
-| Aparelho trocado para claro com o mapa aberto: tema claro (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":false,"botoes":0,"barra":"#f9f8f4","chave":null} |
+| Aparelho escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barras":["#092f2a","#092f2a"],"chave":null} |
+| Aparelho trocado para claro com o mapa aberto: tema claro (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":false,"botoes":0,"barras":["#f9f8f4","#f9f8f4"],"chave":null} |
 | Tema trocado com o mapa aberto mantém posição e zoom | ok | {"lng":-46.880893,"lat":-23.192376,"zoom":16.8} → {"lng":-46.880893,"lat":-23.192376,"zoom":16.8} |
-| Aparelho claro, depois de recarregar: tema claro (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":false,"botoes":0,"barra":"#f9f8f4","chave":null} |
-| Aparelho de volta ao escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barra":"#092f2a","chave":null} |
-| Home fora do mapa: sem a classe noite e com as cores originais da barra | ok | {"noite":false,"botoes":0,"barra":"#f9f8f4","chave":null} |
-| Mapa reaberto pela home: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barra":"#092f2a","chave":null} |
-| Celular, aparelho escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barra":"#092f2a","chave":null} |
+| Aparelho claro, depois de recarregar: tema claro (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":false,"botoes":0,"barras":["#f9f8f4","#f9f8f4"],"chave":null} |
+| Aparelho de volta ao escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barras":["#092f2a","#092f2a"],"chave":null} |
+| Tema trocado em outro centro e zoom (15,3) mantém os dois | ok | {"lng":-46.8712,"lat":-23.2031,"zoom":15.3} → {"lng":-46.8712,"lat":-23.2031,"zoom":15.3} |
+| Home com o aparelho escuro: sem a classe noite e todas as barras (theme-color) no papel #f9f8f4 | ok | {"noite":false,"botoes":0,"barras":["#f9f8f4","#f9f8f4"],"chave":null} |
+| Depois de sair do mapa, trocar o tema do aparelho na home não põe html.noite nem dá erro | ok | {"noite":false,"botoes":0,"barras":["#f9f8f4","#f9f8f4"],"chave":null} |
+| Mapa reaberto pela home: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barras":["#092f2a","#092f2a"],"chave":null} |
+| Tema trocado com a ficha de um lugar aberta: a ficha continua aberta | ok | "Fábrica das Infâncias Japy" → "Fábrica das Infâncias Japy" |
+| Celular, aparelho escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barras":["#092f2a","#092f2a"],"chave":null} |
 | Celular: sem aba Lugares nem alternador (#aba-lugares, #alternar) | ok |  |
 | Mapa em 1400×840: sem rolagem horizontal | ok | scrollWidth 1400, largura 1400 |
 | Mapa em 390×844: sem rolagem horizontal | ok | scrollWidth 390, largura 390 |
@@ -39,17 +42,20 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 | Zoom 11,9 → 16 → 11,9 no tema claro: camadas nos limites 12,5 / 13,6 / 14,6 / 15,6 | ok | 11,9: destaque 0, publicos 0, outros 0, paradas 0; 12,9: destaque 3, publicos 0, outros 0, paradas 0; 14,1: destaque 4, publicos 14, outros 0, paradas 0; 15: destaque 3, publicos 7, outros 51, paradas 0; 16: destaque 2, publicos 2, outros 18, paradas 4; 15: destaque 3, publicos 7, outros 51, paradas 0; 14,1: destaque 4, publicos 14, outros 0, paradas 0; 12,9: destaque 3, publicos 0, outros 0, paradas 0; 11,9: destaque 0, publicos 0, outros 0, paradas 0 |
 | Range bytes=0-15 em juntos/jundiai.pmtiles: 206, 16 bytes iguais ao arquivo, começando por "PMTiles" | ok | status 206, 16 bytes, content-range bytes 0-15/4670218, início "PMTiles" |
 | Range bytes=0-15 em juntos/jundiai.pmtiles?v=teste: 206, 16 bytes iguais ao arquivo, começando por "PMTiles" | ok | status 206, 16 bytes, content-range bytes 0-15/4670218, início "PMTiles" |
+| Home antes do mapa: nenhum watchPosition nem getCurrentPosition | ok | watch 0, getCurrentPosition 0 |
 | 10 entradas: no máximo 1 canvas maplibregl-canvas com o mapa aberto | ok | máximo 1 |
 | 10 entradas: no máximo 1 contexto WebGL vivo com o mapa aberto | ok | máximo 1; criados 10 |
 | Depois de sair: nenhum canvas do mapa e nenhum contexto WebGL vivo | ok | canvas 0, vivos 0 |
 | watchPosition e clearWatch balanceados (fora do mapa, nenhum watch ativo) | ok | watch 10, clearWatch 10 |
 | Ouvintes em window/document não acumulam (1ª saída = 10ª saída) | ok | depois da 1ª: 22; da 10ª: 22 |
 | 10 entradas e saídas sem erro de script | ok |  |
+| Tela antiga depois da home: theme-color de volta às cores originais | ok | ["#f9f8f4","#141414"] |
 | GPS negado: mostra a mensagem da v5 | ok | "Permita a localização no navegador para relatar." |
 | GPS negado: o mapa continua consultável (zoom pelo botão, sem tela de erro) | ok | zoom 12.90 → 13.90 |
 | GPS fora do recorte: mostra a mensagem e para o GPS | ok | "Você está fora da área deste mapa de Jundiaí."; watch 1, clearWatch 1 |
 | Pinos: problemas_na_area devolve o problema e o pino aparece na camada ocorrencias | ok | 2 consulta(s), última com 1 linha(s); 1 pino(s) desenhado(s) |
 | Pinos: tocar no pino abre o cartão do problema | ok | h2 "Buraco na via" |
+| Tema trocado com pinos reais: a camada ocorrencias continua e desenha o pino | ok | 1 pino(s) depois da troca |
 | axe em mapa (1280×800): sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 | axe em mapa no celular (390×844): sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 | Capturas e verificações sem erro de script nem recurso externo | ok |  |
@@ -59,10 +65,10 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| Mapa no tema escuro do aparelho (1400×840) | 1400×840 | 0,343% | linhas 42–101 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). O app e o main.js da v5 põem o foco em #inicio ao abrir o mapa; na página da v5 o Chrome tira esse foco cerca de 0,4 s depois, sem script nem mudança no DOM (focusout sem pilha), e a prévia sai sem contorno. No app o foco fica e o :focus-visible desenha o contorno da v5. Diferença real, mantida: é o foco que a v5 pede. O resto da tela é idêntico. (teto 0,4%) |
-| Mapa depois de o aparelho passar a claro (1400×840) | 1400×840 | 0,172% | linhas 43–100 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). O app e o main.js da v5 põem o foco em #inicio ao abrir o mapa; na página da v5 o Chrome tira esse foco cerca de 0,4 s depois, sem script nem mudança no DOM (focusout sem pilha), e a prévia sai sem contorno. No app o foco fica e o :focus-visible desenha o contorno da v5. Diferença real, mantida: é o foco que a v5 pede. O resto da tela é idêntico. (teto 0,2%) |
+| Mapa no tema escuro do aparelho (1400×840) | 1400×840 | 0,343% | linhas 42–101 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 0,4%) |
+| Mapa depois de o aparelho passar a claro (1400×840) | 1400×840 | 0,172% | linhas 43–100 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 0,2%) |
 | Município inteiro, com divisas (1400×840) | 1400×840 | 0,000% | — | Idêntica. |
-| Mapa no celular, escuro (390×844) | 390×844 | 1,276% | linhas 20–67 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). O app e o main.js da v5 põem o foco em #inicio ao abrir o mapa; na página da v5 o Chrome tira esse foco cerca de 0,4 s depois, sem script nem mudança no DOM (focusout sem pilha), e a prévia sai sem contorno. No app o foco fica e o :focus-visible desenha o contorno da v5. Diferença real, mantida: é o foco que a v5 pede. O resto da tela é idêntico. (teto 1,35%) |
+| Mapa no celular, escuro (390×844) | 390×844 | 1,276% | linhas 20–67 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 1,35%) |
 | Mapa no celular aberto pela home, claro (390×844) | 390×844 | 0,000% | — | Idêntica. |
 | Ponte Paulino Nivoloni, claro, zoom 18,2 (recorte 560×460) | 560×460 | 0,000% | — | Idêntica. |
 | Ponte Paulino Nivoloni, escuro, zoom 19 (recorte 560×460) | 560×460 | 0,000% | — | Idêntica. |
@@ -75,12 +81,12 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 ## `npm run teste:mapa`
 
 ```
-OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 115 ms · 229.2 KB
-OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 244 ms · 345.2 KB
-OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 82 ms · 229.2 KB
-OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 203 ms · 345.4 KB
-OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 79 ms · 229.2 KB
-OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 217 ms · 345.6 KB
+OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 120 ms · 229.2 KB
+OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 222 ms · 345.2 KB
+OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 86 ms · 229.2 KB
+OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 204 ms · 345.4 KB
+OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 78 ms · 229.2 KB
+OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 216 ms · 345.6 KB
 OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 ```
 
@@ -90,5 +96,5 @@ OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 - Os atalhos de lista da home (`#mapa/lista-<filtro>`) continuam abrindo a tela da conta (Acompanhar), sem filtro.
 - Os pinos são uma camada de símbolos do MapLibre, não botões: pelo teclado, Enter com um pino no centro do mapa abre o problema.
 - O tema do app é o do aparelho (`prefers-color-scheme`): o app não tem escolha própria de tema, então o caso "escolha do app diferente da do sistema" da matriz de aceite não se aplica. A chave `jdo-verde-tema`, da escolha manual de antes, é apagada ao abrir o mapa.
-- Texto a 200% não foi medido por este script (tamanhos e rolagem horizontal, sim).
+- Linhas da matriz de aceite do pacote, no escopo da etapa 2, ainda sem prova no navegador (só revisão de código ou testes unitários): Tab, Shift+Tab, Escape e setas no mapa; retorno do foco ao fechar fichas e diálogos; avisos anunciados (`#mensagem` com `role="status"`); a mira recentrando na pessoa; desligar `compartilhar-gps` em Camadas; aba escondida interrompendo o `watchPosition` (coberto só por testes unitários de `v5/gps.js`); texto a 200%.
 - A comparação de pixels vale para o WebGL por software (`--enable-unsafe-swiftshader`) das prévias; com a GPU da máquina, o antisserrilhado das vias muda alguns pixels.

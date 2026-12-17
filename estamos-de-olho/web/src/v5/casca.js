@@ -28,9 +28,18 @@ export function abrirV5(el, idTemplate, titulo, { mapa = false } = {}) {
   tela?.removeAttribute('role')
   document.title = titulo
   el.replaceChildren(conteudo)
+  // Barra do navegador (<meta name="theme-color">, a clara e a do media escuro): na home e na
+  // página do projeto, sempre o papel da v5, como o tema() da v5 com o mapa fechado; o mapa cuida
+  // da dele. Ao sair, as cores de antes voltam para as telas antigas.
+  const barra = mapa ? [] : [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => [m, m.content])
+  if (barra.length) {
+    const papel = getComputedStyle(conteudo).getPropertyValue('--papel').trim() || '#f9f8f4'
+    for (const [m] of barra) m.content = papel
+  }
   return {
     conteudo,
     fechar() {
+      for (const [m, cor] of barra) m.content = cor
       raiz.classList.remove('v5')
       if (mapa) document.body.classList.remove('em-mapa')
       tela?.setAttribute('role', 'main')

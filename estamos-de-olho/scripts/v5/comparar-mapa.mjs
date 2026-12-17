@@ -59,14 +59,16 @@ const ARMADILHA = () => {
     },
   })
 }
-// Espiões do ciclo de vida: watchPosition/clearWatch, contextos WebGL criados e ouvintes em
+// Espiões do ciclo de vida: getCurrentPosition, watchPosition/clearWatch, contextos WebGL criados e ouvintes em
 // window e document (adicionados menos removidos, por tipo e função).
 const ESPIOES = () => {
-  const e = (window.__espiao = { watch: 0, clear: 0, contextos: [], ouvintes: new Map() })
+  const e = (window.__espiao = { leituras: 0, watch: 0, clear: 0, contextos: [], ouvintes: new Map() })
   const g = navigator.geolocation
   if (g) {
     const w = g.watchPosition.bind(g)
     const c = g.clearWatch.bind(g)
+    const l = g.getCurrentPosition.bind(g)
+    g.getCurrentPosition = (...a) => { e.leituras++; return l(...a) }
     g.watchPosition = (...a) => { e.watch++; return w(...a) }
     g.clearWatch = (...a) => { e.clear++; return c(...a) }
   }
@@ -92,6 +94,7 @@ const ESPIOES = () => {
     return rem.call(this, tipo, fn, op)
   }
   window.__estado = () => ({
+    leituras: e.leituras,
     watch: e.watch,
     clear: e.clear,
     contextos: e.contextos.length,
@@ -158,13 +161,13 @@ try {
   const tema = async (page) => page.evaluate(() => ({
     noite: document.documentElement.classList.contains('noite'),
     botoes: document.querySelectorAll('#tema').length,
-    barra: document.querySelector('meta[name="theme-color"]')?.content,
+    barras: [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content),
     chave: localStorage.getItem('jdo-verde-tema'),
   }))
   const conferirTema = async (page, nome, noite) => {
     const t = await tema(page)
     checar(`${nome}: tema ${noite ? 'noturno' : 'claro'} (classe, cor da barra, sem botão de tema nem chave local)`,
-      t.noite === noite && t.botoes === 0 && t.chave === null && t.barra === (noite ? '#092f2a' : '#f9f8f4'),
+      t.noite === noite && t.botoes === 0 && t.chave === null && t.barras.length > 0 && t.barras.every((c) => c === (noite ? '#092f2a' : '#f9f8f4')),
       JSON.stringify(t))
   }
   const abrirMapa = async (page, url = '#mapa') => {
@@ -215,18 +218,41 @@ try {
     await p.screenshot({ path: SAIDA + 'app/dia.png' })
     await p.reload(); await p.waitForSelector('.me')
     await conferirTema(p, 'Aparelho claro, depois de recarregar', false)
+    // Fora da vista das prévias: outro centro e outro zoom, mantidos na troca de tema.
+    await p.evaluate(() => window.__mapa.jumpTo({ center: [-46.8712, -23.2031], zoom: 15.3 }))
+    await esperarMapa(p, 0)
+    const v2 = await vista(p)
     await trocarEsquema(p, 'dark')
+    await esperarMapa(p, 0)
+    const v3 = await vista(p)
     await conferirTema(p, 'Aparelho de volta ao escuro', true)
+    checar('Tema trocado em outro centro e zoom (15,3) mantém os dois', mesmaVista(v2, v3) && Math.abs(v3.zoom - 15.3) < 1e-9, `${JSON.stringify(v2)} → ${JSON.stringify(v3)}`)
     // municipio.png: o mesmo caminho de navegador.mjs depois do dia.png.
     await p.click('#voltar')
     await p.waitForSelector('#capa', { state: 'visible' })
     const naHome = await tema(p)
-    checar('Home fora do mapa: sem a classe noite e com as cores originais da barra', !naHome.noite && naHome.barra === '#f9f8f4', JSON.stringify(naHome))
+    checar('Home com o aparelho escuro: sem a classe noite e todas as barras (theme-color) no papel #f9f8f4', !naHome.noite && naHome.barras.length === 2 && naHome.barras.every((c) => c === '#f9f8f4'), JSON.stringify(naHome))
+    // O ouvinte do tema saiu com o mapa: trocar o tema do aparelho na home não mexe em nada.
+    const errosAntes = erros.length
+    await p.emulateMedia({ colorScheme: 'light' })
+    await p.waitForTimeout(300)
+    await p.emulateMedia({ colorScheme: 'dark' })
+    await p.waitForTimeout(300)
+    const depois = await tema(p)
+    checar('Depois de sair do mapa, trocar o tema do aparelho na home não põe html.noite nem dá erro', !depois.noite && erros.length === errosAntes && depois.barras.every((c) => c === '#f9f8f4'), JSON.stringify(depois))
     await p.click('#explorar-mapa')
     await p.waitForSelector('.me')
     await conferirTema(p, 'Mapa reaberto pela home', true)
     await p.click('#camadas'); await p.check('#divisas'); await p.click('#sairCamadas')
     await abrirLocal(p, 'Japy')
+    // Troca de tema com a ficha de um lugar aberta: a ficha fica.
+    const fichaAntes = (await p.locator('#ficha h2').innerText()).trim()
+    await trocarEsquema(p, 'light')
+    await esperarMapa(p, 0)
+    const fichaDepois = (await p.locator('#ficha:not([hidden]) h2').innerText().catch(() => '')).trim()
+    checar('Tema trocado com a ficha de um lugar aberta: a ficha continua aberta', fichaDepois !== '' && fichaDepois === fichaAntes, `"${fichaAntes}" → "${fichaDepois}"`)
+    await trocarEsquema(p, 'dark')
+    await esperarMapa(p, 0)
     await p.click('#ficha .icone')
     await p.click('#inicio')
     await p.click('#salvos')
@@ -360,13 +386,16 @@ try {
   // 4. Ciclo de vida: 10 entradas e saídas do mapa pela home (Explorar o mapa / Voltar).
   await etapa('ciclo de vida', async () => {
     const ctx = await novoContexto({ largura: 1280, altura: 800 })
-    const p = await ctx.newPage()
+    const p = await ctx.newPage(); vigiar(p, 'ciclo')
     const errosCiclo = []
     p.on('pageerror', (e) => errosCiclo.push(e.message))
     p.on('console', (m) => { if (m.type() === 'error') errosCiclo.push(m.text().slice(0, 200)) })
     await p.goto(base, { waitUntil: 'load' })
     await p.waitForSelector('#capa', { state: 'visible' })
     const estado = () => p.evaluate(() => window.__estado())
+    await p.waitForTimeout(500)
+    const home = await estado()
+    checar('Home antes do mapa: nenhum watchPosition nem getCurrentPosition', home.watch === 0 && home.leituras === 0, `watch ${home.watch}, getCurrentPosition ${home.leituras}`)
     const noMapa = []
     const naHome = []
     for (let i = 0; i < 10; i++) {
@@ -388,6 +417,11 @@ try {
     checar('watchPosition e clearWatch balanceados (fora do mapa, nenhum watch ativo)', fim.watch === fim.clear && fim.watch >= 10 && naHome.every((e) => e.watch === e.clear), `watch ${fim.watch}, clearWatch ${fim.clear}`)
     checar('Ouvintes em window/document não acumulam (1ª saída = 10ª saída)', naHome[0].ouvintes === fim.ouvintes, `depois da 1ª: ${naHome[0].ouvintes}; da 10ª: ${fim.ouvintes}`)
     checar('10 entradas e saídas sem erro de script', errosCiclo.length === 0, errosCiclo.slice(0, 3).join(' | '))
+    // Tela antiga depois da home: as cores originais da barra voltam (a clara e a do media escuro).
+    await p.evaluate(() => { location.hash = '#/numeros' })
+    await p.waitForFunction(() => !document.documentElement.classList.contains('v5'))
+    const antigas = await p.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content))
+    checar('Tela antiga depois da home: theme-color de volta às cores originais', JSON.stringify(antigas) === JSON.stringify(['#f9f8f4', '#141414']), JSON.stringify(antigas))
     await ctx.close()
   })
 
@@ -446,6 +480,12 @@ try {
     const h2 = (await p.locator('#ficha h2').innerText()).trim()
     checar('Pinos: tocar no pino abre o cartão do problema', h2 === 'Buraco na via' && (await p.locator('.maplibregl-marker .escolha').count()) === 0, `h2 "${h2}"`)
     await p.screenshot({ path: SAIDA + 'app/cartao.png' })
+    // Troca de tema com os pinos reais na tela: a camada volta com o estilo novo.
+    await p.keyboard.press('Escape')
+    await trocarEsquema(p, 'light')
+    await esperarMapa(p, 300)
+    const depoisDoTema = await p.evaluate(() => ({ camada: !!window.__mapa.getLayer('ocorrencias'), ids: window.__mapa.queryRenderedFeatures({ layers: ['ocorrencias'] }).map((f) => f.properties.id) }))
+    checar('Tema trocado com pinos reais: a camada ocorrencias continua e desenha o pino', depoisDoTema.camada && depoisDoTema.ids.includes(id), `${depoisDoTema.ids.length} pino(s) depois da troca`)
     await ctx.close()
   })
 
@@ -453,7 +493,7 @@ try {
   await etapa('axe', async () => {
     for (const [nome, largura, altura] of [['mapa (1280×800)', 1280, 800], ['mapa no celular (390×844)', 390, 844]]) {
       const ctx = await novoContexto({ largura, altura, extra: { bypassCSP: true } })
-      const p = await ctx.newPage()
+      const p = await ctx.newPage(); vigiar(p, 'axe ' + nome)
       await abrirMapa(p)
       await p.waitForSelector('.me')
       await esperarMapa(p, 300)
@@ -505,7 +545,7 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 - \`revisao/paulino-depois.png\` e \`revisao/paulino-noite.png\` (\`scripts/revisao-mapa.mjs\`): 1360×820, sem GPS, ponto da ponte, zoom 18,2 no claro e 19 no escuro (o zoom em que o script da v5 termina antes de fotografar; o tema passa a escuro pelo aparelho), recorte 560×460 em (400, 180).
 - Pinos de ocorrências não aparecem nas prévias da v5. Nas capturas, a consulta \`problemas_na_area\` responde vazia (interceptada pelo teste), e nenhum pino aparece no quadro. Os pinos são provados à parte, com os dados reais de \`teste:criar\`.
 - A instância do MapLibre é lida por uma armadilha no \`addInitScript\` do teste; o app não expõe o mapa.
-- O app e a v5 põem o foco na marca (\`#inicio\`) ao abrir o mapa. Na página da v5 o Chrome tira esse foco logo depois, sem script, e as prévias saem sem o contorno; no app ele fica. É a única diferença nos pares que não são idênticos.
+- O contorno de foco na marca (\`#inicio\`) aparece porque o app mantém o foco que a v5 também põe nela ao abrir o mapa. Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e as prévias saem sem o contorno. É a única diferença nos pares que não são idênticos.
 - Não há par para \`sem-gps.png\`: ela mostra o formulário de relato da v5, que entra na etapa 3.
 
 ## Verificações de comportamento
@@ -536,7 +576,7 @@ ${resumoTesteMapa}
 - Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) continuam abrindo a tela da conta (Acompanhar), sem filtro.
 - Os pinos são uma camada de símbolos do MapLibre, não botões: pelo teclado, Enter com um pino no centro do mapa abre o problema.
 - O tema do app é o do aparelho (\`prefers-color-scheme\`): o app não tem escolha própria de tema, então o caso "escolha do app diferente da do sistema" da matriz de aceite não se aplica. A chave \`jdo-verde-tema\`, da escolha manual de antes, é apagada ao abrir o mapa.
-- Texto a 200% não foi medido por este script (tamanhos e rolagem horizontal, sim).
+- Linhas da matriz de aceite do pacote, no escopo da etapa 2, ainda sem prova no navegador (só revisão de código ou testes unitários): Tab, Shift+Tab, Escape e setas no mapa; retorno do foco ao fechar fichas e diálogos; avisos anunciados (\`#mensagem\` com \`role="status"\`); a mira recentrando na pessoa; desligar \`compartilhar-gps\` em Camadas; aba escondida interrompendo o \`watchPosition\` (coberto só por testes unitários de \`v5/gps.js\`); texto a 200%.
 - A comparação de pixels vale para o WebGL por software (\`--enable-unsafe-swiftshader\`) das prévias; com a GPU da máquina, o antisserrilhado das vias muda alguns pixels.
 `
 writeFileSync(DOCS + 'etapa2.md', md)
