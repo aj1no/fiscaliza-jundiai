@@ -61,10 +61,8 @@ Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referenc
 | eu (celular) | 390×844 | 0,681% | linhas 20–382 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). Mais a linha de rodapé "Sobre o Estamos de olho", que virou "Sobre o Juntos de Olho". O resto da tela é idêntico. (teto 1%) |
 | entrar (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
 | entrar (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
-| mapa (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
-| mapa (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
-| detalhe (desktop) | 1440×900 | 0,098% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
-| detalhe (celular) | 390×844 | 0,387% | linhas 20–33 | Só o texto da marca no cabeçalho antigo: "Estamos de olho" virou "Juntos de Olho" (nome público, decisão do dono). O resto da tela é idêntico. (teto 0,5%) |
+| detalhe (desktop) | 1440×900 | 6,180% | linhas 20–835 | O texto da marca no cabeçalho antigo ("Estamos de olho" virou "Juntos de Olho") e, no pé da tela, o minimapa Leaflet do ponto, que saiu na etapa 2: no lugar dele fica o botão "Ver ponto no mapa", que abre o ponto no mapa da v5. O resto da tela é idêntico (o mesmo problema dos dois lados: a luz apagada do Traviú com conserto informado). (teto 6,5%) |
+| detalhe (celular) | 390×844 | 7,383% | linhas 20–779 | O texto da marca no cabeçalho antigo ("Estamos de olho" virou "Juntos de Olho") e, no pé da tela, o minimapa Leaflet do ponto, que saiu na etapa 2: no lugar dele fica o botão "Ver ponto no mapa", que abre o ponto no mapa da v5. O resto da tela é idêntico (o mesmo problema dos dois lados: a luz apagada do Traviú com conserto informado). (teto 7,7%) |
 
 ## Acessibilidade (axe-core)
 
@@ -73,7 +71,7 @@ Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referenc
 
 ## Diferenças que restam e por quê
 
-Cada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão 0.5%) ou sem explicação reprova o script.
+Cada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, o detalhe do problema troca o minimapa Leaflet pelo botão "Ver ponto no mapa", e a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em `docs/v5/etapa2.md` (`npm run v5:comparar-mapa`). Qualquer diferença acima do teto (padrão 0.5%) ou sem explicação reprova o script.
 
 ## Limitações desta etapa
 

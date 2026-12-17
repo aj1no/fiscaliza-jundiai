@@ -3,10 +3,14 @@
   "numeros-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
   "entrar-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
   "entrar-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
-  "mapa-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
-  "mapa-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
-  "detalhe-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
-  "detalhe-celular": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). O resto da tela é idêntico.",
+  "detalhe-desktop": {
+    "texto": "O texto da marca no cabeçalho antigo (\"Estamos de olho\" virou \"Juntos de Olho\") e, no pé da tela, o minimapa Leaflet do ponto, que saiu na etapa 2: no lugar dele fica o botão \"Ver ponto no mapa\", que abre o ponto no mapa da v5. O resto da tela é idêntico (o mesmo problema dos dois lados: a luz apagada do Traviú com conserto informado).",
+    "teto": 6.5
+  },
+  "detalhe-celular": {
+    "texto": "O texto da marca no cabeçalho antigo (\"Estamos de olho\" virou \"Juntos de Olho\") e, no pé da tela, o minimapa Leaflet do ponto, que saiu na etapa 2: no lugar dele fica o botão \"Ver ponto no mapa\", que abre o ponto no mapa da v5. O resto da tela é idêntico (o mesmo problema dos dois lados: a luz apagada do Traviú com conserto informado).",
+    "teto": 7.7
+  },
   "eu-desktop": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). Mais a linha de rodapé \"Sobre o Estamos de olho\", que virou \"Sobre o Juntos de Olho\". O resto da tela é idêntico.",
   "eu-celular": {
     "texto": "Só o texto da marca no cabeçalho antigo: \"Estamos de olho\" virou \"Juntos de Olho\" (nome público, decisão do dono). Mais a linha de rodapé \"Sobre o Estamos de olho\", que virou \"Sobre o Juntos de Olho\". O resto da tela é idêntico.",

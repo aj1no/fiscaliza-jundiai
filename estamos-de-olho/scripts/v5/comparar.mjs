@@ -9,7 +9,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, subirPreview, WEB } from './comum.mjs'
+import { chromium, subirPreview, WEB, compararImagens as comparar, avaliarPares, sqlLocal } from './comum.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const DOCS = join(RAIZ, 'docs/v5/')
@@ -28,37 +28,9 @@ for (const d of ['depois', 'referencia', 'diferenca']) mkdirSync(DOCS + d, { rec
 for (const arq of ['abertura', 'home-completa', 'home-celular-completa', 'rodape', 'projeto', 'projeto-celular']) copyFileSync(PREVIAS + arq + '.png', DOCS + `referencia/${arq}.png`)
 const salvar = (arq, buf) => writeFileSync(arq, buf)
 
-// ---- métrica de diferença (no navegador) ----
-async function compararImagens(pagina, a, b) {
-  const lerB64 = (f) => readFileSync(f).toString('base64')
-  return pagina.evaluate(async ({ a64, b64, tol }) => {
-    const carregar = (s) => new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = 'data:image/png;base64,' + s })
-    const [ia, ib] = await Promise.all([carregar(a64), carregar(b64)])
-    const dados = (img) => { const c = document.createElement('canvas'); c.width = img.width; c.height = img.height; const x = c.getContext('2d'); x.drawImage(img, 0, 0); return x.getImageData(0, 0, img.width, img.height) }
-    const A = dados(ia); const B = dados(ib)
-    const w = Math.min(A.width, B.width); const h = Math.min(A.height, B.height)
-    const saida = document.createElement('canvas'); saida.width = w; saida.height = h
-    const sx = saida.getContext('2d'); const out = sx.createImageData(w, h)
-    let n = 0; let primeira = -1; let ultima = -1
-    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) {
-      const pa = (y * A.width + x) * 4; const pb = (y * B.width + x) * 4; const po = (y * w + x) * 4
-      let dif = false
-      for (let k = 0; k < 4; k++) if (Math.abs(A.data[pa + k] - B.data[pb + k]) > tol) dif = true
-      if (dif) {
-        n++; if (primeira < 0) primeira = y; ultima = y
-        out.data[po] = 255; out.data[po + 1] = 0; out.data[po + 2] = 80; out.data[po + 3] = 255
-      } else {
-        out.data[po] = A.data[pa]; out.data[po + 1] = A.data[pa + 1]; out.data[po + 2] = A.data[pa + 2]; out.data[po + 3] = 90
-      }
-    }
-    sx.putImageData(out, 0, 0)
-    return { larguraA: A.width, alturaA: A.height, larguraB: B.width, alturaB: B.height, pixels: n, area: w * h, primeira, ultima, mapa: saida.toDataURL('image/png').split(',')[1] }
-  }, { a64: lerB64(a), b64: lerB64(b), tol: TOLERANCIA })
-}
-
 const resultados = [] // { id, grupo, tela, ref, app, r }
 async function par(pagina, { id, grupo, tela, ref, app }) {
-  const r = await compararImagens(pagina, ref, app)
+  const r = await comparar(pagina, ref, app, TOLERANCIA)
   const pct = (r.pixels / r.area) * 100
   if (r.pixels > 0) salvar(DOCS + `diferenca/${id}.png`, Buffer.from(r.mapa, 'base64'))
   delete r.mapa
@@ -91,10 +63,16 @@ const esperarEstavel = async (page) => {
 
 // ---- execução ----
 mkdirSync(DOCS + 'antes', { recursive: true })
-const telasAntigas = ['numeros', 'eu', 'entrar', 'mapa', 'detalhe']
+// O mapa saiu desta lista na etapa 2: a rota #mapa passou a ser o mapa da v5, comparado com as
+// prévias da v5 por comparar-mapa.mjs (docs/v5/etapa2.md).
+const telasAntigas = ['numeros', 'eu', 'entrar', 'detalhe']
 // telas antigas, direto pelo capturas.mjs (carga fria de cada rota; sobe o próprio preview)
 mkdirSync(DOCS + 'depois', { recursive: true })
-execFileSync(process.execPath, [fileURLToPath(new URL('./capturas.mjs', import.meta.url)), '--saida', DOCS + 'depois', '--telas', telasAntigas.join(',')], { stdio: 'inherit', cwd: WEB })
+// O detalhe de docs/v5/antes é o da luz apagada aberta com conserto informado (Traviú), o único
+// problema aberto de iluminação de `teste:criar`: o mesmo problema dos dois lados do par.
+const idDetalhe = sqlLocal("select id from problemas where status='aberto' and categoria='iluminacao' order by id limit 1")
+if (!idDetalhe) throw new Error('Sem o problema de iluminação aberto: rode `npm run teste:criar`.')
+execFileSync(process.execPath, [fileURLToPath(new URL('./capturas.mjs', import.meta.url)), '--saida', DOCS + 'depois', '--telas', telasAntigas.join(','), '--problema', idDetalhe], { stdio: 'inherit', cwd: WEB })
 const { base, parar } = await subirPreview()
 let browser
 const axeResultados = {}
@@ -236,18 +214,8 @@ const tam = (r) => (r.larguraA === r.larguraB && r.alturaA === r.alturaB ? `${r.
 const regiao = (r) => (r.pixels ? `linhas ${r.primeira}–${r.ultima}` : '—')
 
 
-const avaliados = new Map()
-for (const x of resultados) {
-    const info = EXPLICACOES[x.id]
-    const texto = typeof info === 'string' ? info : info?.texto
-    const teto = (typeof info === 'object' && info?.teto) || TETO_PADRAO
-    const mudouTamanho = x.r.alturaA !== x.r.alturaB || x.r.larguraA !== x.r.larguraB
-    const identica = x.pct === 0 && !mudouTamanho
-    if (!identica && !texto) { checagens.push({ nome: `Diferença sem explicação: ${x.id}`, ok: false }); console.log(`FALHA diferença sem explicação em ${x.id}`) }
-    if (x.pct > teto) { checagens.push({ nome: `Teto de diferença excedido: ${x.id}`, ok: false, detalhe: `${fmt(x.pct)}% > ${teto}%` }); console.log(`FALHA ${x.id}: ${fmt(x.pct)}% > teto ${teto}%`) }
-    const exp = identica ? 'Idêntica.' : `${texto || '**sem explicação**'} (teto ${String(teto).replace('.', ',')}%)`
-  avaliados.set(x.id, { exp })
-}
+const { avaliados, falhas: falhasPares } = avaliarPares(resultados, EXPLICACOES, TETO_PADRAO)
+checagens.push(...falhasPares)
 
 const grupos = [...new Set(resultados.map((x) => x.grupo))]
 let md = `# Etapa 1 · Identidade, home e página do projeto · Prova visual
@@ -276,7 +244,7 @@ md += `## Acessibilidade (axe-core)\n\n`
 for (const [nome, v] of Object.entries(axeResultados)) {
   md += `- **${nome}**: ${v.length === 0 ? 'nenhuma violação.' : v.map((x) => `${x.id} (${x.impacto}, ${x.nos} nó(s))`).join('; ')}\n`
 }
-md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
+md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, o detalhe do problema troca o minimapa Leaflet pelo botão "Ver ponto no mapa", e a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em \`docs/v5/etapa2.md\` (\`npm run v5:comparar-mapa\`). Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
 writeFileSync(DOCS + 'etapa1.md', md)
 
 const celula = (titulo, src) => `<figure><figcaption>${titulo}</figcaption>${src ? `<img loading="lazy" src="${src}" alt="${titulo}">` : '<p>sem diferença</p>'}</figure>`
