@@ -1,6 +1,7 @@
 // v5:comparar — prova visual da etapa 1.
 // Fotografa a home e a página do projeto, compara com as capturas de referência da v5 e as telas
-// antigas com as de antes da etapa (docs/v5/antes), confere o comportamento (14 links para o mapa,
+// antigas com a base de docs/v5/antes (recapturada depois do restyle do dono de 17/12; as de antes
+// da etapa 1 ficam em docs/v5/antes-original), confere o comportamento (14 links para o mapa,
 // nenhuma chamada a geolocation na home, #sobre com voltar/recarregar/foco, isolamento de estilo)
 // e roda o axe. Grava docs/v5/depois/, docs/v5/comparacao-etapa1.html e docs/v5/etapa1.md.
 // Uso: V5_DIR=<pasta do pacote da v5> npm run v5:comparar   (V5_DIR é obrigatória: aponta para a pasta
@@ -224,6 +225,8 @@ Gerado por \`npm run v5:comparar\` (exige a variável de ambiente \`V5_DIR\`, co
 
 Capturas do app em \`docs/v5/depois/\`, referências copiadas em \`docs/v5/referencia/\`, mapas de diferença em \`docs/v5/diferenca/\` e lado a lado em \`docs/v5/comparacao-etapa1.html\`.
 
+A base das telas antigas (\`docs/v5/antes/\`) foi recapturada com \`npm run v5:capturas\` depois do restyle das telas antigas feito pelo dono em 17/12 (commit 6655b73), que já inclui o nome "Juntos de Olho" e o detalhe sem o minimapa da etapa 2. As capturas de antes da etapa 1 ficam guardadas em \`docs/v5/antes-original/\`, como registro.
+
 ## Verificações de comportamento
 
 | Verificação | Resultado | Detalhe |
@@ -244,7 +247,7 @@ md += `## Acessibilidade (axe-core)\n\n`
 for (const [nome, v] of Object.entries(axeResultados)) {
   md += `- **${nome}**: ${v.length === 0 ? 'nenhuma violação.' : v.map((x) => `${x.id} (${x.impacto}, ${x.nos} nó(s))`).join('; ')}\n`
 }
-md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: o texto "Estamos de olho" virou "Juntos de Olho" nas telas antigas (nome público); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, o detalhe do problema troca o minimapa Leaflet pelo botão "Ver ponto no mapa", e a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em \`docs/v5/etapa2.md\` (\`npm run v5:comparar-mapa\`). Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
+md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: as telas antigas são comparadas com a base recapturada depois do restyle do dono (\`docs/v5/antes/\`; as originais, com "Estamos de olho" e o minimapa, em \`docs/v5/antes-original/\`); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em \`docs/v5/etapa2.md\` (\`npm run v5:comparar-mapa\`). Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
 writeFileSync(DOCS + 'etapa1.md', md)
 
 const celula = (titulo, src) => `<figure><figcaption>${titulo}</figcaption>${src ? `<img loading="lazy" src="${src}" alt="${titulo}">` : '<p>sem diferença</p>'}</figure>`

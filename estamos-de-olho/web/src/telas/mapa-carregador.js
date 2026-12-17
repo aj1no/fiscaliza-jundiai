@@ -40,18 +40,27 @@ export function criarCarregador(importar, { guardar = armazenamento(), recarrega
     const primeiraTela = telaAnterior() === null
     let cancelado = false
     let desmontar = null
-    importar()
-      .then((modulo) => {
-        esquecerRecarga(guardar)
+    // Só a falha do import pode recarregar. Um erro de montar (sem WebGL, por exemplo) se repetiria
+    // a cada recarga: mostra o aviso e não recarrega. A marca só sai depois de montar dar certo.
+    importar().then(
+      (modulo) => {
         if (cancelado) return
-        desmontar = modulo.montar(el, params, { primeiraTela }) ?? null
-      })
-      .catch((e) => {
+        try {
+          desmontar = modulo.montar(el, params, { primeiraTela }) ?? null
+        } catch (e) {
+          console.error(e)
+          el.replaceChildren(no('p', 'aviso', FALHA_AO_CARREGAR))
+          return
+        }
+        esquecerRecarga(guardar)
+      },
+      (e) => {
         if (cancelado) return
         console.error(e)
         if (recarregarUmaVez(guardar, recarregar)) return
         el.replaceChildren(no('p', 'aviso', FALHA_AO_CARREGAR))
-      })
+      },
+    )
     return () => {
       cancelado = true
       if (typeof desmontar === 'function') desmontar()

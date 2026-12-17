@@ -118,6 +118,26 @@ describe('criarCarregador', () => {
       erro.mockRestore()
     })
 
+    it('montar que lança (sem WebGL) mostra o aviso, não recarrega e não apaga a marca', async () => {
+      for (const marcaAntes of [null, '1']) {
+        const guardar = memoria()
+        if (marcaAntes) guardar.setItem(MARCA_RECARGA, marcaAntes)
+        const recarregar = vi.fn()
+        const el = { replaceChildren: vi.fn() }
+        const erro = vi.spyOn(console, 'error').mockImplementation(() => {})
+        const montar = vi.fn(() => { throw new Error('sem WebGL') })
+        criarCarregador(() => Promise.resolve({ montar }), { guardar, recarregar })(el, {})
+        await esperar()
+        await esperar()
+        expect(montar).toHaveBeenCalledTimes(1)
+        expect(recarregar).not.toHaveBeenCalled()
+        expect(el.replaceChildren).toHaveBeenCalledTimes(1)
+        expect(el.replaceChildren.mock.calls[0][0].textContent).toBe(FALHA_AO_CARREGAR)
+        expect(guardar.getItem(MARCA_RECARGA)).toBe(marcaAntes)
+        erro.mockRestore()
+      }
+    })
+
     it('sem sessionStorage (bloqueado) mostra o aviso, sem recarregar', async () => {
       const recarregar = vi.fn()
       const el = { replaceChildren: vi.fn() }
