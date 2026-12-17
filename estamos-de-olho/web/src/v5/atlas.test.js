@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { posInicial, lerLinkDeLocal, textoDistancia, chaveLugar, ponto, linkDoPonto, vemDoLinkDoPonto, temaInicial, urlDoPmtiles } from './atlas.js'
+import { posInicial, lerLinkDeLocal, textoDistancia, chaveLugar, ponto, linkDoPonto, vemDoLinkDoPonto, temaDoAparelho, CONSULTA_TEMA, urlDoPmtiles } from './atlas.js'
 
 const dentro = ([x, y]) => x >= -47.03 && x <= -46.785 && y >= -23.33 && y <= -23.075
 const CENTRO = [-46.8858, -23.189]
@@ -86,14 +86,15 @@ describe('vemDoLinkDoPonto', () => {
   })
 })
 
-describe('temaInicial', () => {
-  it('abre no noturno sem escolha salva (v5 de 17/12)', () => {
-    expect(temaInicial(undefined)).toBe(true)
-    expect(temaInicial(null)).toBe(true)
+describe('temaDoAparelho', () => {
+  it('segue o prefers-color-scheme do aparelho', () => {
+    expect(CONSULTA_TEMA).toBe('(prefers-color-scheme: dark)')
+    expect(temaDoAparelho({ matches: true })).toBe(true)
+    expect(temaDoAparelho({ matches: false })).toBe(false)
   })
-  it('respeita a escolha salva no aparelho', () => {
-    expect(temaInicial(false)).toBe(false)
-    expect(temaInicial(true)).toBe(true)
+  it('sem matchMedia, claro', () => {
+    expect(temaDoAparelho(null)).toBe(false)
+    expect(temaDoAparelho(undefined)).toBe(false)
   })
 })
 

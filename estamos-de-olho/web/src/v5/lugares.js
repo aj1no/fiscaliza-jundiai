@@ -2,8 +2,6 @@ import {
   House,
   createElement,
   Star,
-  Sun,
-  Moon,
   Search,
   X,
   Layers,
@@ -34,8 +32,6 @@ import {
 const icons = {
   home: House,
   star: Star,
-  sun: Sun,
-  moon: Moon,
   search: Search,
   x: X,
   layers: Layers,

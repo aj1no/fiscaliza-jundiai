@@ -51,9 +51,13 @@ export function linkDoPonto(d) {
 export const ESTADO_PONTO_NO_MAPA = 'pontoNoMapa'
 export const vemDoLinkDoPonto = (estado) => estado?.[ESTADO_PONTO_NO_MAPA] === true
 
-// Tema do mapa (`escuro`), como o main.js da v5 de 17/12/2026: noturno, salvo se o aparelho
-// guardou a escolha pelo claro (`jdo-verde-tema` = false).
-export const temaInicial = (salvo) => salvo !== false
+// Tema do mapa (`escuro`), como o main.js da v5 de 17/12/2026 (08:28): o tema efetivo do app,
+// que aqui é o do aparelho (o estilo.css antigo segue `prefers-color-scheme` e não guarda escolha).
+// Sem botão próprio nem chave local; `esquema` é o MediaQueryList (ou o evento `change` dele).
+export const CONSULTA_TEMA = '(prefers-color-scheme: dark)'
+export const temaDoAparelho = (esquema) => esquema?.matches === true
+// Chave da escolha manual do tema (etapa 2 antes de 17/12 08:26), apagada ao abrir o mapa.
+export const CHAVE_TEMA_ANTIGA = 'jdo-verde-tema'
 
 // Fonte `pmtiles://` do mapa com a versão do arquivo na consulta (`?v=`). Uma cartografia nova
 // muda o endereço, e o navegador não reaproveita os pedaços do arquivo antigo no cache HTTP.

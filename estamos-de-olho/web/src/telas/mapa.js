@@ -20,7 +20,9 @@ import {
   chaveLugar as key,
   ponto,
   vemDoLinkDoPonto,
-  temaInicial,
+  temaDoAparelho,
+  CONSULTA_TEMA,
+  CHAVE_TEMA_ANTIGA,
   urlDoPmtiles,
 } from '../v5/atlas.js'
 import { PRIVACIDADE, ATRIBUICAO, paragrafosComoFunciona } from '../v5/textos-servico.js'
@@ -171,8 +173,15 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     const posInicial = () =>
       calcularPosInicial({ largura: innerWidth, altura: innerHeight, mobile: mobile(), centro: origem })
 
-    // Noturno por padrão, salvo a escolha guardada no aparelho (v5 de 17/12/2026).
-    let escuro = temaInicial(obter('jdo-verde-tema', null)),
+    // Tema automático (v5 de 17/12/2026, 08:28): o do aparelho, acompanhado ao vivo; sem botão
+    // próprio nem chave local (a escolha manual de antes é apagada).
+    try {
+      localStorage.removeItem(CHAVE_TEMA_ANTIGA)
+    } catch {
+      // armazenamento indisponível: nada a apagar
+    }
+    const esquema = window.matchMedia?.(CONSULTA_TEMA) ?? null
+    let escuro = temaDoAparelho(esquema),
       salvos = obter('edo-salvos', []),
       modo = '',
       atual = null,
@@ -210,9 +219,6 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         .getPropertyValue(escuro ? '--fundo' : '--papel')
         .trim()
       if (cor) for (const [meta] of coresDaBarra) meta.content = cor
-      $('tema').replaceChildren(icon(escuro ? 'sun' : 'moon'))
-      $('tema').title = escuro ? 'Modo claro' : 'Modo escuro'
-      $('tema').setAttribute('aria-label', $('tema').title)
     }
     tema()
 
@@ -290,12 +296,13 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       estiloPronto = false
       map.setStyle(atualizarEstilo(), { diff: false })
     }
-    $('tema').onclick = () => {
-      escuro = !escuro
-      tema()
-      salvarLocal('jdo-verde-tema', escuro)
-      recarregar()
-    }
+    // Como o main.js da v5: o tema do aparelho mudou com o mapa aberto.
+    if (esquema)
+      ouvir(esquema, 'change', (e) => {
+        escuro = temaDoAparelho(e)
+        tema()
+        recarregar()
+      })
     $('divisas').onchange = $('nomes').onchange = recarregar
     $('mais').onclick = () => map.zoomIn()
     $('menos').onclick = () => map.zoomOut()
