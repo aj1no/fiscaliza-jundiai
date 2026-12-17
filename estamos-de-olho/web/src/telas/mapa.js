@@ -27,12 +27,19 @@ import {
   areasDosPinos,
   desenharPinos,
   pinoMaisPerto,
+  PINO,
   DESLOCAMENTO_PINO,
   TONS,
 } from '../v5/pinos.js'
 import { problemasNaArea, sortearPergunta } from '../api.js'
 import { caixaComMargem, chaveConsulta, resultadoDaArea, AVISO_INCOMPLETO } from '../area.js'
-import { podeSortearAgora, destinoDaGuardada, deveRecarregarPinos, deveSortearDeNovo } from '../pergunta.js'
+import {
+  podeSortearAgora,
+  destinoDaGuardada,
+  acaoAoRetomar,
+  deveRecarregarPinos,
+  deveSortearDeNovo,
+} from '../pergunta.js'
 import { sessaoAtual } from '../sessao.js'
 import { abrirCartao } from './cartao.js'
 import { abrirPergunta } from './pergunta.js'
@@ -698,8 +705,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         )
         const f = pinoMaisPerto(
           achados.map((valor) => {
+            // Centro do ícone: a ponta fica no ponto e o pino (40 px) sobe a partir dela.
             const { x, y } = map.project(valor.geometry.coordinates)
-            return { xy: [x, y], valor }
+            return { xy: [x, y - PINO.lado / 2], valor }
           }),
           [cx, cy],
         )
@@ -902,12 +910,15 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     function retomar() {
       if (!ativo || !visivel() || algoAberto()) return
       const destino = destinoDaGuardada(guardada, posLatLng(), Date.now())
-      if (destino === 'retomar') {
+      const acao = acaoAoRetomar(destino)
+      if (acao === 'abrir') {
         const g = guardada
         guardada = null
         mostrarPergunta(g.pergunta, g.pos)
         return
       }
+      // A guardada ainda vale (longe ou sem posição): espera por ela, sem sortear outra.
+      if (acao === 'esperar') return
       if (destino === 'descartar') guardada = null
       tentarSortear()
     }

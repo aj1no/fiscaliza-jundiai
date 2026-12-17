@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   textoPergunta, TEXTO_OBRIGADO, deveSortearDeNovo, podeTentarDeNovo,
-  podeSortearAgora, podeRetomar, deveRecarregarPinos, destinoDaGuardada,
+  podeSortearAgora, podeRetomar, deveRecarregarPinos, destinoDaGuardada, acaoAoRetomar,
 } from './pergunta.js'
 
 describe('pergunta', () => {
@@ -65,6 +65,12 @@ describe('pergunta', () => {
     expect(destinoDaGuardada(vencida, pos, agora)).toBe('descartar')
     expect(destinoDaGuardada(semData, pos, agora)).toBe('descartar')
     expect(destinoDaGuardada(null, pos, agora)).toBe('nenhuma')
+  })
+  it('acaoAoRetomar: guardada válida não dá lugar a outro sorteio', () => {
+    expect(acaoAoRetomar('retomar')).toBe('abrir')
+    expect(acaoAoRetomar('manter')).toBe('esperar')
+    expect(acaoAoRetomar('descartar')).toBe('sortear')
+    expect(acaoAoRetomar('nenhuma')).toBe('sortear')
   })
   it('deveRecarregarPinos: nunca recarregou, ou mais de 50 m e 30 s', () => {
     const a = { lat: -23.1857, lng: -46.8978 }

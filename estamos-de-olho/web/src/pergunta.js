@@ -33,13 +33,21 @@ export function podeRetomar(guardada, pos, agoraMs) {
 }
 
 // O que fazer com a pergunta guardada quando a ficha fica livre: 'retomar' (podeRetomar),
-// 'descartar' (venceu ou sem data válida) ou 'manter' (longe ou sem posição: espera). Sem guardada,
-// 'nenhuma'. Em 'manter' e 'nenhuma' a tela pode tentar sortear (o sorteio exige andar 100 m).
+// 'descartar' (venceu ou sem data válida) ou 'manter' (longe ou sem posição: espera, e nada de
+// sortear outra enquanto ela vale). Sem guardada, 'nenhuma'.
 export function destinoDaGuardada(guardada, pos, agoraMs) {
   if (!guardada?.pergunta) return 'nenhuma'
   if (podeRetomar(guardada, pos, agoraMs)) return 'retomar'
   const expira = Date.parse(guardada.pergunta.expira_em)
   return Number.isFinite(expira) && expira > agoraMs ? 'manter' : 'descartar'
+}
+
+// Passo de retomar() a partir do destino da guardada: 'abrir' a guardada, 'esperar' (ela ainda
+// vale: não sorteia outra) ou 'sortear' (não há guardada, ou ela foi descartada).
+export function acaoAoRetomar(destino) {
+  if (destino === 'retomar') return 'abrir'
+  if (destino === 'manter') return 'esperar'
+  return 'sortear'
 }
 
 const PINOS_DISTANCIA_M = 50
