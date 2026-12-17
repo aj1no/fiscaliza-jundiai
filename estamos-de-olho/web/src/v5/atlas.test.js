@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { posInicial, lerLinkDeLocal, textoDistancia, chaveLugar, ponto } from './atlas.js'
+import { posInicial, lerLinkDeLocal, textoDistancia, chaveLugar, ponto, linkDoPonto, vemDoLinkDoPonto } from './atlas.js'
 
 const dentro = ([x, y]) => x >= -47.03 && x <= -46.785 && y >= -23.33 && y <= -23.075
 const CENTRO = [-46.8858, -23.189]
@@ -60,5 +60,28 @@ describe('posInicial', () => {
 describe('ponto', () => {
   it('arredonda a 6 casas', () => {
     expect(ponto([1.23456789, 2])).toEqual({ cat: 'pin', nome: 'Ponto marcado', pt: [1.234568, 2] })
+  })
+})
+
+describe('linkDoPonto', () => {
+  it('leva o ponto mostrado para ?p=lng,lat#mapa, com 6 casas', () => {
+    expect(linkDoPonto({ lat: -23.1923761234, lng: -46.880893 })).toBe('?p=-46.880893,-23.192376#mapa')
+  })
+  it('o link volta como o mesmo ponto em lerLinkDeLocal', () => {
+    const href = linkDoPonto({ lat: -23.19, lng: -46.88 })
+    expect(lerLinkDeLocal(href.split('#')[0], indice, dentro)).toEqual(ponto([-46.88, -23.19]))
+  })
+  it('sem coordenadas, sem link', () => {
+    expect(linkDoPonto({ lat: null, lng: -46.88 })).toBeNull()
+    expect(linkDoPonto(null)).toBeNull()
+  })
+})
+
+describe('vemDoLinkDoPonto', () => {
+  it('só a entrada marcada pelo detalhe', () => {
+    expect(vemDoLinkDoPonto({ pontoNoMapa: true })).toBe(true)
+    expect(vemDoLinkDoPonto({ pontoNoMapa: 'sim' })).toBe(false)
+    expect(vemDoLinkDoPonto({ cartao: true })).toBe(false)
+    expect(vemDoLinkDoPonto(null)).toBe(false)
   })
 })

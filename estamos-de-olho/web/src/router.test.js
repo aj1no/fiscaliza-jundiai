@@ -120,6 +120,26 @@ describe('iniciarRoteador', () => {
     expect(el.replaceChildren).toHaveBeenCalled()
     expect(montar).not.toHaveBeenCalled()
   })
+  it('popstate que troca a busca (?p=) remonta; com a mesma busca, fica com o hashchange', () => {
+    const ouvintes = {}
+    const janela = { location: { hash: '#/p/1', search: '' }, addEventListener: (n, f) => { ouvintes[n] = f } }
+    const el = { replaceChildren() {} }
+    const montar = vi.fn()
+    iniciarRoteador({ detalhe: { montar }, mapa: { montar } }, el, janela)
+    expect(montar).toHaveBeenCalledTimes(1)
+    janela.location.hash = '#/p/2'
+    ouvintes.popstate()
+    expect(montar).toHaveBeenCalledTimes(1)
+    ouvintes.hashchange()
+    expect(montar).toHaveBeenCalledTimes(2)
+    janela.location.hash = '#mapa'
+    janela.location.search = '?p=-46.88,-23.19'
+    ouvintes.popstate()
+    expect(montar).toHaveBeenCalledTimes(3)
+    expect(montar).toHaveBeenLastCalledWith(el, {})
+    ouvintes.popstate()
+    expect(montar).toHaveBeenCalledTimes(3)
+  })
   it('sem replace (mocks), cai em location.hash', () => {
     const janela = { location: { hash: '#/eu' }, addEventListener() {} }
     iniciarRoteador({}, { replaceChildren() {} }, janela, () => '#/entrar')

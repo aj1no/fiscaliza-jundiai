@@ -72,9 +72,14 @@ export function rotear(hash) {
 }
 
 // guarda(hash) -> hash de destino (ou o proprio hash). Se levar a outra rota, redireciona.
+// Além do hashchange, o popstate que troca a busca (?p= do "Ver ponto no mapa", que entra por
+// history.pushState): voltar ou avançar por essa entrada muda mais que o fragmento, e aí o
+// navegador não dispara hashchange. Com a busca igual, o hashchange já cuida.
 export function iniciarRoteador(telas, elemento, janela = window, guarda = null) {
   let desmontar = null
+  let busca = janela.location.search
   const ir = () => {
+    busca = janela.location.search
     if (typeof desmontar === 'function') desmontar()
     desmontar = null
     const hash = janela.location.hash
@@ -94,10 +99,15 @@ export function iniciarRoteador(telas, elemento, janela = window, guarda = null)
     }
     janela.dispatchEvent?.(new CustomEvent('tela', { detail: { tela, params } }))
   }
+  const aoVoltar = () => {
+    if (janela.location.search !== busca) ir()
+  }
   janela.addEventListener('hashchange', ir)
+  janela.addEventListener('popstate', aoVoltar)
   ir()
   return () => {
     janela.removeEventListener?.('hashchange', ir)
+    janela.removeEventListener?.('popstate', aoVoltar)
     if (typeof desmontar === 'function') desmontar()
     desmontar = null
   }

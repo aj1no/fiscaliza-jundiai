@@ -1,33 +1,39 @@
+// Cartão do pino de uma ocorrência no mapa da v5. Abre dentro da ficha do mapa (#ficha), com as
+// classes da v5 (.titulo, .f-icon e .situacao de fiscalizacao.css, .actions de estilo.css). A
+// lógica de dados é a do cartão antigo: detalhe, "Eu também vi", confirmar ou contestar o conserto
+// e o link para o detalhe.
 import { no } from '../dom.js'
 import { detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao } from '../api.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
-import { urlIcone } from '../icones.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { estadoCartao } from '../cartao-estado.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
+import { icon } from '../v5/lugares.js'
+import { estiloDoPino, simboloDaCategoria } from '../v5/pinos.js'
 
-const ARRASTO_FECHAR_PX = 60
-let fecharAtual = null
+const DICA_VI = 'Registra que você viu. Não conta para publicar nem para resolver.'
 
-function cabecalho(cat, titulo) {
-  const topo = no('div', 'folha-topo')
-  const img = no('img', 'folha-icone')
-  img.src = urlIcone(cat)
-  img.alt = ''
-  img.width = 48
-  img.height = 48
-  topo.append(img, no('h2', 'folha-titulo', titulo))
-  return topo
+function botaoIcone(nome, simbolo, fn) {
+  const b = no('button', 'icone')
+  b.type = 'button'
+  b.title = nome
+  b.setAttribute('aria-label', nome)
+  b.append(icon(simbolo))
+  b.onclick = fn
+  return b
 }
 
-// Abre o cartão do pino sobre `raiz`. Devolve a função que o fecha.
-export function abrirCartao(raiz, p, { pos = null } = {}) {
-  if (fecharAtual) fecharAtual({ manterEntrada: true })
-  const rotulo = categoria(p.categoria).rotulo
+// Abre o cartão do pino `p` ({ id, categoria, status }) em `caixa` (a #ficha do mapa).
+// pos: { lat, lng } da pessoa, ou null. aoFechar: chamado uma vez, depois de fechar.
+// devolverFoco: elemento que recebe o foco se o que tinha o foco antes sumiu.
+// Devolve a função que fecha o cartão.
+export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolverFoco = null } = {}) {
+  const cat = categoria(p.categoria)
+  const rotulo = cat ? cat.rotulo : 'Problema'
   const anterior = document.activeElement
   let aberto = true
   let seq = 0
@@ -37,102 +43,41 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
   let raioPresencaM = RAIO_PADRAO
   let emVoo = false
 
-  const fundo = no('div', 'folha-fundo')
-  const folha = no('section', 'folha')
-  folha.setAttribute('role', 'dialog')
-  folha.setAttribute('aria-modal', 'true')
-  folha.setAttribute('aria-label', rotulo)
-  const alca = no('div', 'folha-alca')
-  alca.append(no('span', 'folha-alca-barra'))
-  const x = no('button', 'folha-x secundario', '✕')
-  x.type = 'button'
-  x.setAttribute('aria-label', 'Fechar')
-  const corpo = no('div', 'folha-corpo')
-  folha.append(alca, x, corpo)
-  raiz.append(fundo, folha)
-  // Isola o fundo: o que estava na tela antes do cartão não recebe foco nem leitor de tela.
-  const isolados = [...raiz.children].filter((c) => c !== fundo && c !== folha && !c.inert)
-  for (const c of isolados) c.inert = true
+  // Topo fixo (símbolo, lugar e fechar) e corpo redesenhado a cada carga.
+  const simbolo = no('span', 'f-icon ' + estiloDoPino(p.status, p.aproximado).estado)
+  simbolo.append(simboloDaCategoria(p.categoria))
+  const sub = no('div', null, 'Ocorrência')
+  const topo = no('div', 'titulo')
+  topo.append(simbolo, sub, botaoIcone('Fechar ocorrência', 'x', () => fechar()))
+  const titulo = no('h2', null, rotulo)
+  const corpo = no('div')
+  caixa.replaceChildren(topo, titulo, corpo)
+  const rotuloDaCaixa = caixa.getAttribute('aria-label')
+  caixa.setAttribute('aria-label', rotulo)
+  caixa.hidden = false
+  caixa.tabIndex = -1
+  caixa.scrollTop = 0
 
-  // Entrada de histórico própria (sem mudar o hash) para o botão voltar fechar o cartão.
-  // Se a entrada atual já é de um cartão (um cartão trocado por outro, ou a volta de outra rota), reaproveita.
-  const hashAoAbrir = window.location.hash
-  if (history.state?.cartao !== true) history.pushState({ cartao: true }, '')
-  let entradaViva = true
-
-  function aoVoltar() {
-    entradaViva = false // o navegador já tirou a entrada
-    fechar()
-  }
-  window.addEventListener('popstate', aoVoltar)
-
-  function fechar({ manterEntrada = false } = {}) {
+  function fechar() {
     if (!aberto) return
     aberto = false
     seq++
-    document.removeEventListener('keydown', aoTecla)
-    window.removeEventListener('popstate', aoVoltar)
-    // Se a pessoa seguiu para outra rota, não desfaz a navegação.
-    if (!manterEntrada && entradaViva && history.state?.cartao === true && window.location.hash === hashAoAbrir) history.back()
-    entradaViva = false
-    fundo.remove()
-    folha.remove()
-    for (const c of isolados) c.inert = false
-    if (fecharAtual === fechar) fecharAtual = null
-    // Devolve o foco ao pino; se o mapa o redesenhou, ao próprio mapa.
-    const destino = anterior && anterior.isConnected && anterior !== document.body
+    if (rotuloDaCaixa === null) caixa.removeAttribute('aria-label')
+    else caixa.setAttribute('aria-label', rotuloDaCaixa)
+    caixa.hidden = true
+    caixa.replaceChildren()
+    const destino = anterior && anterior.isConnected && anterior !== document.body && !caixa.contains(anterior)
       ? anterior
-      : raiz.querySelector('.mapa-leaflet')
-    destino?.focus?.()
+      : devolverFoco
+    if (caixa.contains(document.activeElement) || document.activeElement === document.body) destino?.focus?.({ preventScroll: true })
+    aoFechar()
   }
-  fecharAtual = fechar
-
-  // Tab fica dentro do cartão (o topo e as abas, fora do inert, também não recebem o foco).
-  function aoTecla(e) {
-    if (e.key === 'Escape') { fechar(); return }
-    if (e.key !== 'Tab') return
-    const foco = [...folha.querySelectorAll('a[href], button:not([disabled])')]
-    if (!foco.length) return
-    const primeiro = foco[0]
-    const ultimo = foco[foco.length - 1]
-    const dentro = folha.contains(document.activeElement)
-    if (e.shiftKey && (!dentro || document.activeElement === primeiro)) {
-      e.preventDefault()
-      ultimo.focus()
-    } else if (!e.shiftKey && (!dentro || document.activeElement === ultimo)) {
-      e.preventDefault()
-      primeiro.focus()
-    }
-  }
-  document.addEventListener('keydown', aoTecla)
-  fundo.addEventListener('click', () => fechar())
-  x.addEventListener('click', () => fechar())
-
-  // Arrastar a alça para baixo fecha.
-  let inicioY = null
-  alca.addEventListener('pointerdown', (e) => {
-    inicioY = e.clientY
-    alca.setPointerCapture?.(e.pointerId)
-  })
-  alca.addEventListener('pointermove', (e) => {
-    if (inicioY == null) return
-    folha.style.transform = `translateY(${Math.max(0, e.clientY - inicioY)}px)`
-  })
-  const soltar = (e) => {
-    if (inicioY == null) return
-    const dy = e.clientY - inicioY
-    inicioY = null
-    folha.style.transform = ''
-    if (dy > ARRASTO_FECHAR_PX) fechar()
-  }
-  alca.addEventListener('pointerup', soltar)
-  alca.addEventListener('pointercancel', () => { inicioY = null; folha.style.transform = '' })
 
   // Executa a ação, guarda o aviso do resultado e recarrega o cartão.
   async function executar(fn, sucesso) {
     if (emVoo) return
     emVoo = true
-    for (const b of corpo.querySelectorAll('.folha-acoes button:not([data-bloqueado])')) b.disabled = true
+    for (const b of corpo.querySelectorAll('.actions button:not([data-bloqueado])')) b.disabled = true
     try {
       await fn()
       mensagem = { texto: sucesso, tipo: 'ok' }
@@ -165,35 +110,35 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     }, 'Resposta registrada.')
   }
 
-  // Mesmo botão do detalhe (§5.4), com o motivo logo abaixo quando está desativado.
-  function blocoBotao(b, d, logado) {
-    const bloco = no('div', 'detalhe-acao')
-    const rotulo = ROTULOS_ACAO[b.acao]
-    const classe = b.acao === 'nao_consertado' ? 'secundario folha-botao' : 'folha-botao'
+  // Mesmo botão do detalhe, com o motivo logo abaixo da fileira quando está desativado.
+  function botao(b, d, logado, notas) {
+    const texto = ROTULOS_ACAO[b.acao]
+    const el = no('button', null, texto)
+    el.type = 'button'
     if (b.ativo && b.acao === 'voltou') {
-      const a = no('a', `btn ${classe}`, rotulo)
-      a.href = `#/relatar?problema=${encodeURIComponent(d.id)}`
-      bloco.append(a)
-      return bloco
+      el.onclick = () => {
+        location.hash = `#/relatar?problema=${encodeURIComponent(d.id)}`
+      }
+      return el
     }
-    const botao = no('button', classe, rotulo)
-    botao.type = 'button'
     if (b.ativo) {
-      botao.addEventListener('click', aoClicar(b.acao, d))
-      bloco.append(botao)
-      if (b.acao === 'vi') bloco.append(no('p', 'dica', 'Registra que você viu. Não conta para publicar nem para resolver.'))
-      return bloco
+      el.onclick = aoClicar(b.acao, d)
+    } else {
+      const idMotivo = `cartao-motivo-${b.acao}`
+      el.disabled = true
+      el.dataset.bloqueado = 'sim'
+      el.setAttribute('aria-describedby', idMotivo)
+      const motivo = logado ? no('p', null, b.motivo) : no('p')
+      if (!logado) {
+        const entrar = no('a', null, b.motivo)
+        entrar.href = '#/eu'
+        motivo.append(entrar)
+      }
+      motivo.id = idMotivo
+      notas.push(motivo)
     }
-    const idMotivo = `cartao-motivo-${b.acao}`
-    botao.disabled = true
-    botao.dataset.bloqueado = 'sim'
-    botao.setAttribute('aria-describedby', idMotivo)
-    const motivo = logado ? no('p', 'detalhe-motivo', b.motivo) : no('a', 'detalhe-motivo', b.motivo)
-    if (!logado) motivo.href = '#/eu'
-    motivo.id = idMotivo
-    bloco.append(botao, motivo)
-    if (b.acao === 'vi') bloco.append(no('p', 'dica', 'Registra que você viu. Não conta para publicar nem para resolver.'))
-    return bloco
+    if (b.acao === 'vi') notas.push(no('p', null, DICA_VI))
+    return el
   }
 
   // O cartão mostra só a ação principal; no "alguém disse que foi consertado", o par Sim/Não.
@@ -201,20 +146,20 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     const logado = !!sessaoAtual().usuario
     const distanciaM = posicao && !d.aproximado ? distanciaMetros(posicao, { lat: d.lat, lng: d.lng }) : null
     const botoes = botoesDoProblema(d, { logado, distanciaM, raioPresencaM, semLocalizacao: !posicao })
-    if (!botoes.length) return null
-    const grupo = no('div', 'folha-acoes')
-    if (botoes[0].acao === 'sim_consertado') {
-      grupo.append(no('p', 'detalhe-pergunta', 'Você passou por lá? Está consertado?'))
-      for (const b of botoes) grupo.append(blocoBotao(b, d, logado))
-    } else {
-      grupo.append(blocoBotao(botoes[0], d, logado))
-    }
-    return grupo
+    if (!botoes.length) return []
+    const usados = botoes[0].acao === 'sim_consertado' ? botoes : [botoes[0]]
+    const fileira = no('div', 'actions')
+    const notas = []
+    for (const b of usados) fileira.append(botao(b, d, logado, notas))
+    const filhos = []
+    if (botoes[0].acao === 'sim_consertado') filhos.push(no('p', null, 'Você passou por lá? Está consertado?'))
+    filhos.push(fileira, ...notas)
+    return filhos
   }
 
   // O redesenho troca o botão que tinha o foco: leva o foco para o aviso do resultado.
   function focarMensagem() {
-    const m = corpo.querySelector('.folha-aviso[tabindex]')
+    const m = corpo.querySelector('[data-mensagem]')
     if (m) m.focus()
   }
 
@@ -222,31 +167,35 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     const est = estadoCartao(estado)
     const filhos = []
     if (est === 'carregando') {
-      filhos.push(cabecalho(p.categoria, rotulo), no('p', 'folha-aviso', 'Carregando…'))
+      filhos.push(no('p', null, 'Carregando…'))
     } else if (est === 'erro') {
-      const fechaErro = no('button', 'folha-botao', 'Fechar')
-      fechaErro.type = 'button'
-      fechaErro.addEventListener('click', () => fechar())
-      const msg = no('p', 'folha-aviso erro', 'Não foi possível abrir este problema.')
+      const msg = no('p', 'f-erro', 'Não foi possível abrir este problema.')
       msg.setAttribute('role', 'alert')
-      filhos.push(cabecalho(p.categoria, rotulo), msg, fechaErro)
+      filhos.push(msg)
     } else {
       const d = estado.detalhe
       const sit = blocoSituacao(d)
-      const bloco = no('div', `folha-situacao sit-${sit.cor}`)
-      bloco.append(no('strong', 'folha-situacao-titulo', sit.titulo), no('span', null, sit.detalhe))
-      filhos.push(cabecalho(p.categoria, rotulo), bloco, no('p', 'folha-lugar', textoLugar(d)))
+      sub.textContent = 'Ocorrência · ' + textoLugar(d)
+      simbolo.className = 'f-icon ' + estiloDoPino(d.status, d.aproximado).estado
+      filhos.push(
+        no('span', 'situacao ' + estiloDoPino(d.status, d.aproximado).estado, sit.titulo),
+        no('p', null, sit.detalhe),
+      )
+      if (sit.aviso) filhos.push(no('p', null, sit.aviso))
+      if (d.aproximado) filhos.push(no('p', null, 'Local aproximado até o problema ser confirmado.'))
       if (mensagem) {
-        const m = no('p', `folha-aviso ${mensagem.tipo === 'erro' ? 'erro' : ''}`, mensagem.texto)
+        const m = no('p', mensagem.tipo === 'erro' ? 'f-erro' : 'f-ok', mensagem.texto)
         m.setAttribute('role', mensagem.tipo === 'erro' ? 'alert' : 'status')
         m.tabIndex = -1
+        m.dataset.mensagem = ''
         filhos.push(m)
       }
-      const acoes = acoesDoCartao(d)
-      if (acoes) filhos.push(acoes)
-      const tudo = no('a', 'btn secundario folha-botao', 'Ver tudo sobre o problema')
+      filhos.push(...acoesDoCartao(d))
+      const tudo = no('a', null, 'Ver tudo sobre o problema')
       tudo.href = `#/p/${encodeURIComponent(p.id)}`
-      filhos.push(tudo)
+      const linha = no('p')
+      linha.append(tudo)
+      filhos.push(linha)
     }
     corpo.replaceChildren(...filhos)
   }
@@ -277,7 +226,7 @@ export function abrirCartao(raiz, p, { pos = null } = {}) {
     if (r === raioPresencaM) return
     raioPresencaM = r
     if (aberto && estado.detalhe && !emVoo) desenhar()
-  })
-  x.focus()
+  }).catch(() => {})
+  caixa.focus({ preventScroll: true })
   return fechar
 }

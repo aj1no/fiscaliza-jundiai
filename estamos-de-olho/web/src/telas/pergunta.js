@@ -1,19 +1,24 @@
+// Cartão da pergunta sorteada, dentro da ficha do mapa da v5 (#ficha), com as classes da v5
+// (.titulo, .f-icon, .actions). A lógica é a do cartão antigo: Sim, Não, Não sei e o fechar que
+// dispensa. Fechar por fora (sair do mapa, guardar a pergunta) usa `fechar`, que nunca dispensa.
 import { no } from '../dom.js'
-import { responderPergunta, dispensarPergunta } from '../api.js'
+import { responderPergunta, dispensarPergunta, marcarPerguntaExibida } from '../api.js'
 import { obterPosicao } from '../geo.js'
-import { urlIcone } from '../icones.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { textoPergunta, TEXTO_OBRIGADO, podeTentarDeNovo } from '../pergunta.js'
+import { icon } from '../v5/lugares.js'
+import { simboloDaCategoria } from '../v5/pinos.js'
 
 const FECHA_APOS_MS = 3000
 const RESPOSTAS = [
   { valor: 'sim', rotulo: 'Sim' },
-  { valor: 'nao', rotulo: 'Não', secundario: true },
-  { valor: 'nao_sei', rotulo: 'Não sei', secundario: true },
+  { valor: 'nao', rotulo: 'Não' },
+  { valor: 'nao_sei', rotulo: 'Não sei' },
 ]
 
-// Cartão de pergunta (sorteio) no rodapé do mapa. Devolve a função que o fecha.
-export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
+// Abre a pergunta em `caixa`. aoResponder: depois de responder (ou de um erro terminal) e fechar.
+// aoFechar: chamado uma vez, ao fechar por qualquer caminho. Devolve { fechar, dispensar, encerrada }.
+export function abrirPergunta(caixa, pergunta, { aoResponder = () => {}, aoFechar = () => {}, devolverFoco = null } = {}) {
   const anterior = document.activeElement
   let aberto = true
   let emVoo = false
@@ -21,55 +26,59 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
   let encerrada = false // erro terminal: a pergunta não vale mais
   let timer = null
 
-  const folha = no('section', 'folha pergunta')
-  folha.setAttribute('role', 'dialog')
-  folha.setAttribute('aria-labelledby', 'pergunta-titulo')
-  const alca = no('div', 'folha-alca')
-  alca.append(no('span', 'folha-alca-barra'))
-  const x = no('button', 'folha-x secundario', '✕')
+  const simbolo = no('span', 'f-icon ' + (pergunta.tipo === 'continua' ? 'aberto' : 'pendente'))
+  simbolo.append(simboloDaCategoria(pergunta.categoria))
+  const x = no('button', 'icone')
   x.type = 'button'
-  x.setAttribute('aria-label', 'Fechar')
-  const corpo = no('div', 'folha-corpo')
-
-  const topo = no('div', 'folha-topo')
-  const img = no('img', 'folha-icone')
-  img.src = urlIcone(pergunta.categoria)
-  img.alt = ''
-  img.width = 48
-  img.height = 48
-  const titulo = no('h2', 'folha-titulo', textoPergunta(pergunta))
+  x.title = 'Fechar pergunta'
+  x.setAttribute('aria-label', x.title)
+  x.append(icon('x'))
+  const topo = no('div', 'titulo')
+  topo.append(simbolo, no('div', null, 'Pergunta rápida'), x)
+  const titulo = no('h2', null, textoPergunta(pergunta))
   titulo.id = 'pergunta-titulo'
   titulo.tabIndex = -1
-  topo.append(img, titulo)
 
-  const acoes = no('div', 'pergunta-botoes')
+  const acoes = no('div', 'actions')
   const botoes = RESPOSTAS.map((r) => {
-    const b = no('button', `folha-botao${r.secundario ? ' secundario' : ''}`, r.rotulo)
+    const b = no('button', null, r.rotulo)
     b.type = 'button'
-    b.addEventListener('click', () => responder(r.valor))
+    b.onclick = () => responder(r.valor)
     return b
   })
   acoes.append(...botoes)
   // Regiões ao vivo existem desde o início e são preenchidas depois, para o leitor de tela anunciar.
-  const status = no('p', 'folha-aviso')
+  const status = no('p')
   status.setAttribute('role', 'status')
-  const alerta = no('p', 'folha-aviso erro')
+  const alerta = no('p', 'f-erro')
   alerta.setAttribute('role', 'alert')
-  corpo.append(topo, acoes, status, alerta)
-  folha.append(alca, x, corpo)
-  raiz.append(folha)
+  caixa.replaceChildren(topo, titulo, acoes, status, alerta)
+  caixa.setAttribute('aria-labelledby', 'pergunta-titulo')
+  caixa.hidden = false
+  caixa.tabIndex = -1
+  caixa.scrollTop = 0
+  marcarPerguntaExibida(pergunta.id).catch(() => {})
 
   function fechar() {
     if (!aberto) return
     aberto = false
     clearTimeout(timer)
     document.removeEventListener('keydown', aoTecla)
-    folha.remove()
-    if (anterior && anterior.isConnected && anterior !== document.body) anterior.focus?.()
+    const tinhaFoco = caixa.contains(document.activeElement)
+    caixa.removeAttribute('aria-labelledby')
+    caixa.hidden = true
+    caixa.replaceChildren()
+    if (tinhaFoco || document.activeElement === document.body) {
+      const destino = anterior && anterior.isConnected && anterior !== document.body && !caixa.contains(anterior)
+        ? anterior
+        : devolverFoco
+      destino?.focus?.({ preventScroll: true })
+    }
+    aoFechar()
   }
 
   function aoTecla(e) {
-    if (e.key === 'Escape') dispensar()
+    if (e.key === 'Escape' && !document.querySelector('dialog[open]')) dispensar()
   }
   document.addEventListener('keydown', aoTecla)
 
@@ -79,8 +88,7 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
     fechar()
     if (respondida || encerrada) aoResponder()
   }
-  x.addEventListener('click', dispensar)
-
+  x.onclick = dispensar
 
   async function responder(valor) {
     if (emVoo || respondida || encerrada) return
@@ -114,6 +122,7 @@ export function abrirPergunta(raiz, pergunta, { aoResponder = () => {} } = {}) {
     }
   }
 
-  titulo.focus()
-  return fechar
+  titulo.focus({ preventScroll: true })
+  // `encerrada`: respondida, em resposta ou sem valor; não vale guardar para depois.
+  return { fechar, dispensar, encerrada: () => emVoo || respondida || encerrada }
 }

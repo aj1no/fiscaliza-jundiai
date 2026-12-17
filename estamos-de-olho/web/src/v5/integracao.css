@@ -20,3 +20,10 @@
 :where(.v5) .rodape-link:hover {
   text-decoration-thickness: 2px;
 }
+
+/* Mapa: o aviso (#mensagem) não pega toques, mas o link para os canais dentro dele, sim. */
+:where(.v5) #atlas #mensagem a {
+  pointer-events: auto;
+  color: inherit;
+  text-decoration: underline;
+}

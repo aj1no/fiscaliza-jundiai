@@ -279,8 +279,7 @@ html:where(:not(.v5)), :where(:root:not(.v5)) body { height: 100%; margin: 0; }
 :where(:root:not(.v5)) .detalhe-situacao.sit-resolvido { border-left-color: var(--resolvido); }
 :where(:root:not(.v5)) .detalhe-fotos { display: flex; flex-direction: column; gap: 8px; }
 :where(:root:not(.v5)) .detalhe-foto { width: 100%; border-radius: 12px; }
-:where(:root:not(.v5)) .detalhe-mapa { height: 200px; border-radius: 12px; overflow: hidden; background: #e8e6df; }
-@media (prefers-color-scheme: dark) { :where(:root:not(.v5)) .detalhe-mapa { background: #1b1b1b; } }
+:where(:root:not(.v5)) .detalhe-ver-mapa { align-self: flex-start; }
 :where(:root:not(.v5)) .detalhe-acoes { display: flex; flex-direction: column; gap: 12px; }
 :where(:root:not(.v5)) .detalhe-pergunta { font-size: 1.15rem; font-weight: 700; }
 :where(:root:not(.v5)) .detalhe-acao { display: flex; flex-direction: column; gap: 6px; }

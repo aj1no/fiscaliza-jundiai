@@ -1,9 +1,10 @@
 // Mapa da v5 (div#atlas e dialog#info de juntos-verde/index.html), rota `mapa`. Porta o main.js da
 // v5: base e lugares (v5/base.js e v5/lugares.js, intactos), tema, favoritos, camadas, ficha de
 // lugar, compartilhar, teclado, escala, zoom, cidade, GPS ao entrar (v5/gps.js) e o diálogo
-// "Dados do mapa". Os pinos das ocorrências, o cartão e as perguntas entram na Tarefa 3, pelos
-// pontos de encaixe `aoCarregarEstilo`, `antesDoClique` e `limpezas`. Carregado sob demanda por
-// telas/mapa-carregador.js, para o MapLibre ficar fora do pacote da home.
+// "Dados do mapa". Por cima, os pinos das ocorrências da área visível (problemas_na_area), o
+// cartão do pino e as perguntas sorteadas, pelos pontos de encaixe `aoCarregarEstilo`,
+// `antesDoClique` e `limpezas`. Carregado sob demanda por telas/mapa-carregador.js, para o
+// MapLibre ficar fora do pacote da home.
 import maplibregl from 'maplibre-gl'
 import { no } from '../dom.js'
 import { lerValidacaoSorteio, lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
@@ -12,8 +13,22 @@ import { criarMapa, base, limite, origem, dentroDoRecorte } from '../v5/base.js'
 import { icon, rotulos, cor, distancia, sprites, adicionarLocais, filtrar, regras } from '../v5/lugares.js'
 import { raio } from '../v5/presenca.js'
 import { criarGps } from '../v5/gps.js'
-import { posInicial as calcularPosInicial, lerLinkDeLocal, textoDistancia, chaveLugar as key, ponto } from '../v5/atlas.js'
+import {
+  posInicial as calcularPosInicial,
+  lerLinkDeLocal,
+  textoDistancia,
+  chaveLugar as key,
+  ponto,
+  vemDoLinkDoPonto,
+} from '../v5/atlas.js'
 import { PRIVACIDADE, ATRIBUICAO, paragrafosComoFunciona } from '../v5/textos-servico.js'
+import { featuresDosPinos, areasDosPinos, desenharPinos, DESLOCAMENTO_PINO, TONS } from '../v5/pinos.js'
+import { problemasNaArea, sortearPergunta } from '../api.js'
+import { caixaComMargem, chaveConsulta, resultadoDaArea, AVISO_INCOMPLETO } from '../area.js'
+import { podeSortearAgora, podeRetomar, deveRecarregarPinos, deveSortearDeNovo } from '../pergunta.js'
+import { sessaoAtual } from '../sessao.js'
+import { abrirCartao } from './cartao.js'
+import { abrirPergunta } from './pergunta.js'
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
@@ -63,16 +78,17 @@ function carregarDados() {
   return dados
 }
 
-// Gancho para a Tarefa 3 (pinos, cartão e perguntas): null fora do mapa.
-let gancho = null
-export const ganchoDoMapa = () => gancho
+// Espera depois de o mapa parar antes de consultar os pinos da área.
+const ESPERA_PINOS_MS = 300
+export const FALHA_PINOS = 'Não foi possível atualizar os problemas do mapa. Os canais da Prefeitura estão em '
 
 // primeiraTela: o mapa é a primeira tela da página. O carregador mede isso antes do import, porque
 // a troca de tela já foi registrada quando o módulo chega.
 export function montar(el, params = {}, { primeiraTela = telaAnterior() === null } = {}) {
-  // Link de consulta (?local= ou ?p=) só vale quando o mapa é a primeira tela da página, como no
-  // iniciar() da v5, que só o lê uma vez, ao carregar.
-  const aplicarLink = primeiraTela
+  // Link de consulta (?local= ou ?p=) vale quando o mapa é a primeira tela da página, como no
+  // iniciar() da v5, que só o lê uma vez, ao carregar, ou quando a entrada de histórico veio do
+  // "Ver ponto no mapa" do detalhe (navegação dentro do app).
+  const aplicarLink = primeiraTela || vemDoLinkDoPonto(history.state)
   const { conteudo: atlas, fechar: fecharCasca } = abrirV5(el, 'v5-atlas', TITULO, { mapa: true })
   const $ = (id) => atlas.querySelector('#' + id)
   let ativo = true,
@@ -82,8 +98,8 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     info = null,
     marcador = null,
     eu = null
-  // Tudo o que desmontar() desfaz antes de remover o mapa (ouvintes globais e, na Tarefa 3, os
-  // timers e as consultas dos pinos e das perguntas).
+  // Tudo o que desmontar() desfaz antes de remover o mapa (ouvintes globais, timers e o cartão
+  // ou a pergunta abertos; as respostas que chegarem depois são descartadas por `ativo`).
   const limpezas = []
   const ouvir = (alvo, tipo, fn) => {
     alvo.addEventListener(tipo, fn)
@@ -93,7 +109,6 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
   function desmontar() {
     if (!ativo) return
     ativo = false
-    gancho = null
     clearTimeout(timer)
     gps?.destruir()
     for (const limpar of limpezas) limpar()
@@ -115,10 +130,11 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       b.append(icon(simbolo))
       return b
     }
-    function aviso(txt, ms = 4200) {
+    // `extra`: nós depois do texto (o link para os canais, na falha dos pinos).
+    function aviso(txt, ms = 4200, ...extra) {
       if (!ativo) return
       clearTimeout(timer)
-      $('mensagem').textContent = txt
+      $('mensagem').replaceChildren(txt, ...extra)
       $('mensagem').hidden = !txt
       if (ms) timer = setTimeout(() => aviso('', 0), ms)
     }
@@ -143,6 +159,24 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       linhas = {},
       indice = []
     const aoFecharFicha = new Set()
+    // Ocorrências: pinos da área (linhas de problemas_na_area), o cartão aberto e a pergunta
+    // aberta ou guardada ({ pergunta, pos }) até a ficha ficar livre.
+    let estiloPronto = false,
+      semLocais = false,
+      imgsPinos = null,
+      linhasPinos = [],
+      seqPinos = 0,
+      chavePinos = null,
+      timerPinos = null,
+      posPinos = null,
+      posPinosMs = null,
+      fecharCartao = null,
+      pergunta = null,
+      guardada = null,
+      sorteando = false,
+      ultimaSorteada = null,
+      ultimaSorteadaMs = null,
+      timerRetomar = null
 
     function tema() {
       document.documentElement.classList.toggle('noite', escuro)
@@ -176,10 +210,13 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     // registra aqui as dos pinos das ocorrências.
     const aoCarregarEstilo = []
     function montarLocais() {
-      if (!imagens || map.getSource('pontos')) return
-      adicionarLocais(map, lista, imagens, escuro)
-      filtros()
-      precisao()
+      estiloPronto = true
+      if (map.getSource('pontos')) return
+      if (imagens) {
+        adicionarLocais(map, lista, imagens, escuro)
+        filtros()
+        precisao()
+      } else if (!semLocais) return
       for (const fn of aoCarregarEstilo) fn()
     }
     map.on('style.load', montarLocais)
@@ -197,6 +234,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       .catch((e) => {
         if (!ativo) return
         console.error(e)
+        // Sem os lugares, os pinos das ocorrências entram mesmo assim.
+        semLocais = true
+        if (estiloPronto) montarLocais()
         $('aguarde').setAttribute('role', 'alert')
         $('aguarde').textContent = 'Não foi possível carregar os locais. Recarregue o mapa.'
       })
@@ -210,6 +250,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       })
     }
     function recarregar() {
+      estiloPronto = false
       map.setStyle(atualizarEstilo(), { diff: false })
     }
     $('tema').onclick = () => {
@@ -290,7 +331,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     }
     function fecharFicha() {
       const selecionado = atual
-      $('ficha').hidden = true
+      fecharCartao?.()
+      // A pergunta aberta só sai da ficha por guardarPergunta() (quem precisa da ficha chama).
+      if (!pergunta) $('ficha').hidden = true
       atual = null
       marcador?.remove()
       marcador = null
@@ -315,6 +358,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       return [rotulos[p.cat], p.bairro].filter(Boolean).join(' · ')
     }
     function resultados(titulo, itens, vazio) {
+      guardarPergunta()
       fecharFicha()
       camadas(false)
       $('explorar').hidden = true
@@ -360,7 +404,8 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     }
     $('salvos').onclick = favoritos
     ouvir(document, 'keydown', (e) => {
-      if (document.querySelector('dialog[open]')) return
+      // Com a pergunta aberta, o Esc é dela (telas/pergunta.js dispensa).
+      if (document.querySelector('dialog[open]') || pergunta) return
       if (e.key === 'Escape') {
         if (!$('opcoes').hidden) camadas(false)
         else if (atual) $('ficha').querySelector('[aria-label="Fechar local"]').click()
@@ -391,6 +436,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     }
     function selecionar(p, aproximar = true) {
       camadas(false)
+      guardarPergunta()
       fecharFicha()
       atual = p
       filtros()
@@ -495,10 +541,12 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       if (dentroDoRecorte(xy)) selecionar(ponto(xy), mobile())
     })
     map.on('mousemove', (e) => {
-      if (map.getLayer('destaque'))
-        map.getCanvas().style.cursor = map.queryRenderedFeatures(e.point, { layers: pins }).length
-          ? 'pointer'
-          : ''
+      const tocaveis = [
+        ...(map.getLayer('destaque') ? pins : []),
+        ...(map.getLayer('ocorrencias') ? ['ocorrencias'] : []),
+      ]
+      map.getCanvas().style.cursor =
+        tocaveis.length && map.queryRenderedFeatures(e.point, { layers: tocaveis }).length ? 'pointer' : ''
     })
     function precisao() {
       if (!map.getSource('cidade') || !map.getLayer('destaque')) return
@@ -581,6 +629,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         precisao()
         if (atual) $('coords').textContent = textoCoords(atual)
         if (centralizar && !atual) map.jumpTo({ center: pt, zoom: m <= 150 ? 16.8 : 14 })
+        // Ao andar: pinos de novo (sem recentralizar) e, se der, uma pergunta.
+        if (deveRecarregarPinos(posPinos, posLatLng(), posPinosMs, Date.now())) consultarPinos()
+        tentarSortear()
       }
       // TODO etapa 3: 'expirou' (leitura passou da validade) atualiza "Confirme o local", como o
       // fiscal.atualizarGps() da v5. Sem a marcação do relato, nada muda na tela.
@@ -623,16 +674,206 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       else aviso('Mova o centro para a área de Jundiaí.')
     })
 
-    gancho = {
-      map,
-      mostrarAviso: (texto, ms) => aviso(texto, ms),
-      aoFecharFicha(fn) {
-        aoFecharFicha.add(fn)
-        return () => aoFecharFicha.delete(fn)
-      },
-      fichaAberta: () => atual !== null,
-      posicao: () => pos,
+    // ── Ocorrências ──────────────────────────────────────────────────────────────────────────
+    const ficha = $('ficha')
+    const posLatLng = () => (pos ? { lat: pos.pt[1], lng: pos.pt[0] } : null)
+
+    // Camadas dos pinos, recolocadas a cada estilo novo (o setStyle do tema e das camadas apaga).
+    function montarPinos() {
+      if (!ativo || !estiloPronto) return
+      if (imgsPinos)
+        for (const [id, img] of Object.entries(imgsPinos))
+          if (!map.hasImage(id)) map.addImage(id, img, { pixelRatio: 2 })
+      if (!map.getSource('ocorrencias-area'))
+        map.addSource('ocorrencias-area', { type: 'geojson', data: areasDosPinos(linhasPinos) })
+      if (!map.getSource('ocorrencias'))
+        map.addSource('ocorrencias', { type: 'geojson', data: featuresDosPinos(linhasPinos) })
+      if (!map.getLayer('ocorrencias-area')) {
+        map.addLayer({
+          id: 'ocorrencias-area',
+          type: 'fill',
+          source: 'ocorrencias-area',
+          paint: { 'fill-color': TONS.pendente, 'fill-opacity': 0.16 },
+        })
+        map.addLayer({
+          id: 'ocorrencias-area-borda',
+          type: 'line',
+          source: 'ocorrencias-area',
+          paint: { 'line-color': TONS.pendente, 'line-width': 2, 'line-dasharray': [3, 2] },
+        })
+      }
+      if (imgsPinos && !map.getLayer('ocorrencias'))
+        map.addLayer({
+          id: 'ocorrencias',
+          type: 'symbol',
+          source: 'ocorrencias',
+          layout: {
+            'icon-image': ['get', 'img'],
+            'icon-anchor': 'bottom',
+            'icon-offset': [0, DESLOCAMENTO_PINO],
+            'icon-allow-overlap': true,
+            'icon-ignore-placement': true,
+          },
+        })
     }
+    aoCarregarEstilo.push(montarPinos)
+    desenharPinos()
+      .then((imgs) => {
+        if (!ativo) return
+        imgsPinos = imgs
+        montarPinos()
+      })
+      .catch((e) => {
+        if (ativo) console.error(e)
+      })
+
+    function atualizarPinos() {
+      if (!estiloPronto) return
+      map.getSource('ocorrencias')?.setData(featuresDosPinos(linhasPinos))
+      map.getSource('ocorrencias-area')?.setData(areasDosPinos(linhasPinos))
+    }
+
+    // Consulta da área visível (com margem): 300 ms depois de o mapa parar, sem repetir a mesma
+    // chave e descartando respostas fora de ordem. Em falha, os pinos de antes ficam.
+    async function consultarPinos(forcar = false) {
+      if (!ativo) return
+      const b = map.getBounds()
+      const caixa = caixaComMargem({ oeste: b.getWest(), sul: b.getSouth(), leste: b.getEast(), norte: b.getNorth() }, 0.2)
+      const quem = posLatLng()
+      const chave = chaveConsulta(caixa, {}, quem)
+      if (!forcar && chave === chavePinos) return
+      chavePinos = chave
+      const minha = ++seqPinos
+      if (quem) {
+        posPinos = quem
+        posPinosMs = Date.now()
+      }
+      try {
+        const linhas = await problemasNaArea({ caixa, userLat: quem?.lat ?? null, userLng: quem?.lng ?? null })
+        if (!ativo || minha !== seqPinos) return
+        const { pinos: novos, incompleto } = resultadoDaArea(linhas)
+        linhasPinos = novos
+        atualizarPinos()
+        if (incompleto) aviso(AVISO_INCOMPLETO, 6500)
+      } catch {
+        if (!ativo || minha !== seqPinos) return
+        if (chavePinos === chave) chavePinos = null
+        const canais = no('a', null, 'E agora?')
+        canais.href = '#/e-agora'
+        aviso(FALHA_PINOS, 9000, canais, '.')
+      }
+    }
+    function agendarPinos() {
+      clearTimeout(timerPinos)
+      timerPinos = setTimeout(consultarPinos, ESPERA_PINOS_MS)
+    }
+    map.on('moveend', agendarPinos)
+    agendarPinos()
+
+    // Cartão do pino, na ficha do mapa. O toque no pino vem antes da ficha de lugar e do toque livre.
+    function abrirOcorrencia(props) {
+      camadas(false)
+      guardarPergunta()
+      fecharFicha()
+      if (mobile()) $('lista').hidden = true
+      fecharCartao = abrirCartao(ficha, props, {
+        pos: posLatLng(),
+        devolverFoco: map.getCanvas(),
+        aoFechar() {
+          fecharCartao = null
+          retomarDepois()
+        },
+      })
+    }
+    antesDoClique.push((e) => {
+      if (!map.getLayer('ocorrencias')) return false
+      const { x, y } = e.point
+      const f = map.queryRenderedFeatures(
+        [
+          [x - 6, y - 6],
+          [x + 6, y + 6],
+        ],
+        { layers: ['ocorrencias'] },
+      )[0]
+      if (!f) return false
+      abrirOcorrencia(f.properties)
+      return true
+    })
+
+    // Perguntas: só sorteia com a ficha livre, sem diálogo aberto, com a aba visível e sem outra
+    // chamada em curso. A que chega com algo aberto fica guardada e volta quando a ficha fica
+    // livre (podeRetomar). Sair do mapa fecha sem dispensar.
+    const algoAberto = () =>
+      fecharCartao !== null || pergunta !== null || atual !== null || !!document.querySelector('dialog[open]')
+    const visivel = () => document.visibilityState === 'visible'
+    function mostrarPergunta(dados, p) {
+      const esta = { dados, pos: p, abertura: null }
+      pergunta = esta
+      esta.abertura = abrirPergunta(ficha, dados, {
+        devolverFoco: map.getCanvas(),
+        aoResponder: () => consultarPinos(true),
+        aoFechar() {
+          if (pergunta === esta) pergunta = null
+          retomarDepois()
+        },
+      })
+    }
+    // Quem precisa da ficha tira a pergunta dela sem dispensar e a guarda para depois.
+    function guardarPergunta() {
+      if (!pergunta) return
+      const { dados, pos: p, abertura } = pergunta
+      if (!abertura.encerrada()) guardada = { pergunta: dados, pos: p }
+      abertura.fechar()
+    }
+    function tentarSortear() {
+      const quem = posLatLng()
+      if (!ativo || !quem || !sessaoAtual().usuario) return
+      if (!podeSortearAgora({ visivel: visivel(), cartaoAberto: algoAberto(), emCurso: sorteando })) return
+      const agora = Date.now()
+      if (!deveSortearDeNovo(ultimaSorteada, quem, agora, ultimaSorteadaMs)) return
+      ultimaSorteada = quem
+      ultimaSorteadaMs = agora
+      sorteando = true
+      sortearPergunta(quem.lat, quem.lng)
+        .then((q) => {
+          if (!ativo || !q) return
+          if (algoAberto() || !visivel()) guardada = { pergunta: q, pos: quem }
+          else mostrarPergunta(q, quem)
+        })
+        .catch(() => {})
+        .finally(() => {
+          sorteando = false
+        })
+    }
+    function retomar() {
+      if (!ativo || !visivel() || algoAberto()) return
+      if (guardada) {
+        const g = guardada
+        if (podeRetomar(g, posLatLng(), Date.now())) {
+          guardada = null
+          mostrarPergunta(g.pergunta, g.pos)
+          return
+        }
+        if (!(Date.parse(g.pergunta.expira_em) > Date.now())) guardada = null
+      }
+      tentarSortear()
+    }
+    function retomarDepois() {
+      clearTimeout(timerRetomar)
+      timerRetomar = setTimeout(retomar, 0)
+    }
+    aoFecharFicha.add(retomarDepois)
+    ouvir(info, 'close', retomarDepois)
+    ouvir(document, 'visibilitychange', () => {
+      if (visivel()) retomarDepois()
+    })
+    // Primeiro na desmontagem: fecha o cartão e a pergunta (sem dispensar) e para os timers.
+    limpezas.unshift(() => {
+      fecharCartao?.()
+      pergunta?.abertura.fechar()
+      clearTimeout(timerPinos)
+      clearTimeout(timerRetomar)
+    })
 
     // Entrada no mapa (navegar() da v5): pede a localização, ou espera a aba voltar.
     if (document.hidden) gps.adiar()

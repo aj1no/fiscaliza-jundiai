@@ -37,3 +37,16 @@ export function lerLinkDeLocal(search, indice, dentroDoRecorte) {
   }
   return null
 }
+
+// "Ver ponto no mapa" do detalhe: `?p=<lng>,<lat>#mapa` com o ponto que o detalhe mostra
+// (aproximado, se for o caso), nunca a posição de quem consulta. null sem ponto.
+export function linkDoPonto(d) {
+  if (!Number.isFinite(d?.lng) || !Number.isFinite(d?.lat)) return null
+  const n = (v) => String(+v.toFixed(6))
+  return `?p=${n(d.lng)},${n(d.lat)}#mapa`
+}
+
+// Marca no history.state da entrada criada por esse link: o mapa aplica o ?p= dela mesmo sem
+// ser a primeira tela da página.
+export const ESTADO_PONTO_NO_MAPA = 'pontoNoMapa'
+export const vemDoLinkDoPonto = (estado) => estado?.[ESTADO_PONTO_NO_MAPA] === true

@@ -16,7 +16,7 @@ export function deveSortearDeNovo(ultima, atual, agoraMs, ultimaMs) {
   return distanciaMetros(ultima, atual) > DISTANCIA_MIN_M && agoraMs - ultimaMs >= INTERVALO_MIN_MS
 }
 
-// Sorteia só com a tela visível, sem cartão (.folha) aberto e sem outra chamada em curso.
+// Sorteia só com a tela visível, sem cartão nem ficha aberta e sem outra chamada em curso.
 export function podeSortearAgora({ visivel, cartaoAberto, emCurso }) {
   return Boolean(visivel) && !cartaoAberto && !emCurso
 }

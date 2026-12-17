@@ -1,6 +1,3 @@
-import L from 'leaflet'
-import { config } from '../config.js'
-import { opcoesMapa } from '../limites.js'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
@@ -17,6 +14,7 @@ import { blocoSituacao, textoLugar } from '../situacao.js'
 import { consumirAviso } from '../aviso.js'
 import { urlsAssinadas } from '../fotos.js'
 import { TXT_NAO_CARREGA, TXT_LINK_RESTRITO } from '../mensagem.js'
+import { linkDoPonto, ESTADO_PONTO_NO_MAPA } from '../v5/atlas.js'
 
 const ROTULOS_TEMPO = {
   relatado: 'Relatado',
@@ -28,13 +26,21 @@ const ROTULOS_TEMPO = {
 }
 const MOTIVO_MAX = 300
 
+// Abre o mapa no ponto sem recarregar a página: entrada de histórico nova com o ?p= e a marca
+// que o mapa lê (telas/mapa.js aplica o link mesmo sem ser a primeira tela).
+function irParaPonto(e, href) {
+  if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+  e.preventDefault()
+  history.pushState({ [ESTADO_PONTO_NO_MAPA]: true }, '', href)
+  window.dispatchEvent(new HashChangeEvent('hashchange'))
+}
+
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 const fmtData = (d) => new Date(d).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short', timeZone: 'America/Sao_Paulo' })
 
 export function montar(el, params = {}) {
   const id = params.id
   let ativo = true
-  let mapa = null
   let posicao = null
   let semLocalizacao = false
   let raioPresencaM = RAIO_PADRAO
@@ -112,8 +118,6 @@ export function montar(el, params = {}) {
     }
   }
 
-  const COR_SITUACAO = { aberto: '#D32F2F', aguardando: '#757575', resolvido: '#2E7D32' }
-
   function aoClicar(acao, d) {
     switch (acao) {
       case 'vi':
@@ -180,7 +184,6 @@ export function montar(el, params = {}) {
 
   function desenhar(d, urls = new Map()) {
     const fotosVisiveis = (d.fotos ?? []).filter((f) => urls.has(f.path))
-    if (mapa) { mapa.remove(); mapa = null }
     const cat = categoria(d.categoria)
     const dist = posicao && !d.aproximado ? distanciaMetros(posicao, { lat: d.lat, lng: d.lng }) : null
     const sessaoLogada = logado()
@@ -245,10 +248,13 @@ export function montar(el, params = {}) {
       filhos.push(pref)
     }
 
-    const mapaEl = no('div', 'detalhe-mapa')
-    mapaEl.setAttribute('role', 'img')
-    mapaEl.setAttribute('aria-label', 'Mapa do local')
-    filhos.push(mapaEl)
+    const href = linkDoPonto(d)
+    if (href) {
+      const ver = no('a', 'btn secundario detalhe-ver-mapa', 'Ver ponto no mapa')
+      ver.href = href
+      ver.addEventListener('click', (e) => irParaPonto(e, href))
+      filhos.push(ver)
+    }
     if (d.aproximado) filhos.push(no('p', 'dica', 'Local aproximado até o problema ser confirmado.'))
 
     const hist = no('details', 'detalhe-historico')
@@ -291,16 +297,6 @@ export function montar(el, params = {}) {
 
     raiz.replaceChildren(...filhos)
     if (msgAtual) mensagem(msgAtual.texto, msgAtual.tipo)
-
-    mapa = L.map(mapaEl, { zoomControl: false, dragging: false, scrollWheelZoom: false, doubleClickZoom: false, touchZoom: false, keyboard: false, ...opcoesMapa(config) })
-      .setView([d.lat, d.lng], d.aproximado ? 15 : 17)
-    L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(mapa)
-    const cor = COR_SITUACAO[sit.cor]
-    if (d.aproximado) {
-      L.circle([d.lat, d.lng], { radius: d.raio_m, color: cor, weight: 2, dashArray: '6 6', fillColor: cor, fillOpacity: 0.25 }).addTo(mapa)
-    } else {
-      L.circleMarker([d.lat, d.lng], { radius: 11, color: '#FFFFFF', weight: 3, fillColor: cor, fillOpacity: 1 }).addTo(mapa)
-    }
   }
 
   async function carregar() {
@@ -336,6 +332,5 @@ export function montar(el, params = {}) {
 
   return () => {
     ativo = false
-    if (mapa) { mapa.remove(); mapa = null }
   }
 }
