@@ -1,7 +1,8 @@
+import { UsersRound } from 'lucide'
 import { no } from '../dom.js'
 import { estatisticas } from '../api.js'
 import { categoria } from '../categorias.js'
-import { urlIcone } from '../icones.js'
+import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { textoPeriodo, textoDeTotal, linhasConsertadas, textoTempo, textoMoradores } from '../numeros.js'
 
@@ -21,10 +22,7 @@ function barra(pct, verde) {
 
 function item(cat, linha, sub, pct, verde) {
   const li = no('li', 'numeros-item')
-  const img = no('img', 'numeros-icone')
-  img.src = urlIcone(cat)
-  img.alt = ''
-  img.setAttribute('aria-hidden', 'true')
+  const img = simboloCategoria(cat, 'numeros-icone')
   const texto = no('div', 'numeros-texto')
   texto.append(linha)
   if (sub) texto.append(sub)
@@ -57,7 +55,9 @@ export function montar(el) {
 
   async function carregar() {
     const minha = ++seq
-    corpo.replaceChildren(no('p', 'dica', 'Carregando...'))
+    const espera = no('p', 'dica', 'Carregando…')
+    espera.setAttribute('role', 'status')
+    corpo.replaceChildren(espera)
     try {
       const est = await estatisticas(PERIODO)
       if (!ativo || minha !== seq) return
@@ -66,7 +66,9 @@ export function montar(el) {
       if (!ativo || minha !== seq) return
       const p = no('p', 'detalhe-msg erro', mensagemDe(codigoDe(err)))
       p.setAttribute('role', 'alert')
-      corpo.replaceChildren(p)
+      const tentar = no('button', null, 'Tentar de novo')
+      tentar.onclick = carregar
+      corpo.replaceChildren(p, tentar)
     }
   }
 
@@ -101,7 +103,12 @@ export function montar(el) {
       filhos.push(secaoRelatados(cats), secaoConsertados(cats), secaoBairros(est.bairros ?? []))
     }
     const juntos = textoMoradores(est.moradores)
-    if (juntos) filhos.push(secao('🤝 Juntos pela cidade', no('p', 'numeros-juntos', juntos)))
+    if (juntos) {
+      const bloco = secao('Juntos pela cidade', no('p', 'numeros-juntos', juntos))
+      bloco.className = 'numeros-comunidade'
+      bloco.prepend(desenho(UsersRound))
+      filhos.push(bloco)
+    }
     filhos.push(no('p', 'numeros-rodape', RODAPE))
     corpo.replaceChildren(...filhos)
   }

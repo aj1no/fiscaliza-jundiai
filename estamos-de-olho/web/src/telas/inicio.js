@@ -1,26 +1,10 @@
 // Home da v5 (main#capa de juntos-verde/index.html). Nunca pede localização: "Perto de mim"
 // só leva ao mapa, como na v5.
-import {
-  createElement, Construction, Sprout, Lightbulb, Trash2, Footprints, Signpost, TreeDeciduous, Droplets, MessageCircle,
-} from 'lucide'
+import { simboloCategoria } from '../v5/simbolos.js'
 import { no } from '../dom.js'
 import { icon } from '../v5/lugares.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
 import { ATALHOS, DESTINOS, hrefAtalho, hrefDestino } from '../v5/inicio.js'
-
-// Mesmo mapeamento da v5 (fiscalizacao.js): um ícone por categoria, na ordem dos atalhos.
-const SIMBOLOS = {
-  buraco: Construction,
-  mato_alto: Sprout,
-  iluminacao: Lightbulb,
-  lixo_entulho: Trash2,
-  calcada: Footprints,
-  sinalizacao: Signpost,
-  arvore: TreeDeciduous,
-  vazamento_esgoto: Droplets,
-  outros: MessageCircle,
-}
-const desenho = (icone) => createElement(icone, { 'aria-hidden': 'true', 'stroke-width': 2 })
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
@@ -41,7 +25,7 @@ export function montar(el) {
     for (const { id, rotulo } of ATALHOS) {
       const link = no('a')
       link.href = hrefAtalho(id)
-      link.append(desenho(SIMBOLOS[id]), no('span', null, rotulo), icon('link'))
+      link.append(simboloCategoria(id), no('span', null, rotulo), icon('link'))
       $('tipos').append(link)
     }
     for (const { rotulo, filtro } of DESTINOS) {

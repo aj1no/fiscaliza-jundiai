@@ -32,20 +32,22 @@ export function montar(el) {
   }
 
   // Botão que pede "Tem certeza?" antes de chamar; desabilitado durante a chamada.
-  function botaoConfirmado(rotulo, acao, classe, aoFalhar) {
+  function botaoConfirmado(rotulo, acao, classe, aoFalhar, pergunta = null) {
     const caixa = no('span', 'admin-acao')
     const abrir = no('button', classe, rotulo)
     abrir.type = 'button'
     caixa.append(abrir)
     abrir.addEventListener('click', () => {
-      const sim = no('button', classe, 'Tem certeza?')
+      const sim = no('button', classe, 'Confirmar')
       sim.type = 'button'
       const nao = no('button', 'secundario', 'Cancelar')
       nao.type = 'button'
-      nao.addEventListener('click', () => caixa.replaceChildren(abrir))
+      nao.addEventListener('click', () => { caixa.replaceChildren(abrir); abrir.focus() })
       sim.addEventListener('click', () => executar(sim, nao, acao, aoFalhar))
-      caixa.replaceChildren(sim, nao)
-      sim.focus()
+      const aviso = no('strong', null, pergunta || ('Confirmar a ação “' + rotulo + '”?'))
+      aviso.setAttribute('role', 'alert')
+      caixa.replaceChildren(aviso, sim, nao)
+      nao.focus()
     })
     return caixa
   }
@@ -67,10 +69,10 @@ export function montar(el) {
 
   // Com pergunta, só age se a pessoa confirmar.
   function botaoDireto(rotulo, acao, classe, aoFalhar, pergunta = null) {
+    if (pergunta) return botaoConfirmado(rotulo, acao, classe, aoFalhar, pergunta)
     const b = no('button', classe, rotulo)
     b.type = 'button'
     b.addEventListener('click', async () => {
-      if (pergunta && !confirm(pergunta)) return
       b.disabled = true
       try {
         await acao()

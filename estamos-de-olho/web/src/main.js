@@ -1,4 +1,3 @@
-import 'leaflet/dist/leaflet.css'
 import './estilo.css'
 // CSS da v5 na ordem original, restrito às telas da v5 (classe `v5` no <html>).
 import './v5/escopo/estilo.css'
@@ -7,6 +6,7 @@ import './v5/escopo/controles.css'
 import './v5/escopo/fiscalizacao.css'
 import './v5/escopo/projeto.css'
 import './v5/integracao.css'
+import './v5/interiores.css'
 import { iniciarRoteador, rotear, redirecionar } from './router.js'
 import { registrarTela } from './v5/casca.js'
 import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
@@ -24,7 +24,7 @@ import * as sobre from './telas/projeto.js'
 import * as inicio from './telas/inicio.js'
 import * as admin from './telas/admin.js'
 
-// Nesta etapa, `acompanhar` (listas da home) abre a tela da conta; o filtro vai junto nos params.
+// A conta e as listas filtradas compartilham a mesma consulta de relatos.
 const telas = {
   inicio, entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin,
   acompanhar: eu,
@@ -64,6 +64,19 @@ function atualizarBotaoConta({ usuario, perfil }) {
 window.addEventListener('tela', (e) => {
   marcarAba(e.detail.tela)
   registrarTela(e.detail.tela)
+  const { tela } = e.detail
+  const titulos = {
+    eu: 'Minha conta', acompanhar: 'Meus relatos', entrar: 'Entrar', apelido: 'Apelido',
+    numeros: 'Números da cidade', 'e-agora': 'E agora?', perfil: 'Perfil',
+    relatar: 'Relatar um problema', detalhe: 'Ocorrência', admin: 'Administração',
+  }
+  if (titulos[tela]) {
+    document.title = titulos[tela] + ' · Juntos de Olho'
+    const area = document.getElementById('tela')
+    area.scrollTop = 0
+    area.tabIndex = -1
+    area.focus({ preventScroll: true })
+  }
 })
 const destinoDaGuarda = guardaDeRota
 

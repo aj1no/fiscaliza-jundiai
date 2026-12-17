@@ -1,3 +1,4 @@
+import { Phone, Eye, Wrench, Check, X, Share2 } from 'lucide'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
@@ -9,7 +10,7 @@ import { categoria } from '../categorias.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
-import { urlIcone } from '../icones.js'
+import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { consumirAviso } from '../aviso.js'
 import { urlsAssinadas } from '../fotos.js'
@@ -94,12 +95,36 @@ export function montar(el, params = {}) {
   }
 
   function denunciarRelato(relatoId) {
-    const bruto = window.prompt(`Por que denunciar? (até ${MOTIVO_MAX} caracteres)`)
-    if (bruto == null) return
-    const motivo = bruto.trim()
-    if (!motivo) return mensagem('Descreva o motivo da denúncia.', 'erro')
-    if (motivo.length > MOTIVO_MAX) return mensagem(`O motivo pode ter no máximo ${MOTIVO_MAX} caracteres.`, 'erro')
-    executar(() => denunciar(relatoId, motivo), 'Denúncia enviada. Obrigado.')
+    const modal = no('dialog', 'detalhe-denuncia')
+    const form = no('form')
+    const titulo = no('h2', null, 'Denunciar conteúdo')
+    titulo.id = 'denuncia-titulo'
+    modal.setAttribute('aria-labelledby', titulo.id)
+    const rotulo = no('label', null, 'Por que você quer denunciar este conteúdo?')
+    rotulo.htmlFor = 'denuncia-motivo'
+    const campo = no('textarea')
+    campo.id = rotulo.htmlFor
+    campo.maxLength = MOTIVO_MAX
+    campo.required = true
+    const enviar = no('button', null, 'Enviar denúncia')
+    enviar.type = 'submit'
+    enviar.disabled = true
+    campo.oninput = () => { enviar.disabled = !campo.value.trim() }
+    const cancelar = no('button', 'secundario', 'Cancelar')
+    cancelar.type = 'button'
+    cancelar.onclick = () => modal.close()
+    form.append(titulo, rotulo, campo, no('p', 'dica', 'Até ' + MOTIVO_MAX + ' caracteres.'), enviar, cancelar)
+    modal.append(form)
+    modal.onclose = () => modal.remove()
+    form.onsubmit = (e) => {
+      e.preventDefault()
+      const motivo = campo.value.trim()
+      if (!motivo || motivo.length > MOTIVO_MAX) return
+      modal.close()
+      executar(() => denunciar(relatoId, motivo), 'Denúncia enviada. Obrigado.')
+    }
+    raiz.append(modal)
+    modal.showModal()
   }
 
   async function compartilhar(pendente) {
@@ -139,7 +164,8 @@ export function montar(el, params = {}) {
   // Um botão da situação, com o motivo escrito logo abaixo quando está desativado.
   function blocoBotao(b, d, sessaoLogada, i) {
     const bloco = no('div', 'detalhe-acao')
-    const rotulo = ROTULOS_ACAO[b.acao]
+    const icone = {vi:Eye, resolvido:Wrench, sim_consertado:Check, nao_consertado:X}[b.acao]
+    const rotulo = ROTULOS_ACAO[b.acao].replace(/^(👁|🔧|✓|✗) /u, '')
     const secundario = b.acao === 'nao_consertado' ? 'secundario' : ''
     if (b.ativo && b.acao === 'voltou') {
       const a = no('a', `btn ${secundario}`, rotulo)
@@ -148,6 +174,7 @@ export function montar(el, params = {}) {
       return bloco
     }
     const botao = no('button', secundario, rotulo)
+    if (icone) botao.prepend(desenho(icone))
     botao.type = 'button'
     if (b.ativo) {
       botao.addEventListener('click', aoClicar(b.acao, d))
@@ -192,19 +219,16 @@ export function montar(el, params = {}) {
 
     const barraTopo = no('div', 'detalhe-barra')
     const voltar = no('a', 'detalhe-voltar', '← Voltar ao mapa')
-    voltar.href = '#/'
+    voltar.href = '#/mapa'
     const comp = no('button', 'secundario detalhe-compartilhar', 'Compartilhar')
     comp.type = 'button'
     comp.addEventListener('click', () => compartilhar(d.status === 'pendente'))
+    comp.prepend(desenho(Share2))
     barraTopo.append(voltar, comp)
     filhos.push(barraTopo)
 
     const topo = no('header', 'detalhe-topo')
-    const img = no('img', 'detalhe-icone')
-    img.src = urlIcone(d.categoria)
-    img.alt = ''
-    img.width = 48
-    img.height = 48
+    const img = simboloCategoria(d.categoria, 'detalhe-icone')
     const titulos = no('div', 'detalhe-titulos')
     titulos.append(no('h1', null, cat ? cat.curto : 'Problema'), no('p', 'detalhe-sub', textoLugar(d)))
     topo.append(img, titulos)
@@ -243,7 +267,8 @@ export function montar(el, params = {}) {
     }
 
     if (d.status !== 'resolvido') {
-      const pref = no('a', 'detalhe-prefeitura', '📞 Quero avisar a prefeitura')
+      const pref = no('a', 'detalhe-prefeitura', 'Quero avisar a prefeitura')
+      pref.prepend(desenho(Phone))
       pref.href = `#/e-agora/${encodeURIComponent(d.id)}`
       filhos.push(pref)
     }
@@ -312,7 +337,7 @@ export function montar(el, params = {}) {
       const p = no('p', 'detalhe-msg erro', codigoDe(err) === 'nao_encontrado' ? TXT_NAO_CARREGA : mensagemDe(codigoDe(err)))
       p.setAttribute('role', 'alert')
       const voltar = no('a', 'detalhe-voltar', '← Voltar ao mapa')
-      voltar.href = '#/'
+      voltar.href = '#/mapa'
       raiz.replaceChildren(voltar, p)
     }
   }

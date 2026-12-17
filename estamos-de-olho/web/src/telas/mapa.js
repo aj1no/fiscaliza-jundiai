@@ -6,11 +6,12 @@
 // `antesDoClique` e `limpezas`. Carregado sob demanda por telas/mapa-carregador.js, para o
 // MapLibre ficar fora do pacote da home.
 import maplibregl from 'maplibre-gl'
+import { carregarDados, estiloCidade, circulo } from '../v5/cartografia.js'
 import { no } from '../dom.js'
 import { lerValidacaoSorteio, lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
-import { criarMapa, base, limite, origem, dentroDoRecorte } from '../v5/base.js'
-import { icon, rotulos, cor, distancia, sprites, adicionarLocais, filtrar, regras } from '../v5/lugares.js'
+import { criarMapa, limite, origem, dentroDoRecorte } from '../v5/base.js'
+import { icon, rotulos, cor, distancia, adicionarLocais, filtrar, regras } from '../v5/lugares.js'
 import { raio } from '../v5/presenca.js'
 import { criarGps } from '../v5/gps.js'
 import {
@@ -23,7 +24,6 @@ import {
   temaDoAparelho,
   CONSULTA_TEMA,
   CHAVE_TEMA_ANTIGA,
-  urlDoPmtiles,
 } from '../v5/atlas.js'
 import { PRIVACIDADE, ATRIBUICAO, paragrafosComoFunciona } from '../v5/textos-servico.js'
 import {
@@ -50,52 +50,12 @@ import { abrirPergunta } from './pergunta.js'
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
-// Dados públicos da v5 em web/public/juntos/, relativos à base do app.
-const pastaJuntos = () => new URL(import.meta.env.BASE_URL + 'juntos/', location.href)
-// SHA-256 curto de public/juntos/jundiai.pmtiles, gravado no build (vite.config.js).
-const VERSAO_PMTILES = typeof __VERSAO_PMTILES__ === 'string' ? __VERSAO_PMTILES__ : ''
-
 function obter(chave, valor) {
   try {
     return JSON.parse(localStorage.getItem(chave)) ?? valor
   } catch {
     return valor
   }
-}
-
-// Lugares, índice, linhas e ícones: lidos uma vez por página, como o `dados` da v5. Uma falha
-// libera nova tentativa na próxima entrada no mapa.
-let dados = null
-function carregarDados() {
-  if (!dados) {
-    const ler = async (nome) => {
-      const r = await fetch(new URL(nome + '.json', pastaJuntos()))
-      if (!r.ok) throw Error(nome)
-      return r.json()
-    }
-    dados = Promise.all([ler('locais'), ler('busca'), ler('linhas'), ler('paradas'), sprites()]).then(
-      ([l, b, linhas, pontos, imagens]) => {
-        const lista = l.concat(
-          pontos.map(([lng, lat, nome, osm]) => ({
-            pt: [lng, lat],
-            nome: nome || 'Parada de ônibus',
-            cat: 'parada',
-            rank: 10,
-            osm,
-          })),
-        )
-        lista.forEach((p, id) => (p.id = id))
-        const indice = lista.concat(
-          b.map(([nome, cat, x, y]) => ({ nome, cat, pt: [x, y], rank: cat === 'bairro' ? 2 : 12 })),
-        )
-        return { lista, indice, linhas, imagens }
-      },
-    )
-    dados.catch(() => {
-      dados = null
-    })
-  }
-  return dados
 }
 
 // Espera depois de o mapa parar antes de consultar os pinos da área.
@@ -225,9 +185,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     // Estilo da v5 com o PMTiles da pasta juntos/ (base.js aponta para a raiz da página), com a
     // versão do arquivo no endereço: uma cartografia nova não reaproveita o cache HTTP da antiga.
     function atualizarEstilo() {
-      const estilo = base(escuro, $('divisas').checked, $('nomes').checked)
-      estilo.sources.cidade.url = urlDoPmtiles(pastaJuntos(), VERSAO_PMTILES)
-      return estilo
+      return estiloCidade(escuro, $('divisas').checked, $('nomes').checked)
     }
     const centro = posInicial()
     map = criarMapa('mapa', { center: centro.center, zoom: centro.zoom, style: atualizarEstilo() })
@@ -474,7 +432,16 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         aviso('Link do local copiado.')
       } catch (e) {
         if (!ativo) return
-        if (e.name !== 'AbortError') prompt('Copie o link deste local', url.href)
+        if (e.name === 'AbortError' || $('ficha').hidden || atual !== p) return
+        const campo = $('link-manual') || no('input', 'link-manual')
+        campo.id = 'link-manual'
+        campo.readOnly = true
+        campo.setAttribute('aria-label', 'Copie o link deste local')
+        campo.value = url.href
+        $('ficha').append(campo)
+        campo.focus()
+        campo.select()
+        aviso('Copie o link selecionado para compartilhar.')
       }
     }
     function textoCoords(p) {
@@ -629,19 +596,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         map.getSource('precisao').setData({ type: 'FeatureCollection', features: [] })
         return
       }
-      const [x, y] = pos.pt
-      function circulo(tipo, metros) {
-        const delta = ((metros / 6371000) * 180) / Math.PI
-        const pontos = Array.from({ length: 96 }, (_, i) => {
-          const angulo = (i * Math.PI) / 48
-          return [x + (delta * Math.cos(angulo)) / Math.cos((y * Math.PI) / 180), y + delta * Math.sin(angulo)]
-        })
-        pontos.push(pontos[0])
-        return { type: 'Feature', properties: { tipo }, geometry: { type: 'Polygon', coordinates: [pontos] } }
-      }
       map.getSource('precisao').setData({
         type: 'FeatureCollection',
-        features: [circulo('limite', raio), ...(Number.isFinite(pos.m) && pos.m > 0 ? [circulo('gps', pos.m)] : [])],
+        features: [circulo(pos.pt, 'limite', raio), ...(Number.isFinite(pos.m) && pos.m > 0 ? [circulo(pos.pt, 'gps', pos.m)] : [])],
       })
     }
 

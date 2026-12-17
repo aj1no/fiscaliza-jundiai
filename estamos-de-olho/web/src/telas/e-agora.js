@@ -1,11 +1,14 @@
+import { Phone, MessageCircle, Mail, Globe, Copy } from 'lucide'
+import { desenho } from '../v5/simbolos.js'
 import { no } from '../dom.js'
 import { CANAIS } from '../canais.js'
 import { detalheProblema } from '../api.js'
 import { obterPosicao } from '../geo.js'
 import { montarMensagem, textoCompleto, separarTexto, linkEmail, linkWhatsApp, deveTrocarTexto, temCampoVazio, TXT_NAO_CARREGA } from '../mensagem.js'
 
-function botaoLink(rotulo, href, secundario) {
+function botaoLink(icone, rotulo, href, secundario) {
   const a = no('a', secundario ? 'btn secundario' : 'btn', rotulo)
+  a.prepend(desenho(icone))
   a.href = href
   if (href.startsWith('http')) { a.target = '_blank'; a.rel = 'noopener noreferrer' }
   return a
@@ -22,24 +25,24 @@ function posicaoRapida() {
 function passos() {
   const p1 = no('div', 'eagora-passo')
   p1.append(
-    no('h2', null, 'Passo 1: abra um pedido no 156'),
+    no('span', 'eagora-ordem', 'Passo 1'), no('h2', null, 'Abra um pedido no 156'),
     no('p', null, 'Anote o número do protocolo.'),
-    botaoLink('📞 Ligar para o 156', CANAIS.telefone156.href),
-    botaoLink('💬 WhatsApp da prefeitura', `https://wa.me/${CANAIS.whatsapp.numero}`, true),
-    botaoLink('🌐 Abrir pelo site (e-156)', CANAIS.e156.href, true),
+    botaoLink(Phone, 'Ligar para o 156', CANAIS.telefone156.href),
+    botaoLink(MessageCircle, 'WhatsApp da prefeitura', `https://wa.me/${CANAIS.whatsapp.numero}`, true),
+    botaoLink(Globe, 'Abrir pelo site (e-156)', CANAIS.e156.href, true),
     no('p', 'eagora-nota', `156: ${CANAIS.telefone156.horario}. WhatsApp: ${CANAIS.whatsapp.horario}.`),
   )
   const p2 = no('div', 'eagora-passo')
   p2.append(
-    no('h2', null, 'Passo 2: não resolveram?'),
+    no('span', 'eagora-ordem', 'Passo 2'), no('h2', null, 'Não resolveram?'),
     no('p', null, 'Escreva para a Ouvidoria e informe o número do protocolo.'),
-    botaoLink('✉️ Escrever para a Ouvidoria', linkEmail({ assunto: '', corpo: '' })),
+    botaoLink(Mail, 'Escrever para a Ouvidoria', linkEmail({ assunto: '', corpo: '' })),
     notaEmail(),
   )
   const pe = no('div', 'eagora-pe')
   pe.append(
-    botaoLink(`📞 ${CANAIS.dae.rotulo}: ${CANAIS.dae.telefone} (${CANAIS.dae.horario})`, CANAIS.dae.href, true),
-    botaoLink(`📞 ${CANAIS.cpfl.rotulo}: ${CANAIS.cpfl.telefone}`, CANAIS.cpfl.href, true),
+    botaoLink(Phone, `${CANAIS.dae.rotulo}: ${CANAIS.dae.telefone} (${CANAIS.dae.horario})`, CANAIS.dae.href, true),
+    botaoLink(Phone, `${CANAIS.cpfl.rotulo}: ${CANAIS.cpfl.telefone}`, CANAIS.cpfl.href, true),
   )
   return [p1, p2, pe]
 }
@@ -80,8 +83,8 @@ function blocoMensagem(d, id) {
     bCobrar.setAttribute('aria-pressed', String(modo === 'cobrar'))
   }
   marcar('primeiro')
-  const email = no('a', 'btn', '✉️ Abrir no meu e-mail (Ouvidoria)')
-  const zap = no('a', 'btn secundario', '💬 Mandar pelo WhatsApp da prefeitura')
+  const email = no('a', 'btn', 'Abrir no meu e-mail (Ouvidoria)')
+  const zap = no('a', 'btn secundario', 'Mandar pelo WhatsApp da prefeitura')
   zap.target = '_blank'
   zap.rel = 'noopener noreferrer'
   const atualizar = () => {
@@ -114,8 +117,11 @@ function blocoMensagem(d, id) {
   const modos = no('div', 'eagora-modos')
   modos.append(bPrimeiro, bCobrar)
 
-  const copiar = no('button', 'secundario', '📋 Copiar a mensagem')
+  const copiar = no('button', 'secundario', 'Copiar a mensagem')
   copiar.type = 'button'
+  copiar.prepend(desenho(Copy))
+  email.prepend(desenho(Mail))
+  zap.prepend(desenho(MessageCircle))
   copiar.addEventListener('click', async () => {
     try {
       await navigator.clipboard.writeText(ta.value)
@@ -138,8 +144,11 @@ export function montar(el, params = {}) {
   const frase = no('p', 'eagora-frase', 'O Juntos de Olho mostra o problema para a cidade, mas ')
   frase.append(no('strong', null, 'não é a prefeitura'), '.')
   raiz.append(frase)
-  const lugarMensagem = no('div')
-  raiz.append(lugarMensagem, ...passos())
+  const lugarMensagem = no('div', 'eagora-modelo')
+  const [primeiro, segundo, contatos] = passos()
+  const canais = no('div', 'eagora-canais')
+  canais.append(primeiro, segundo)
+  raiz.append(lugarMensagem, canais, contatos)
   el.replaceChildren(raiz)
 
   if (params.id) {

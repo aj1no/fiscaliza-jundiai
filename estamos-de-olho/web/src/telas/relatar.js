@@ -1,13 +1,13 @@
-import L from 'leaflet'
+import { Camera, Phone } from 'lucide'
+import { dentroDosLimites } from '../limites.js'
 import { config } from '../config.js'
-import { opcoesMapa } from '../limites.js'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { CATEGORIAS, categoria, textoParecido, passoOnde } from '../categorias.js'
-import { urlIcone } from '../icones.js'
+import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { textoLugar, regraDePublicacao } from '../situacao.js'
 import { caminhoNovaFoto } from '../fotos.js'
 import { comprimirImagem } from '../imagem.js'
@@ -142,12 +142,7 @@ export function montar(el, params = {}) {
     return h
   }
   const iconeDe = (cat) => {
-    const img = no('img', 'folha-icone')
-    img.src = urlIcone(cat)
-    img.alt = ''
-    img.width = 48
-    img.height = 48
-    return img
+    return simboloCategoria(cat, 'folha-icone')
   }
 
   // Página comum (sem mapa): passo 3, sucesso e erros.
@@ -155,6 +150,7 @@ export function montar(el, params = {}) {
     limparMapa()
     raiz.className = 'relatar'
     raiz.replaceChildren(...filhos)
+    el.scrollTop = 0
   }
 
   // Posição: pede de novo a cada tentativa; guarda a posição ou o erro.
@@ -182,7 +178,9 @@ export function montar(el, params = {}) {
   let pinoEl = null
   let dicaEl = null
   let folhaAtual = null
-  let camadaOnde = null
+  let abrirMarcacao
+  let marcar
+  let removerRaio
   let aoMover = null
   let aoParar = null
 
@@ -190,28 +188,31 @@ export function montar(el, params = {}) {
     if (mapa) return
     raiz.className = 'relatar relatar-tela'
     mapaEl = no('div', 'relatar-mapa')
-    pinoEl = no('div', 'relatar-pino', '📍')
+    pinoEl = no('div', 'relatar-pino')
     pinoEl.setAttribute('aria-hidden', 'true')
     pinoEl.hidden = true
-    dicaEl = no('p', 'relatar-dica', 'Arraste o mapa até o 📍 ficar em cima do problema')
+    dicaEl = no('p', 'relatar-dica', 'Mova o mapa até a mira ficar sobre o problema.')
     dicaEl.hidden = true
     folhaAtual = null
-    raiz.replaceChildren(mapaEl, pinoEl, dicaEl)
-    mapa = L.map(mapaEl, { zoomControl: false, ...opcoesMapa(config) }).setView(config.centro, config.zoom)
-    L.control.zoom({ position: 'topright' }).addTo(mapa)
-    L.tileLayer(config.tileUrl, { attribution: config.tileAttribution, maxZoom: 19 }).addTo(mapa)
+    const quadro = no('div', 'relatar-quadro')
+    quadro.append(mapaEl, pinoEl, dicaEl)
+    raiz.replaceChildren(quadro)
+    const controle = abrirMarcacao(mapaEl, texto => {
+      dicaEl.textContent = texto
+      dicaEl.hidden = false
+    })
+    mapa = controle.mapa
+    marcar = controle.marcar
   }
 
   function trocarFolha(rotulo, ...filhos) {
     if (folhaAtual) folhaAtual.remove()
     const folha = no('section', 'folha relatar-folha')
-    folha.setAttribute('role', 'dialog')
+    folha.setAttribute('role', 'region')
     folha.setAttribute('aria-label', rotulo)
-    const alca = no('div', 'folha-alca')
-    alca.append(no('span', 'folha-alca-barra'))
     const corpo = no('div', 'folha-corpo')
     corpo.append(...filhos)
-    folha.append(alca, corpo)
+    folha.append(corpo)
     raiz.append(folha)
     folhaAtual = folha
     return folha
@@ -225,6 +226,14 @@ export function montar(el, params = {}) {
     pinoEl.hidden = true
     dicaEl.hidden = true
     const grade = no('div', 'relatar-categorias')
+    // Use a leitura já solicitada. Não recentralize depois que a marcação começar.
+    if (!preSelecionada) {
+      Promise.resolve(pedidoPos).then(() => {
+        if (ativo && grade.isConnected && s.pos && dentroDosLimites(config, s.pos.lat, s.pos.lng)) {
+          mapa.jumpTo({ center: [s.pos.lng, s.pos.lat], zoom: 16 })
+        }
+      })
+    }
     const msg = no('p', 'folha-aviso')
     msg.setAttribute('role', 'status')
     let aguardando = false
@@ -249,6 +258,13 @@ export function montar(el, params = {}) {
         msg.textContent = passo.aviso
         return
       }
+      if (!dentroDosLimites(config, s.pos.lat, s.pos.lng)) {
+        msg.className = 'folha-aviso erro'
+        msg.setAttribute('role','alert')
+        msg.textContent = 'Sua localização está fora da área do mapa de Jundiaí. Tente novamente no local.'
+        s.pos = null
+        return
+      }
       msg.textContent = ''
       etapaOnde()
     }
@@ -268,28 +284,32 @@ export function montar(el, params = {}) {
 
   // Passo 2: Onde?
   function etapaOnde(pinoInicial = null) {
-    const centro = [s.pos.lat, s.pos.lng]
+
     const inicio = pinoInicialDoOnde(s.pos, pinoInicial, raioM)
     pinoEl.hidden = false
     dicaEl.hidden = false
-    mapa.setView([inicio.lat, inicio.lng], 18, { animate: false })
+    mapa.jumpTo({ center: inicio, zoom: 17 })
     s.pino = inicio
     s.parecido = null
 
-    camadaOnde = L.layerGroup().addTo(mapa)
-    L.circle(centro, { radius: raioM, color: '#FFCC00', weight: 2, dashArray: '6 6', fillColor: '#FFCC00', fillOpacity: 0.08, interactive: false }).addTo(camadaOnde)
-    L.circleMarker(centro, { radius: 8, color: '#fff', weight: 3, fillColor: '#2f7bff', fillOpacity: 1, interactive: false }).addTo(camadaOnde)
-    aoMover = () => { s.parecido = null; s.avisoOnde = null; desenharOnde('procurando') }
+    removerRaio = marcar(s.pos, raioM)
+    aoMover = (e) => {
+      if (e.ajusteLayout) return
+      seq++
+      s.parecido = null
+      s.avisoOnde = null
+      desenharOnde('procurando')
+    }
     let recentrando = false
-    aoParar = () => {
-      if (recentrando) return // o moveend do próprio recentrar; quem recentrou segue o fluxo
+    aoParar = (e) => {
+      if (e.ajusteLayout || recentrando) return // o moveend do próprio recentrar; quem recentrou segue o fluxo
       const c = mapa.getCenter()
       const p = limitarAoRaio(s.pos, { lat: c.lat, lng: c.lng }, raioM)
       // Fora do raio: o mapa volta para a borda, para o 📍 ficar sempre no ponto escolhido.
       // Sem animação o moveend dispara na hora, então a trava impede repetição sem fim.
-      if (mapa.latLngToContainerPoint([p.lat, p.lng]).distanceTo(mapa.latLngToContainerPoint(c)) >= 1) {
+      if (mapa.project(p).dist(mapa.project(c)) >= 1) {
         recentrando = true
-        try { mapa.setView([p.lat, p.lng], mapa.getZoom(), { animate: false }) } finally { recentrando = false }
+        try { mapa.jumpTo({ center: p }) } finally { recentrando = false }
       }
       s.pino = p
       procurarParecido()
@@ -316,8 +336,8 @@ export function montar(el, params = {}) {
   }
 
   function desenharOnde(estado, erro = null) {
-    const titulo2 = no('h2', 'folha-titulo', 'Onde?')
-    const filhos = [titulo2, no('p', 'dica', 'O ponto do 📍 é o que fica guardado no relato.')]
+    const titulo2 = no('h2', 'folha-titulo', 'Confirme o local')
+    const filhos = [titulo2, no('p', 'dica', 'O ponto no centro da mira ficará no relato.')]
     if (s.avisoOnde) {
       const a = no('p', 'folha-aviso erro', s.avisoOnde)
       a.setAttribute('role', 'alert')
@@ -331,7 +351,7 @@ export function montar(el, params = {}) {
     if (estado === 'procurando') {
       const p = no('p', 'folha-aviso', 'Procurando problemas parecidos...')
       p.setAttribute('role', 'status')
-      filhos.push(p, aquiNovo('É aqui ✓'))
+      filhos.push(p, aquiNovo('Confirmar este ponto'))
     } else if (estado === 'erro') {
       const p = no('p', 'folha-aviso erro', erro)
       p.setAttribute('role', 'alert')
@@ -342,20 +362,20 @@ export function montar(el, params = {}) {
       filhos.push(
         p,
         botao('Sim, é esse', () => { Object.assign(s, aplicar(escolhaDoOnde('sim', s.parecido, s.recusados))); etapaFoto() }, 'folha-botao'),
-        botao('Não, é aqui ✓', () => { Object.assign(s, aplicar(escolhaDoOnde('nao', s.parecido, s.recusados))); etapaFoto() }, 'secundario folha-botao'),
+        botao('Não, é outro problema', () => { Object.assign(s, aplicar(escolhaDoOnde('nao', s.parecido, s.recusados))); etapaFoto() }, 'secundario folha-botao'),
       )
     } else {
-      filhos.push(aquiNovo('É aqui ✓'))
+      filhos.push(aquiNovo('Confirmar este ponto'))
     }
     filhos.push(botao('Trocar o tipo', () => { desfazerOnde(); s.recusados = []; s.avisoOnde = null; etapaCategoria() }, 'secundario folha-botao'))
-    trocarFolha('Onde?', ...filhos)
+    trocarFolha('Confirme o local', ...filhos)
   }
 
   function desfazerOnde() {
     seq++
     mapa.off('movestart', aoMover)
     mapa.off('moveend', aoParar)
-    camadaOnde.clearLayers()
+    removerRaio()
   }
 
   // Com ?problema=<id>: categoria e problema vêm dele; o pino é a posição da pessoa.
@@ -392,7 +412,7 @@ export function montar(el, params = {}) {
     s.recusados = desfazerUltimaRecusa(s.recusados)
     limparMapa()
     prepararMapa()
-    etapaOnde()
+    etapaOnde(s.pino)
   }
 
   // Passo 3: Quer mandar uma foto?
@@ -410,7 +430,8 @@ export function montar(el, params = {}) {
     entrada.setAttribute('capture', 'environment')
     entrada.hidden = true
     entrada.id = 'relatar-foto'
-    const tirar = botao('📷 Tirar foto', () => entrada.click(), 'relatar-foto-btn')
+    const tirar = botao('Tirar foto', () => entrada.click(), 'relatar-foto-btn')
+    tirar.prepend(desenho(Camera))
     const previa = no('div', 'relatar-previa')
     const msg = no('p', 'detalhe-msg')
     msg.setAttribute('role', 'status')
@@ -585,7 +606,8 @@ export function montar(el, params = {}) {
   function etapaSucesso(id, texto) {
     const ok = no('p', 'detalhe-msg ok relatar-ok', texto)
     ok.setAttribute('role', 'status')
-    const prefeitura = no('a', 'btn', '📞 Quer avisar a prefeitura também?')
+    const prefeitura = no('a', 'btn', 'Quer avisar a prefeitura também?')
+    prefeitura.prepend(desenho(Phone))
     prefeitura.href = `#/e-agora/${encodeURIComponent(id)}`
     const ver = no('a', 'btn secundario', 'Ver o problema')
     ver.href = `#/p/${encodeURIComponent(id)}`
@@ -595,11 +617,19 @@ export function montar(el, params = {}) {
   }
 
   const inicio = inicioDoRelato(params)
-  if (fixo) etapaProblemaFixo()
-  else {
-    garantirPos() // começa a pedir a localização já; o passo 1 espera por ela se precisar
-    etapaCategoria(inicio.categoria)
+  async function iniciar() {
+    if (fixo) return etapaProblemaFixo()
+    garantirPos()
+    pagina(titulo('Relatar um problema'), aviso('Carregando o mapa…', 'info'))
+    try {
+      abrirMarcacao = (await import('../v5/marcacao.js')).abrirMarcacao
+      if (ativo) etapaCategoria(inicio.categoria)
+    } catch {
+      if (ativo) pagina(titulo('Relatar um problema'), aviso('Não foi possível abrir o mapa. Confira a conexão e o suporte a mapas 3D no navegador.'),
+        botao('Tentar de novo', iniciar), botao('Voltar ao mapa', irAoMapa, 'secundario'))
+    }
   }
+  iniciar()
 
   return () => {
     ativo = false

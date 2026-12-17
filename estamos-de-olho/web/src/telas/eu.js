@@ -1,9 +1,11 @@
+import { Mail, ChevronRight } from 'lucide'
+import { DESTINOS, hrefDestino } from '../v5/inicio.js'
 import { no } from '../dom.js'
 import { supabase } from '../supabase.js'
 import { estadoSessao } from '../sessao.js'
 import { meuPerfil, meusRelatos, definirApelido, excluirMinhaConta, adminResumo } from '../api.js'
 import { categoria } from '../categorias.js'
-import { urlIcone } from '../icones.js'
+import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { textoSituacaoRelato } from '../situacao.js'
 import { textoHa } from '../formato.js'
 import { ErroApp, mensagemDe } from '../erros.js'
@@ -26,20 +28,30 @@ function telaSemLogin(el, ativo) {
     if (ativo() && error) msg.textContent = mensagemAuth(error)
   })
 
-  const email = no('a', 'btn secundario', '✉️ Entrar com e-mail')
+  const email = no('a', 'btn secundario', 'Entrar com e-mail')
+  email.prepend(desenho(Mail))
   email.href = '#/entrar'
   const sobre = no('a', 'eu-linha', 'Sobre o Juntos de Olho')
   sobre.href = '#/sobre'
 
-  raiz.append(
+  const cena = no('img', 'eu-cena')
+  cena.src = 'juntos/bairro.svg'
+  cena.alt = ''
+  const convite = no('div', 'eu-convite')
+  convite.append(
     no('h1', null, 'Entre para relatar'),
     no('p', null, 'Qualquer pessoa pode ver o mapa. Para relatar ou confirmar um problema, você precisa de uma conta. Assim cada relato vem de uma pessoa de verdade.'),
     google, email, msg, sobre,
   )
+  raiz.append(convite, cena)
   el.replaceChildren(raiz)
 }
 
-function listaRelatos(itens) {
+function listaRelatos(itens, filtro = 'todos') {
+  if (filtro !== 'todos') {
+    itens = itens.filter(r => r.status === filtro)
+    if (!itens.length) return no('p', 'dica', 'Nenhum relato nesta situação.')
+  }
   if (!itens.length) return no('p', 'dica', 'Você ainda não fez nenhum relato.')
   const ul = no('ul', 'eu-relatos')
   for (const r of itens) {
@@ -47,25 +59,21 @@ function listaRelatos(itens) {
     const li = no('li')
     const a = no('a', 'eu-relato')
     a.href = `#/p/${encodeURIComponent(r.problema_id)}`
-    const img = no('img', 'eu-relato-icone')
-    img.src = urlIcone(r.categoria)
-    img.alt = ''
-    img.width = 40
-    img.height = 40
+    const img = simboloCategoria(r.categoria, 'eu-relato-icone')
     const texto = no('span', 'eu-relato-texto')
     texto.append(
       no('strong', null, cat?.curto ?? 'Problema'),
       no('span', null, textoSituacaoRelato(r.status)),
       no('span', 'dica', textoHa(r.relatado_em)),
     )
-    a.append(img, texto)
+    a.append(img, texto, desenho(ChevronRight))
     li.append(a)
     ul.append(li)
   }
   return ul
 }
 
-function telaLogada(el, { ativo, recarregar }, p, relatos, resumo, avisoOk) {
+function telaLogada(el, { ativo, recarregar }, p, relatos, resumo, avisoOk, filtro) {
   const raiz = no('section', 'perfil eu-logado')
 
   const topo = no('header', 'perfil-topo')
@@ -81,7 +89,24 @@ function telaLogada(el, { ativo, recarregar }, p, relatos, resumo, avisoOk) {
   cartao.append(listaSelos(p.selos))
 
   const relatosSecao = no('div', 'detalhe-secao')
-  relatosSecao.append(no('h2', null, 'Meus relatos'), listaRelatos(relatos))
+  const filtros = no('nav', 'eu-filtros')
+  filtros.setAttribute('aria-label', 'Filtrar meus relatos')
+  for (const destino of DESTINOS) {
+    const a = no('a', null, destino.filtro === 'todos' ? 'Todos' : destino.rotulo)
+    a.href = hrefDestino(destino.filtro)
+    if (destino.filtro === (filtro ?? 'todos')) a.setAttribute('aria-current', 'page')
+    filtros.append(a)
+  }
+  relatosSecao.append(no(filtro ? 'h1' : 'h2', null, 'Meus relatos'), filtros, listaRelatos(relatos, filtro))
+  if (filtro) {
+    const conta = no('a', 'eu-linha', 'Minha conta')
+    conta.href = '#/eu'
+    const criar = no('a', 'btn', 'Relatar um problema')
+    criar.href = '#mapa/relatar'
+    raiz.append(relatosSecao, criar, conta)
+    el.replaceChildren(raiz)
+    return
+  }
 
   // Linhas simples
   const apelidoLinha = no('div', 'eu-apelido')
@@ -219,7 +244,7 @@ function blocoExcluir(p, ativo) {
 }
 
 // Sem usuário: porta de entrada. Com usuário: o perfil de quem está logado.
-export function montar(el) {
+export function montar(el, { filtro } = {}) {
   let vivo = true
   let seq = 0
   const ativo = () => vivo
@@ -258,7 +283,7 @@ export function montar(el) {
         el.replaceChildren(msg)
         return
       }
-      telaLogada(el, { ativo, recarregar: carregar }, p, relatos ?? [], resumo, avisoOk)
+      telaLogada(el, { ativo, recarregar: carregar }, p, relatos ?? [], resumo, avisoOk, filtro)
     } catch (err) {
       if (!vivo || minha !== seq) return
       falha(codigoDe(err))

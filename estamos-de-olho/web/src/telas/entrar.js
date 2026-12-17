@@ -87,11 +87,11 @@ export function montar(el) {
       <h1>${criar ? 'Criar conta' : 'Entrar'}</h1>
       <button type="button" id="google" class="secundario">Entrar com Google</button>
       <p class="separador">ou use seu e-mail</p>
-      <div class="abas-form" role="tablist">
-        <button type="button" role="tab" id="aba-entrar" aria-selected="${!criar}" class="${criar ? 'secundario' : ''}">Entrar</button>
-        <button type="button" role="tab" id="aba-criar" aria-selected="${criar}" class="${criar ? '' : 'secundario'}">Criar conta</button>
+      <div class="abas-form" role="tablist" aria-label="Acesso à conta">
+        <button type="button" role="tab" id="aba-entrar" aria-controls="campos" tabindex="${criar ? -1 : 0}" aria-selected="${!criar}" class="${criar ? 'secundario' : ''}">Entrar</button>
+        <button type="button" role="tab" id="aba-criar" aria-controls="campos" tabindex="${criar ? 0 : -1}" aria-selected="${criar}" class="${criar ? '' : 'secundario'}">Criar conta</button>
       </div>
-      <form novalidate>
+      <form id="campos" role="tabpanel" aria-labelledby="aba-${aba}" novalidate>
         ${campoEmail}
         ${campoSenha(criar ? 'new-password' : 'current-password')}
         <div id="captcha"></div>
@@ -115,8 +115,22 @@ export function montar(el) {
       }
     }
 
-    raiz.querySelector('#aba-entrar').addEventListener('click', () => { aba = 'entrar'; telaPrincipal() })
-    raiz.querySelector('#aba-criar').addEventListener('click', () => { aba = 'criar'; telaPrincipal() })
+    const mudarAba = (proxima) => {
+      if (aba === proxima) return
+      const email = raiz.querySelector('input[type=email]')?.value
+      aba = proxima
+      telaPrincipal()
+      if (email) raiz.querySelector('input[type=email]').value = email
+      raiz.querySelector('#aba-' + aba).focus()
+    }
+    for (const nome of ['entrar', 'criar']) {
+      raiz.querySelector('#aba-' + nome).onclick = () => mudarAba(nome)
+    }
+    raiz.querySelector('.abas-form').onkeydown = e => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return
+      e.preventDefault()
+      mudarAba(e.key === 'Home' ? 'entrar' : e.key === 'End' ? 'criar' : criar ? 'entrar' : 'criar')
+    }
 
     raiz.querySelector('#google').addEventListener('click', async () => {
       const { error } = await entrarComGoogle()
