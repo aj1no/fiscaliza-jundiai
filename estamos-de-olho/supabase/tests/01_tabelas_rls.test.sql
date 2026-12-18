@@ -9,7 +9,7 @@ select throws_ok($$select * from problemas$$, '42501', null, 'anon nao le proble
 select tests.como(:'ana');
 select throws_ok($$insert into relatos(problema_id) values (gen_random_uuid())$$, '42501', null, 'authenticated nao escreve em relatos');
 select throws_ok($$select * from pontos_lancamentos$$, '42501', null, 'authenticated nao le pontos_lancamentos');
-select is((select count(*) from selos), 6::bigint, 'seis selos legiveis');
+select is((select count(*) from selos), 13::bigint, 'treze selos legiveis (6 antigos + 7 dos emblemas)');
 select is((select valor from config where chave = 'raio_agrupamento_m'), 40::numeric, 'config legivel');
 select tests.como_admin_db();
 select is((select criado_em from perfis where id = :'ana'), (select created_at from auth.users where id = :'ana'), 'criado_em vem de auth.users');
