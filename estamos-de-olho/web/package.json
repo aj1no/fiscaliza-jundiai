@@ -15,6 +15,7 @@
     "teste:presenca": "node ../scripts/teste/presenca-http.mjs",
     "teste:rodolfo": "node ../scripts/teste/rodolfo.mjs",
     "teste:emblemas": "node ../scripts/teste/emblemas-http.mjs",
+    "teste:emblemas-concorrencia": "node ../scripts/teste/emblemas-concorrencia.mjs",
     "fotos:limpar": "node ../scripts/fotos/limpar.mjs",
     "v5:conferir": "node ../scripts/v5/conferir-ativos.mjs",
     "v5:capturas": "node ../scripts/v5/capturas.mjs",

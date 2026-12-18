@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(28);
+select plan(35);
 
 -- Níveis guardados (app.emblemas_nivel): perfil_publico lê a tabela em vez de calcular
 -- app.emblemas_de por linha. Os gatilhos mantêm a tabela igual ao cálculo ao vivo.
@@ -93,6 +93,7 @@ select is(tests.guardado(:'u'), tests.ao_vivo(:'u'), 'desbanido: volta igual ao 
 update perfis set excluido = true where id = :'u';
 select is(tests.guardado(:'u'), '', 'excluído: nada guardado');
 update perfis set excluido = false where id = :'u';
+select is(tests.guardado(:'u'), tests.ao_vivo(:'u'), 'reincluído: volta igual ao vivo');
 
 -- ===== metas =====
 select tests.criar_usuario('niv3') as m \gset
@@ -103,6 +104,13 @@ update app.metas_especialidades set quantidade = 2 where codigo = 'luz_na_rua' a
 select ok(tests.guardado(:'m') ~ 'luz_na_rua:1', 'meta alterada: luz sobe para 1 sem lançamento novo');
 update app.metas_especialidades set quantidade = 3 where codigo = 'luz_na_rua' and nivel = 1;
 select ok(tests.guardado(:'m') !~ 'luz_na_rua', 'meta de volta: luz volta a 0');
+
+-- ===== especialidades =====
+update app.especialidades set categoria = 'buraco' where codigo = 'olhar_atento';
+select ok(tests.guardado(:'u') ~ 'olhar_atento:1', 'especialidade trocada de categoria: olhar_atento guardado');
+select is(tests.guardado(:'u'), tests.ao_vivo(:'u'), 'especialidade trocada: guardado = ao vivo');
+update app.especialidades set categoria = 'outros' where codigo = 'olhar_atento';
+select ok(tests.guardado(:'u') !~ 'olhar_atento', 'especialidade de volta: olhar_atento sai');
 
 -- ===== data do relato (semanas) =====
 select tests.criar_usuario('niv4') as w \gset
@@ -140,6 +148,17 @@ select count(*) as n2 from perfil_publico where emblemas @> '[{"codigo": "primei
 select tests.como_admin_db();
 select is(pg_temp.chamadas(), :'antes'::bigint,
           'anon: count(*) e filtro em perfil_publico não chamam app.emblemas_de');
+select ok(:n1 >= 40 and :n2 >= 40, 'as leituras de anon viram as 40 contas da massa');
+
+-- lançamento atualizado sem mudar o que entra no cálculo (só os pontos): nenhum recálculo
+select pg_temp.chamadas() as antes \gset
+update pontos_lancamentos set pontos = pontos + 1 where usuario_id = :'u';
+select is(pg_temp.chamadas(), :'antes'::bigint, 'mudar só os pontos de um lançamento não recalcula');
+
+-- trava por pessoa no recálculo (a prova com duas sessões é npm run teste:emblemas-concorrencia)
+select ok((select prosrc from pg_proc where oid = 'app.recalcular_emblemas(uuid)'::regprocedure)
+          ~ 'pg_advisory_xact_lock\(hashtextextended\(''emblemas_nivel:''',
+          'recalcular_emblemas pega a trava da pessoa antes de apagar e inserir');
 
 select * from finish();
 rollback;
