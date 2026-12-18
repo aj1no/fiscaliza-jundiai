@@ -10,7 +10,8 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { chromium, subirPreview, compararImagens } from './comum.mjs'
+import { chromium, subirPreview, compararImagens, sqlLocal } from './comum.mjs'
+import { ambienteLocal, cliente } from '../teste/comum.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const SAIDA = join(RAIZ, 'docs/v5/final/')
@@ -27,6 +28,37 @@ export const VIEWPORTS = [
 const SO_DA_PREVIA = {
   mapa: { 390: [[10, 88, 160, 32]], 1440: [[632, 16, 176, 32]] },
   menu: { 390: [[266, 8, 110, 54]], 1440: [[1156, 14, 120, 56]] },
+}
+
+// Centro de Jundiaí (o mesmo ponto dos testes do banco): dentro da área e do recorte do mapa.
+const CENTRO = { latitude: -23.1857, longitude: -46.8978 }
+
+// Sessão de uma conta de teste (`teste:criar`) do Supabase local, gravada no localStorage antes da
+// carga: o relato e as ações do detalhe exigem login. A senha fica em scripts/teste/.contas.json
+// (fora do git) e nunca é impressa.
+let sessaoCache = null
+async function sessaoDeTeste() {
+  if (sessaoCache) return sessaoCache
+  const env = ambienteLocal()
+  const { senha, contas } = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
+  const { data, error } = await cliente(env.url, env.anon).auth.signInWithPassword({ email: contas[0].email, password: senha })
+  if (error || !data.session) throw new Error('Login da conta de teste falhou: rode `npm run teste:criar`.')
+  sessaoCache = { chave: `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`, valor: JSON.stringify(data.session) }
+  return sessaoCache
+}
+
+async function contextoComSessao(browser, opcoes) {
+  const ctx = await browser.newContext({ locale: 'pt-BR', ...opcoes })
+  await ctx.addInitScript(({ chave, valor }) => { if (!localStorage.getItem(chave)) localStorage.setItem(chave, valor) }, await sessaoDeTeste())
+  return ctx
+}
+
+// Um buraco aberto de teste:criar (o par 13 e a prova da presença no detalhe).
+const buracoAberto = () => {
+  const l = sqlLocal("select id || ' ' || ST_Y(ponto::geometry) || ' ' || ST_X(ponto::geometry) from problemas where status = 'aberto' and categoria = 'buraco' order by id limit 1")
+  if (!l) throw new Error('Nenhum buraco aberto: rode `npm run teste:criar`.')
+  const [id, lat, lng] = l.split(' ')
+  return { id, latitude: Number(lat), longitude: Number(lng) }
 }
 
 const esperarEstavel = async (pagina) => {
@@ -53,6 +85,27 @@ export const PARES = [
     desvios: ['#gps recebe a classe ativo (a captura do kit foi feita com GPS ativo)', 'o foco do teclado é tirado do elemento ativo (contorno de foco)'],
     nota: 'Só os controles (painel, ferramentas, GPS, barra de relatar). O mapa e os pinos são dados vivos. A captura do kit foi feita com o GPS ativo: o botão ganha a classe ativo, que é o estado dele com GPS concedido.',
     preparar: async (p) => { await p.waitForSelector('#atlas #painel'); await p.waitForSelector('canvas.maplibregl-canvas'); await esperarEstavel(p); await p.waitForTimeout(1500); await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#gps')?.classList.add('ativo') }) },
+  },
+  {
+    id: '06', captura: '06-relato', rota: '#mapa/relatar', somente: ['.relatar-folha'], mascaras: [],
+    sessao: true, contexto: { permissions: ['geolocation'], geolocation: { ...CENTRO, accuracy: 12 } },
+    desvios: ['só a folha "O que você quer relatar?" é comparada: o mapa embaixo é dado vivo (posição do GPS e tiles)'],
+    nota: 'Escolha do problema com login de teste e GPS concedido no Centro (precisão 12 m).',
+    preparar: async (p) => {
+      await p.waitForFunction(() => document.querySelectorAll('.relatar-categorias .mascote-categoria').length === 9 &&
+        [...document.querySelectorAll('.mascote-categoria')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+      await p.evaluate(() => document.activeElement?.blur())
+    },
+  },
+  {
+    id: '13', captura: '13-ocorrencia', rota: () => `#/p/${buracoAberto().id}`, inteira: true, fixas: SO_DA_PREVIA.menu,
+    mascaras: ['.detalhe-situacao', '.detalhe-sub', '.detalhe-historico'],
+    sessao: true, contexto: () => { const b = buracoAberto(); return { permissions: ['geolocation'], geolocation: { latitude: b.latitude, longitude: b.longitude, accuracy: 12 } } },
+    desvios: ['situação, bairro e histórico mascarados: o problema é um buraco aberto de teste:criar, com tempo, contagens e bairro do banco local',
+      'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14 (o menu é só da prévia)'],
+    nota: 'Detalhe de um buraco aberto, com login de teste e GPS no ponto do problema (precisão 12 m).',
+    preparar: async (p) => { await p.waitForSelector('.detalhe-acoes button'); await esperarEstavel(p); await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) }) },
   },
   {
     id: '14', captura: '14-e-agora', rota: '#/e-agora', fixas: SO_DA_PREVIA.menu, mascaras: [],
@@ -339,6 +392,121 @@ async function provarSobre(browser, base) {
   if (falhas.length) throw new Error(`${falhas.length} prova(s) do Sobre falharam`)
 }
 
+// Presença (pares 05, 06 e 13): GPS concedido, impreciso, negado, fora da cidade, aba oculta e
+// leitura vencida com a descrição e a foto já preenchidas. Nenhum relato é gravado.
+async function provarPresenca(browser, base) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const vp = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1 }
+  const relatos = []
+  const espiarRelatos = (p) => p.on('request', (r) => { if (/\/rest\/v1\/rpc\/relatar\b/.test(r.url())) relatos.push(r.url()) })
+  const texto = (p) => p.evaluate(() => document.body.innerText)
+
+  // Da escolha da categoria até o passo "Onde?", com "Confirmar este ponto" (ou "Não, é outro
+  // problema", se já houver um parecido perto) clicado quando estiver pronto.
+  async function ateConfirmar(p) {
+    await p.goto(base + '#mapa/relatar', { waitUntil: 'load' })
+    await p.waitForSelector('.relatar-categorias .relatar-categoria')
+    await p.click('.relatar-categorias .relatar-categoria:has-text("Outro")')
+    const pronto = p.locator('.relatar-folha button:not([disabled])', { hasText: /Confirmar este ponto|Não, é outro problema/ })
+    await pronto.first().waitFor({ timeout: 20000 })
+    await pronto.first().click()
+  }
+
+  // 1. concedida no Centro, precisão 12: chega ao passo da foto e da descrição
+  let ctx = await contextoComSessao(browser, { ...vp, permissions: ['geolocation'], geolocation: { ...CENTRO, accuracy: 12 } })
+  let p = await ctx.newPage(); espiarRelatos(p)
+  await ateConfirmar(p)
+  await p.waitForSelector('#relatar-descricao', { timeout: 10000 }).catch(() => {})
+  checar('GPS concedido no Centro (12 m): o relato chega ao passo da descrição', await p.locator('#relatar-descricao').isVisible())
+
+  // 6. relógio avançado 31 s com a descrição escrita e a foto anexada: o envio pede atualização
+  await p.fill('#relatar-descricao', 'descrição da prova de presença')
+  await p.setInputFiles('#relatar-foto', { name: 'prova.jpg', mimeType: 'image/jpeg', buffer: JPEG_PROVA })
+  await p.waitForSelector('.relatar-previa img', { timeout: 10000 }).catch(() => {})
+  const fotoAntes = await p.locator('.relatar-previa img').count()
+  await p.clock.install()
+  await p.clock.fastForward(31000)
+  await p.click('button:has-text("Enviar relato")')
+  await p.waitForFunction(() => /Atualize sua localização para relatar\./.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {})
+  const depois = await p.evaluate(() => ({
+    descricao: document.querySelector('#relatar-descricao')?.value,
+    foto: document.querySelectorAll('.relatar-previa img').length,
+    passo: document.querySelector('.relatar h1')?.textContent,
+  }))
+  checar('Relógio +31 s: o envio pede "Atualize sua localização para relatar." e não chama relatar',
+    /Atualize sua localização para relatar\./.test(await texto(p)) && relatos.length === 0, `relatar chamado ${relatos.length}x`)
+  checar('Relógio +31 s: a descrição e a foto continuam lá, no mesmo passo',
+    depois.descricao === 'descrição da prova de presença' && fotoAntes === 1 && depois.foto === 1 && depois.passo === 'Quer mandar uma foto?', JSON.stringify(depois))
+  await ctx.close()
+
+  // 2. precisão 150: aviso de GPS impreciso, "Tentar de novo" e envio bloqueado
+  ctx = await contextoComSessao(browser, { ...vp, permissions: ['geolocation'], geolocation: { ...CENTRO, accuracy: 150 } })
+  p = await ctx.newPage(); espiarRelatos(p)
+  await ateConfirmar(p)
+  await p.waitForFunction(() => /GPS impreciso\./.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {})
+  const t2 = await texto(p)
+  checar('Precisão 150 m: "GPS impreciso. Margem de erro de 150 m. Aguarde até cair para 100 m ou menos." e "Tentar de novo"',
+    t2.includes('GPS impreciso. Margem de erro de 150 m. Aguarde até cair para 100 m ou menos.') && (await p.locator('.relatar-folha button', { hasText: 'Tentar de novo' }).count()) === 1)
+  checar('Precisão 150 m: o envio fica bloqueado (sem passo da foto e sem chamar relatar)',
+    (await p.locator('#relatar-descricao').count()) === 0 && relatos.length === 0, `relatar chamado ${relatos.length}x`)
+  await ctx.close()
+
+  // 3. negada: o mapa continua consultável e aparece o pedido de permissão
+  ctx = await browser.newContext({ ...vp, locale: 'pt-BR', permissions: [] })
+  p = await ctx.newPage()
+  await p.goto(base + '#mapa', { waitUntil: 'load' })
+  await p.waitForSelector('canvas.maplibregl-canvas')
+  await p.waitForFunction(() => /Permita a localização no navegador para relatar\./.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {})
+  const consultavel = await p.evaluate(() => !!document.querySelector('#atlas #painel') && !!document.querySelector('canvas.maplibregl-canvas'))
+  checar('GPS negado: o mapa continua consultável e aparece "Permita a localização no navegador para relatar."',
+    consultavel && /Permita a localização no navegador para relatar\./.test(await texto(p)))
+  await ctx.close()
+
+  // 4. fora da cidade (Praça da Sé, São Paulo)
+  ctx = await browser.newContext({ ...vp, locale: 'pt-BR', permissions: ['geolocation'], geolocation: { latitude: -23.5503, longitude: -46.6339, accuracy: 12 } })
+  p = await ctx.newPage()
+  await p.goto(base + '#mapa', { waitUntil: 'load' })
+  await p.waitForFunction(() => /Você está fora da área deste mapa de Jundiaí\./.test(document.body.innerText), null, { timeout: 10000 }).catch(() => {})
+  checar('Fora da cidade: "Você está fora da área deste mapa de Jundiaí."', /Você está fora da área deste mapa de Jundiaí\./.test(await texto(p)))
+  await ctx.close()
+
+  // 5. aba oculta e depois visível: o GPS pausa e retoma
+  ctx = await browser.newContext({ ...vp, locale: 'pt-BR', permissions: ['geolocation'], geolocation: { ...CENTRO, accuracy: 12 } })
+  p = await ctx.newPage()
+  await p.goto(base + '#mapa', { waitUntil: 'load' })
+  await p.waitForSelector('#gps.ativo', { timeout: 15000 }).catch(() => {})
+  const ativoAntes = await p.locator('#gps.ativo').count()
+  const visibilidade = (oculta) => p.evaluate((o) => {
+    Object.defineProperty(document, 'hidden', { configurable: true, get: () => o })
+    Object.defineProperty(document, 'visibilityState', { configurable: true, get: () => (o ? 'hidden' : 'visible') })
+    document.dispatchEvent(new Event('visibilitychange'))
+  }, oculta)
+  await visibilidade(true)
+  const pausado = await p.locator('#gps.ativo').count()
+  await visibilidade(false)
+  await p.waitForSelector('#gps.ativo', { timeout: 15000 }).catch(() => {})
+  checar('Aba oculta e depois visível: o GPS pausa e retoma', ativoAntes === 1 && pausado === 0 && (await p.locator('#gps.ativo').count()) === 1,
+    `antes ${ativoAntes}, oculta ${pausado}`)
+  await ctx.close()
+
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) da presença falharam`)
+}
+
+// JPEG 8x8 válido (o mesmo de scripts/teste/fotos-http.mjs), para anexar na prova.
+const JPEG_PROVA = Buffer.from(
+  '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1R'
+  + 'V19iZ2hnPk1xeXBkeFxlZ2P/2wBDARESEhgVGC8aGi9jQjhCY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2NjY2Nj'
+  + 'Y2NjY2NjY2NjY2NjY2P/wAARCAAIAAgDASIAAhEBAxEB/8QAHwAAAQUBAQEBAQEAAAAAAAAAAAECAwQFBgcICQoL/8QAtRAA'
+  + 'AgEDAwIEAwUFBAQAAAF9AQIDAAQRBRIhMUEGE1FhByJxFDKBkaEII0KxwRVS0fAkM2JyggkKFhcYGRolJicoKSo0NTY3ODk6'
+  + 'Q0RFRkdISUpTVFVWV1hZWmNkZWZnaGlqc3R1dnd4eXqDhIWGh4iJipKTlJWWl5iZmqKjpKWmp6ipqrKztLW2t7i5usLDxMXG'
+  + 'x8jJytLT1NXW19jZ2uHi4+Tl5ufo6erx8vP09fb3+Pn6/8QAHwEAAwEBAQEBAQEBAQAAAAAAAAECAwQFBgcICQoL/8QAtREA'
+  + 'AgECBAQDBAcFBAQAAQJ3AAECAxEEBSExBhJBUQdhcRMiMoEIFEKRobHBCSMzUvAVYnLRChYkNOEl8RcYGRomJygpKjU2Nzg5'
+  + 'OkNERUZHSElKU1RVVldYWVpjZGVmZ2hpanN0dXZ3eHl6goOEhYaHiImKkpOUlZaXmJmaoqOkpaanqKmqsrO0tba3uLm6wsPE'
+  + 'xcbHyMnK0tPU1dbX2Nna4uPk5ebn6Onq8vP09fb3+Pn6/9oADAMBAAIRAxEAPwCSiiivGPWP/9k=',
+  'base64',
+)
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.env.KIT) { console.error('Defina KIT com a pasta do kit da referência final (Juntos-de-Olho-Claude-Final).'); process.exit(1) }
   const pares = escolher()
@@ -349,14 +517,21 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const utilitaria = await browser.newPage()
     if (pares.some((x) => x.id === '02')) await provarDetalhes(browser, base)
     if (pares.some((x) => x.id === '03' || x.id === '04')) await provarSobre(browser, base)
+    if (pares.some((x) => ['05', '06', '13'].includes(x.id))) await provarPresenca(browser, base)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {
-        const pagina = await ctx.newPage()
-        await pagina.goto(base + (par.rota || ''), { waitUntil: 'load' })
+        // Pares com login ou GPS abrem num contexto próprio, com o mesmo viewport e tema.
+        const extra = typeof par.contexto === 'function' ? par.contexto() : par.contexto
+        const opcoes = { viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR', ...extra }
+        const ctxPar = par.sessao ? await contextoComSessao(browser, opcoes) : extra ? await browser.newContext(opcoes) : ctx
+        const pagina = await ctxPar.newPage()
+        const rota = typeof par.rota === 'function' ? par.rota() : par.rota
+        await pagina.goto(base + (rota || ''), { waitUntil: 'load' })
         await par.preparar?.(pagina)
         await capturar(pagina, par, vp)
         await pagina.close()
+        if (ctxPar !== ctx) await ctxPar.close()
         const r = await compararComKit(par, vp, utilitaria)
         for (const d of par.desvios ?? []) console.log(`   DESVIO DELIBERADO (${par.id}): ${d}`)
         console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)

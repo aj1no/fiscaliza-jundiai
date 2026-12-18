@@ -19,11 +19,13 @@ async function chamar(consulta) {
 
 const rpc = (nome, args) => chamar(supabase.rpc(nome, args))
 
-export const relatar = ({ categoria, lat, lng, userLat, userLng, descricao = null, fotoPath = null, problemaId = null, recusados = null }) =>
+// precisao: margem de erro da leitura do GPS em metros; o servidor recusa acima de precisao_max_m.
+export const relatar = ({ categoria, lat, lng, userLat, userLng, precisao, descricao = null, fotoPath = null, problemaId = null, recusados = null }) =>
   rpc('relatar', {
     p_categoria: categoria, p_lat: lat, p_lng: lng, p_user_lat: userLat, p_user_lng: userLng,
     p_descricao: descricao, p_foto_path: fotoPath, p_problema_id: problemaId,
     p_recusados: recusados && recusados.length ? recusados : null,
+    p_precisao_m: precisao ?? null,
   })
 
 export const problemasProximos = ({ categoria, lat, lng, userLat, userLng }) =>
@@ -31,8 +33,8 @@ export const problemasProximos = ({ categoria, lat, lng, userLat, userLng }) =>
     p_categoria: categoria, p_lat: lat, p_lng: lng, p_user_lat: userLat, p_user_lng: userLng,
   })
 
-export const confirmarResolucao = (problemaId, userLat, userLng) =>
-  rpc('confirmar_resolucao', { p_problema_id: problemaId, p_user_lat: userLat, p_user_lng: userLng })
+export const confirmarResolucao = (problemaId, userLat, userLng, precisao) =>
+  rpc('confirmar_resolucao', { p_problema_id: problemaId, p_user_lat: userLat, p_user_lng: userLng, p_precisao_m: precisao ?? null })
 
 export const contestarResolucao = (problemaId, userLat, userLng) =>
   rpc('contestar_resolucao', { p_problema_id: problemaId, p_user_lat: userLat, p_user_lng: userLng })

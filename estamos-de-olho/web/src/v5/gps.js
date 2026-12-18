@@ -4,11 +4,9 @@
 //     'parado'   GPS desligado (pos null; situacao diz por quê);
 //     'buscando' watch ligado, à espera da primeira leitura;
 //     'posicao'  leitura nova dentro do recorte (centralizar só na primeira, se pedido);
-//     'expirou'  a última leitura passou da `validade` de presenca.js.
+//     'expirou'  a última leitura passou de validadeMs (idade_max_s da config, lida por quem cria).
 //   aoFalhar(texto): recusa, demora, fora do recorte ou GPS indisponível (a v5 mostra em aviso()).
 // A posição nunca sai daqui para log, URL ou telemetria.
-import { validade } from './presenca.js'
-
 export const OPCOES_GPS = { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 }
 export const SEM_GPS = 'Ative a localização para relatar.'
 const INTERROMPIDA = 'Localização interrompida. Tente novamente.'
@@ -37,6 +35,8 @@ export function criarGps({
   aoFalhar = () => {},
   dentroDoRecorte,
   agora = () => Date.now(),
+  // número ou função que o devolve na hora de cada leitura (limites que chegam depois)
+  validadeMs = 30000,
 }) {
   let watch = null,
     pos = null,
@@ -88,7 +88,7 @@ export function criarGps({
     clearTimeout(expira)
     expira = setTimeout(
       () => avisar('expirou'),
-      Math.max(0, pos.instante + validade - agora() + 10),
+      Math.max(0, pos.instante + (typeof validadeMs === 'function' ? validadeMs() : validadeMs) - agora() + 10),
     )
     avisar('posicao', { centralizar })
   }

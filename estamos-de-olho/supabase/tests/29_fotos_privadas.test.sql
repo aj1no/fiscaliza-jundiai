@@ -31,7 +31,7 @@ language plpgsql as $$
 declare v_id uuid;
 begin
   perform tests.como(p_uid);
-  v_id := public.relatar(p_cat, tests.lat(p_norte_m), tests.lng(), tests.lat(p_norte_m), tests.lng(), null, p_foto);
+  v_id := public.relatar(p_cat, tests.lat(p_norte_m), tests.lng(), tests.lat(p_norte_m), tests.lng(), null, p_foto, p_precisao_m => 12);
   perform tests.como_admin_db();
   return v_id;
 end $$;
@@ -162,23 +162,23 @@ select tests.como_admin_db();
 select tests.criar_usuario('ft_r') as ur \gset
 select tests.foto(:'b') as f_de_b \gset
 select tests.como(:'ur');
-select throws_ok(format($$select relatar('lixo_entulho', tests.lat(1200), tests.lng(), tests.lat(1200), tests.lng(), null, %L)$$, :'f_de_b'),
+select throws_ok(format($$select relatar('lixo_entulho', tests.lat(1200), tests.lng(), tests.lat(1200), tests.lng(), null, %L, p_precisao_m => 12)$$, :'f_de_b'),
                  'foto_invalida', 'relatar_foto_dono: objeto de outra conta');
-select throws_ok($$select relatar('lixo_entulho', tests.lat(1200), tests.lng(), tests.lat(1200), tests.lng(), null, '5f0e0d0c-0b0a-0908-0706-050403020100.jpg')$$,
+select throws_ok($$select relatar('lixo_entulho', tests.lat(1200), tests.lng(), tests.lat(1200), tests.lng(), null, '5f0e0d0c-0b0a-0908-0706-050403020100.jpg', p_precisao_m => 12)$$,
                  'foto_invalida', 'relatar_foto_inexistente');
 select tests.como_admin_db();
 select tests.foto(:'ur', 1, :'ur' || '/6f0e0d0c-0b0a-0908-0706-050403020100.jpg') as f_antiga \gset
 select tests.como(:'ur');
-select throws_ok(format($$select relatar('lixo_entulho', tests.lat(1200), tests.lng(), tests.lat(1200), tests.lng(), null, %L)$$, :'f_antiga'),
+select throws_ok(format($$select relatar('lixo_entulho', tests.lat(1200), tests.lng(), tests.lat(1200), tests.lng(), null, %L, p_precisao_m => 12)$$, :'f_antiga'),
                  'foto_invalida', 'relatar_foto_formato_antigo: mesmo sendo dela');
 select tests.como_admin_db();
 select tests.foto(:'ur') as f_r \gset
 select tests.relatar_foto(:'ur', 'lixo_entulho', 1200, :'f_r') as p_r \gset
 select is((select foto_path from relatos where problema_id = :'p_r' and usuario_id = :'ur'), :'f_r', 'relatar: foto própria no formato novo é aceita');
 select tests.como(:'ur');
-select throws_ok(format($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tests.lat(1800), tests.lng(), null, %L)$$, :'f_r'),
+select throws_ok(format($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tests.lat(1800), tests.lng(), null, %L, p_precisao_m => 12)$$, :'f_r'),
                  'ja_relatou', 'relatar_foto_reuso: a mesma foto num segundo relato é envio repetido');
-select lives_ok($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tests.lat(1800), tests.lng(), 'sem foto')$$,
+select lives_ok($$select relatar('iluminacao', tests.lat(1800), tests.lng(), tests.lat(1800), tests.lng(), 'sem foto', p_precisao_m => 12)$$,
                 'relatar_sem_foto: continua igual');
 select tests.como_admin_db();
 select is((select count(*)::int from relatos where usuario_id = :'ur'), 2, 'relatar: só os dois relatos válidos');
@@ -189,7 +189,7 @@ select tests.criar_usuario('ft_re') as ure \gset
 select tests.foto(:'ure') as f_re \gset
 select tests.relatar_foto(:'ure', 'lixo_entulho', 3000, :'f_re') as p_re \gset
 select tests.como(:'ure');
-select throws_ok(format($$select relatar('lixo_entulho', tests.lat(3000), tests.lng(), tests.lat(3000), tests.lng(), null, %L)$$, :'f_re'),
+select throws_ok(format($$select relatar('lixo_entulho', tests.lat(3000), tests.lng(), tests.lat(3000), tests.lng(), null, %L, p_precisao_m => 12)$$, :'f_re'),
                  'ja_relatou', 'relatar_foto_reenvio: a mesma chamada de novo dá ja_relatou');
 select tests.como_admin_db();
 select is((select count(*)::int from relatos where usuario_id = :'ure'), 1, 'relatar_foto_reenvio: um relato só');
@@ -199,9 +199,9 @@ select tests.criar_usuario('ft_pz') as upz \gset
 select tests.foto(:'upz', 25) as f_pz25 \gset
 select tests.foto(:'upz', 23) as f_pz23 \gset
 select tests.como(:'upz');
-select throws_ok(format($$select relatar('arvore', tests.lat(2400), tests.lng(), tests.lat(2400), tests.lng(), null, %L)$$, :'f_pz25'),
+select throws_ok(format($$select relatar('arvore', tests.lat(2400), tests.lng(), tests.lat(2400), tests.lng(), null, %L, p_precisao_m => 12)$$, :'f_pz25'),
                  'foto_invalida', 'relatar_foto_prazo: arquivo de 25 horas recusado');
-select lives_ok(format($$select relatar('arvore', tests.lat(2400), tests.lng(), tests.lat(2400), tests.lng(), null, %L)$$, :'f_pz23'),
+select lives_ok(format($$select relatar('arvore', tests.lat(2400), tests.lng(), tests.lat(2400), tests.lng(), null, %L, p_precisao_m => 12)$$, :'f_pz23'),
                 'relatar_foto_prazo: arquivo de 23 horas aceito');
 select tests.como_admin_db();
 

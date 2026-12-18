@@ -1,6 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { criarGps, erroGps, OPCOES_GPS } from './gps.js'
-import { validade } from './presenca.js'
 
 const dentro = ([x, y]) => x >= -47.03 && x <= -46.785 && y >= -23.33 && y <= -23.075
 const TEATRO = { longitude: -46.880893, latitude: -23.192376, accuracy: 12 }
@@ -204,13 +203,33 @@ describe('criarGps', () => {
     expect(r2).toEqual(['O GPS demorou para responder. Tente novamente.'])
   })
 
-  it('avisa quando a leitura passa da validade', () => {
+  it('avisa quando a leitura passa da validade (30 s por padrão)', () => {
     const { gps, geolocation, eventos } = montar()
     gps.localizar()
     geolocation.ler(TEATRO, Date.now())
-    vi.advanceTimersByTime(validade + 9)
+    vi.advanceTimersByTime(30000 + 9)
     expect(eventos.at(-1).evento).toBe('posicao')
     vi.advanceTimersByTime(2)
+    expect(eventos.at(-1).evento).toBe('expirou')
+  })
+
+  it('validadeMs vem de quem cria: com 5000, expira 5 s depois da leitura', () => {
+    const { gps, geolocation, eventos } = montar({ validadeMs: 5000 })
+    gps.localizar()
+    geolocation.ler(TEATRO, Date.now())
+    vi.advanceTimersByTime(5000 + 9)
+    expect(eventos.at(-1).evento).toBe('posicao')
+    vi.advanceTimersByTime(2)
+    expect(eventos.at(-1).evento).toBe('expirou')
+  })
+
+  it('validadeMs também pode ser lida na hora da leitura (limites que chegam depois)', () => {
+    let validade = 30000
+    const { gps, geolocation, eventos } = montar({ validadeMs: () => validade })
+    gps.localizar()
+    validade = 8000
+    geolocation.ler(TEATRO, Date.now())
+    vi.advanceTimersByTime(8000 + 11)
     expect(eventos.at(-1).evento).toBe('expirou')
   })
 

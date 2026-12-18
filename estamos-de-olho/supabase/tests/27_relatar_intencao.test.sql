@@ -56,7 +56,7 @@ select ciclo_atual as ciclo0 from problemas where id = :'t01a' \gset
 
 -- T01: recusar um resolvido a 25 m cria um pendente e não toca no recusado
 select tests.como(:'b'::uuid);
-select public.relatar('buraco', tests.lat(25), tests.lng(), tests.lat(25), tests.lng(), null, null, null, array[:'t01a']::uuid[]) as nb \gset
+select public.relatar('buraco', tests.lat(25), tests.lng(), tests.lat(25), tests.lng(), null, null, null, array[:'t01a']::uuid[], p_precisao_m => 12) as nb \gset
 select tests.como_admin_db();
 select isnt(:'nb'::uuid, :'t01a'::uuid, 'T01: id novo');
 select is((select status::text from problemas where id = :'nb'), 'pendente', 'T01: o novo é pendente');
@@ -67,7 +67,7 @@ select is((select count(*) from relatos where problema_id = :'t01a' and usuario_
 
 -- recusado_toque_duplo: o mesmo envio de novo
 select tests.como(:'b'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[])',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[], p_precisao_m => 12)',
   'buraco', tests.lat(25), tests.lng(), tests.lat(25), tests.lng(), :'t01a'), 'ja_relatou', 'toque duplo: ja_relatou');
 select tests.como_admin_db();
 select is((select count(*) from problemas where categoria = 'buraco' and status = 'pendente'), 1::bigint, 'toque duplo: só um pendente');
@@ -75,7 +75,7 @@ select is((select status::text from problemas where id = :'t01a'), 'resolvido', 
 
 -- T02: o mesmo caso com p_problema_id reabre uma vez
 select tests.como(:'b'::uuid);
-select public.relatar('mato_alto', tests.lat(25), tests.lng(), tests.lat(25), tests.lng(), null, null, :'t02a') as r2 \gset
+select public.relatar('mato_alto', tests.lat(25), tests.lng(), tests.lat(25), tests.lng(), null, null, :'t02a', p_precisao_m => 12) as r2 \gset
 select tests.como_admin_db();
 select is(:'r2'::uuid, :'t02a'::uuid, 'T02: entra no problema');
 select is((select status::text from problemas where id = :'t02a'), 'aberto', 'T02: reaberto');
@@ -92,7 +92,7 @@ select is((select count(*) from problemas where categoria = 'arvore'), 2::bigint
 -- id_ponto_canonico: a pessoa a 85 m, o pino na posição dela; o relato guarda o ponto do problema
 select tests.criar_usuario('rel_d') as d \gset
 select tests.como(:'d'::uuid);
-select public.relatar('sinalizacao', tests.lat(85), tests.lng(), tests.lat(85), tests.lng(), null, null, :'ps') as rd \gset
+select public.relatar('sinalizacao', tests.lat(85), tests.lng(), tests.lat(85), tests.lng(), null, null, :'ps', p_precisao_m => 12) as rd \gset
 select tests.como_admin_db();
 select is(:'rd'::uuid, :'ps'::uuid, 'id_ponto_canonico: entra no problema');
 select ok((select ST_Distance(r.ponto, p.ponto) < 0.5
@@ -102,7 +102,7 @@ select ok((select ST_Distance(r.ponto, p.ponto) < 0.5
 -- id_pino_fora: o pino em Itupeva é ignorado
 select tests.criar_usuario('rel_e') as e \gset
 select tests.como(:'e'::uuid);
-select is(public.relatar('sinalizacao', -23.1530, -47.0580, tests.lat(30), tests.lng(), null, null, :'ps'), :'ps'::uuid,
+select is(public.relatar('sinalizacao', -23.1530, -47.0580, tests.lat(30), tests.lng(), null, null, :'ps', p_precisao_m => 12), :'ps'::uuid,
   'id_pino_fora: funciona com o pino fora de Jundiaí');
 select tests.como_admin_db();
 select ok((select ST_Distance(r.ponto, p.ponto) < 0.5
@@ -112,11 +112,11 @@ select ok((select ST_Distance(r.ponto, p.ponto) < 0.5
 -- id_pessoa_fora: a pessoa fora de Jundiaí
 select tests.criar_usuario('rel_f') as f \gset
 select tests.como(:'f'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, %L)',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, %L, p_precisao_m => 12)',
   'sinalizacao', tests.lat(0), tests.lng(), -23.1530, -47.0580, :'ps'), 'fora_da_area', 'id_pessoa_fora: fora_da_area');
 
 -- id_151m: a pessoa a 151 m do problema
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, %L)',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, %L, p_precisao_m => 12)',
   'iluminacao', tests.lat(151), tests.lng(), tests.lat(151), tests.lng(), :'pi'), 'fora_do_raio', 'id_151m: fora_do_raio');
 select tests.como_admin_db();
 select is((select count(*) from relatos where problema_id = :'pi' and usuario_id = :'f'), 0::bigint, 'id_151m: nada gravado');
@@ -124,7 +124,7 @@ select is((select count(*) from relatos where problema_id = :'pi' and usuario_id
 -- outro_parecido: dois abertos a 30 m do pino, o recusado é um deles
 select tests.criar_usuario('rel_g') as g \gset
 select tests.como(:'g'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[])',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[], p_precisao_m => 12)',
   'lixo_entulho', tests.lat(30), tests.lng(), tests.lat(30), tests.lng(), :'la'), 'outro_parecido', 'outro_parecido: pede conferência');
 select tests.como_admin_db();
 select is((select count(*) from problemas where categoria = 'lixo_entulho'), 2::bigint, 'outro_parecido: nenhum problema novo');
@@ -133,11 +133,11 @@ select is((select count(*) from relatos where usuario_id = :'g'), 0::bigint, 'ou
 -- outro_parecido com o toque repetido: já relatou no candidato, dá ja_relatou
 select tests.relatar_em(:'g', 'lixo_entulho', 60) as _ \gset
 select tests.como(:'g'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[])',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[], p_precisao_m => 12)',
   'lixo_entulho', tests.lat(30), tests.lng(), tests.lat(30), tests.lng(), :'la'), 'ja_relatou', 'ja_relatou antes de outro_parecido');
 
 -- ambos
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, %L, array[%L]::uuid[])',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, %L, array[%L]::uuid[], p_precisao_m => 12)',
   'lixo_entulho', tests.lat(30), tests.lng(), tests.lat(30), tests.lng(), :'lc', :'la'), 'parametros_invalidos', 'ambos: parametros_invalidos');
 
 -- proximos_pela_pessoa: pino a 140 m do problema, pessoa a 200 m dele e a 60 m do pino
@@ -157,10 +157,10 @@ select count(*) as nla0 from relatos where problema_id = :'la' \gset
 select count(*) as nlc0 from relatos where problema_id = :'lc' \gset
 select sum(pontos)::int as pla0 from pontos_lancamentos where problema_id = :'la' \gset
 select tests.como(:'h'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[])',
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, null, null, null, array[%L]::uuid[], p_precisao_m => 12)',
   'lixo_entulho', tests.lat(30), tests.lng(), tests.lat(30), tests.lng(), :'la'), 'outro_parecido', 'recusados [A]: C aparece');
 select public.relatar('lixo_entulho', tests.lat(30), tests.lng(), tests.lat(30), tests.lng(), null, null, null,
-  array[:'la', :'lc']::uuid[]) as nh \gset
+  array[:'la', :'lc']::uuid[], p_precisao_m => 12) as nh \gset
 select tests.como_admin_db();
 select isnt(:'nh'::uuid, :'la'::uuid, 'recusados [A,C]: não é A');
 select isnt(:'nh'::uuid, :'lc'::uuid, 'recusados [A,C]: não é C');
@@ -174,7 +174,7 @@ select is((select status::text from problemas where id = :'la'), 'aberto', 'recu
 select count(*) as npi0 from relatos where problema_id = :'pi' \gset
 select tests.como(:'h'::uuid);
 select public.relatar('iluminacao', tests.lat(10), tests.lng(), tests.lat(10), tests.lng(), null, null, null,
-  array[:'pi']::uuid[]) as ni \gset
+  array[:'pi']::uuid[], p_precisao_m => 12) as ni \gset
 select tests.como_admin_db();
 select isnt(:'ni'::uuid, :'pi'::uuid, 'recusado aberto: o relato não entra nele');
 select is((select count(*) from relatos where problema_id = :'pi'), :npi0::bigint, 'recusado aberto: relatores iguais');
@@ -183,7 +183,7 @@ select is((select count(*) from relatos where problema_id = :'pi'), :npi0::bigin
 select tests.como_admin_db();
 select tests.criar_usuario('rel_i') as i \gset
 select tests.como(:'i'::uuid);
-select is(public.relatar('sinalizacao', tests.lat(10), tests.lng(), tests.lat(10), tests.lng(), null, null, null, '{}'::uuid[]), :'ps'::uuid,
+select is(public.relatar('sinalizacao', tests.lat(10), tests.lng(), tests.lat(10), tests.lng(), null, null, null, '{}'::uuid[], p_precisao_m => 12), :'ps'::uuid,
   'array vazio: agrupa como antes');
 
 -- I1: candidato a 30 m do pino mas a 170 m da pessoa (fora do raio de presença): o automático não o vê
@@ -195,7 +195,7 @@ select ok(ST_Distance(ponto, app.ponto_de(tests.lat(170), tests.lng())) < 40 and
 select count(*) as nfa0 from relatos where problema_id = :'fa' \gset
 select tests.como(:'j'::uuid);
 select public.relatar('calcada', tests.lat(170), tests.lng(), tests.lat(30), tests.lng(), null, null, null,
-  array[:'c39']::uuid[]) as nj \gset
+  array[:'c39']::uuid[], p_precisao_m => 12) as nj \gset
 select tests.como_admin_db();
 select isnt(:'nj'::uuid, :'fa'::uuid, 'I1: com recusados, candidato fora do raio de presença não dá outro_parecido');
 select is((select status::text from problemas where id = :'nj'), 'pendente', 'I1: com recusados, pendente novo');
@@ -205,7 +205,7 @@ select tests.criar_usuario('rel_k') as k \gset
 select ok(ST_Distance(ponto, app.ponto_de(tests.lat(370), tests.lng())) < 40 and ST_Distance(ponto, app.ponto_de(tests.lat(230), tests.lng())) > 150,
   'I1: sanidade B: candidato a <40 m do pino e >150 m da pessoa') from problemas where id = :'fb';
 select tests.como(:'k'::uuid);
-select public.relatar('calcada', tests.lat(370), tests.lng(), tests.lat(230), tests.lng(), null, null, null) as nk \gset
+select public.relatar('calcada', tests.lat(370), tests.lng(), tests.lat(230), tests.lng(), null, null, null, p_precisao_m => 12) as nk \gset
 select tests.como_admin_db();
 select isnt(:'nk'::uuid, :'fb'::uuid, 'I1: sem recusados, também não agrupa no distante');
 select is((select status::text from problemas where id = :'nk'), 'pendente', 'I1: sem recusados, pendente novo');

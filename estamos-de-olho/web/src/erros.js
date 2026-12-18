@@ -14,6 +14,7 @@ const MENSAGENS = {
   conta_excluida: 'Esta conta foi excluída.',
   fora_do_raio: 'Você precisa estar perto do local para fazer isso.',
   fora_da_area: 'Por enquanto o Juntos de Olho funciona só em Jundiaí.',
+  gps_impreciso: 'GPS impreciso. Tente localizar novamente.',
   limite_diario: 'Você atingiu o limite de hoje. Tente amanhã.',
   ja_relatou: 'Seu relato já está registrado.',
   problema_incompativel: 'Este problema não é compatível com o relato enviado.',

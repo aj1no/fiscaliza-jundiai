@@ -128,7 +128,7 @@ async function main() {
       const p = pontoLivre()
       const { data, error } = await a.rpc('relatar', {
         p_categoria: 'buraco', p_lat: p.lat, p_lng: p.lng, p_user_lat: p.lat, p_user_lng: p.lng,
-        p_descricao: MARCA, p_foto_path: foto, p_problema_id: null,
+        p_descricao: MARCA, p_foto_path: foto, p_problema_id: null, p_precisao_m: 12,
       })
       assert.equal(error, null, `relatar: ${error?.message}`)
       problema = data

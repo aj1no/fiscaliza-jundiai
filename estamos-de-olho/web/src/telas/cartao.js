@@ -5,12 +5,13 @@
 import { no } from '../dom.js'
 import { detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao } from '../api.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
-import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
+import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { estadoCartao } from '../cartao-estado.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
+import { conferirLeitura, erroDePresenca, textoDoErro } from '../presenca.js'
 import { sessaoAtual } from '../sessao.js'
 import { icon } from '../v5/lugares.js'
 import { estiloDoPino, simboloDaCategoria } from '../v5/pinos.js'
@@ -41,6 +42,7 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
   let mensagem = null
   let posicao = pos
   let raioPresencaM = RAIO_PADRAO
+  let limites = { raioM: RAIO_PADRAO, precisaoMaxM: PRECISAO_PADRAO, idadeMaxMs: IDADE_PADRAO_S * 1000 }
   let emVoo = false
 
   // Topo fixo (símbolo, lugar e fechar) e corpo redesenhado a cada carga.
@@ -85,7 +87,7 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
       const cod = err instanceof ErroApp ? err.codigo : 'desconhecido'
       mensagem = ehSucessoEquivalente(cod)
         ? { texto: mensagemDe(cod), tipo: 'ok' }
-        : { texto: mensagemDe(cod), tipo: 'erro' }
+        : { texto: textoDoErro(err), tipo: 'erro' }
     }
     emVoo = false
     if (aberto) carregar(false)
@@ -101,7 +103,10 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
     if (acao === 'resolvido' || acao === 'sim_consertado') {
       return () => executar(async () => {
         const q = await posicaoAgora()
-        await confirmarResolucao(d.id, q.lat, q.lng)
+        // Leitura vencida ou imprecisa não vai ao servidor; a precisão vai junto (gps_impreciso).
+        const falha = conferirLeitura(q, limites)
+        if (falha) throw erroDePresenca(falha)
+        await confirmarResolucao(d.id, q.lat, q.lng, q.precisao)
       }, 'Confirmação registrada.')
     }
     return () => executar(async () => {
@@ -222,7 +227,9 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
   }
 
   carregar()
-  lerRaioPresenca().then((r) => {
+  lerLimitesPresenca().then((l) => {
+    limites = l
+    const r = l.raioM
     if (r === raioPresencaM) return
     raioPresencaM = r
     if (aberto && estado.detalhe && !emVoo) desenhar()

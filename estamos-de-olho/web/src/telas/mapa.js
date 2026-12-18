@@ -8,11 +8,13 @@
 import maplibregl from 'maplibre-gl'
 import { carregarDados, estiloCidade, circulo } from '../v5/cartografia.js'
 import { no } from '../dom.js'
-import { lerValidacaoSorteio, lerRelatosParaPublicar, lerConfirmacoesParaResolver } from '../config-db.js'
+import {
+  lerValidacaoSorteio, lerRelatosParaPublicar, lerConfirmacoesParaResolver, lerLimitesPresenca,
+  RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S,
+} from '../config-db.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
 import { criarMapa, limite, origem, dentroDoRecorte } from '../v5/base.js'
 import { icon, rotulos, cor, distancia, adicionarLocais, filtrar, regras } from '../v5/lugares.js'
-import { raio } from '../v5/presenca.js'
 import { criarGps } from '../v5/gps.js'
 import {
   posInicial as calcularPosInicial,
@@ -79,6 +81,9 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     info = null,
     marcador = null,
     eu = null
+  // Limites da presença (public.config); os padrões valem até a leitura chegar.
+  let limites = { raioM: RAIO_PADRAO, precisaoMaxM: PRECISAO_PADRAO, idadeMaxMs: IDADE_PADRAO_S * 1000 }
+  lerLimitesPresenca().then((l) => { if (ativo) limites = l }).catch(() => {})
   // Tudo o que desmontar() desfaz antes de remover o mapa (ouvintes globais, timers e o cartão
   // ou a pergunta abertos; as respostas que chegarem depois são descartadas por `ativo`).
   const limpezas = []
@@ -599,7 +604,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       }
       map.getSource('precisao').setData({
         type: 'FeatureCollection',
-        features: [circulo(pos.pt, 'limite', raio), ...(Number.isFinite(pos.m) && pos.m > 0 ? [circulo(pos.pt, 'gps', pos.m)] : [])],
+        features: [circulo(pos.pt, 'limite', limites.raioM), ...(Number.isFinite(pos.m) && pos.m > 0 ? [circulo(pos.pt, 'gps', pos.m)] : [])],
       })
     }
 
@@ -637,8 +642,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
         if (deveRecarregarPinos(posPinos, posLatLng(), posPinosMs, Date.now())) consultarPinos()
         retomarDepois()
       }
-      // TODO etapa 3: 'expirou' (leitura passou da validade) atualiza "Confirme o local", como o
-      // fiscal.atualizarGps() da v5. Sem a marcação do relato, nada muda na tela.
+      // 'expirou' não muda nada aqui: o mapa só consulta. Quem trata a leitura vencida é o relatar.
     }
     gps = criarGps({
       geolocation: window.isSecureContext ? navigator.geolocation ?? null : null,
@@ -647,6 +651,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       dentroDoRecorte,
       aoMudar: mudouGps,
       aoFalhar: (txt) => aviso(txt, 6500),
+      validadeMs: () => limites.idadeMaxMs,
     })
     function recentrar() {
       reset()

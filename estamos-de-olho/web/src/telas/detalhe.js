@@ -1,13 +1,14 @@
 import { Phone, Eye, Wrench, Check, X, Share2 } from 'lucide'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
-import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
+import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
 import {
   detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao, denunciar,
 } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
+import { conferirLeitura, erroDePresenca, textoDoErro } from '../presenca.js'
 import { sessaoAtual } from '../sessao.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
 import { simboloCategoria, desenho } from '../v5/simbolos.js'
@@ -45,6 +46,7 @@ export function montar(el, params = {}) {
   let posicao = null
   let semLocalizacao = false
   let raioPresencaM = RAIO_PADRAO
+  let limites = { raioM: RAIO_PADRAO, precisaoMaxM: PRECISAO_PADRAO, idadeMaxMs: IDADE_PADRAO_S * 1000 }
   const avisoInicial = consumirAviso()
   let msgAtual = avisoInicial ? { texto: avisoInicial, tipo: 'ok' } : null
   let seq = 0
@@ -82,7 +84,7 @@ export function montar(el, params = {}) {
       const cod = codigoDe(err)
       msgAtual = ehSucessoEquivalente(cod)
         ? { texto: mensagemDe(cod), tipo: 'ok' }
-        : { texto: mensagemDe(cod), tipo: 'erro' }
+        : { texto: textoDoErro(err), tipo: 'erro' }
     }
     travarAcoes(false)
     carregar()
@@ -151,7 +153,10 @@ export function montar(el, params = {}) {
       case 'sim_consertado':
         return () => executar(async () => {
           const p = await posicaoAtual()
-          await confirmarResolucao(d.id, p.lat, p.lng)
+          // Leitura vencida ou imprecisa não vai ao servidor; a precisão vai junto (gps_impreciso).
+          const falha = conferirLeitura(p, limites)
+          if (falha) throw erroDePresenca(falha)
+          await confirmarResolucao(d.id, p.lat, p.lng, p.precisao)
         }, 'Confirmação registrada.')
       default:
         return () => executar(async () => {
@@ -344,7 +349,7 @@ export function montar(el, params = {}) {
 
   raiz.append(no('p', 'dica', 'Carregando...'))
   carregar()
-  lerRaioPresenca().then((r) => { raioPresencaM = r })
+  lerLimitesPresenca().then((l) => { limites = l; raioPresencaM = l.raioM })
   obterPosicao().then((p) => {
     if (!ativo) return
     posicao = p

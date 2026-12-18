@@ -30,24 +30,24 @@ select is(app.dentro_da_area(ST_SetSRID(ST_MakePoint(:flng, :flat), 4326)::geogr
 
 -- relatar
 select tests.como(:'u'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s)', 'buraco', -23.1530, -47.0580, -23.1530, -47.0580),
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_precisao_m => 12)', 'buraco', -23.1530, -47.0580, -23.1530, -47.0580),
   'fora_da_area', 'relatar: pino fora de Jundiaí');
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s)', 'buraco', tests.lat(0), tests.lng(), -23.1530, -47.0580),
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_precisao_m => 12)', 'buraco', tests.lat(0), tests.lng(), -23.1530, -47.0580),
   'fora_da_area', 'relatar: pino dentro, pessoa fora');
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s)', 'buraco', :'flat', :'flng', :'dlat', :'dlng'),
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_precisao_m => 12)', 'buraco', :'flat', :'flng', :'dlat', :'dlng'),
   'fora_da_area', 'relatar: pino 50 m fora, pessoa 50 m dentro (só o pino está fora)');
-select lives_ok(format('select public.relatar(%L, %s, %s, %s, %s)', 'buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng()),
+select lives_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_precisao_m => 12)', 'buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng()),
   'relatar: tudo dentro funciona');
 select tests.como_admin_db();
 
 -- confirmar e contestar num problema aberto, com a pessoa fora
 select tests.problema_aberto() as pa \gset
 select tests.como(:'u'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_problema_id => %L::uuid)', 'buraco', tests.lat(0), tests.lng(), -23.1530, -47.0580, :'pa'),
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_problema_id => %L::uuid, p_precisao_m => 12)', 'buraco', tests.lat(0), tests.lng(), -23.1530, -47.0580, :'pa'),
   'fora_da_area', 'relatar (reabertura de problema existente): pessoa fora');
 select tests.como_admin_db();
 select tests.como(:'v'::uuid);
-select throws_ok(format('select public.confirmar_resolucao(%L, %s, %s)', :'pa', -23.1530, -47.0580),
+select throws_ok(format('select public.confirmar_resolucao(%L, %s, %s, p_precisao_m => 12)', :'pa', -23.1530, -47.0580),
   'fora_da_area', 'confirmar_resolucao: pessoa fora');
 select throws_ok(format('select public.contestar_resolucao(%L, %s, %s)', :'pa', -23.1530, -47.0580),
   'fora_da_area', 'contestar_resolucao: pessoa fora');
@@ -61,7 +61,7 @@ select tests.como_admin_db();
 -- sortear na divisa: um pendente 50 m dentro; quem está 50 m fora (a 100 m dele) não é sorteado,
 -- e a mesma conta, dentro, é.
 select tests.como(:'u'::uuid);
-select public.relatar('lixo_entulho', :dlat, :dlng, :dlat, :dlng);
+select public.relatar('lixo_entulho', :dlat, :dlng, :dlat, :dlng, p_precisao_m => 12);
 select tests.como_admin_db();
 select tests.como(:'x'::uuid);
 select is(public.sortear_pergunta(:flat, :flng), null,
@@ -84,7 +84,7 @@ select tests.como_admin_db();
 select tests.criar_usuario('area_lim', true, '2026-06-01 12:00-03') as l \gset
 update config set valor = 0 where chave = 'limite_relatos_dia';
 select tests.como(:'l'::uuid);
-select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s)', 'buraco', -23.1530, -47.0580, -23.1530, -47.0580),
+select throws_ok(format('select public.relatar(%L, %s, %s, %s, %s, p_precisao_m => 12)', 'buraco', -23.1530, -47.0580, -23.1530, -47.0580),
   'fora_da_area', 'fora_da_area vem antes de limite_diario');
 
 -- authenticated também não lê a tabela

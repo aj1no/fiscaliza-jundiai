@@ -16,7 +16,7 @@ returns uuid language plpgsql as $$
 declare v uuid;
 begin
   perform tests.como(p_u);
-  v := public.relatar(p_cat, tests.lat(p_norte), tests.lng(), tests.lat(p_norte), tests.lng(), p_txt, p_foto);
+  v := public.relatar(p_cat, tests.lat(p_norte), tests.lng(), tests.lat(p_norte), tests.lng(), p_txt, p_foto, p_precisao_m => 12);
   perform tests.como_admin_db();
   return v;
 end $$;

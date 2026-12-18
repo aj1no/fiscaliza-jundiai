@@ -27,6 +27,9 @@ describe('erros', () => {
   it('fora_da_area tem a mensagem de Jundiaí', () => {
     expect(mensagemDe('fora_da_area')).toBe('Por enquanto o Juntos de Olho funciona só em Jundiaí.')
   })
+  it('gps_impreciso pede outra leitura', () => {
+    expect(mensagemDe('gps_impreciso')).toBe('GPS impreciso. Tente localizar novamente.')
+  })
   it('ja_confirmou é sucesso equivalente', () => {
     expect(ehSucessoEquivalente('ja_confirmou')).toBe(true)
   })

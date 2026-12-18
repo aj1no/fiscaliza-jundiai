@@ -163,7 +163,7 @@ async function main() {
     const relatar = async (conta, categoria, p, quando, descricao = null, problema = null) => {
       const id = await chamar(conta, 'relatar', {
         p_categoria: categoria, p_lat: p.lat, p_lng: p.lng, p_user_lat: p.lat, p_user_lng: p.lng,
-        p_descricao: descricao, p_problema_id: problema,
+        p_descricao: descricao, p_problema_id: problema, p_precisao_m: 12,
       })
       recuar(id, quando)
       return id
@@ -183,7 +183,7 @@ async function main() {
     }
     const confirmar = async (conta, pr, quando) => {
       await chamar(conta, 'confirmar_resolucao', {
-        p_problema_id: pr.id, p_user_lat: pr.p.lat, p_user_lng: pr.p.lng,
+        p_problema_id: pr.id, p_user_lat: pr.p.lat, p_user_lng: pr.p.lng, p_precisao_m: 12,
       })
       recuar(pr.id, quando)
     }

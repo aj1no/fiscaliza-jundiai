@@ -3,7 +3,8 @@ import { dentroDosLimites } from '../limites.js'
 import { config } from '../config.js'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
-import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
+import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
+import { conferirPresenca, conferirLeitura, estadoAposExpirar, falhaDePresenca } from '../presenca.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { CATEGORIAS, categoria, textoParecido, passoOnde, srcMascote } from '../categorias.js'
@@ -117,7 +118,8 @@ export function mascoteCategoria(c, reserva) {
 export function montar(el, params = {}) {
   let ativo = true
   let mapa = null
-  let raioM = RAIO_PADRAO
+  // Limites da presença (public.config), relidos a cada leitura nova; os padrões valem até lá.
+  let limites = { raioM: RAIO_PADRAO, precisaoMaxM: PRECISAO_PADRAO, idadeMaxMs: IDADE_PADRAO_S * 1000 }
   let urlFoto = null
   let enviando = false
   let preparando = false
@@ -127,14 +129,16 @@ export function montar(el, params = {}) {
 
   const fixo = params.problema ?? null
   const s = {
-    pos: null, erroPos: null, pino: null, categoria: null, problemaId: fixo,
+    pos: null, erroPos: null, pino: null, pinoExato: true, categoria: null, problemaId: fixo,
     foto: null, fotoEnviada: null, descricao: '', parecido: null, bairro: null, recusados: [], avisoOnde: null,
   }
 
   const raiz = no('section', 'relatar')
   el.replaceChildren(raiz)
 
-  const limparMapa = () => { if (mapa) { mapa.remove(); mapa = null } }
+  // Passo "Onde?" em uso: muda ao entrar nele e ao sair (desfazerOnde ou o mapa removido).
+  let geracaoOnde = 0
+  const limparMapa = () => { geracaoOnde++; if (mapa) { mapa.remove(); mapa = null } }
   const limparFoto = () => { if (urlFoto) { URL.revokeObjectURL(urlFoto); urlFoto = null } }
 
   const botao = (rotulo, aoClicar, classe = '') => {
@@ -172,9 +176,10 @@ export function montar(el, params = {}) {
     if (!pedidoPos) {
       pedidoPos = (async () => {
         try {
-          s.pos = await obterPosicao()
+          const [pos, lidos] = await Promise.all([obterPosicao(), lerLimitesPresenca()])
+          s.pos = pos
           s.erroPos = null
-          raioM = await lerRaioPresenca()
+          limites = lidos
         } catch (err) {
           s.pos = null
           s.erroPos = err
@@ -185,6 +190,19 @@ export function montar(el, params = {}) {
     }
     return pedidoPos
   }
+
+  // Leitura vencida ou imprecisa: só a leitura sai (categoria, pino, descrição e foto ficam) e
+  // uma nova é pedida.
+  function renovarPos() {
+    Object.assign(s, estadoAposExpirar(s))
+    return garantirPos()
+  }
+
+  // A presença como o servidor vai conferir: idade e precisão da leitura e distância até o pino.
+  // Na reabertura de um problema aproximado o ponto real não é conhecido: só a leitura.
+  const conferirAgora = () => s.pinoExato
+    ? conferirPresenca(s.pos, s.pino, limites, Date.now())
+    : conferirLeitura(s.pos, limites, Date.now())
 
   // --- Passos 1 e 2: o mapa fica; a folha e o 📍 trocam ---
   let mapaEl = null
@@ -298,14 +316,16 @@ export function montar(el, params = {}) {
   // Passo 2: Onde?
   function etapaOnde(pinoInicial = null) {
 
-    const inicio = pinoInicialDoOnde(s.pos, pinoInicial, raioM)
+    const inicio = pinoInicialDoOnde(s.pos, pinoInicial, limites.raioM)
     pinoEl.hidden = false
     dicaEl.hidden = false
     mapa.jumpTo({ center: inicio, zoom: 17 })
     s.pino = inicio
     s.parecido = null
+    s.pinoExato = true
+    geracaoOnde++
 
-    removerRaio = marcar(s.pos, raioM)
+    removerRaio = marcar(s.pos, limites.raioM)
     aoMover = (e) => {
       if (e.ajusteLayout) return
       seq++
@@ -316,8 +336,9 @@ export function montar(el, params = {}) {
     let recentrando = false
     aoParar = (e) => {
       if (e.ajusteLayout || recentrando) return // o moveend do próprio recentrar; quem recentrou segue o fluxo
+      if (!s.pos) return // leitura nova a caminho (renovarNoOnde): ela recentra
       const c = mapa.getCenter()
-      const p = limitarAoRaio(s.pos, { lat: c.lat, lng: c.lng }, raioM)
+      const p = limitarAoRaio(s.pos, { lat: c.lat, lng: c.lng }, limites.raioM)
       // Fora do raio: o mapa volta para a borda, para o 📍 ficar sempre no ponto escolhido.
       // Sem animação o moveend dispara na hora, então a trava impede repetição sem fim.
       if (mapa.project(p).dist(mapa.project(c)) >= 1) {
@@ -333,6 +354,7 @@ export function montar(el, params = {}) {
   }
 
   async function procurarParecido() {
+    if (!s.pos) return
     const minha = ++seq
     desenharOnde('procurando')
     try {
@@ -357,11 +379,17 @@ export function montar(el, params = {}) {
       filhos.push(a)
     }
     const aquiNovo = (rotulo) => {
-      const b = botao(rotulo, () => { Object.assign(s, aplicar(escolhaDoOnde('aqui', null, s.recusados))); etapaFoto() }, 'folha-botao')
+      const b = botao(rotulo, () => seguirDoOnde(escolhaDoOnde('aqui', null, s.recusados)), 'folha-botao')
       b.disabled = estado !== 'pronto'
       return b
     }
-    if (estado === 'procurando') {
+    if (estado === 'localizando') {
+      const p = no('p', 'folha-aviso', 'Obtendo sua localização...')
+      p.setAttribute('role', 'status')
+      filhos.push(p, aquiNovo('Confirmar este ponto'))
+    } else if (estado === 'impreciso') {
+      filhos.push(botao('Tentar de novo', () => renovarNoOnde(null), 'folha-botao'))
+    } else if (estado === 'procurando') {
       const p = no('p', 'folha-aviso', 'Procurando problemas parecidos...')
       p.setAttribute('role', 'status')
       filhos.push(p, aquiNovo('Confirmar este ponto'))
@@ -374,8 +402,8 @@ export function montar(el, params = {}) {
       p.setAttribute('role', 'status')
       filhos.push(
         p,
-        botao('Sim, é esse', () => { Object.assign(s, aplicar(escolhaDoOnde('sim', s.parecido, s.recusados))); etapaFoto() }, 'folha-botao'),
-        botao('Não, é outro problema', () => { Object.assign(s, aplicar(escolhaDoOnde('nao', s.parecido, s.recusados))); etapaFoto() }, 'secundario folha-botao'),
+        botao('Sim, é esse', () => seguirDoOnde(escolhaDoOnde('sim', s.parecido, s.recusados)), 'folha-botao'),
+        botao('Não, é outro problema', () => seguirDoOnde(escolhaDoOnde('nao', s.parecido, s.recusados)), 'secundario folha-botao'),
       )
     } else {
       filhos.push(aquiNovo('Confirmar este ponto'))
@@ -384,8 +412,54 @@ export function montar(el, params = {}) {
     trocarFolha('Confirme o local', ...filhos)
   }
 
+  // "Confirmar este ponto", "Sim, é esse" e "Não, é outro problema": confere a presença antes
+  // de seguir para a foto. Sem sair do passo: leitura vencida pede outra; imprecisa mostra o
+  // aviso e "Tentar de novo"; longe demais (os limites mudaram) traz o pino para o raio.
+  function seguirDoOnde(escolha) {
+    const falha = conferirAgora()
+    const tipo = falhaDePresenca(falha)
+    if (!tipo) {
+      Object.assign(s, aplicar(escolha))
+      etapaFoto()
+      return
+    }
+    if (tipo === 'expirou') return renovarNoOnde(falha)
+    if (tipo === 'impreciso') {
+      s.avisoOnde = falha
+      return desenharOnde('impreciso')
+    }
+    // o movestart apaga o aviso e o moveend guarda o pino limitado; o aviso volta depois
+    mapa.jumpTo({ center: limitarAoRaio(s.pos, s.pino, limites.raioM) })
+    s.avisoOnde = falha
+    procurarParecido()
+  }
+
+  async function renovarNoOnde(texto) {
+    const minha = geracaoOnde
+    seq++
+    s.parecido = null
+    s.avisoOnde = texto
+    desenharOnde('localizando')
+    await renovarPos()
+    if (!ativo || minha !== geracaoOnde) return
+    if (!s.pos) {
+      s.avisoOnde = s.erroPos ? mensagemDe(codigoDe(s.erroPos)) : passoOnde({ pos: null }).aviso
+      return desenharOnde('impreciso')
+    }
+    // O círculo segue a leitura nova; o pino fica, se ainda estiver dentro do raio.
+    removerRaio()
+    removerRaio = marcar(s.pos, limites.raioM)
+    const p = limitarAoRaio(s.pos, s.pino, limites.raioM)
+    if (p.lat !== s.pino.lat || p.lng !== s.pino.lng) {
+      mapa.jumpTo({ center: p }) // o moveend limita, guarda o pino e procura de novo
+      return
+    }
+    procurarParecido()
+  }
+
   function desfazerOnde() {
     seq++
+    geracaoOnde++
     mapa.off('movestart', aoMover)
     mapa.off('moveend', aoParar)
     removerRaio()
@@ -407,6 +481,7 @@ export function montar(el, params = {}) {
       s.categoria = d.categoria
       s.bairro = textoLugar(d)
       s.pino = pinoDaReabertura(d, s.pos)
+      s.pinoExato = !d.aproximado
       etapaFoto()
     } catch (err) {
       if (!ativo || minha !== seq) return
@@ -418,8 +493,13 @@ export function montar(el, params = {}) {
 
   const aplicar = ({ problemaId, recusados }) => ({ problemaId, recusados, avisoOnde: null })
 
-  function voltarDaFoto() {
+  async function voltarDaFoto() {
     if (fixo) { location.hash = `#/p/${encodeURIComponent(fixo)}`; return }
+    if (!s.pos) {
+      await garantirPos()
+      if (!ativo) return
+      if (!s.pos) { s.problemaId = null; s.recusados = []; limparMapa(); return etapaCategoria() }
+    }
     s.problemaId = null
     s.avisoOnde = null
     s.recusados = desfazerUltimaRecusa(s.recusados)
@@ -463,13 +543,18 @@ export function montar(el, params = {}) {
 
     const enviar = botao('Enviar relato', () => enviarRelato(true))
     const semFoto = botao('Enviar sem foto', () => enviarRelato(false), 'secundario')
+    // GPS impreciso no envio: pede outra leitura sem sair do passo.
+    const tentar = botao('Tentar de novo', () => renovarNaFoto(null), 'secundario')
+    tentar.hidden = true
+    let localizando = false
 
     let remover = null
     const atualizarBotoes = () => {
       const e = estadoEnvio({ preparando, temFoto: !!s.foto, enviando })
       enviar.hidden = !e.enviarVisivel
-      enviar.disabled = !e.enviarHabilitado
-      semFoto.disabled = !e.semFotoHabilitado
+      enviar.disabled = !e.enviarHabilitado || localizando
+      semFoto.disabled = !e.semFotoHabilitado || localizando
+      tentar.disabled = localizando
       tirar.disabled = !e.fotoHabilitada
       if (remover) remover.disabled = !e.fotoHabilitada
     }
@@ -525,9 +610,44 @@ export function montar(el, params = {}) {
       pintarPrevia()
     })
 
+    function avisarFoto(texto, tipo = 'erro') {
+      msg.className = tipo === 'erro' ? 'detalhe-msg erro' : 'detalhe-msg'
+      msg.setAttribute('role', tipo === 'erro' ? 'alert' : 'status')
+      msg.textContent = texto
+    }
+
+    // Leitura vencida ou imprecisa: a descrição e a foto ficam; o aviso fica até o próximo envio.
+    async function renovarNaFoto(texto) {
+      if (localizando) return
+      localizando = true
+      tentar.hidden = true
+      if (texto) avisarFoto(texto)
+      else avisarFoto('Obtendo sua localização...', 'status')
+      atualizarBotoes()
+      await renovarPos()
+      if (!ativo) return
+      localizando = false
+      if (!s.pos) {
+        avisarFoto(s.erroPos ? mensagemDe(codigoDe(s.erroPos)) : passoOnde({ pos: null }).aviso)
+        tentar.hidden = false
+      } else if (!texto) {
+        msg.textContent = ''
+      }
+      atualizarBotoes()
+    }
+
     async function enviarRelato(comFoto) {
-      if (enviando) return
+      if (enviando || localizando) return
       if (comFoto && (preparando || !s.foto)) return
+      const falha = conferirAgora()
+      const tipo = falhaDePresenca(falha)
+      if (tipo === 'expirou') return renovarNaFoto(falha)
+      if (tipo) {
+        avisarFoto(falha)
+        tentar.hidden = tipo !== 'impreciso'
+        return
+      }
+      tentar.hidden = true
       enviando = true
       atualizarBotoes()
       msg.className = 'detalhe-msg'
@@ -550,7 +670,7 @@ export function montar(el, params = {}) {
       }
       const pedir = (fotoPath) => relatar({
         categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng,
-        userLat: s.pos.lat, userLng: s.pos.lng,
+        userLat: s.pos.lat, userLng: s.pos.lng, precisao: s.pos.precisao,
         descricao: s.descricao.trim() || null, fotoPath, problemaId: s.problemaId, recusados: s.recusados,
       })
       try {
@@ -608,7 +728,7 @@ export function montar(el, params = {}) {
       titulo('Quer mandar uma foto?'),
       resumo,
       no('p', 'dica', 'Evite rostos e placas de carro.'),
-      tirar, entrada, previa, msg,
+      tirar, entrada, previa, msg, tentar,
       rotulo, area, contador,
       enviar, semFoto,
       botao('Voltar', voltarDaFoto, 'secundario'),

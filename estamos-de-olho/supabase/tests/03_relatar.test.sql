@@ -49,13 +49,13 @@ select throws_ok(format($$select tests.relatar_em(%L,'lixo_entulho',900,151)$$, 
 
 -- ===== p_problema_id explícito =====
 select tests.como(:'f');
-select is(relatar('buraco', tests.lat(100), tests.lng(), tests.lat(100), tests.lng(), null, null, :'q'),
+select is(relatar('buraco', tests.lat(100), tests.lng(), tests.lat(100), tests.lng(), null, null, :'q', p_precisao_m => 12),
           :'q'::uuid, 'p_problema_id explícito junta mesmo além do raio de agrupamento');
-select throws_ok(format($$select relatar('mato_alto', tests.lat(100), tests.lng(), tests.lat(100), tests.lng(), null, null, %L)$$, :'q'),
+select throws_ok(format($$select relatar('mato_alto', tests.lat(100), tests.lng(), tests.lat(100), tests.lng(), null, null, %L, p_precisao_m => 12)$$, :'q'),
                  'problema_incompativel', 'categoria errada');
-select throws_ok(format($$select relatar('buraco', tests.lat(300), tests.lng(), tests.lat(300), tests.lng(), null, null, %L)$$, :'q'),
+select throws_ok(format($$select relatar('buraco', tests.lat(300), tests.lng(), tests.lat(300), tests.lng(), null, null, %L, p_precisao_m => 12)$$, :'q'),
                  'fora_do_raio', 'problema explícito longe do usuário');
-select throws_ok(format($$select relatar('buraco', tests.lat(100), tests.lng(), tests.lat(100), tests.lng(), null, null, %L)$$, gen_random_uuid()),
+select throws_ok(format($$select relatar('buraco', tests.lat(100), tests.lng(), tests.lat(100), tests.lng(), null, null, %L, p_precisao_m => 12)$$, gen_random_uuid()),
                  'nao_encontrado', 'problema explícito inexistente');
 select tests.como_admin_db();
 select is((select count(*) from relatos where problema_id=:'q'), 2::bigint, 'q tem os relatos de c e f');
@@ -72,7 +72,7 @@ select throws_ok(format($$select tests.relatar_em(%L,'buraco',0)$$, :'i'), 'sem_
 select throws_ok(format($$select tests.relatar_em(%L,'buraco',0)$$, :'j'), 'conta_banida');
 select throws_ok(format($$select tests.relatar_em(%L,'buraco',0)$$, :'k'), 'conta_excluida');
 select tests.como_anon();
-select throws_ok($$select relatar('buraco', -23.1857, -46.8978, -23.1857, -46.8978)$$, 'nao_autenticado');
+select throws_ok($$select relatar('buraco', -23.1857, -46.8978, -23.1857, -46.8978, p_precisao_m => 12)$$, 'nao_autenticado');
 select tests.como_admin_db();
 select is(current_user::text, 'postgres', 'relatar_em volta para o papel do banco mesmo depois de erro');
 
@@ -80,11 +80,11 @@ select is(current_user::text, 'postgres', 'relatar_em volta para o papel do banc
 -- arquivos no bucket com caminho opaco: um de a, um de b
 insert into storage.objects (bucket_id, name, owner_id) values ('fotos', '11111111-2222-3333-4444-555555555555.jpg', :'a'), ('fotos', '22222222-2222-3333-4444-555555555555.jpg', :'b');
 select tests.como(:'a');
-select throws_ok(format($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, %L)$$, '22222222-2222-3333-4444-555555555555.jpg'),
+select throws_ok(format($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, %L, p_precisao_m => 12)$$, '22222222-2222-3333-4444-555555555555.jpg'),
                  'foto_invalida', 'foto de outro usuário');
-select throws_ok($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, 'x.jpg')$$,
+select throws_ok($$select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), null, 'x.jpg', p_precisao_m => 12)$$,
                  'foto_invalida', 'nome fora do formato <uuid>.jpg');
-select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), 'galho caído', '11111111-2222-3333-4444-555555555555.jpg') as foto_p \gset
+select relatar('arvore', tests.lat(7000), tests.lng(), tests.lat(7000), tests.lng(), 'galho caído', '11111111-2222-3333-4444-555555555555.jpg', p_precisao_m => 12) as foto_p \gset
 select tests.como_admin_db();
 select is((select foto_path from relatos where problema_id=:'foto_p'), '11111111-2222-3333-4444-555555555555.jpg', 'foto do próprio usuário (caminho opaco) é aceita');
 

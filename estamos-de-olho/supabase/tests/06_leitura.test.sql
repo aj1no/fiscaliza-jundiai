@@ -24,13 +24,13 @@ select tests.criar_usuario('e') as e \gset
 insert into storage.objects (bucket_id, name, owner_id) values ('fotos', 'aaaaaaaa-0000-0000-0000-000000000001.jpg', :'a'), ('fotos', 'aaaaaaaa-0000-0000-0000-000000000002.jpg', :'a');
 -- pendente p: relatado por a no ponto 0, com descrição e foto
 select tests.como(:'a');
-select relatar('buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), 'buraco fundo', 'aaaaaaaa-0000-0000-0000-000000000001.jpg') as p \gset
+select relatar('buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), 'buraco fundo', 'aaaaaaaa-0000-0000-0000-000000000001.jpg', p_precisao_m => 12) as p \gset
 -- aberto o: mato_alto a 5 km, relatado por a, b, c
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'mato na praça', 'aaaaaaaa-0000-0000-0000-000000000002.jpg') as o \gset
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'mato na praça', 'aaaaaaaa-0000-0000-0000-000000000002.jpg', p_precisao_m => 12) as o \gset
 select tests.como(:'b');
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ofensivo');
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ofensivo', p_precisao_m => 12);
 select tests.como(:'c');
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'muito alto');
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'muito alto', p_precisao_m => 12);
 select tests.como_admin_db();
 update relatos set oculto = true where problema_id = :'o' and usuario_id = :'b';
 -- resolvido r (iluminação a 10 km) e expirado x (lixo a 15 km)

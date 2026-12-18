@@ -16,9 +16,9 @@ describe('obterPosicao', () => {
   afterEach(() => vi.unstubAllGlobals())
   const comGeo = (getCurrentPosition) => vi.stubGlobal('navigator', { geolocation: { getCurrentPosition } })
 
-  it('resolve com lat, lng e precisao', async () => {
-    comGeo((ok) => ok({ coords: { latitude: -23.1, longitude: -46.9, accuracy: 12 } }))
-    expect(await obterPosicao({})).toEqual({ lat: -23.1, lng: -46.9, precisao: 12 })
+  it('resolve com lat, lng, precisao e o instante da leitura', async () => {
+    comGeo((ok) => ok({ coords: { latitude: -23.1, longitude: -46.9, accuracy: 12 }, timestamp: 1234 }))
+    expect(await obterPosicao({})).toEqual({ lat: -23.1, lng: -46.9, precisao: 12, instante: 1234 })
   })
   it('code 1 -> gps_negado', async () => {
     comGeo((_, err) => err({ code: 1 }))
