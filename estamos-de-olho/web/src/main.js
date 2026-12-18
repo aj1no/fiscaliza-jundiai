@@ -8,6 +8,7 @@ import './v5/escopo/projeto.css'
 import './v5/integracao.css'
 import './v5/interiores.css'
 import './v5/ajustes-previa.css'
+import './v5/escopo/expandir.css'
 import { iniciarRoteador, rotear, redirecionar } from './router.js'
 import { registrarTela } from './v5/casca.js'
 import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
@@ -34,7 +35,7 @@ const telas = {
 const ABA_DA_TELA = {
   inicio: 'mapa', acompanhar: 'eu',
   mapa: 'mapa', detalhe: 'mapa', relatar: 'mapa',
-  numeros: 'numeros', 'e-agora': 'e-agora', eu: 'eu', perfil: 'numeros',
+  'e-agora': 'e-agora', eu: 'eu', perfil: 'eu',
   admin: 'eu', sobre: 'eu', entrar: 'eu', apelido: 'eu',
 }
 

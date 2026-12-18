@@ -1,15 +1,15 @@
 {
   "inicio-completa": {
-    "texto": "Referência: a prévia das 10:13 de 17/12, aprovada pelo dono (docs/v5/referencia-previa-1013/), sem as peças só da prévia. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores na seção \"Números da cidade\": a prévia mostra os dados fictícios dela e o app, os do banco local (conferidos com estatisticas('30d') nas verificações acima).",
-    "teto": 0.65
+    "texto": "Referência: a prévia das 10:13 de 17/12, aprovada pelo dono (docs/v5/referencia-previa-1013/), sem as peças só da prévia. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores na seção \"Números da cidade\": a prévia mostra os dados fictícios dela e o app, os do banco local (conferidos com estatisticas('30d') nas verificações acima). Também diferem, de propósito (referência final de 18/12): O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de \"Perto de mim\" e \"Relatar um problema\" com a seta em círculo (botão de 58 px) no lugar do \"+\", sem \"Ver ocorrências\".",
+    "teto": 2.3
   },
   "inicio-celular-completa": {
-    "texto": "Referência: a prévia das 10:13 aprovada pelo dono. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores em \"Números da cidade\" (dados fictícios da prévia × banco local).",
-    "teto": 1.3
+    "texto": "Referência: a prévia das 10:13 de 17/12 (docs/v5/referencia-previa-1013/), que ficou ANTERIOR à referência final aprovada de 18/12 e não foi regravada. O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de \"Perto de mim\" e \"Relatar um problema\" com a seta em círculo (botão de 58 px) no lugar do \"+\", sem \"Ver ocorrências\". O botão de 58 px empurra tudo o que vem abaixo 8 px (altura 1388 px, a mesma da captura final 390-01-home.png; a prévia de 10:13 tinha 1380 px), então toda a faixa abaixo do botão conta como diferente. Mesmo desenho, só deslocado, mais os 4 números e a linha dos moradores (dados fictícios × banco local).",
+    "teto": 19.5
   },
   "rodape": {
-    "texto": "Referência: a prévia das 10:13 aprovada pelo dono. Na tela do rodapé aparece a seção \"Números da cidade\": diferem só os 4 números e a linha dos moradores (dados fictícios da prévia × banco local). O rodapé, com \"Minha conta\", é idêntico.",
-    "teto": 2.0
+    "texto": "Referência: a prévia das 10:13. Na tela do rodapé aparece a seção \"Números da cidade\": diferem os 4 números e a linha dos moradores (dados fictícios da prévia × banco local) e o rodapé não tem mais o link \"Minha conta\" (referência final de 18/12: o acesso à conta é o ícone do cabeçalho). ",
+    "teto": 2.7
   },
   "projeto-completa": {
     "texto": "Idêntica fora do parágrafo da seção \"O que já dá para fazer\": o texto da prévia da v5 (dados só no navegador) foi trocado, no lugar, pelo do serviço conectado, com tamanho parecido. Mesma altura.",
@@ -20,32 +20,32 @@
     "teto": 3.0
   },
   "numeros-desktop": {
-    "texto": "Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba \"Eu\" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por \"ou\" (\"Vazamento ou esgoto\", \"Lixo ou entulho\" em \"O que mais foi consertado\"). Resto idêntico.",
-    "teto": 1.1
+    "texto": "Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba \"Eu\" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por \"ou\" (\"Vazamento ou esgoto\", \"Lixo ou entulho\" em \"O que mais foi consertado\"). Resto idêntico. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.7
   },
   "apos-inicio-numeros-desktop": {
-    "texto": "Os mesmos dois motivos de numeros-desktop: aba \"Eu\" fora da barra no computador e \"ou\" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico).",
-    "teto": 1.1
+    "texto": "Os mesmos dois motivos de numeros-desktop: aba \"Eu\" fora da barra no computador e \"ou\" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico). Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.7
   },
   "eu-desktop": {
-    "texto": "Só a barra de abas do cabeçalho: sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam.",
-    "teto": 0.8
+    "texto": "Só a barra de abas do cabeçalho: sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.2
   },
   "apos-inicio-eu-desktop": {
-    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" (como eu-desktop). O estilo da home não vaza para a tela.",
-    "teto": 0.8
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" (como eu-desktop). O estilo da home não vaza para a tela. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.2
   },
   "entrar-desktop": {
-    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono).",
-    "teto": 0.8
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono). Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.2
   },
   "apos-inicio-entrar-desktop": {
-    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" (como entrar-desktop). O estilo da home não vaza para a tela.",
-    "teto": 0.8
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" (como entrar-desktop). O estilo da home não vaza para a tela. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.2
   },
   "detalhe-desktop": {
-    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização.",
-    "teto": 0.85
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
+    "teto": 1.5
   },
   "numeros-celular": {
     "texto": "Prévia das 10:13 aprovada pelo dono: no celular (menos de 900 px) a barra de abas de baixo some; no lugar dela aparece o conteúdo que estava por baixo (o botão \"Ver todos os tipos\"). Resto idêntico.",
@@ -62,5 +62,13 @@
   "eu-celular": {
     "texto": "Sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), a área útil cresce 76 px e o bloco \"Entre para relatar\", que é centralizado na vertical, desce cerca de 38 px: quase todo o bloco (desenho, título, texto e botões) conta como diferente, mas o conteúdo é o mesmo.",
     "teto": 26.5
+  },
+  "inicio-abertura": {
+    "texto": "Referência: a prévia das 10:13 de 17/12 (docs/v5/referencia-previa-1013/), que ficou ANTERIOR à referência final aprovada de 18/12 e não foi regravada. O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de \"Perto de mim\" e \"Relatar um problema\" com a seta em círculo (botão de 58 px) no lugar do \"+\", sem \"Ver ocorrências\". O resto da abertura é idêntico. O 01-home de v5:final compara a mesma área com a captura da referência final (0%).",
+    "teto": 2.5
+  },
+  "inicio-apos-numeros": {
+    "texto": "Mesmo motivo de inicio-abertura: O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de \"Perto de mim\" e \"Relatar um problema\" com a seta em círculo (botão de 58 px) no lugar do \"+\", sem \"Ver ocorrências\". O estilo da tela antiga não vaza para a home.",
+    "teto": 2.5
   }
 }

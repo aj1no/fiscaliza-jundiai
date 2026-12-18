@@ -1,7 +1,6 @@
 // Home da v5 (main#capa de juntos-verde/index.html). Nunca pede localização: "Perto de mim"
 // só leva ao mapa, como na v5. No lugar dos atalhos, os "Números da cidade" dos últimos 30 dias
 // (prévia das 10:13 de 17/12 aprovada pelo dono).
-import { no } from '../dom.js'
 import { estatisticas } from '../api.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
 import { ligarResumoCidade } from '../v5/resumo-cidade.js'
@@ -10,12 +9,6 @@ export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
 // Foco a devolver ao voltar para a home (como o `origemFoco` da v5).
 let focoGuardado = null
-
-function linkRodape(texto, href) {
-  const a = no('a', 'rodape-link', texto)
-  a.href = href
-  return a
-}
 
 export function montar(el) {
   const { conteudo: capa, fechar } = abrirV5(el, 'v5-inicio', TITULO)
@@ -28,11 +21,6 @@ export function montar(el) {
 
     $('perto').addEventListener('click', () => { location.hash = 'mapa' })
     $('relatar-capa').addEventListener('click', () => { location.hash = 'mapa/relatar' })
-
-    // Acesso à conta: discreto, na linha de texto do rodapé (os números têm a seção #cidade).
-    const links = no('span', 'rodape-links')
-    links.append(linkRodape('Minha conta', '#/eu'))
-    capa.querySelector('.rodape > span').append(links)
 
     // Foco ao chegar (navegar() da v5): nada na abertura da página; vindo do projeto, no link
     // "Sobre o projeto"; vindo de um link da home, nele de novo; senão, no título.

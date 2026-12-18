@@ -156,7 +156,7 @@ export function escopar(css, modo) {
   return saida
 }
 
-export const ARQUIVOS_V5 = ['estilo.css', 'verde.css', 'controles.css', 'fiscalizacao.css', 'projeto.css']
+export const ARQUIVOS_V5 = ['estilo.css', 'verde.css', 'controles.css', 'fiscalizacao.css', 'projeto.css', 'expandir.css']
 
 export const CABECALHO = (nome) => `/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/${nome} (cópia byte a byte da v5).
    Não edite: rode \`npm run v5:escopo\`. Técnica: cada seletor ganha o prefixo :where(.v5), que não

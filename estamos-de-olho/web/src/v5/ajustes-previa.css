@@ -74,3 +74,13 @@
  :where(:root:not(.v5)) #app #tela .relatar-tela:has(.relatar-categorias) .relatar-folha{max-height:calc(100dvh - 72px)}
  :where(:root:not(.v5)) #app .relatar-categorias{grid-template-columns:repeat(3,minmax(0,1fr))}
 }
+
+/* Cabeçalho da home: "Perto de mim" e o ícone do perfil (#eu-home, de expandir.css) lado a lado. As
+   regras vêm da folha da prévia final de 18/12 (.acoesHome, .acoesHome #perto e
+   html #capa .assinatura, com as @media deles). */
+:where(.v5) .acoesHome{display:flex;align-items:center;gap:12px}
+@media(max-width:720px){:where(.v5) .acoesHome{gap:6px}}
+@media(max-width:400px){:where(.v5) .acoesHome #perto{font-size:12px;padding:0 10px}html:where(.v5) #capa .assinatura{font-size:16px;gap:5px}html:where(.v5) #capa .assinatura img{width:36px}}
+@media(max-width:369px){html:where(.v5) #capa .assinatura{white-space:normal!important;max-width:116px;font-size:15px}html:where(.v5) #capa .assinatura img{width:32px;flex:none}html:where(.v5) #capa .acoesHome #perto{padding:0 8px;font-size:12px}:where(.v5) .acoesHome #perto [data-i]{display:none}}
+@media(max-width:360px){html:where(.v5) #capa .assinatura{max-width:107px;line-height:1}:where(.v5) .acoesHome #perto{padding:0 9px}}
+@media(max-width:349px){html:where(.v5) #capa .assinatura{max-width:101px}}

@@ -17,6 +17,8 @@
     "v5:capturas": "node ../scripts/v5/capturas.mjs",
     "v5:escopo": "node ../scripts/v5/escopo-css.mjs",
     "v5:icones": "node ../scripts/v5/icones.mjs",
+    "v5:conferir-kit": "node ../scripts/v5/conferir-kit.mjs",
+    "v5:final": "node ../scripts/v5/comparar-final.mjs",
     "v5:comparar": "node ../scripts/v5/comparar.mjs",
     "v5:comparar-mapa": "node ../scripts/v5/comparar-mapa.mjs",
     "v5:referencia-previa": "node ../scripts/v5/referencia-previa.mjs"

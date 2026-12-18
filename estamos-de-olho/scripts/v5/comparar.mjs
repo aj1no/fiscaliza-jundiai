@@ -136,7 +136,8 @@ try {
   checar('Classe v5 no <html> na home', await p.evaluate(() => document.documentElement.classList.contains('v5')))
   // Sem os atalhos, o único link da home para o mapa é "Ver ocorrências".
   const nLinks = await p.locator('a[href^="#mapa"]').count()
-  checar('1 link a[href^="#mapa"] na home montada ("Ver ocorrências")', nLinks === 1 && (await p.locator('#explorar-mapa[href="#mapa"]').count()) === 1, `contados: ${nLinks}`)
+  // Referência final de 18/12: "Ver ocorrências" saiu; a home leva ao mapa só pelos botões "Perto de mim" e "Relatar um problema".
+  checar('Home sem link a[href^="#mapa"] e sem "Ver ocorrências" (#explorar-mapa)', nLinks === 0 && (await p.locator('#explorar-mapa').count()) === 0, `contados: ${nLinks}`)
   checar('Home sem a seção dos atalhos', (await p.locator('#atalhos, #tipos, #destinos').count()) === 0)
   const cidade = await p.evaluate(() => ({
     rotulos: [...document.querySelectorAll('#cidade .metricas-cidade dt')].map((e) => e.textContent),
@@ -155,7 +156,8 @@ try {
     return { n: vivos.length, id: vivos[0]?.id, caixa: a ? getComputedStyle(a).display !== 'contents' && a.getClientRects().length > 0 : false, texto: a?.textContent }
   })
   checar('#cidade: uma só região de aviso (role="status"), com caixa, fora de #resumo-cidade', regiao.n === 1 && regiao.id === 'aviso-cidade' && regiao.caixa, `${regiao.n} região(ões); "${regiao.texto}"`)
-  checar('Rodapé da home: "Minha conta" sem "Números da cidade"', (await p.locator('.rodape a[href="#/eu"]').count()) === 1 && (await p.locator('.rodape a[href="#/numeros"]').count()) === 0)
+  // Referência final de 18/12: o acesso à conta é o ícone #eu-home no cabeçalho da home, e não mais um link no rodapé.
+  checar('Home: ícone do perfil (#eu-home, "Eu — Meu perfil") para #/eu; rodapé sem link da conta nem de "Números"', (await p.locator('#capa .acoesHome a#eu-home[href="#/eu"][aria-label="Eu — Meu perfil"]').count()) === 1 && (await p.locator('.rodape a[href="#/eu"], .rodape a[href="#/numeros"]').count()) === 0)
   checar('Home não chama navigator.geolocation', geo.length === 0, `chamadas: ${geo.length}`)
   await p.screenshot({ path: DOCS + 'depois/inicio-abertura.png' })
   await p.screenshot({ path: DOCS + 'depois/inicio-completa.png', fullPage: true })
@@ -186,7 +188,7 @@ try {
   for (const tela of ['numeros', 'eu', 'entrar']) {
     await p.goto(base, { waitUntil: 'load' })
     await esperarHome(p)
-    // Caminho de uma pessoa: "Ver detalhes" dos números da cidade e "Minha conta" no rodapé;
+    // Caminho de uma pessoa: "Ver detalhes" dos números da cidade e o ícone do perfil na home;
     // "entrar" não tem link na home e abre pelo hash.
     const linkHome = p.locator(`#capa a[href="#/${tela}"]`)
     if (await linkHome.count()) await linkHome.click()
@@ -211,7 +213,7 @@ try {
     visiveis: [...document.querySelectorAll('#app > .abas a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => a.dataset.aba),
     conta: !!document.querySelector('#btn-conta')?.checkVisibility(),
   }))
-  checar('Computador (1440): barra de abas com Mapa, Números e E agora, sem "Eu"; ícone da conta no cabeçalho', abasDesk.barra !== 'none' && abasDesk.visiveis.join(',') === 'mapa,numeros,e-agora' && abasDesk.conta, `${abasDesk.barra}; ${abasDesk.visiveis.join(',')}`)
+  checar('Computador (1440): barra de abas só com Mapa e E agora (sem Números e sem Eu); ícone da conta no cabeçalho', abasDesk.barra !== 'none' && abasDesk.visiveis.join(',') === 'mapa,e-agora' && abasDesk.conta, `${abasDesk.barra}; ${abasDesk.visiveis.join(',')}`)
   await desk.close()
 
   // 4. celular

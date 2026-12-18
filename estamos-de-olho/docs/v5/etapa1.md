@@ -14,13 +14,13 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 |---|---|---|
 | Sem hash abre a home | ok |  |
 | Classe v5 no <html> na home | ok |  |
-| 1 link a[href^="#mapa"] na home montada ("Ver ocorrências") | ok | contados: 1 |
+| Home sem link a[href^="#mapa"] e sem "Ver ocorrências" (#explorar-mapa) | ok | contados: 0 |
 | Home sem a seção dos atalhos | ok |  |
 | #cidade: 4 métricas com os rótulos da prévia | ok | Problemas publicados | Consertos confirmados | Em aberto agora | Tempo médio de conserto |
 | #cidade: os 4 números são os do banco local (estatisticas 30d) | ok | app: 7 | 4 | 6 | 14,2 dias; banco: 7 | 4 | 6 | 14,2 dias |
 | #cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" para #/numeros | ok | Últimos 30 dias · 6 moradores ajudaram nos últimos 30 dias. · #/numeros |
 | #cidade: uma só região de aviso (role="status"), com caixa, fora de #resumo-cidade | ok | 1 região(ões); "Números dos últimos 30 dias carregados." |
-| Rodapé da home: "Minha conta" sem "Números da cidade" | ok |  |
+| Home: ícone do perfil (#eu-home, "Eu — Meu perfil") para #/eu; rodapé sem link da conta nem de "Números" | ok |  |
 | Home não chama navigator.geolocation | ok | chamadas: 0 |
 | Clique em "Sobre o projeto" vai para #sobre | ok | #sobre |
 | #sobre: foco no título ao abrir | ok |  |
@@ -31,7 +31,7 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 | #sobre: voltar leva à home | ok |  |
 | Navegação inicio/sobre não chamou geolocation | ok | chamadas: 0 |
 | Sem erros de script na home e em #sobre | ok |  |
-| Computador (1440): barra de abas com Mapa, Números e E agora, sem "Eu"; ícone da conta no cabeçalho | ok | flex; mapa,numeros,e-agora |
+| Computador (1440): barra de abas só com Mapa e E agora (sem Números e sem Eu); ícone da conta no cabeçalho | ok | flex; mapa,e-agora |
 | Celular (390): barra de abas escondida (--altura-abas 0px); marca e ícone da conta no cabeçalho | ok | display none; --altura-abas 0px |
 | #sobre: sem rolagem horizontal (390) | ok |  |
 | Celular não chamou geolocation | ok | chamadas: 0 |
@@ -55,24 +55,24 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| numeros depois da home (1440×900) | 1440×900 | 0,961% | linhas 14–817 | Os mesmos dois motivos de numeros-desktop: aba "Eu" fora da barra no computador e "ou" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico). (teto 1,1%) |
-| eu depois da home (1440×900) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" (como eu-desktop). O estilo da home não vaza para a tela. (teto 0,8%) |
-| entrar depois da home (1440×900) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" (como entrar-desktop). O estilo da home não vaza para a tela. (teto 0,8%) |
+| numeros depois da home (1440×900) | 1440×900 | 1,566% | linhas 14–817 | Os mesmos dois motivos de numeros-desktop: aba "Eu" fora da barra no computador e "ou" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico). Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,7%) |
+| eu depois da home (1440×900) | 1440×900 | 1,064% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" (como eu-desktop). O estilo da home não vaza para a tela. Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,2%) |
+| entrar depois da home (1440×900) | 1440×900 | 1,064% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" (como entrar-desktop). O estilo da home não vaza para a tela. Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,2%) |
 
 ## Isolamento (home aberta depois de tela antiga)
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| home depois de números (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
+| home depois de números (1440×900) | 1440×900 | 2,331% | linhas 32–674 | Mesmo motivo de inicio-abertura: O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de "Perto de mim" e "Relatar um problema" com a seta em círculo (botão de 58 px) no lugar do "+", sem "Ver ocorrências". O estilo da tela antiga não vaza para a home. (teto 2,5%) |
 
 ## Referência: prévia das 10:13 aprovada pelo dono (home)
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| Home, primeira dobra (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
-| Home inteira (1440) | 1440×1418 | 0,534% | linhas 1098–1268 | Referência: a prévia das 10:13 de 17/12, aprovada pelo dono (docs/v5/referencia-previa-1013/), sem as peças só da prévia. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores na seção "Números da cidade": a prévia mostra os dados fictícios dela e o app, os do banco local (conferidos com estatisticas('30d') nas verificações acima). (teto 0,65%) |
-| Home inteira no celular (390) | 390×1380 | 1,143% | linhas 927–1149 | Referência: a prévia das 10:13 aprovada pelo dono. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores em "Números da cidade" (dados fictícios da prévia × banco local). (teto 1,3%) |
-| Rodapé no celular (390×844) | 390×844 | 1,868% | linhas 391–613 | Referência: a prévia das 10:13 aprovada pelo dono. Na tela do rodapé aparece a seção "Números da cidade": diferem só os 4 números e a linha dos moradores (dados fictícios da prévia × banco local). O rodapé, com "Minha conta", é idêntico. (teto 2%) |
+| Home, primeira dobra (1440×900) | 1440×900 | 2,331% | linhas 32–674 | Referência: a prévia das 10:13 de 17/12 (docs/v5/referencia-previa-1013/), que ficou ANTERIOR à referência final aprovada de 18/12 e não foi regravada. O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de "Perto de mim" e "Relatar um problema" com a seta em círculo (botão de 58 px) no lugar do "+", sem "Ver ocorrências". O resto da abertura é idêntico. O 01-home de v5:final compara a mesma área com a captura da referência final (0%). (teto 2,5%) |
+| Home inteira (1440) | 1440×1418 | 2,118% | linhas 32–1373 | Referência: a prévia das 10:13 de 17/12, aprovada pelo dono (docs/v5/referencia-previa-1013/), sem as peças só da prévia. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores na seção "Números da cidade": a prévia mostra os dados fictícios dela e o app, os do banco local (conferidos com estatisticas('30d') nas verificações acima). Também diferem, de propósito (referência final de 18/12): O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de "Perto de mim" e "Relatar um problema" com a seta em círculo (botão de 58 px) no lugar do "+", sem "Ver ocorrências". (teto 2,3%) |
+| Home inteira no celular (390) | 390×1380 → 390×1388 | 18,909% | linhas 20–1355 | Referência: a prévia das 10:13 de 17/12 (docs/v5/referencia-previa-1013/), que ficou ANTERIOR à referência final aprovada de 18/12 e não foi regravada. O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de "Perto de mim" e "Relatar um problema" com a seta em círculo (botão de 58 px) no lugar do "+", sem "Ver ocorrências". O botão de 58 px empurra tudo o que vem abaixo 8 px (altura 1388 px, a mesma da captura final 390-01-home.png; a prévia de 10:13 tinha 1380 px), então toda a faixa abaixo do botão conta como diferente. Mesmo desenho, só deslocado, mais os 4 números e a linha dos moradores (dados fictícios × banco local). (teto 19,5%) |
+| Rodapé no celular (390×844) | 390×844 | 2,540% | linhas 391–756 | Referência: a prévia das 10:13. Na tela do rodapé aparece a seção "Números da cidade": diferem os 4 números e a linha dos moradores (dados fictícios da prévia × banco local) e o rodapé não tem mais o link "Minha conta" (referência final de 18/12: o acesso à conta é o ícone do cabeçalho).  (teto 2,7%) |
 
 ## Referência v5
 
@@ -85,13 +85,13 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| numeros (desktop) | 1440×900 | 0,961% | linhas 14–817 | Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba "Eu" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por "ou" ("Vazamento ou esgoto", "Lixo ou entulho" em "O que mais foi consertado"). Resto idêntico. (teto 1,1%) |
+| numeros (desktop) | 1440×900 | 1,566% | linhas 14–817 | Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba "Eu" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por "ou" ("Vazamento ou esgoto", "Lixo ou entulho" em "O que mais foi consertado"). Resto idêntico. Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,7%) |
 | numeros (celular) | 390×844 | 3,231% | linhas 768–843 | Prévia das 10:13 aprovada pelo dono: no celular (menos de 900 px) a barra de abas de baixo some; no lugar dela aparece o conteúdo que estava por baixo (o botão "Ver todos os tipos"). Resto idêntico. (teto 3,4%) |
-| eu (desktop) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho: sem a aba "Eu" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam. (teto 0,8%) |
+| eu (desktop) | 1440×900 | 1,064% | linhas 14–69 | Só a barra de abas do cabeçalho: sem a aba "Eu" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam. Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,2%) |
 | eu (celular) | 390×844 | 25,947% | linhas 147–835 | Sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), a área útil cresce 76 px e o bloco "Entre para relatar", que é centralizado na vertical, desce cerca de 38 px: quase todo o bloco (desenho, título, texto e botões) conta como diferente, mas o conteúdo é o mesmo. (teto 26,5%) |
-| entrar (desktop) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" no computador (prévia das 10:13 aprovada pelo dono). (teto 0,8%) |
+| entrar (desktop) | 1440×900 | 1,064% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" no computador (prévia das 10:13 aprovada pelo dono). Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,2%) |
 | entrar (celular) | 390×844 | 2,015% | linhas 768–835 | Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela. (teto 2,2%) |
-| detalhe (desktop) | 1440×900 | 0,736% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização. (teto 0,85%) |
+| detalhe (desktop) | 1440×900 | 1,367% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização. Na referência final de 18/12 a aba "Números" saiu da barra do computador (a barra tem só "Mapa" e "E agora?"), então as abas restantes se recentralizam. (teto 1,5%) |
 | detalhe (celular) | 390×844 | 2,494% | linhas 768–837 | Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela (o fim de "Ver ponto no mapa" e "Ver histórico e comentários"). (teto 2,7%) |
 
 ## Acessibilidade (axe-core)

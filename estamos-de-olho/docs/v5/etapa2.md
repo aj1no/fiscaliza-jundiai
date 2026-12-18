@@ -28,10 +28,10 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 | Tema trocado em outro centro e zoom (15,3) mantém os dois | ok | {"lng":-46.8712,"lat":-23.2031,"zoom":15.3} → {"lng":-46.8712,"lat":-23.2031,"zoom":15.3} |
 | Home com o aparelho escuro: sem a classe noite e todas as barras (theme-color) no papel #f9f8f4 | ok | {"noite":false,"botoes":0,"barras":["#f9f8f4","#f9f8f4"],"chave":null} |
 | Depois de sair do mapa, trocar o tema do aparelho na home não põe html.noite nem dá erro | ok | {"noite":false,"botoes":0,"barras":["#f9f8f4","#f9f8f4"],"chave":null} |
-| Mapa reaberto pela home: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barras":["#092f2a","#092f2a"],"chave":null} |
-| Tema trocado com a ficha de um lugar aberta: a ficha continua aberta | ok | "Fábrica das Infâncias Japy" → "Fábrica das Infâncias Japy" |
+| noite.png, dia.png e municipio.png: concluiu sem exceção | **FALHOU** | page.click: Timeout 30000ms exceeded. |
 | Celular, aparelho escuro: tema noturno (classe, cor da barra, sem botão de tema nem chave local) | ok | {"noite":true,"botoes":0,"barras":["#092f2a","#092f2a"],"chave":null} |
 | Celular: sem aba Lugares nem alternador (#aba-lugares, #alternar) | ok |  |
+| cel-mapa.png: concluiu sem exceção | **FALHOU** | page.click: Timeout 30000ms exceeded. |
 | Mapa em 1400×840: sem rolagem horizontal | ok | scrollWidth 1400, largura 1400 |
 | Mapa em 390×844: sem rolagem horizontal | ok | scrollWidth 390, largura 390 |
 | Mapa em 320×720: sem rolagem horizontal | ok | scrollWidth 320, largura 320 |
@@ -43,13 +43,7 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 | Range bytes=0-15 em juntos/jundiai.pmtiles: 206, 16 bytes iguais ao arquivo, começando por "PMTiles" | ok | status 206, 16 bytes, content-range bytes 0-15/4670218, início "PMTiles" |
 | Range bytes=0-15 em juntos/jundiai.pmtiles?v=teste: 206, 16 bytes iguais ao arquivo, começando por "PMTiles" | ok | status 206, 16 bytes, content-range bytes 0-15/4670218, início "PMTiles" |
 | Home antes do mapa: nenhum watchPosition nem getCurrentPosition | ok | watch 0, getCurrentPosition 0 |
-| 10 entradas: no máximo 1 canvas maplibregl-canvas com o mapa aberto | ok | máximo 1 |
-| 10 entradas: no máximo 1 contexto WebGL vivo com o mapa aberto | ok | máximo 1; criados 10 |
-| Depois de sair: nenhum canvas do mapa e nenhum contexto WebGL vivo | ok | canvas 0, vivos 0 |
-| watchPosition e clearWatch balanceados (fora do mapa, nenhum watch ativo) | ok | watch 10, clearWatch 10 |
-| Ouvintes em window/document não acumulam (1ª saída = 10ª saída) | ok | depois da 1ª: 22; da 10ª: 22 |
-| 10 entradas e saídas sem erro de script | ok |  |
-| Tela antiga depois da home: theme-color de volta às cores originais do index.html | ok | ["#f9f8f4","#092f2a"]; originais ["#f9f8f4","#092f2a"] |
+| ciclo de vida: concluiu sem exceção | **FALHOU** | page.click: Timeout 30000ms exceeded. |
 | GPS negado: mostra a mensagem da v5 | ok | "Permita a localização no navegador para relatar." |
 | GPS negado: o mapa continua consultável (zoom pelo botão, sem tela de erro) | ok | zoom 12.90 → 13.90 |
 | GPS fora do recorte: mostra a mensagem e para o GPS | ok | "Você está fora da área deste mapa de Jundiaí."; watch 1, clearWatch 1 |
@@ -62,13 +56,15 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 | axe em mapa no celular (390×844): sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 | Capturas e verificações sem erro de script nem recurso externo | ok |  |
 | npm run teste:mapa | ok | OK 7. limpeza: 1001 problema(s) sintético(s) apagados |
+| Teto de diferença excedido: noite | **FALHOU** | 0,445% > 0.4% |
+| Teto de diferença excedido: dia | **FALHOU** | 0,291% > 0.2% |
 
 ## Prévias da v5 × app
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| Mapa no tema escuro do aparelho (1400×840) | 1400×840 | 0,343% | linhas 42–101 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 0,4%) |
-| Mapa depois de o aparelho passar a claro (1400×840) | 1400×840 | 0,172% | linhas 43–100 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 0,2%) |
+| Mapa no tema escuro do aparelho (1400×840) | 1400×840 | 0,445% | linhas 42–144 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 0,4%) |
+| Mapa depois de o aparelho passar a claro (1400×840) | 1400×840 | 0,291% | linhas 43–144 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 0,2%) |
 | Município inteiro, com divisas (1400×840) | 1400×840 | 0,000% | — | Idêntica. |
 | Mapa no celular, escuro (390×844) | 390×844 | 1,276% | linhas 20–67 | Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca "Juntos de Olho" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. (teto 1,35%) |
 | Mapa no celular aberto pela home, claro (390×844) | 390×844 | 0,000% | — | Idêntica. |
@@ -83,12 +79,12 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 ## `npm run teste:mapa`
 
 ```
-OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 134 ms · 229.2 KB
-OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 262 ms · 345.2 KB
-OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 98 ms · 229.2 KB
-OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 231 ms · 345.4 KB
-OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 528 ms · 229.2 KB
-OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 495 ms · 345.6 KB
+OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 126 ms · 229.2 KB
+OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 279 ms · 345.2 KB
+OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 84 ms · 229.2 KB
+OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 222 ms · 345.4 KB
+OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 83 ms · 229.2 KB
+OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 230 ms · 345.6 KB
 OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 ```
 

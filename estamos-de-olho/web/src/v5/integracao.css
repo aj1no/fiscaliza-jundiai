@@ -8,19 +8,6 @@
   display: none;
 }
 
-/* Rodapé da home: "Minha conta" na linha de texto, antes de
-   "Sobre o projeto". */
-:where(.v5) .rodape-links {
-  margin-left: var(--s4);
-  white-space: nowrap;
-}
-:where(.v5) .rodape-link {
-  text-underline-offset: var(--passo);
-}
-:where(.v5) .rodape-link:hover {
-  text-decoration-thickness: 2px;
-}
-
 /* Mapa: o aviso (#mensagem) não pega toques, mas o link para os canais e o fechar dentro dele,
    sim. */
 :where(.v5) #atlas #mensagem :is(a, button) {
