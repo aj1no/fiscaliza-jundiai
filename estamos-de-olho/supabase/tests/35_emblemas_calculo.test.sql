@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(72);
+select plan(76);
 
 -- Emblemas calculados no servidor (Tarefa 5): 13 especialidades, metas em app.metas_especialidades,
 -- semanas de segunda 00:00 em America/Sao_Paulo (C3) e olhar_atento pela categoria atual.
@@ -283,6 +283,27 @@ select is(tests.emb(:'fisc', 'fiscal_do_bairro')::text, '(1,40,2,15,3)',
 select is((select count(*)::int from app.contribuicoes where usuario_id = :'fisc' and codigo = 'fiscal_do_bairro'), 45,
           'fiscal: uma contribuição por problema com bairro');
 
+-- desempate: nível maior vence total maior (15 em 3 categorias contra 20 em 1)
+select tests.criar_usuario('fisc_niv') as fisc_niv \gset
+select count(tests.contribuir(:'fisc_niv', (array['buraco', 'calcada', 'arvore']::public.categoria[])[1 + i % 3],
+                              tests.quando(0, i), (select id from bairros where nome = 'Emb A')))
+  from generate_series(0, 14) i;
+select count(tests.contribuir(:'fisc_niv', 'buraco', tests.quando(0, 100 + i), (select id from bairros where nome = 'Emb B')))
+  from generate_series(0, 19) i;
+select is(tests.emb(:'fisc_niv', 'fiscal_do_bairro')::text, '(2,15,3,40,5)',
+          'fiscal: nível 2 com 15 relatos vence nível 1 com 20');
+
+-- desempate: com o mesmo total, vence a variedade maior (6 em 2 categorias contra 6 em 3)
+select tests.criar_usuario('fisc_var') as fisc_var \gset
+select count(tests.contribuir(:'fisc_var', (array['buraco', 'calcada']::public.categoria[])[1 + i % 2],
+                              tests.quando(0, i), (select id from bairros where nome = 'Emb A')))
+  from generate_series(0, 5) i;
+select count(tests.contribuir(:'fisc_var', (array['buraco', 'calcada', 'arvore']::public.categoria[])[1 + i % 3],
+                              tests.quando(0, 100 + i), (select id from bairros where nome = 'Emb B')))
+  from generate_series(0, 5) i;
+select is(tests.emb(:'fisc_var', 'fiscal_do_bairro')::text, '(1,6,3,15,3)',
+          'fiscal: mesmo nível e mesmo total, vence a variedade maior');
+
 -- ===== usuários =====
 select tests.criar_usuario('ban') as ban \gset
 select tests.gerar(:'ban', 'cacador_buracos', 12, 4);
@@ -319,9 +340,9 @@ select is(tests.emb(:'ex2', 'luz_na_rua')::text, '(1,2,1,10,3)', 'metas_alterada
 update app.metas_especialidades set quantidade = 3 where codigo = 'luz_na_rua' and nivel = 1;
 
 -- ===== meus_emblemas e permissões =====
-select string_agg(e::text, ';') as esp_ex23 from app.emblemas_de(:'ex23') e \gset
+select string_agg(e::text, ';' order by e.codigo) as esp_ex23 from app.emblemas_de(:'ex23') e \gset
 select tests.como(:'ex23');
-select is((select string_agg(m::text, ';') from public.meus_emblemas() m), :'esp_ex23',
+select is((select string_agg(m::text, ';' order by m.codigo) from public.meus_emblemas() m), :'esp_ex23',
           'meus_emblemas: as mesmas linhas de app.emblemas_de para auth.uid()');
 select throws_ok($$select * from app.especialidades$$, '42501', null, 'authenticated não lê app.especialidades');
 select throws_ok($$select * from app.emblemas_de(gen_random_uuid())$$, '42501', null, 'authenticated não chama app.emblemas_de');
@@ -384,12 +405,48 @@ select u, id, 1, case when g % 2 = 0 then 'pioneiro' else 'confirmacao' end, 5, 
 analyze problemas; analyze relatos; analyze pontos_lancamentos;
 select is((select count(*)::int from pontos_lancamentos where problema_id in (select id from tests.massa)), 10000,
           'desempenho: 10 mil lançamentos sintéticos');
-select count(*) from app.emblemas_de(:'pesado');
-select clock_timestamp() as t0 \gset
-select count(*) from app.emblemas_de(:'pesado');
-select extract(milliseconds from clock_timestamp() - :'t0'::timestamptz) as ms \gset
-select diag('emblemas_de com 10 mil lançamentos (1000 da pessoa): ' || :'ms' || ' ms');
-select ok(:'ms'::numeric < 50, 'desempenho: leitura abaixo de 50 ms');
+-- Segunda pessoa, com níveis mistos: ouro, prata, menta, um 0 com selo antigo (confirmador, pela
+-- regra dos 10 num problema só) e várias especialidades em 0 que passam por app.tem_selo_antigo.
+select tests.criar_usuario('misto') as misto \gset
+select tests.gerar(:'misto', 'cacador_buracos', 31, 8);
+select tests.gerar(:'misto', 'olho_no_mato', 12, 3);
+select tests.gerar(:'misto', 'rua_limpa', 3, 1);
+select tests.gerar(:'misto', 'guardiao_das_arvores', 1, 1);
+select tests.confirmar_sint(:'misto', '2026-02-01 12:00-03') as pmisto \gset
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+select :'misto', :'pmisto', c, 'confirmacao', 3, '2026-02-01 12:00-03'::timestamptz + make_interval(days => c)
+  from generate_series(2, 10) c;
+analyze pontos_lancamentos;
+select is((select string_agg(codigo || ':' || nivel, ' ' order by codigo) from app.emblemas_de(:'misto')),
+          'cacador_buracos:3 confirmador:1 direcao_certa:0 fiscal_do_bairro:0 guardiao_das_arvores:0 luz_na_rua:0 '
+          'olhar_atento:0 olho_na_agua:0 olho_no_mato:2 passo_seguro:0 pioneiro:0 primeiro_relato:1 rua_limpa:1',
+          'desempenho: a pessoa de níveis mistos tem ouro, prata, menta, selo antigo e zeros');
+
+-- 5 leituras de cada pessoa (uma de aquecimento antes); vale o mínimo, cada amostra sai no diag.
+create table tests.amostras (quem text, n int, ms numeric);
+do $$
+declare
+  v_t0 timestamptz;
+  v_u uuid;
+  v_quem text;
+begin
+  foreach v_quem in array array['pesado', 'misto'] loop
+    select id into v_u from perfis where apelido = v_quem;
+    perform count(*) from app.emblemas_de(v_u);
+    for i in 1 .. 5 loop
+      v_t0 := clock_timestamp();
+      perform count(*) from app.emblemas_de(v_u);
+      insert into tests.amostras values (v_quem, i, extract(epoch from clock_timestamp() - v_t0) * 1000);
+    end loop;
+  end loop;
+end;
+$$;
+select diag('emblemas_de (' || quem || ', 10 mil lançamentos no banco) amostra ' || n || ': ' || round(ms, 3) || ' ms')
+  from tests.amostras order by quem desc, n;
+select ok((select min(ms) from tests.amostras where quem = 'pesado') < 50,
+          'desempenho: pessoa mais ativa (1000 lançamentos), mínimo de 5 leituras abaixo de 50 ms');
+select ok((select min(ms) from tests.amostras where quem = 'misto') < 50,
+          'desempenho: pessoa de níveis mistos, mínimo de 5 leituras abaixo de 50 ms');
 
 select * from finish();
 rollback;

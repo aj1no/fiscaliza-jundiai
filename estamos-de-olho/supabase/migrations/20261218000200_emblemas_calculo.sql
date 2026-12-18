@@ -78,7 +78,7 @@ revoke all on app.especialidades, app.metas_especialidades from public, anon, au
 create function app.semana_local(ts timestamptz) returns date
 language sql immutable
 as $$
-  select date_trunc('week', ts at time zone 'America/Sao_Paulo')::date
+  select pg_catalog.date_trunc('week', pg_catalog.timezone('America/Sao_Paulo', ts))::date
 $$;
 comment on function app.semana_local(timestamptz) is
   'Convenção da semana dos emblemas (C3): começa na segunda-feira às 00:00 no fuso America/Sao_Paulo '
