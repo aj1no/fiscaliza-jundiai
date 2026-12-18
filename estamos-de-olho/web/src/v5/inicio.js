@@ -1,17 +1,7 @@
-// Atalhos e destinos da home da v5 (juntos-verde/src/ciclo.js e fiscalizacao.js).
-// Os ids são os de categorias.js; os rótulos são os aprovados para esta superfície.
-
-export const ATALHOS = [
-  { id: 'buraco', rotulo: 'Buraco na via' },
-  { id: 'mato_alto', rotulo: 'Mato alto' },
-  { id: 'iluminacao', rotulo: 'Iluminação pública' },
-  { id: 'lixo_entulho', rotulo: 'Lixo ou entulho' },
-  { id: 'calcada', rotulo: 'Calçada danificada' },
-  { id: 'sinalizacao', rotulo: 'Sinalização' },
-  { id: 'arvore', rotulo: 'Árvore em risco' },
-  { id: 'vazamento_esgoto', rotulo: 'Vazamento ou esgoto' },
-  { id: 'outros', rotulo: 'Outro problema' },
-]
+// Home da v5: o resumo "Números da cidade" (#cidade), que tomou o lugar dos atalhos de categoria na
+// prévia das 10:13 de 17/12 aprovada pelo dono, e os destinos de acompanhamento usados na tela Eu
+// (juntos-verde/src/fiscalizacao.js).
+import { textoTempo, textoMoradores } from '../numeros.js'
 
 export const DESTINOS = [
   { rotulo: 'Meus relatos', filtro: 'todos' },
@@ -20,11 +10,26 @@ export const DESTINOS = [
   { rotulo: 'Resolvido', filtro: 'resolvido' },
 ]
 
-export const hrefAtalho = (id) => '#mapa/relatar-' + id
 export const hrefDestino = (filtro) => '#mapa/lista-' + filtro
 
-// Destinos dos links da home que abrem o mapa: "Ver ocorrências", os 9 atalhos e os 4 destinos.
-export const HREF_VER_OCORRENCIAS = '#mapa'
-export function linksDoMapa() {
-  return [HREF_VER_OCORRENCIAS, ...ATALHOS.map((a) => hrefAtalho(a.id)), ...DESTINOS.map((d) => hrefDestino(d.filtro))]
+// Período do resumo da home (o mesmo da tela Números ao abrir).
+export const PERIODO_CIDADE = '30d'
+
+const inteiro = (x) => (x == null ? '—' : Number(x).toLocaleString('pt-BR'))
+
+// As quatro métricas da home, [rótulo, valor], a partir de estatisticas('30d'). Aceita os nomes
+// novos (publicados, consertos) e os antigos (relatados, consertados), como a tela Números.
+export function metricasDaCidade(est) {
+  return [
+    ['Problemas publicados', inteiro(est.publicados ?? est.relatados)],
+    ['Consertos confirmados', inteiro(est.consertos ?? est.consertados)],
+    ['Em aberto agora', inteiro(est.abertos)],
+    ['Tempo médio de conserto', textoTempo(est.tempo_medio_dias)],
+  ]
+}
+
+// Linha dos moradores que ajudaram no período, ou null quando ninguém ajudou.
+export function notaMoradores(est) {
+  const t = textoMoradores(est.moradores)
+  return t ? t + '.' : null
 }

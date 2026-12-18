@@ -1,17 +1,35 @@
 import { describe, it, expect } from 'vitest'
-import { ATALHOS, DESTINOS, hrefAtalho, hrefDestino, linksDoMapa } from './inicio.js'
-import { CATEGORIAS } from '../categorias.js'
+import { DESTINOS, hrefDestino, metricasDaCidade, notaMoradores, PERIODO_CIDADE } from './inicio.js'
 import { rotear } from '../router.js'
 
-describe('home da v5: atalhos e destinos', () => {
-  it('9 atalhos na ordem de categorias.js, com os rótulos da v5', () => {
-    expect(ATALHOS.map((a) => a.id)).toEqual(CATEGORIAS.map((c) => c.id))
-    expect(ATALHOS.map((a) => a.rotulo)).toEqual([
-      'Buraco na via', 'Mato alto', 'Iluminação pública', 'Lixo ou entulho', 'Calçada danificada',
-      'Sinalização', 'Árvore em risco', 'Vazamento ou esgoto', 'Outro problema',
+describe('home da v5: números da cidade', () => {
+  it('período de 30 dias', () => {
+    expect(PERIODO_CIDADE).toBe('30d')
+  })
+
+  it('quatro métricas na ordem da prévia aprovada, com os nomes novos', () => {
+    expect(metricasDaCidade({ publicados: 1234, consertos: 7, abertos: 0, tempo_medio_dias: 4.5 })).toEqual([
+      ['Problemas publicados', (1234).toLocaleString('pt-BR')],
+      ['Consertos confirmados', '7'],
+      ['Em aberto agora', '0'],
+      ['Tempo médio de conserto', '4,5 dias'],
     ])
   })
 
+  it('aceita os nomes antigos e mostra travessão sem dado', () => {
+    const m = metricasDaCidade({ relatados: 3, consertados: 2, abertos: null, tempo_medio_dias: null })
+    expect(m.map(([, v]) => v)).toEqual(['3', '2', '—', '—'])
+  })
+
+  it('linha dos moradores só quando alguém ajudou', () => {
+    expect(notaMoradores({ moradores: 0 })).toBeNull()
+    expect(notaMoradores({})).toBeNull()
+    expect(notaMoradores({ moradores: 1 })).toBe('1 morador ajudou nos últimos 30 dias.')
+    expect(notaMoradores({ moradores: 5 })).toBe('5 moradores ajudaram nos últimos 30 dias.')
+  })
+})
+
+describe('destinos de acompanhamento (tela Eu)', () => {
   it('4 destinos', () => {
     expect(DESTINOS).toEqual([
       { rotulo: 'Meus relatos', filtro: 'todos' },
@@ -21,17 +39,8 @@ describe('home da v5: atalhos e destinos', () => {
     ])
   })
 
-  it('hrefs dos atalhos e destinos', () => {
-    expect(hrefAtalho('buraco')).toBe('#mapa/relatar-buraco')
+  it('hrefs com rota válida', () => {
     expect(hrefDestino('pendente')).toBe('#mapa/lista-pendente')
-  })
-
-  it('14 links para o mapa, cada um com rota válida', () => {
-    const links = linksDoMapa()
-    expect(links).toHaveLength(14)
-    expect(new Set(links).size).toBe(14)
-    for (const h of links) expect(h.startsWith('#mapa')).toBe(true)
-    for (const a of ATALHOS) expect(rotear(hrefAtalho(a.id))).toEqual({ tela: 'relatar', params: { categoria: a.id } })
     for (const d of DESTINOS) expect(rotear(hrefDestino(d.filtro))).toEqual({ tela: 'acompanhar', params: { filtro: d.filtro } })
   })
 })

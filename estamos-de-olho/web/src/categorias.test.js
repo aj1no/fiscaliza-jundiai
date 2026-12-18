@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { CATEGORIAS, categoria, textoParecido, passoOnde } from './categorias.js'
+import { existsSync } from 'node:fs'
+import { CATEGORIAS, categoria, textoParecido, passoOnde, srcMascote } from './categorias.js'
+import { desenhosPublicos } from '../vite.config.js'
 
 describe('categorias', () => {
   it('9 ids do enum', () => {
@@ -19,14 +21,38 @@ describe('categorias', () => {
       buraco: ['Buraco', 'um buraco'],
       iluminacao: ['Luz apagada', 'uma luz apagada'],
       mato_alto: ['Mato alto', 'mato alto'],
-      lixo_entulho: ['Lixo / entulho', 'lixo ou entulho'],
+      lixo_entulho: ['Lixo ou entulho', 'lixo ou entulho'],
       calcada: ['Calçada', 'uma calçada danificada'],
       sinalizacao: ['Sinalização', 'um problema de sinalização'],
       arvore: ['Árvore', 'uma árvore com risco'],
-      vazamento_esgoto: ['Vazamento / esgoto', 'um vazamento ou esgoto'],
+      vazamento_esgoto: ['Vazamento ou esgoto', 'um vazamento ou esgoto'],
       outros: ['Outro', 'um problema'],
     }
     for (const c of CATEGORIAS) expect([c.curto, c.comArtigo]).toEqual(esperado[c.id])
+  })
+  it('nome curto sem barra (a escolha do problema usa "ou")', () => {
+    for (const c of CATEGORIAS) expect(c.curto).not.toContain('/')
+  })
+})
+
+describe('mascotes das categorias', () => {
+  const esperado = {
+    buraco: 'cacador_buracos', mato_alto: 'olho_no_mato', iluminacao: 'luz_na_rua', lixo_entulho: 'rua_limpa',
+    calcada: 'passo_seguro', sinalizacao: 'direcao_certa', arvore: 'guardiao_das_arvores',
+    vazamento_esgoto: 'olho_na_agua', outros: 'olhar_atento',
+  }
+  it('um emblema por categoria, o da coleção do dono', () => {
+    for (const c of CATEGORIAS) expect(c.mascote).toBe(esperado[c.id])
+  })
+  it('endereço relativo à base e arquivo presente em public/juntos/emblemas', () => {
+    expect(srcMascote(categoria('buraco'), '/')).toBe('/juntos/emblemas/cacador_buracos.svg')
+    expect(srcMascote(categoria('buraco'), '/app/')).toBe('/app/juntos/emblemas/cacador_buracos.svg')
+    for (const c of CATEGORIAS) expect(existsSync(new URL(`../public/juntos/emblemas/${c.mascote}.svg`, import.meta.url))).toBe(true)
+  })
+  it('os mascotes entram na lista que o service worker guarda na instalação', () => {
+    const lista = desenhosPublicos()
+    for (const c of CATEGORIAS) expect(lista).toContain(`juntos/emblemas/${c.mascote}.svg`)
+    expect(lista.some((f) => f.startsWith('juntos/pinos/'))).toBe(true)
   })
 })
 

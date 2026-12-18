@@ -1,10 +1,10 @@
 // Home da v5 (main#capa de juntos-verde/index.html). Nunca pede localização: "Perto de mim"
-// só leva ao mapa, como na v5.
-import { simboloCategoria } from '../v5/simbolos.js'
+// só leva ao mapa, como na v5. No lugar dos atalhos, os "Números da cidade" dos últimos 30 dias
+// (prévia das 10:13 de 17/12 aprovada pelo dono).
 import { no } from '../dom.js'
-import { icon } from '../v5/lugares.js'
+import { estatisticas } from '../api.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
-import { ATALHOS, DESTINOS, hrefAtalho, hrefDestino } from '../v5/inicio.js'
+import { metricasDaCidade, notaMoradores, PERIODO_CIDADE } from '../v5/inicio.js'
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
@@ -19,28 +19,45 @@ function linkRodape(texto, href) {
 
 export function montar(el) {
   const { conteudo: capa, fechar } = abrirV5(el, 'v5-inicio', TITULO)
+  let ativa = true
   try {
     const $ = (id) => capa.querySelector('#' + id)
 
-    for (const { id, rotulo } of ATALHOS) {
-      const link = no('a')
-      link.href = hrefAtalho(id)
-      link.append(simboloCategoria(id), no('span', null, rotulo), icon('link'))
-      $('tipos').append(link)
+    // Números da cidade: carregando, as quatro métricas (com a linha dos moradores) ou o erro com
+    // "Tentar novamente". Resposta que chega depois de sair da home é descartada.
+    const resumo = $('resumo-cidade')
+    const carregarResumo = async () => {
+      resumo.replaceChildren(no('p', 'estado-cidade', 'Carregando os números…'))
+      let est
+      try {
+        est = await estatisticas(PERIODO_CIDADE)
+      } catch {
+        if (!ativa) return
+        const tentar = no('button', 'tentar-cidade', 'Tentar novamente')
+        tentar.type = 'button'
+        tentar.addEventListener('click', carregarResumo)
+        resumo.replaceChildren(no('p', 'estado-cidade', 'Não foi possível carregar os números.'), tentar)
+        return
+      }
+      if (!ativa) return
+      const grade = no('dl', 'metricas-cidade')
+      for (const [rotulo, valor] of metricasDaCidade(est ?? {})) {
+        const celula = no('div')
+        celula.append(no('dt', null, rotulo), no('dd', null, valor))
+        grade.append(celula)
+      }
+      resumo.replaceChildren(grade)
+      const nota = notaMoradores(est ?? {})
+      if (nota) resumo.append(no('p', 'participacao', nota))
     }
-    for (const { rotulo, filtro } of DESTINOS) {
-      const link = no('a')
-      link.href = hrefDestino(filtro)
-      link.append(no('span', null, rotulo), icon('link'))
-      $('destinos').append(link)
-    }
+    carregarResumo()
 
     $('perto').addEventListener('click', () => { location.hash = 'mapa' })
     $('relatar-capa').addEventListener('click', () => { location.hash = 'mapa/relatar' })
 
-    // Acesso às telas da conta e dos números: discretos, na linha de texto do rodapé.
+    // Acesso à conta: discreto, na linha de texto do rodapé (os números têm a seção #cidade).
     const links = no('span', 'rodape-links')
-    links.append(linkRodape('Minha conta', '#/eu'), ' · ', linkRodape('Números da cidade', '#/numeros'))
+    links.append(linkRodape('Minha conta', '#/eu'))
     capa.querySelector('.rodape > span').append(links)
 
     // Foco ao chegar (navegar() da v5): nada na abertura da página; vindo do projeto, no link
@@ -56,6 +73,7 @@ export function montar(el) {
     }
 
     return () => {
+      ativa = false
       const ativo = document.activeElement
       if (ativo && capa.contains(ativo) && ativo !== $('projeto')) {
         if (ativo.id) focoGuardado = '#' + ativo.id
@@ -64,6 +82,7 @@ export function montar(el) {
       fechar()
     }
   } catch (e) {
+    ativa = false
     fechar()
     throw e
   }

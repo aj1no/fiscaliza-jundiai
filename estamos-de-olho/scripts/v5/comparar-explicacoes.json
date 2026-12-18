@@ -1,10 +1,16 @@
 {
-  "rodape": {
-    "texto": "Só a área do rodapé: os links novos \"Minha conta\" e \"Números da cidade\" (acesso às telas antigas, que a v5 não tem) ocupam uma linha a mais do texto, e o texto abaixo desce junto.",
-    "teto": 1.5
+  "inicio-completa": {
+    "texto": "Referência: a prévia das 10:13 de 17/12, aprovada pelo dono (docs/v5/referencia-previa-1013/), sem as peças só da prévia. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores na seção \"Números da cidade\": a prévia mostra os dados fictícios dela e o app, os do banco local (conferidos com estatisticas('30d') nas verificações acima).",
+    "teto": 0.65
   },
-  "inicio-completa": "Só a linha do rodapé (links novos \"Minha conta\" e \"Números da cidade\"). Mesma altura, resto idêntico.",
-  "inicio-celular-completa": "Só a linha do rodapé (links novos \"Minha conta\" e \"Números da cidade\"). Mesma altura, resto idêntico.",
+  "inicio-celular-completa": {
+    "texto": "Referência: a prévia das 10:13 aprovada pelo dono. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores em \"Números da cidade\" (dados fictícios da prévia × banco local).",
+    "teto": 1.3
+  },
+  "rodape": {
+    "texto": "Referência: a prévia das 10:13 aprovada pelo dono. Na tela do rodapé aparece a seção \"Números da cidade\": diferem só os 4 números e a linha dos moradores (dados fictícios da prévia × banco local). O rodapé, com \"Minha conta\", é idêntico.",
+    "teto": 2.0
+  },
   "projeto-completa": {
     "texto": "Idêntica fora do parágrafo da seção \"O que já dá para fazer\": o texto da prévia da v5 (dados só no navegador) foi trocado, no lugar, pelo do serviço conectado, com tamanho parecido. Mesma altura.",
     "teto": 1.0
@@ -12,5 +18,49 @@
   "projeto-celular": {
     "texto": "Dois motivos. (1) Contorno de foco no título só na referência, que foi fotografada depois de navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) O mesmo parágrafo trocado da prévia pelo do serviço. Mesma altura.",
     "teto": 3.0
+  },
+  "numeros-desktop": {
+    "texto": "Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba \"Eu\" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por \"ou\" (\"Vazamento ou esgoto\", \"Lixo ou entulho\" em \"O que mais foi consertado\"). Resto idêntico.",
+    "teto": 1.1
+  },
+  "apos-inicio-numeros-desktop": {
+    "texto": "Os mesmos dois motivos de numeros-desktop: aba \"Eu\" fora da barra no computador e \"ou\" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico).",
+    "teto": 1.1
+  },
+  "eu-desktop": {
+    "texto": "Só a barra de abas do cabeçalho: sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam.",
+    "teto": 0.8
+  },
+  "apos-inicio-eu-desktop": {
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" (como eu-desktop). O estilo da home não vaza para a tela.",
+    "teto": 0.8
+  },
+  "entrar-desktop": {
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono).",
+    "teto": 0.8
+  },
+  "apos-inicio-entrar-desktop": {
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" (como entrar-desktop). O estilo da home não vaza para a tela.",
+    "teto": 0.8
+  },
+  "detalhe-desktop": {
+    "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização.",
+    "teto": 0.85
+  },
+  "numeros-celular": {
+    "texto": "Prévia das 10:13 aprovada pelo dono: no celular (menos de 900 px) a barra de abas de baixo some; no lugar dela aparece o conteúdo que estava por baixo (o botão \"Ver todos os tipos\"). Resto idêntico.",
+    "teto": 3.4
+  },
+  "entrar-celular": {
+    "texto": "Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela.",
+    "teto": 2.2
+  },
+  "detalhe-celular": {
+    "texto": "Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela (o fim de \"Ver ponto no mapa\" e \"Ver histórico e comentários\").",
+    "teto": 2.7
+  },
+  "eu-celular": {
+    "texto": "Sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), a área útil cresce 76 px e o bloco \"Entre para relatar\", que é centralizado na vertical, desce cerca de 38 px: quase todo o bloco (desenho, título, texto e botões) conta como diferente, mas o conteúdo é o mesmo.",
+    "teto": 26.5
   }
 }

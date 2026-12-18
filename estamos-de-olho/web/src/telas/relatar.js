@@ -6,7 +6,7 @@ import { no } from '../dom.js'
 import { lerRaioPresenca, RAIO_PADRAO } from '../config-db.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
-import { CATEGORIAS, categoria, textoParecido, passoOnde } from '../categorias.js'
+import { CATEGORIAS, categoria, textoParecido, passoOnde, srcMascote } from '../categorias.js'
 import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { textoLugar, regraDePublicacao } from '../situacao.js'
 import { caminhoNovaFoto } from '../fotos.js'
@@ -144,6 +144,16 @@ export function montar(el, params = {}) {
   const iconeDe = (cat) => {
     return simboloCategoria(cat, 'folha-icone')
   }
+  // Mascote da categoria na escolha do problema; se o desenho não carregar, volta ao ícone.
+  const mascoteDe = (c) => {
+    const img = no('img', 'mascote-categoria')
+    img.width = 72
+    img.height = 72
+    img.alt = ''
+    img.addEventListener('error', () => img.replaceWith(iconeDe(c.id)), { once: true })
+    img.src = srcMascote(c)
+    return img
+  }
 
   // Página comum (sem mapa): passo 3, sucesso e erros.
   function pagina(...filhos) {
@@ -271,7 +281,7 @@ export function montar(el, params = {}) {
     for (const c of CATEGORIAS) {
       const b = no('button', 'secundario relatar-categoria')
       b.type = 'button'
-      b.append(iconeDe(c.id), no('span', null, c.curto))
+      b.append(mascoteDe(c), no('span', null, c.curto))
       b.addEventListener('click', () => escolher(c.id))
       botoes.push(b)
       grade.append(b)

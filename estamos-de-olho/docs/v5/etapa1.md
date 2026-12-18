@@ -2,7 +2,9 @@
 
 Gerado por `npm run v5:comparar` (exige a variável de ambiente `V5_DIR`, com a pasta do pacote da v5; Chrome instalado, `vite preview` do build, DPR 1). A diferença é a fração de pixels em que algum canal difere em mais de 16 (de 255), medida na área comum das duas imagens. Quando a altura muda, a coluna Tamanho mostra referência → app e a diferença cobre só a parte comum.
 
-Capturas do app em `docs/v5/depois/`, referências copiadas em `docs/v5/referencia/`, mapas de diferença em `docs/v5/diferenca/` e lado a lado em `docs/v5/comparacao-etapa1.html`.
+Capturas do app em `docs/v5/depois/`, referências da página do projeto copiadas em `docs/v5/referencia/`, referências da home em `docs/v5/referencia-previa-1013/`, mapas de diferença em `docs/v5/diferenca/` e lado a lado em `docs/v5/comparacao-etapa1.html`.
+
+A home segue, desde 17/12, a prévia das 10:13 aprovada pelo dono ("Números da cidade" no lugar dos atalhos, mascotes na escolha do problema e sem a barra de abas no celular). As referências da home foram fotografadas dessa prévia compilada por `npm run v5:referencia-previa`, nos mesmos tamanhos e estados, sem as peças só da prévia (menu e botão "Explorar", aviso de GPS simulado e as regras de previa.css anteriores ao trecho de desenho) e com o período "Últimos 30 dias" no lugar de "Últimos 30 dias · Dados de exemplo". As prévias originais da v5 da home ficam em `docs/v5/referencia/` como registro.
 
 A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capturas` depois do restyle das telas antigas feito pelo dono em 17/12 (commit 6655b73), que já inclui o nome "Juntos de Olho" e o detalhe sem o minimapa da etapa 2. As capturas de antes da etapa 1 ficam guardadas em `docs/v5/antes-original/`, como registro.
 
@@ -12,7 +14,12 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 |---|---|---|
 | Sem hash abre a home | ok |  |
 | Classe v5 no <html> na home | ok |  |
-| 14 links a[href^="#mapa"] na home montada | ok | contados: 14 |
+| 1 link a[href^="#mapa"] na home montada ("Ver ocorrências") | ok | contados: 1 |
+| Home sem a seção dos atalhos | ok |  |
+| #cidade: 4 métricas com os rótulos da prévia | ok | Problemas publicados | Consertos confirmados | Em aberto agora | Tempo médio de conserto |
+| #cidade: os 4 números são os do banco local (estatisticas 30d) | ok | app: 7 | 4 | 6 | 14,2 dias; banco: 7 | 4 | 6 | 14,2 dias |
+| #cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" para #/numeros | ok | Últimos 30 dias · 6 moradores ajudaram nos últimos 30 dias. · #/numeros |
+| Rodapé da home: "Minha conta" sem "Números da cidade" | ok |  |
 | Home não chama navigator.geolocation | ok | chamadas: 0 |
 | Clique em "Sobre o projeto" vai para #sobre | ok | #sobre |
 | #sobre: foco no título ao abrir | ok |  |
@@ -23,8 +30,22 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 | #sobre: voltar leva à home | ok |  |
 | Navegação inicio/sobre não chamou geolocation | ok | chamadas: 0 |
 | Sem erros de script na home e em #sobre | ok |  |
+| Computador (1440): barra de abas com Mapa, Números e E agora, sem "Eu"; ícone da conta no cabeçalho | ok | flex; mapa,numeros,e-agora |
+| Celular (390): barra de abas escondida (--altura-abas 0px); marca e ícone da conta no cabeçalho | ok | display none; --altura-abas 0px |
 | #sobre: sem rolagem horizontal (390) | ok |  |
 | Celular não chamou geolocation | ok | chamadas: 0 |
+| Escolha do problema (390×844): 9 mascotes carregados (naturalWidth > 0), alt vazio, de /juntos/emblemas/ | ok | 9 de 9 |
+| Escolha do problema (390×844): "Lixo ou entulho" e "Vazamento ou esgoto" | ok | Buraco | Mato alto | Luz apagada | Lixo ou entulho | Calçada | Sinalização | Árvore | Vazamento ou esgoto | Outro |
+| Escolha do problema (390×844): sem rolagem horizontal | ok |  |
+| Escolha do problema (390×844): barra de abas escondida | ok | none |
+| Escolha do problema (320×568): 9 mascotes carregados (naturalWidth > 0), alt vazio, de /juntos/emblemas/ | ok | 9 de 9 |
+| Escolha do problema (320×568): "Lixo ou entulho" e "Vazamento ou esgoto" | ok | Buraco | Mato alto | Luz apagada | Lixo ou entulho | Calçada | Sinalização | Árvore | Vazamento ou esgoto | Outro |
+| Escolha do problema (320×568): sem rolagem horizontal | ok |  |
+| Escolha do problema (320×568): barra de abas escondida | ok | none |
+| Escolha do problema (1280×810): 9 mascotes carregados (naturalWidth > 0), alt vazio, de /juntos/emblemas/ | ok | 9 de 9 |
+| Escolha do problema (1280×810): "Lixo ou entulho" e "Vazamento ou esgoto" | ok | Buraco | Mato alto | Luz apagada | Lixo ou entulho | Calçada | Sinalização | Árvore | Vazamento ou esgoto | Outro |
+| Escolha do problema (1280×810): sem rolagem horizontal | ok |  |
+| Escolha do problema (1280×810): barra de abas visível | ok | flex |
 | axe em home: sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 | axe em #sobre: sem violações sérias ou críticas | ok | 0 violação(ões) no total |
 
@@ -32,9 +53,9 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| numeros depois da home (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
-| eu depois da home (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
-| entrar depois da home (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
+| numeros depois da home (1440×900) | 1440×900 | 0,961% | linhas 14–817 | Os mesmos dois motivos de numeros-desktop: aba "Eu" fora da barra no computador e "ou" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico). (teto 1,1%) |
+| eu depois da home (1440×900) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" (como eu-desktop). O estilo da home não vaza para a tela. (teto 0,8%) |
+| entrar depois da home (1440×900) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" (como entrar-desktop). O estilo da home não vaza para a tela. (teto 0,8%) |
 
 ## Isolamento (home aberta depois de tela antiga)
 
@@ -42,14 +63,19 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 |---|---|---|---|---|
 | home depois de números (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
 
-## Referência v5
+## Referência: prévia das 10:13 aprovada pelo dono (home)
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
 | Home, primeira dobra (1440×900) | 1440×900 | 0,000% | — | Idêntica. |
-| Home inteira (1440) | 1440×1593 | 0,066% | linhas 1534–1549 | Só a linha do rodapé (links novos "Minha conta" e "Números da cidade"). Mesma altura, resto idêntico. (teto 0,5%) |
-| Home inteira no celular (390) | 390×1999 | 0,193% | linhas 1896–1911 | Só a linha do rodapé (links novos "Minha conta" e "Números da cidade"). Mesma altura, resto idêntico. (teto 0,5%) |
-| Rodapé no celular (390×844) | 390×844 | 1,247% | linhas 741–817 | Só a área do rodapé: os links novos "Minha conta" e "Números da cidade" (acesso às telas antigas, que a v5 não tem) ocupam uma linha a mais do texto, e o texto abaixo desce junto. (teto 1,5%) |
+| Home inteira (1440) | 1440×1418 | 0,534% | linhas 1098–1268 | Referência: a prévia das 10:13 de 17/12, aprovada pelo dono (docs/v5/referencia-previa-1013/), sem as peças só da prévia. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores na seção "Números da cidade": a prévia mostra os dados fictícios dela e o app, os do banco local (conferidos com estatisticas('30d') nas verificações acima). (teto 0,65%) |
+| Home inteira no celular (390) | 390×1380 | 1,143% | linhas 927–1149 | Referência: a prévia das 10:13 aprovada pelo dono. Mesma altura e mesmo desenho; diferem só os 4 números e a linha dos moradores em "Números da cidade" (dados fictícios da prévia × banco local). (teto 1,3%) |
+| Rodapé no celular (390×844) | 390×844 | 1,868% | linhas 391–613 | Referência: a prévia das 10:13 aprovada pelo dono. Na tela do rodapé aparece a seção "Números da cidade": diferem só os 4 números e a linha dos moradores (dados fictícios da prévia × banco local). O rodapé, com "Minha conta", é idêntico. (teto 2%) |
+
+## Referência v5
+
+| Tela | Tamanho | Diferença | Onde | Explicação |
+|---|---|---|---|---|
 | Página do projeto (1440) | 1440×1612 | 0,653% | linhas 1261–1348 | Idêntica fora do parágrafo da seção "O que já dá para fazer": o texto da prévia da v5 (dados só no navegador) foi trocado, no lugar, pelo do serviço conectado, com tamanho parecido. Mesma altura. (teto 1%) |
 | Página do projeto no celular (390) | 390×1907 | 2,412% | linhas 91–1657 | Dois motivos. (1) Contorno de foco no título só na referência, que foi fotografada depois de navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) O mesmo parágrafo trocado da prévia pelo do serviço. Mesma altura. (teto 3%) |
 
@@ -57,14 +83,14 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| numeros (desktop) | 1440×900 | 0,000% | — | Idêntica. |
-| numeros (celular) | 390×844 | 0,000% | — | Idêntica. |
-| eu (desktop) | 1440×900 | 0,000% | — | Idêntica. |
-| eu (celular) | 390×844 | 0,000% | — | Idêntica. |
-| entrar (desktop) | 1440×900 | 0,000% | — | Idêntica. |
-| entrar (celular) | 390×844 | 0,000% | — | Idêntica. |
-| detalhe (desktop) | 1440×900 | 0,000% | — | Idêntica. |
-| detalhe (celular) | 390×844 | 0,000% | — | Idêntica. |
+| numeros (desktop) | 1440×900 | 0,961% | linhas 14–817 | Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba "Eu" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por "ou" ("Vazamento ou esgoto", "Lixo ou entulho" em "O que mais foi consertado"). Resto idêntico. (teto 1,1%) |
+| numeros (celular) | 390×844 | 3,231% | linhas 768–843 | Prévia das 10:13 aprovada pelo dono: no celular (menos de 900 px) a barra de abas de baixo some; no lugar dela aparece o conteúdo que estava por baixo (o botão "Ver todos os tipos"). Resto idêntico. (teto 3,4%) |
+| eu (desktop) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho: sem a aba "Eu" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam. (teto 0,8%) |
+| eu (celular) | 390×844 | 25,947% | linhas 147–835 | Sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), a área útil cresce 76 px e o bloco "Entre para relatar", que é centralizado na vertical, desce cerca de 38 px: quase todo o bloco (desenho, título, texto e botões) conta como diferente, mas o conteúdo é o mesmo. (teto 26,5%) |
+| entrar (desktop) | 1440×900 | 0,684% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" no computador (prévia das 10:13 aprovada pelo dono). (teto 0,8%) |
+| entrar (celular) | 390×844 | 2,015% | linhas 768–835 | Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela. (teto 2,2%) |
+| detalhe (desktop) | 1440×900 | 0,736% | linhas 14–69 | Só a barra de abas do cabeçalho, sem a aba "Eu" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização. (teto 0,85%) |
+| detalhe (celular) | 390×844 | 2,494% | linhas 768–837 | Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela (o fim de "Ver ponto no mapa" e "Ver histórico e comentários"). (teto 2,7%) |
 
 ## Acessibilidade (axe-core)
 
@@ -73,11 +99,12 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 
 ## Diferenças que restam e por quê
 
-Cada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: as telas antigas são comparadas com a base recapturada depois do restyle do dono (`docs/v5/antes/`; as originais, com "Estamos de olho" e o minimapa, em `docs/v5/antes-original/`); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em `docs/v5/etapa2.md` (`npm run v5:comparar-mapa`). Qualquer diferença acima do teto (padrão 0.5%) ou sem explicação reprova o script.
+Cada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: as telas antigas são comparadas com a base recapturada depois do restyle do dono (`docs/v5/antes/`; as originais, com "Estamos de olho" e o minimapa, em `docs/v5/antes-original/`); a home e o rodapé diferem da prévia aprovada só nos números (dados fictícios da prévia × banco local); as telas antigas perderam a barra de abas no celular e a aba "Eu" no computador, e os nomes curtos das categorias trocaram a barra por "ou"; na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em `docs/v5/etapa2.md` (`npm run v5:comparar-mapa`). Qualquer diferença acima do teto (padrão 0.5%) ou sem explicação reprova o script.
 
 ## Limitações desta etapa
 
-- Os atalhos de lista da home (`#mapa/lista-<filtro>`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.
+- Os atalhos de lista (`#mapa/lista-<filtro>`), agora só na tela Eu, abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.
+- No celular, sem a barra de abas, a página geral "E agora?" (`#/e-agora`) só abre pelo aviso de falha do mapa; a de cada problema (`#/e-agora/<id>`) continua no detalhe e no fim do relato. Mapa (home), Números ("Ver detalhes" na home) e Eu (ícone do cabeçalho e "Minha conta" no rodapé) seguem acessíveis.
 
 ## Notas
 

@@ -1,22 +1,30 @@
 // v5:comparar — prova visual da etapa 1.
-// Fotografa a home e a página do projeto, compara com as capturas de referência da v5 e as telas
-// antigas com a base de docs/v5/antes (recapturada depois do restyle do dono de 17/12; as de antes
-// da etapa 1 ficam em docs/v5/antes-original), confere o comportamento (14 links para o mapa,
-// nenhuma chamada a geolocation na home, #sobre com voltar/recarregar/foco, isolamento de estilo)
-// e roda o axe. Grava docs/v5/depois/, docs/v5/comparacao-etapa1.html e docs/v5/etapa1.md.
+// Fotografa a home e a página do projeto. A home é comparada com a prévia das 10:13 de 17/12
+// aprovada pelo dono (docs/v5/referencia-previa-1013/, gravada por referencia-previa.mjs: "Números
+// da cidade" no lugar dos atalhos); a página do projeto, com as capturas de referência da v5; as
+// telas antigas, com a base de docs/v5/antes (recapturada depois do restyle do dono de 17/12; as de
+// antes da etapa 1 ficam em docs/v5/antes-original). Confere o comportamento (um link para o mapa,
+// os 4 números da cidade iguais aos do banco local, nenhuma chamada a geolocation na home, #sobre
+// com voltar/recarregar/foco, isolamento de estilo, barra de abas escondida no celular, mascotes na
+// escolha do problema) e roda o axe. Grava docs/v5/depois/, docs/v5/comparacao-etapa1.html e
+// docs/v5/etapa1.md.
 // Uso: V5_DIR=<pasta do pacote da v5> npm run v5:comparar   (V5_DIR é obrigatória: aponta para a pasta
-// Juntos-de-Olho-v5-Claude-Code, de onde saem as capturas de referência; exige `npm run build`; as telas antigas pedem o Supabase local com `teste:criar`)
+// Juntos-de-Olho-v5-Claude-Code, de onde saem as capturas de referência; exige `npm run build`; as telas antigas, os números da
+// home e a escolha do problema pedem o Supabase local com `teste:criar`)
 import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { chromium, subirPreview, WEB, compararImagens as comparar, avaliarPares, sqlLocal } from './comum.mjs'
+import { ambienteLocal, cliente } from '../teste/comum.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const DOCS = join(RAIZ, 'docs/v5/')
 const V5 = process.env.V5_DIR
 if (!V5) throw new Error('Defina V5_DIR com a pasta do pacote da v5 (Juntos-de-Olho-v5-Claude-Code).')
 const PREVIAS = join(V5, 'juntos-verde/previas/')
+// Referências da home: a prévia das 10:13 de 17/12 aprovada pelo dono (gravadas por referencia-previa.mjs).
+const REF_PREVIA = DOCS + 'referencia-previa-1013/'
 const TOLERANCIA = 16 // por canal
 const TETO_PADRAO = 0.5 // % de pixels diferentes aceito por par
 
@@ -26,7 +34,12 @@ const EXPLICACOES = JSON.parse(readFileSync(new URL('./comparar-explicacoes.json
 
 for (const d of ['depois', 'referencia', 'diferenca']) mkdirSync(DOCS + d, { recursive: true })
 // Todas as imagens referenciadas pelo HTML ficam dentro de docs/v5 (caminhos relativos, sem caminho local).
-for (const arq of ['abertura', 'home-completa', 'home-celular-completa', 'rodape', 'projeto', 'projeto-celular']) copyFileSync(PREVIAS + arq + '.png', DOCS + `referencia/${arq}.png`)
+// A home deixou de seguir as prévias originais da v5 (abertura, home-completa, home-celular-completa e
+// rodape, que ficam em docs/v5/referencia/ como registro): os pares dela usam docs/v5/referencia-previa-1013/.
+for (const arq of ['projeto', 'projeto-celular']) copyFileSync(PREVIAS + arq + '.png', DOCS + `referencia/${arq}.png`)
+for (const arq of ['abertura', 'home-completa', 'home-celular-completa', 'rodape']) {
+  if (!existsSync(REF_PREVIA + arq + '.png')) throw new Error(`Falta docs/v5/referencia-previa-1013/${arq}.png: rode \`npm run v5:referencia-previa\`.`)
+}
 const salvar = (arq, buf) => writeFileSync(arq, buf)
 
 const resultados = [] // { id, grupo, tela, ref, app, r }
@@ -60,6 +73,29 @@ const esperarEstavel = async (page) => {
   await page.evaluate(() => document.fonts.ready)
   await page.waitForLoadState('networkidle').catch(() => {})
   await page.waitForTimeout(400)
+}
+// Home pronta: os números da cidade carregados (ou o erro, que a checagem dos números reprova).
+const esperarHome = async (page) => {
+  await page.waitForFunction(() => document.querySelectorAll('#cidade .metricas-cidade dd').length === 4 || document.querySelector('#cidade .tentar-cidade'))
+  await esperarEstavel(page)
+}
+
+// Os 4 números da home calculados pelo banco local (a mesma função estatisticas('30d') que o app chama).
+const numerosDoBanco = () => {
+  const est = JSON.parse(sqlLocal("select public.estatisticas('30d')::text"))
+  const n = (x) => (x == null ? '—' : Number(x).toLocaleString('pt-BR'))
+  const tempo = est.tempo_medio_dias == null ? '—' : `${Number(est.tempo_medio_dias).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dias`
+  return [n(est.publicados ?? est.relatados), n(est.consertos ?? est.consertados), n(est.abertos), tempo]
+}
+
+// Sessão de uma conta de teste (`teste:criar`) do Supabase local, para abrir a escolha do problema,
+// que exige login. A senha fica em scripts/teste/.contas.json (fora do git) e nunca é impressa.
+async function sessaoDeTeste() {
+  const env = ambienteLocal()
+  const { senha, contas } = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
+  const { data, error } = await cliente(env.url, env.anon).auth.signInWithPassword({ email: contas[0].email, password: senha })
+  if (error || !data.session) throw new Error('Login da conta de teste falhou: rode `npm run teste:criar`.')
+  return { chave: `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`, valor: JSON.stringify(data.session) }
 }
 
 // ---- execução ----
@@ -95,11 +131,25 @@ try {
   const erros = []
   p.on('pageerror', (e) => erros.push(e.message))
   await p.goto(base, { waitUntil: 'load' })
-  await esperarEstavel(p)
+  await esperarHome(p)
   checar('Sem hash abre a home', await p.locator('#capa').isVisible())
   checar('Classe v5 no <html> na home', await p.evaluate(() => document.documentElement.classList.contains('v5')))
+  // Sem os atalhos, o único link da home para o mapa é "Ver ocorrências".
   const nLinks = await p.locator('a[href^="#mapa"]').count()
-  checar('14 links a[href^="#mapa"] na home montada', nLinks === 14, `contados: ${nLinks}`)
+  checar('1 link a[href^="#mapa"] na home montada ("Ver ocorrências")', nLinks === 1 && (await p.locator('#explorar-mapa[href="#mapa"]').count()) === 1, `contados: ${nLinks}`)
+  checar('Home sem a seção dos atalhos', (await p.locator('#atalhos, #tipos, #destinos').count()) === 0)
+  const cidade = await p.evaluate(() => ({
+    rotulos: [...document.querySelectorAll('#cidade .metricas-cidade dt')].map((e) => e.textContent),
+    valores: [...document.querySelectorAll('#cidade .metricas-cidade dd')].map((e) => e.textContent),
+    periodo: document.querySelector('#cidade .periodo-cidade')?.textContent,
+    moradores: document.querySelector('#cidade .participacao')?.textContent ?? null,
+    detalhes: document.querySelector('#cidade #ver-numeros')?.getAttribute('href'),
+  }))
+  const doBanco = numerosDoBanco()
+  checar('#cidade: 4 métricas com os rótulos da prévia', JSON.stringify(cidade.rotulos) === JSON.stringify(['Problemas publicados', 'Consertos confirmados', 'Em aberto agora', 'Tempo médio de conserto']), cidade.rotulos.join(' | '))
+  checar('#cidade: os 4 números são os do banco local (estatisticas 30d)', JSON.stringify(cidade.valores) === JSON.stringify(doBanco), `app: ${cidade.valores.join(' | ')}; banco: ${doBanco.join(' | ')}`)
+  checar('#cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" para #/numeros', cidade.periodo === 'Últimos 30 dias' && /moradores? ajud/.test(cidade.moradores ?? '') && cidade.detalhes === '#/numeros', `${cidade.periodo} · ${cidade.moradores} · ${cidade.detalhes}`)
+  checar('Rodapé da home: "Minha conta" sem "Números da cidade"', (await p.locator('.rodape a[href="#/eu"]').count()) === 1 && (await p.locator('.rodape a[href="#/numeros"]').count()) === 0)
   checar('Home não chama navigator.geolocation', geo.length === 0, `chamadas: ${geo.length}`)
   await p.screenshot({ path: DOCS + 'depois/inicio-abertura.png' })
   await p.screenshot({ path: DOCS + 'depois/inicio-completa.png', fullPage: true })
@@ -121,6 +171,7 @@ try {
   await p.screenshot({ path: DOCS + 'depois/projeto-completa.png', fullPage: true })
   await p.goBack()
   await p.waitForSelector('#capa', { state: 'visible' })
+  await esperarHome(p)
   checar('#sobre: voltar leva à home', await p.locator('#capa').isVisible() && !p.url().endsWith('#sobre'))
   checar('Navegação inicio/sobre não chamou geolocation', geo.length === 0, `chamadas: ${geo.length}`)
   checar('Sem erros de script na home e em #sobre', erros.length === 0, erros.join(' | '))
@@ -128,11 +179,11 @@ try {
   // 3. isolamento de estilo: tela antiga depois da home e home depois de tela antiga
   for (const tela of ['numeros', 'eu', 'entrar']) {
     await p.goto(base, { waitUntil: 'load' })
-    await esperarEstavel(p)
-    // Caminho de uma pessoa: pelos links do rodapé da home (Minha conta, Números da cidade);
+    await esperarHome(p)
+    // Caminho de uma pessoa: "Ver detalhes" dos números da cidade e "Minha conta" no rodapé;
     // "entrar" não tem link na home e abre pelo hash.
-    const linkRodape = p.locator(`.rodape a[href="#/${tela}"]`)
-    if (await linkRodape.count()) await linkRodape.click()
+    const linkHome = p.locator(`#capa a[href="#/${tela}"]`)
+    if (await linkHome.count()) await linkHome.click()
     else await p.evaluate((h) => { location.hash = h }, `#/${tela}`)
     await p.waitForFunction(() => !document.documentElement.classList.contains('v5'))
     await esperarEstavel(p)
@@ -143,16 +194,34 @@ try {
   await esperarEstavel(p)
   await p.locator('a.marca').click() // marca do cabeçalho antigo: volta à home
   await p.waitForSelector('#capa', { state: 'visible' })
-  await esperarEstavel(p)
+  await esperarHome(p)
   await p.screenshot({ path: DOCS + 'depois/inicio-apos-numeros.png' })
-  await par(utilitaria, { id: 'inicio-apos-numeros', grupo: 'Isolamento (home aberta depois de tela antiga)', tela: 'home depois de números (1440×900)', ref: DOCS + 'referencia/abertura.png', app: DOCS + 'depois/inicio-apos-numeros.png' })
+  await par(utilitaria, { id: 'inicio-apos-numeros', grupo: 'Isolamento (home aberta depois de tela antiga)', tela: 'home depois de números (1440×900)', ref: REF_PREVIA + 'abertura.png', app: DOCS + 'depois/inicio-apos-numeros.png' })
+  // Barra de abas no computador: sem a aba "Eu" (o ícone da conta no cabeçalho a cobre).
+  await p.goto(base + '#/numeros', { waitUntil: 'load' })
+  await esperarEstavel(p)
+  const abasDesk = await p.evaluate(() => ({
+    barra: getComputedStyle(document.querySelector('#app > .abas')).display,
+    visiveis: [...document.querySelectorAll('#app > .abas a')].filter((a) => getComputedStyle(a).display !== 'none').map((a) => a.dataset.aba),
+    conta: !!document.querySelector('#btn-conta')?.checkVisibility(),
+  }))
+  checar('Computador (1440): barra de abas com Mapa, Números e E agora, sem "Eu"; ícone da conta no cabeçalho', abasDesk.barra !== 'none' && abasDesk.visiveis.join(',') === 'mapa,numeros,e-agora' && abasDesk.conta, `${abasDesk.barra}; ${abasDesk.visiveis.join(',')}`)
   await desk.close()
 
   // 4. celular
   const cel = await novoContexto(390, 844)
   const c = await cel.newPage()
-  await c.goto(base, { waitUntil: 'load' })
+  await c.goto(base + '#/numeros', { waitUntil: 'load' })
   await esperarEstavel(c)
+  const abasCel = await c.evaluate(() => ({
+    barra: getComputedStyle(document.querySelector('#app > .abas')).display,
+    altura: getComputedStyle(document.querySelector('#app')).getPropertyValue('--altura-abas').trim(),
+    marca: !!document.querySelector('#app > .topo a.marca')?.checkVisibility(),
+    conta: !!document.querySelector('#btn-conta')?.checkVisibility(),
+  }))
+  checar('Celular (390): barra de abas escondida (--altura-abas 0px); marca e ícone da conta no cabeçalho', abasCel.barra === 'none' && abasCel.altura === '0px' && abasCel.marca && abasCel.conta, `display ${abasCel.barra}; --altura-abas ${abasCel.altura}`)
+  await c.goto(base, { waitUntil: 'load' })
+  await esperarHome(c)
   await c.screenshot({ path: DOCS + 'depois/inicio-celular-completa.png', fullPage: true })
   await c.evaluate(() => window.scrollTo(0, 0))
   await c.locator('#projeto').scrollIntoViewIfNeeded()
@@ -166,12 +235,46 @@ try {
   checar('Celular não chamou geolocation', geo.length === 0, `chamadas: ${geo.length}`)
   await cel.close()
 
-  // 5. comparação com a referência da v5
-  const refs = [
+  // 4b. escolha do problema (#mapa/relatar, com login de teste e GPS no centro de Jundiaí):
+  // 9 mascotes carregados, rótulos com "ou" e sem rolagem horizontal.
+  const sessao = await sessaoDeTeste()
+  for (const [largura, altura] of [[390, 844], [320, 568], [1280, 810]]) {
+    const ctx = await browser.newContext({ viewport: { width: largura, height: altura }, deviceScaleFactor: 1, locale: 'pt-BR',
+      permissions: ['geolocation'], geolocation: { latitude: -23.1857, longitude: -46.8978, accuracy: 10 } })
+    await ctx.addInitScript(({ chave, valor }) => { if (!localStorage.getItem(chave)) localStorage.setItem(chave, valor) }, sessao)
+    const r = await ctx.newPage()
+    await r.goto(base + '#mapa/relatar', { waitUntil: 'load' })
+    await r.waitForFunction(() => document.querySelectorAll('.relatar-categorias .mascote-categoria').length === 9 &&
+      [...document.querySelectorAll('.mascote-categoria')].every((i) => i.complete), null, { timeout: 15000 }).catch(() => {})
+    await esperarEstavel(r)
+    const escolha = await r.evaluate(() => ({
+      mascotes: [...document.querySelectorAll('.relatar-categorias .relatar-categoria img.mascote-categoria')].map((i) => ({ ok: i.complete && i.naturalWidth > 0, src: new URL(i.src).pathname, alt: i.getAttribute('alt') })),
+      rotulos: [...document.querySelectorAll('.relatar-categorias .relatar-categoria span')].map((s) => s.textContent),
+      rolagem: document.documentElement.scrollWidth > innerWidth,
+      abas: getComputedStyle(document.querySelector('#app > .abas')).display,
+    }))
+    await r.screenshot({ path: DOCS + `depois/escolha-${largura}x${altura}.png` })
+    const carregados = escolha.mascotes.filter((m) => m.ok).length
+    checar(`Escolha do problema (${largura}×${altura}): 9 mascotes carregados (naturalWidth > 0), alt vazio, de /juntos/emblemas/`,
+      escolha.mascotes.length === 9 && carregados === 9 && escolha.mascotes.every((m) => m.alt === '' && m.src.startsWith('/juntos/emblemas/')), `${carregados} de ${escolha.mascotes.length}`)
+    checar(`Escolha do problema (${largura}×${altura}): "Lixo ou entulho" e "Vazamento ou esgoto"`,
+      escolha.rotulos.includes('Lixo ou entulho') && escolha.rotulos.includes('Vazamento ou esgoto') && !escolha.rotulos.some((t) => t.includes('/')), escolha.rotulos.join(' | '))
+    checar(`Escolha do problema (${largura}×${altura}): sem rolagem horizontal`, !escolha.rolagem)
+    checar(`Escolha do problema (${largura}×${altura}): barra de abas ${largura < 900 ? 'escondida' : 'visível'}`, (escolha.abas === 'none') === (largura < 900), escolha.abas)
+    await ctx.close()
+  }
+
+  // 5. comparação com as referências: a home com a prévia das 10:13 aprovada pelo dono, o projeto com a v5
+  const refsHome = [
     ['inicio-abertura', 'abertura', 'Home, primeira dobra (1440×900)'],
     ['inicio-completa', 'home-completa', 'Home inteira (1440)'],
     ['inicio-celular-completa', 'home-celular-completa', 'Home inteira no celular (390)'],
     ['rodape', 'rodape', 'Rodapé no celular (390×844)'],
+  ]
+  for (const [app, ref, tela] of refsHome) {
+    await par(utilitaria, { id: app, grupo: 'Referência: prévia das 10:13 aprovada pelo dono (home)', tela, ref: REF_PREVIA + `${ref}.png`, app: DOCS + `depois/${app}.png` })
+  }
+  const refs = [
     ['projeto-completa', 'projeto', 'Página do projeto (1440)'],
     ['projeto-celular', 'projeto-celular', 'Página do projeto no celular (390)'],
   ]
@@ -197,7 +300,7 @@ try {
     checar(`axe em ${nome}: sem violações sérias ou críticas`, graves.length === 0, `${res.violations.length} violação(ões) no total`)
   }
   await a.goto(base, { waitUntil: 'load' })
-  await esperarEstavel(a)
+  await esperarHome(a)
   await rodarAxe('home')
   await a.locator('#projeto').click()
   await a.waitForSelector('#pagina-projeto', { state: 'visible' })
@@ -223,7 +326,9 @@ let md = `# Etapa 1 · Identidade, home e página do projeto · Prova visual
 
 Gerado por \`npm run v5:comparar\` (exige a variável de ambiente \`V5_DIR\`, com a pasta do pacote da v5; Chrome instalado, \`vite preview\` do build, DPR 1). A diferença é a fração de pixels em que algum canal difere em mais de ${TOLERANCIA} (de 255), medida na área comum das duas imagens. Quando a altura muda, a coluna Tamanho mostra referência → app e a diferença cobre só a parte comum.
 
-Capturas do app em \`docs/v5/depois/\`, referências copiadas em \`docs/v5/referencia/\`, mapas de diferença em \`docs/v5/diferenca/\` e lado a lado em \`docs/v5/comparacao-etapa1.html\`.
+Capturas do app em \`docs/v5/depois/\`, referências da página do projeto copiadas em \`docs/v5/referencia/\`, referências da home em \`docs/v5/referencia-previa-1013/\`, mapas de diferença em \`docs/v5/diferenca/\` e lado a lado em \`docs/v5/comparacao-etapa1.html\`.
+
+A home segue, desde 17/12, a prévia das 10:13 aprovada pelo dono ("Números da cidade" no lugar dos atalhos, mascotes na escolha do problema e sem a barra de abas no celular). As referências da home foram fotografadas dessa prévia compilada por \`npm run v5:referencia-previa\`, nos mesmos tamanhos e estados, sem as peças só da prévia (menu e botão "Explorar", aviso de GPS simulado e as regras de previa.css anteriores ao trecho de desenho) e com o período "Últimos 30 dias" no lugar de "Últimos 30 dias · Dados de exemplo". As prévias originais da v5 da home ficam em \`docs/v5/referencia/\` como registro.
 
 A base das telas antigas (\`docs/v5/antes/\`) foi recapturada com \`npm run v5:capturas\` depois do restyle das telas antigas feito pelo dono em 17/12 (commit 6655b73), que já inclui o nome "Juntos de Olho" e o detalhe sem o minimapa da etapa 2. As capturas de antes da etapa 1 ficam guardadas em \`docs/v5/antes-original/\`, como registro.
 
@@ -247,7 +352,8 @@ md += `## Acessibilidade (axe-core)\n\n`
 for (const [nome, v] of Object.entries(axeResultados)) {
   md += `- **${nome}**: ${v.length === 0 ? 'nenhuma violação.' : v.map((x) => `${x.id} (${x.impacto}, ${x.nos} nó(s))`).join('; ')}\n`
 }
-md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: as telas antigas são comparadas com a base recapturada depois do restyle do dono (\`docs/v5/antes/\`; as originais, com "Estamos de olho" e o minimapa, em \`docs/v5/antes-original/\`); a home e o rodapé têm dois links novos (Minha conta, Números da cidade); na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em \`docs/v5/etapa2.md\` (\`npm run v5:comparar-mapa\`). Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
+md += `\n## Diferenças que restam e por quê\n\nCada linha com diferença nas tabelas acima traz o motivo e o teto. Em resumo: as telas antigas são comparadas com a base recapturada depois do restyle do dono (\`docs/v5/antes/\`; as originais, com "Estamos de olho" e o minimapa, em \`docs/v5/antes-original/\`); a home e o rodapé diferem da prévia aprovada só nos números (dados fictícios da prévia × banco local); as telas antigas perderam a barra de abas no celular e a aba "Eu" no computador, e os nomes curtos das categorias trocaram a barra por "ou"; na página do projeto só o parágrafo da prévia foi trocado pelo do serviço conectado. Desde a etapa 2, a tela do mapa saiu desta comparação: o mapa da v5 é comparado com as prévias da v5 em \`docs/v5/etapa2.md\` (\`npm run v5:comparar-mapa\`). Qualquer diferença acima do teto (padrão ${TETO_PADRAO}%) ou sem explicação reprova o script.\n\n## Limitações desta etapa\n\n- Os atalhos de lista (\`#mapa/lista-<filtro>\`), agora só na tela Eu, abrem a tela da conta (Acompanhar) sem filtro, até a etapa seguinte.
+- No celular, sem a barra de abas, a página geral "E agora?" (\`#/e-agora\`) só abre pelo aviso de falha do mapa; a de cada problema (\`#/e-agora/<id>\`) continua no detalhe e no fim do relato. Mapa (home), Números ("Ver detalhes" na home) e Eu (ícone do cabeçalho e "Minha conta" no rodapé) seguem acessíveis.\n\n## Notas\n\n- O nome do fator MFA (friendlyName) passou a ser "Juntos de Olho"; fatores já cadastrados mantêm o nome antigo.\n- As regras de "Como funciona", a privacidade e a atribuição do mapa saíram da página do projeto (que segue a referência) e estão em \`web/src/v5/textos-servico.js\`, para o diálogo "Dados do mapa" da etapa 2.\n`
 writeFileSync(DOCS + 'etapa1.md', md)
 
 const celula = (titulo, src) => `<figure><figcaption>${titulo}</figcaption>${src ? `<img loading="lazy" src="${src}" alt="${titulo}">` : '<p>sem diferença</p>'}</figure>`

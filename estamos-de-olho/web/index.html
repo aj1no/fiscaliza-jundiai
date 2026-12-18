@@ -37,7 +37,9 @@
       </nav>
     </div>
     <!-- Markup da home e da página do projeto copiado de juntos-verde/index.html (v5).
-         Ajustes: caminhos das imagens (./olho.svg e ./bairro.svg -> juntos/…, relativos à base) e sem `hidden`. -->
+         Ajustes: caminhos das imagens (./olho.svg e ./bairro.svg -> juntos/…, relativos à base) e sem `hidden`.
+         Na home, a seção dos atalhos (#atalhos) deu lugar aos "Números da cidade" (#cidade), como na
+         prévia das 10:13 de 17/12 aprovada pelo dono. -->
     <template id="v5-inicio">
       <main id="capa">
         <div class="abertura">
@@ -88,11 +90,11 @@
             />
           </svg>
         </div>
-        <section id="atalhos" aria-labelledby="titulo-atalhos" class="largura">
-          <h2 id="titulo-atalhos">O que precisa de atenção?</h2>
-          <div id="tipos"></div>
-          <h3>Acompanhe as ocorrências</h3>
-          <div id="destinos"></div>
+        <section id="cidade" aria-labelledby="titulo-cidade" class="largura">
+          <h2 id="titulo-cidade">Números da cidade</h2>
+          <p class="periodo-cidade">Últimos 30 dias</p>
+          <div id="resumo-cidade" role="status" aria-live="polite"></div>
+          <a id="ver-numeros" href="#/numeros">Ver detalhes <span data-i="link"></span></a>
         </section>
         <nav class="rodape largura" aria-label="Rodapé">
           <span

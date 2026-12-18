@@ -8,7 +8,7 @@
   display: none;
 }
 
-/* Rodapé da home: "Minha conta" e "Números da cidade" na linha de texto, antes de
+/* Rodapé da home: "Minha conta" na linha de texto, antes de
    "Sobre o projeto". */
 :where(.v5) .rodape-links {
   margin-left: var(--s4);

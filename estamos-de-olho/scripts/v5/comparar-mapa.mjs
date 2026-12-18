@@ -598,7 +598,7 @@ ${resumoTesteMapa}
 ## Limitações desta etapa
 
 - A tela de relatar ainda é a antiga (\`#mapa/relatar\`), com o Leaflet; o formulário da v5 entra na etapa 3. O Leaflet só fica no relatar: saiu do mapa e do detalhe (o detalhe tem "Ver ponto no mapa").
-- Os atalhos de lista da home (\`#mapa/lista-<filtro>\`) continuam abrindo a tela da conta (Acompanhar), sem filtro.
+- Os atalhos de lista (\`#mapa/lista-<filtro>\`), que saíram da home (prévia das 10:13 de 17/12) e ficam na tela Eu, continuam abrindo a tela da conta (Acompanhar), sem filtro.
 - Os pinos são uma camada de símbolos do MapLibre, não botões: pelo teclado, Enter com um pino no centro do mapa abre o problema.
 - O tema do app é o do aparelho (\`prefers-color-scheme\`): o app não tem escolha própria de tema, então o caso "escolha do app diferente da do sistema" da matriz de aceite não se aplica. A chave \`jdo-verde-tema\`, da escolha manual de antes, é apagada ao abrir o mapa.
 - Linhas da matriz de aceite do pacote, no escopo da etapa 2, ainda sem prova no navegador (só revisão de código ou testes unitários): Tab, Shift+Tab, Escape e setas no mapa; retorno do foco ao fechar fichas e diálogos; avisos anunciados (\`#mensagem\` com \`role="status"\`); a mira recentrando na pessoa; desligar \`compartilhar-gps\` em Camadas; aba escondida interrompendo o \`watchPosition\` (coberto só por testes unitários de \`v5/gps.js\`); texto a 200%.

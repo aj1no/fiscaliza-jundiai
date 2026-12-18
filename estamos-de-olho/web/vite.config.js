@@ -16,17 +16,19 @@ const csp = (env) => ({
 
 // Só no build: grava no sw.js publicado uma versão derivada dos nomes (com hash) dos arquivos gerados,
 // para que cada build novo troque o cache e o worker antigo seja descartado, e a lista dos pedaços
-// carregados sob demanda (que o HTML não cita) e dos desenhos dos pinos, para o worker guardá-los
+// carregados sob demanda (que o HTML não cita) e dos desenhos dos pinos e mascotes, para o worker guardá-los
 // na instalação.
 export const pedacosSobDemanda = (bundle) =>
   Object.values(bundle)
     .filter((s) => s.type === 'chunk' && !s.isEntry && s.isDynamicEntry)
     .flatMap((s) => [s.fileName, ...(s.imports ?? []), ...(s.viteMetadata?.importedCss ?? [])])
     .sort()
-// Desenhos dos pinos (public/juntos/pinos/*.svg): ficam fora do pacote do Vite, então entram na
-// lista à parte, e o conteúdo deles entra na versão (desenho novo troca o cache).
-const PASTA_PINOS = resolve(import.meta.dirname, 'public/juntos/pinos')
-export const desenhosDosPinos = (pasta = PASTA_PINOS) => {
+// Desenhos dos pinos (public/juntos/pinos/*.svg) e mascotes das categorias (public/juntos/emblemas/*.svg,
+// na escolha do problema): ficam fora do pacote do Vite, então entram na lista à parte, e o conteúdo
+// deles entra na versão (desenho novo troca o cache).
+const PASTAS_DESENHOS = ['pinos', 'emblemas']
+const PUBLICO_JUNTOS = resolve(import.meta.dirname, 'public/juntos')
+export const desenhosDaPasta = (pasta) => {
   try {
     return readdirSync(pasta).filter((f) => f.endsWith('.svg')).sort()
   } catch (e) {
@@ -34,19 +36,22 @@ export const desenhosDosPinos = (pasta = PASTA_PINOS) => {
     throw e
   }
 }
+// Caminhos relativos à base ('juntos/pinos/…', 'juntos/emblemas/…'), em ordem.
+export const desenhosPublicos = (raiz = PUBLICO_JUNTOS, pastas = PASTAS_DESENHOS) =>
+  pastas.flatMap((p) => desenhosDaPasta(resolve(raiz, p)).map((f) => `juntos/${p}/${f}`))
 const swVersao = () => ({
   name: 'sw-versao',
   apply: 'build',
   writeBundle(opcoes, bundle) {
-    const pinos = desenhosDosPinos()
+    const desenhos = desenhosPublicos()
     const hash = createHash('sha256').update(Object.keys(bundle).sort().join('\n'))
-    for (const f of pinos) hash.update('\n' + f + '\n').update(readFileSync(resolve(PASTA_PINOS, f)))
+    for (const f of desenhos) hash.update('\n' + f + '\n').update(readFileSync(resolve(PUBLICO_JUNTOS, f.slice('juntos/'.length))))
     const versao = hash.digest('hex').slice(0, 10)
     const arquivo = resolve(opcoes.dir || 'dist', 'sw.js')
     const fonte = readFileSync(arquivo, 'utf8')
     if (!fonte.includes('__VERSAO__')) throw new Error('sw.js sem o marcador __VERSAO__')
     if (!fonte.includes('/* __SOB_DEMANDA__ */')) throw new Error('sw.js sem o marcador __SOB_DEMANDA__')
-    const lista = [...pedacosSobDemanda(bundle), ...pinos.map((f) => 'juntos/pinos/' + f)]
+    const lista = [...pedacosSobDemanda(bundle), ...desenhos]
       .map((f) => JSON.stringify(f))
       .join(', ')
     writeFileSync(arquivo, fonte.replace('__VERSAO__', versao).replace('/* __SOB_DEMANDA__ */', lista))
