@@ -55,10 +55,10 @@ const licencas = () => {
     },
   }
 }
-// Desenhos dos pinos (public/juntos/pinos/*.svg) e mascotes das categorias (public/juntos/emblemas/*.svg,
-// na escolha do problema): ficam fora do pacote do Vite, então entram na lista à parte, e o conteúdo
-// deles entra na versão (desenho novo troca o cache).
-const PASTAS_DESENHOS = ['pinos', 'emblemas']
+// Desenhos dos pinos (public/juntos/pinos/*.svg), mascotes dos emblemas (public/juntos/emblemas/*.svg), as
+// artes dos 36 níveis (emblemas/niveis/*.svg) e a marca da página Eu (marca/bairro.svg): ficam fora do pacote
+// do Vite, então entram na lista à parte, e o conteúdo deles entra na versão (desenho novo troca o cache).
+const PASTAS_DESENHOS = ['pinos', 'emblemas', 'emblemas/niveis', 'marca']
 const PUBLICO_JUNTOS = resolve(import.meta.dirname, 'public/juntos')
 export const desenhosDaPasta = (pasta) => {
   try {

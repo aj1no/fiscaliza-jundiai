@@ -416,6 +416,57 @@
         </p>
       </dialog>
     </template>
+    <!-- Página Eu (conta/perfil.html do kit da referência final, de 18/12): só o <main> e o diálogo da
+         ficha, sem o cabeçalho da prévia (marca, Eu/Perfil público, tema e menu), sem o rodapé da prévia e sem
+         "Ajustes de demonstração". Os ícones, os relatos, os emblemas e os textos dinâmicos entram por
+         src/telas/eu.js (DOM e textContent). "Sobre" é o link da página Sobre e "Sair"/"Excluir" funcionam. -->
+    <template id="conta-eu">
+      <div class="conta-v5 conta-pagina">
+<main>
+<div class="cabeca">
+<div><h1><span id="nome"></span></h1>
+<div id="impacto"></div></div>
+</div>
+<div id="painelEu">
+<div class="dupla">
+<section class="bloco relatos" aria-labelledby="meus">
+<div class="cabBloco"><h2 id="meus">Meus relatos</h2>
+<label class="seletor"><span class="sr">Filtrar meus relatos</span><select id="situacao"><option value="todos">Todos</option><option value="pendente">Em validação</option><option value="aberto">Em aberto</option><option value="resolvido">Resolvidos</option></select><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></label>
+</div>
+<p class="sr" role="status" id="infoRelatos"></p>
+<div id="historico"></div>
+<div id="rodapeRelatos" class="mais"><button id="maisRelatos" type="button" aria-controls="historico"></button><button id="recolher" type="button" hidden>Recolher</button></div>
+</section>
+<section class="bloco vitrine" aria-labelledby="resumoSelos">
+<div class="cabBloco"><h2 id="resumoSelos">Meus emblemas</h2><span id="qtd"></span></div>
+<div id="destaques"></div>
+<div id="caminho"></div>
+<div class="mais"><a href="#/eu?emblemas" id="todosSelos">Ver todos os emblemas</a></div>
+</section>
+</div>
+<details id="ajustesEu"><summary><span id="engrenagem"></span>Minha conta<span id="expandir"></span></summary>
+<div class="opcoes">
+<button id="mudar" type="button">Mudar meu apelido</button>
+<form id="editar" hidden><label for="apelido">Apelido</label><input id="apelido" minlength="3" maxlength="20" required autocomplete="nickname" autocapitalize="none" spellcheck="false" pattern="[\p{L}0-9_.\-]{3,20}" title="Use de 3 a 20 letras, números, ponto, traço ou sublinhado"><button type="submit">Salvar</button><button type="button" id="cancelar">Cancelar</button><small class="erro" id="erroApelido" role="alert"></small></form>
+<a id="admin" href="#/admin" hidden>Administração</a>
+<a id="sobre" href="#/sobre">Sobre o Juntos de Olho</a>
+<button id="sair" type="button">Sair</button>
+<p class="sr" role="status" id="avisoConta"></p>
+<button id="excluir" type="button">Excluir minha conta</button>
+<form id="formExcluir" hidden><small id="avisoExcluir">Isso apaga seu perfil e seus dados pessoais. Seus relatos continuam no mapa, sem identificação. Não dá para desfazer.</small><label for="confirmaExcluir" id="rotuloExcluir"></label><input id="confirmaExcluir" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="avisoExcluir"><button type="submit" id="excluirSim" disabled>Excluir definitivamente</button><button type="button" id="cancelarExcluir">Cancelar</button><small class="erro" id="erroExcluir" role="alert"></small></form>
+</div>
+</details>
+</div>
+<section id="colecaoPessoal" aria-labelledby="titulo" hidden>
+<a id="retorno" href="#/eu">Voltar ao meu perfil</a>
+<div class="linha"><h2 id="titulo" tabindex="-1">Meus emblemas</h2><div id="filtros" role="group" aria-label="Filtrar emblemas"></div></div>
+<p id="aviso" class="sr" role="status"></p>
+<div id="lista"></div>
+</section>
+<div id="atalhoPub"><a class="linkVisita" id="verPublico" href="#/eu">Ver perfil público</a><a class="linkVisita" href="#/sobre">Sobre o projeto</a></div></main>
+<dialog id="ficha" aria-labelledby="tituloFicha"><button id="fechar" type="button" aria-label="Fechar" autofocus></button><div id="conteudo"></div></dialog>
+      </div>
+    </template>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

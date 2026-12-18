@@ -1,6 +1,7 @@
 import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
+import { desenhosPublicos } from '../vite.config.js'
 
 // Carrega public/sw.js num contexto isolado e devolve o ouvinte de `fetch`.
 function carregar(cache) {
@@ -79,5 +80,16 @@ describe('sw: instalação', () => {
   it('sem build (marcador intacto), guarda só o que o HTML cita', async () => {
     const urls = await instalar((s) => s)
     expect(urls).toHaveLength(2)
+  })
+})
+
+describe('sw: artes dos emblemas', () => {
+  it('desenhosPublicos guarda os 36 níveis, os 13 mascotes e a marca bairro.svg', () => {
+    const d = desenhosPublicos()
+    const niveis = d.filter((f) => f.startsWith('juntos/emblemas/niveis/'))
+    expect(niveis).toHaveLength(36)
+    expect(d.filter((f) => /^juntos\/emblemas\/[^/]+\.svg$/.test(f))).toHaveLength(13)
+    expect(d).toContain('juntos/marca/bairro.svg')
+    expect(d).toContain('juntos/emblemas/niveis/rua_limpa-3.svg')
   })
 })

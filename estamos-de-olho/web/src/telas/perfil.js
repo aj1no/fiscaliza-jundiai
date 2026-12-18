@@ -1,6 +1,6 @@
 import { no } from '../dom.js'
 import { perfilPublico } from '../api.js'
-import { selosDe } from '../selos.js'
+import { selosDe, arteDe } from '../selos.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { seloVerificado } from '../selo.js'
 
@@ -13,8 +13,10 @@ export function listaSelos(codigos) {
   for (const s of itens) {
     const li = no('li', 'selo')
     const ic = no('span', 'selo-icone')
-    ic.innerHTML = s.icone // constante do código (selos.js), nunca dado do banco
-    ic.setAttribute('aria-hidden', 'true')
+    const arte = no('img')
+    arte.src = arteDe(s.codigo, 1)
+    arte.alt = ''
+    ic.append(arte)
     const txt = no('span')
     txt.append(no('strong', null, s.nome), no('br'), no('small', 'dica', s.descricao))
     li.append(ic, txt)

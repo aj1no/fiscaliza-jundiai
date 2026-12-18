@@ -36,20 +36,22 @@ const CENTRO = { latitude: -23.1857, longitude: -46.8978 }
 // Sessão de uma conta de teste (`teste:criar`) do Supabase local, gravada no localStorage antes da
 // carga: o relato e as ações do detalhe exigem login. A senha fica em scripts/teste/.contas.json
 // (fora do git) e nunca é impressa.
-let sessaoCache = null
-async function sessaoDeTeste() {
-  if (sessaoCache) return sessaoCache
+const sessaoCache = {}
+// `quem`: 'conta' (a primeira de teste:criar) ou 'rodolfo' (o perfil sintético de teste:rodolfo).
+async function sessaoDeTeste(quem = 'conta') {
+  if (sessaoCache[quem]) return sessaoCache[quem]
   const env = ambienteLocal()
-  const { senha, contas } = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
-  const { data, error } = await cliente(env.url, env.anon).auth.signInWithPassword({ email: contas[0].email, password: senha })
-  if (error || !data.session) throw new Error('Login da conta de teste falhou: rode `npm run teste:criar`.')
-  sessaoCache = { chave: `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`, valor: JSON.stringify(data.session) }
-  return sessaoCache
+  const arquivo = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
+  const { email, senha } = quem === 'rodolfo' ? (arquivo.rodolfo ?? {}) : { email: arquivo.contas[0].email, senha: arquivo.senha }
+  const { data, error } = await cliente(env.url, env.anon).auth.signInWithPassword({ email, password: senha })
+  if (error || !data.session) throw new Error(quem === 'rodolfo' ? 'Login de Rodolfo falhou: rode `npm run teste:rodolfo`.' : 'Login da conta de teste falhou: rode `npm run teste:criar`.')
+  sessaoCache[quem] = { chave: `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`, valor: JSON.stringify(data.session) }
+  return sessaoCache[quem]
 }
 
-async function contextoComSessao(browser, opcoes) {
+async function contextoComSessao(browser, opcoes, quem = 'conta') {
   const ctx = await browser.newContext({ locale: 'pt-BR', ...opcoes })
-  await ctx.addInitScript(({ chave, valor }) => { if (!localStorage.getItem(chave)) localStorage.setItem(chave, valor) }, await sessaoDeTeste())
+  await ctx.addInitScript(({ chave, valor }) => { if (!localStorage.getItem(chave)) localStorage.setItem(chave, valor) }, await sessaoDeTeste(quem))
   return ctx
 }
 
@@ -112,6 +114,20 @@ export const PARES = [
     desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens: o kit põe o menu (só da prévia) ao lado do ícone da conta e o app não tem esse menu, então o ícone muda de lugar e não existe par equivalente para compará-lo no mesmo ponto'],
     nota: 'A prévia tem o botão do menu Explorar ao lado do ícone da conta; o app não tem esse menu e o ícone da conta fica no canto. A faixa dos dois sai das imagens.',
     preparar: async (p) => { await p.waitForSelector('#tela h1'); await esperarEstavel(p) },
+  },
+  {
+    id: '07', captura: '07-eu', rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    mascaras: ['.conta-v5 .assunto small'],
+    desvios: ['tempos relativos ("Há 2 horas", "Ontem"…) mascarados nas duas imagens (dependem da hora da execução)',
+      'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como nos pares 13 e 14 (o menu é só da prévia)'],
+    desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
+    nota: 'Eu de Rodolfo (teste:rodolfo): 71 relatos, 45 resolvidos, 8 de 13 emblemas. Os destaques seguem a regra real (conquistas mais recentes primeiro): rua_limpa, cacador_buracos, olho_no_mato; a referência mostra o caçador primeiro.',
+    preparar: async (p) => {
+      await p.waitForSelector('.conta-v5 #historico a')
+      await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
+    },
   },
   {
     id: '02', captura: '02-detalhes', rota: '', inteira: true,
@@ -493,6 +509,149 @@ async function provarPresenca(browser, base) {
   if (falhas.length) throw new Error(`${falhas.length} prova(s) da presença falharam`)
 }
 
+// Página Eu (par 07): quantos relatos aparecem, "Ver histórico"/"Mostrar mais"/"Recolher", filtro, Voltar da
+// ocorrência, apelido de 40 caracteres a 320 px e texto a 200 %. Usa o Rodolfo de teste:rodolfo. Nada é gravado.
+async function provarEu(browser, base) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const abrir = async (largura, altura = 844, { rota = '#/eu', escala = 1, antes } = {}) => {
+    const ctx = await contextoComSessao(browser, { viewport: { width: largura, height: altura }, deviceScaleFactor: escala, colorScheme: 'light', serviceWorkers: 'block' }, 'rodolfo')
+    const p = await ctx.newPage()
+    await antes?.(p)
+    await p.goto(base + rota, { waitUntil: 'load' })
+    await p.waitForSelector('.conta-v5 #historico a, .conta-v5 #historico:not(:has(a))')
+    await esperarEstavel(p)
+    return { ctx, p }
+  }
+  const n = (p) => p.locator('#historico > a.relato').count()
+  const rotulo = (p) => p.locator('#maisRelatos').innerText()
+  const hash = (p) => p.evaluate(() => location.hash)
+  const focoNoIndice = (p) => p.evaluate(() => [...document.querySelectorAll('#historico > *')].indexOf(document.activeElement))
+
+  // 3 itens a 390 e 4 a 1440
+  let { ctx, p } = await abrir(390)
+  checar('390 px: 3 relatos e "Ver histórico (71)"', (await n(p)) === 3 && (await rotulo(p)) === 'Ver histórico (71)', `${await n(p)} / ${await rotulo(p)}`)
+  checar('Cabeçalho: "Olá, Rodolfo", 71 relatos enviados, 45 resolvidos, 8 de 13',
+    (await p.locator('#nome').innerText()) === 'Olá, Rodolfo' && (await p.locator('#impacto').innerText()).replace(/\s+/g, ' ').trim() === '71 relatos enviados 45 resolvidos' && (await p.locator('#qtd').innerText()) === '8 de 13',
+    (await p.locator('#impacto').innerText()).replace(/\s+/g, ' '))
+  // Celular: 3 itens + 8 = 11 (proximoLimite soma 8 ao que aparece), foco no 4º, que é o primeiro novo
+  await p.click('#maisRelatos')
+  checar('390 px: "Ver histórico (71)" leva a 11 itens (3 + 8) e o foco vai para o primeiro novo (4º)', (await n(p)) === 11 && (await focoNoIndice(p)) === 3 && (await rotulo(p)) === 'Mostrar mais (60)' && (await hash(p)) === '#/eu?n=11', `${await n(p)} itens, foco ${await focoNoIndice(p)}, ${await rotulo(p)} ${await hash(p)}`)
+  await p.click('#recolher')
+  // filtro Resolvidos
+  await p.selectOption('#situacao', 'resolvido')
+  const soResolvidos = () => p.evaluate(() => { const e = [...document.querySelectorAll('#historico .estado')]; return e.length > 0 && e.every((x) => x.classList.contains('resolvido') && x.textContent === 'Resolvido') })
+  checar('Filtro "Resolvidos": só resolvidos, "Ver histórico (45)" e f=resolvido na rota', (await soResolvidos()) && (await rotulo(p)) === 'Ver histórico (45)' && (await hash(p)) === '#/eu?f=resolvido', `${await rotulo(p)} ${await hash(p)}`)
+  await p.click('#maisRelatos')
+  checar('Resolvidos com 11 itens: todos resolvidos', (await n(p)) === 11 && (await soResolvidos()))
+  // abrir um item e voltar
+  await p.locator('#historico > a.relato').nth(9).scrollIntoViewIfNeeded()
+  await p.evaluate(() => { const t = document.querySelector('#tela'); t.scrollTop += 120 })
+  const rolagemAntes = await p.evaluate(() => document.querySelector('#tela').scrollTop)
+  const destino = await p.locator('#historico > a.relato').nth(9).getAttribute('href')
+  await p.locator('#historico > a.relato').nth(9).click()
+  await p.waitForFunction((d) => location.hash === d && !document.querySelector('.conta-v5'), destino, { timeout: 15000 })
+  checar('Um item abre #/p/<id>', /^#\/p\/[0-9a-f-]{36}$/.test(await hash(p)), await hash(p))
+  await p.goBack()
+  await p.waitForSelector('.conta-v5 #historico a')
+  await esperarEstavel(p)
+  const depois = await p.evaluate(() => ({ filtro: document.querySelector('#situacao').value, itens: document.querySelectorAll('#historico > a.relato').length, rolagem: document.querySelector('#tela').scrollTop, hash: location.hash }))
+  checar('Voltar restaura filtro, limite e rolagem', depois.filtro === 'resolvido' && depois.itens === 11 && Math.abs(depois.rolagem - rolagemAntes) <= 2 && depois.hash === '#/eu?f=resolvido&n=11', `${JSON.stringify(depois)} (rolagem antes ${rolagemAntes})`)
+  await ctx.close()
+
+  // 1440: 4 itens; Ver histórico -> 12 itens com o foco no 5º; Mostrar mais -> 20; Recolher -> 4
+  ;({ ctx, p } = await abrir(1440, 960))
+  checar('1440 px: 4 relatos e "Ver histórico (71)"', (await n(p)) === 4 && (await rotulo(p)) === 'Ver histórico (71)', `${await n(p)} / ${await rotulo(p)}`)
+  await p.click('#maisRelatos')
+  checar('1440 px: "Ver histórico (71)" leva a 12 itens e o foco vai para o 5º', (await n(p)) === 12 && (await focoNoIndice(p)) === 4, `${await n(p)} itens, foco no índice ${await focoNoIndice(p)}`)
+  checar('Com 12 itens o botão vira "Mostrar mais (59)", "Recolher" aparece e a rota guarda n=12', (await rotulo(p)) === 'Mostrar mais (59)' && (await p.locator('#recolher').isVisible()) && (await hash(p)) === '#/eu?n=12', `${await rotulo(p)} ${await hash(p)}`)
+  await p.click('#maisRelatos')
+  checar('"Mostrar mais (59)" soma 8: 20 itens e "Mostrar mais (51)"', (await n(p)) === 20 && (await rotulo(p)) === 'Mostrar mais (51)', `${await n(p)} / ${await rotulo(p)}`)
+  await p.click('#recolher')
+  checar('"Recolher" volta a 4 itens, o foco vai para o filtro e a rota limpa', (await n(p)) === 4 && (await p.evaluate(() => document.activeElement?.id)) === 'situacao' && (await hash(p)) === '#/eu', `${await n(p)} / ${await hash(p)}`)
+  await ctx.close()
+
+  // Rota de entrada com filtro e limite
+  ;({ ctx, p } = await abrir(1440, 960, { rota: '#/eu?f=aberto&n=12' }))
+  checar('#/eu?f=aberto&n=12 abre o filtro Em aberto com 12 itens', (await p.locator('#situacao').inputValue()) === 'aberto' && (await n(p)) === 12, `${await p.locator('#situacao').inputValue()} ${await n(p)}`)
+  await ctx.close()
+
+  // Estados vazios (a resposta de meus_relatos é trocada)
+  const comRelatos = (lista) => async (pg) => pg.route('**/rest/v1/rpc/meus_relatos*', async (r) => {
+    const resp = await r.fetch()
+    const todos = await resp.json()
+    await r.fulfill({ response: resp, json: lista(todos) })
+  })
+  ;({ ctx, p } = await abrir(390, 844, { antes: comRelatos((t) => t.filter((x) => x.status === 'aberto').slice(0, 2)) }))
+  await p.selectOption('#situacao', 'resolvido')
+  checar('Filtro sem resultado: "Nenhum relato nesta situação."', (await p.locator('#historico').innerText()) === 'Nenhum relato nesta situação.' && (await p.locator('#rodapeRelatos').isHidden()))
+  await ctx.close()
+  ;({ ctx, p } = await abrir(390, 844, { antes: comRelatos(() => []) }))
+  checar('Sem relatos: "Você ainda não fez nenhum relato."', (await p.locator('#historico').innerText()) === 'Você ainda não fez nenhum relato.' && (await p.locator('#impacto').innerText()).replace(/\s+/g, ' ').trim() === '0 relatos enviados 0 resolvidos')
+  await ctx.close()
+
+  // Apelido de 40 caracteres com acentos, a 320 px, e o texto a 200 % (1440 → 720 px; 320 px)
+  const apelidoLongo = 'ÁéíóúÇãõÂêÁéíóúÇãõÂêÁéíóúÇãõÂêÁéíóúÇãõÂê'.slice(0, 40)
+  const trocarApelido = async (pg) => pg.route('**/rest/v1/perfil_publico*', async (r) => {
+    const resp = await r.fetch()
+    const corpo = await resp.json()
+    const trocar = (o) => ({ ...o, apelido: apelidoLongo })
+    await r.fulfill({ response: resp, json: Array.isArray(corpo) ? corpo.map(trocar) : trocar(corpo) })
+  })
+  const medidas = (pg) => pg.evaluate(() => {
+    const tela = document.querySelector('#tela')
+    const raiz = document.querySelector('.conta-v5')
+    const cortados = []
+    for (const e of raiz.querySelectorAll('*')) {
+      const c = getComputedStyle(e)
+      if (e.closest('dialog:not([open])') || e.closest('svg')) continue
+      if ((c.overflowX !== 'visible' || c.overflowY !== 'visible') && c.display !== 'inline' && e.tagName !== 'SELECT' && !e.classList.contains('sr') && (e.scrollWidth > e.clientWidth + 1 || e.scrollHeight > e.clientHeight + 1)) cortados.push(`${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}.${e.className}`)
+    }
+    const h1 = document.querySelector('#nome').getBoundingClientRect()
+    const cabeca = document.querySelector('.cabeca').getBoundingClientRect()
+    const fora = [...raiz.querySelectorAll('main *')].filter((e) => !e.closest('.cabeca') || e.matches('h1, h1 *, #impacto, #impacto *')).filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.right > innerWidth + 0.5 }).map((e) => e.tagName.toLowerCase() + (e.id ? '#' + e.id : '') + '.' + e.className)
+    return { docLargura: document.documentElement.scrollWidth, janela: innerWidth, telaRolaLado: tela.scrollWidth > tela.clientWidth, h1DentroDaFaixa: h1.right <= cabeca.right + 0.5, cortados, fora }
+  })
+  for (const [largura, altura, escala, nome] of [[320, 700, 1, 'A 320 px'], [720, 600, 2, 'Texto a 200 % (1440 → 720 px)'], [320, 700, 2, 'Texto a 200 % em 320 px']]) {
+    ;({ ctx, p } = await abrir(largura, altura, { escala, antes: trocarApelido }))
+    const m = await medidas(p)
+    checar(`${nome}: apelido de 40 caracteres com acentos, sem rolagem horizontal e sem corte`,
+      (await p.locator('#nome').innerText()) === `Olá, ${apelidoLongo}` && m.docLargura <= m.janela && !m.telaRolaLado && m.h1DentroDaFaixa && m.cortados.length === 0 && m.fora.length === 0, JSON.stringify(m))
+    if (largura === 320) {
+      await p.click('#maisRelatos')
+      await p.locator('summary').click()
+      const m2 = await medidas(p)
+      checar(`${nome}: com 12 relatos e Minha conta aberta, sem rolagem horizontal e sem corte`, m2.docLargura <= m2.janela && !m2.telaRolaLado && m2.cortados.length === 0 && m2.fora.length === 0, JSON.stringify(m2))
+    }
+    await ctx.close()
+  }
+  // Sair em outra aba: a página da conta some antes de qualquer outra coisa aparecer (usa a 3ª conta de teste:criar,
+  // para o Sair, que revoga as sessões, não tocar nas contas das outras provas)
+  {
+    const env = ambienteLocal()
+    const arquivo = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
+    const { data, error } = await cliente(env.url, env.anon).auth.signInWithPassword({ email: arquivo.contas[2].email, password: arquivo.senha })
+    if (error || !data.session) throw new Error('Login da 3ª conta de teste falhou: rode `npm run teste:criar`.')
+    const c = await browser.newContext({ viewport: { width: 390, height: 844 }, colorScheme: 'light', locale: 'pt-BR', serviceWorkers: 'block' })
+    await c.addInitScript(({ chave, valor }) => { if (!localStorage.getItem(chave)) localStorage.setItem(chave, valor) }, { chave: `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`, valor: JSON.stringify(data.session) })
+    const a = await c.newPage()
+    await a.goto(base + '#/eu', { waitUntil: 'load' })
+    await a.waitForSelector('.conta-v5 #nome')
+    const nome = await a.locator('#nome').innerText()
+    const b = await c.newPage()
+    await b.goto(base + '#/eu', { waitUntil: 'load' })
+    await b.waitForSelector('.conta-v5 #sair', { state: 'attached' })
+    await b.locator('summary').click()
+    await b.click('#sair')
+    await a.waitForSelector('.eu-entrada', { timeout: 15000 }).catch(() => {})
+    const texto = await a.evaluate(() => document.querySelector('#tela').innerText)
+    checar('Sair em outra aba: a página da conta some e a entrada aparece, sem nada da conta anterior',
+      (await a.locator('.eu-entrada').count()) === 1 && (await a.locator('.conta-v5').count()) === 0 && !texto.includes(nome.replace('Olá, ', '')), nome.replace(/./g, '*'))
+    await c.close()
+  }
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) da página Eu falharam`)
+}
+
 // JPEG 8x8 válido (o mesmo de scripts/teste/fotos-http.mjs), para anexar na prova.
 const JPEG_PROVA = Buffer.from(
   '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1R'
@@ -518,13 +677,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (pares.some((x) => x.id === '02')) await provarDetalhes(browser, base)
     if (pares.some((x) => x.id === '03' || x.id === '04')) await provarSobre(browser, base)
     if (pares.some((x) => ['05', '06', '13'].includes(x.id))) await provarPresenca(browser, base)
+    if (pares.some((x) => x.id === '07')) await provarEu(browser, base)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {
         // Pares com login ou GPS abrem num contexto próprio, com o mesmo viewport e tema.
         const extra = typeof par.contexto === 'function' ? par.contexto() : par.contexto
         const opcoes = { viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR', ...extra }
-        const ctxPar = par.sessao ? await contextoComSessao(browser, opcoes) : extra ? await browser.newContext(opcoes) : ctx
+        const ctxPar = par.sessao ? await contextoComSessao(browser, opcoes, par.sessao === true ? 'conta' : par.sessao) : extra ? await browser.newContext(opcoes) : ctx
         const pagina = await ctxPar.newPage()
         const rota = typeof par.rota === 'function' ? par.rota() : par.rota
         await pagina.goto(base + (rota || ''), { waitUntil: 'load' })
@@ -534,6 +694,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         if (ctxPar !== ctx) await ctxPar.close()
         const r = await compararComKit(par, vp, utilitaria)
         for (const d of par.desvios ?? []) console.log(`   DESVIO DELIBERADO (${par.id}): ${d}`)
+        for (const d of par.desviosAceitos ?? []) console.log(`   DESVIO ACEITO: ${d}`)
         console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)
       }
       await ctx.close()

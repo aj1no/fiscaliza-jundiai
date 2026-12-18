@@ -9,6 +9,9 @@ import './v5/integracao.css'
 import './v5/interiores.css'
 import './v5/ajustes-previa.css'
 import './v5/escopo/expandir.css'
+// Página Eu (referência final): escopo `.conta-v5`, na casca antiga. Depois do CSS antigo, para a cascata.
+import './v5/escopo/conta.css'
+import './v5/ajustes-conta.css'
 import { iniciarRoteador, rotear, redirecionar } from './router.js'
 import { registrarTela } from './v5/casca.js'
 import { estadoSessao, aoMudarSessao, guardaDeRota, emRecuperacaoDeSenha } from './sessao.js'
@@ -67,7 +70,7 @@ window.addEventListener('tela', (e) => {
   registrarTela(e.detail.tela)
   const { tela } = e.detail
   const titulos = {
-    eu: 'Minha conta', acompanhar: 'Meus relatos', entrar: 'Entrar', apelido: 'Apelido',
+    eu: 'Eu', acompanhar: 'Meus relatos', entrar: 'Entrar', apelido: 'Apelido',
     'e-agora': 'E agora?', perfil: 'Perfil',
     relatar: 'Relatar um problema', detalhe: 'Ocorrência', admin: 'Administração',
   }

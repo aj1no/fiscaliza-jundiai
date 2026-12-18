@@ -12,6 +12,9 @@ const JUNTOS = ['bairro.svg', 'busca.json', 'creditos.txt', 'jundiai.pmtiles', '
 const CATEGORIAS = ['arvore', 'buraco', 'calcada', 'iluminacao', 'lixo_entulho', 'mato_alto', 'outros', 'sinalizacao', 'vazamento_esgoto']
 const ESTADOS = ['aberto', 'pendente', 'resolvido']
 const MASCOTES = ['cacador_buracos', 'direcao_certa', 'guardiao_das_arvores', 'luz_na_rua', 'olhar_atento', 'olho_na_agua', 'olho_no_mato', 'passo_seguro', 'rua_limpa']
+// Os 4 emblemas que não são de categoria (Tarefa 7) e os 3 níveis de cada um dos 12 que têm níveis.
+const MASCOTES_EXTRAS = ['confirmador', 'fiscal_do_bairro', 'pioneiro', 'primeiro_relato']
+const COM_NIVEIS = [...MASCOTES, 'confirmador', 'fiscal_do_bairro', 'pioneiro'].sort()
 
 // [caminho no kit (a partir de referencia/), caminho no app (a partir de web/)]
 export const ARQUIVOS_KIT = [
@@ -19,6 +22,10 @@ export const ARQUIVOS_KIT = [
   ...ESTADOS.flatMap((e) => CATEGORIAS.map((c) => [`conta/pinos/pino-${e}-${c}.svg`, `public/juntos/pinos/pino-${e}-${c}.svg`])),
   ...MASCOTES.map((n) => [`conta/emblemas/${n}.svg`, `public/juntos/emblemas/${n}.svg`]),
   ['expandir.css', 'src/v5/expandir.css'],
+  ...MASCOTES_EXTRAS.map((n) => [`conta/emblemas/${n}.svg`, `public/juntos/emblemas/${n}.svg`]),
+  ...COM_NIVEIS.flatMap((n) => [1, 2, 3].map((k) => [`conta/emblemas/niveis/${n}-${k}.svg`, `public/juntos/emblemas/niveis/${n}-${k}.svg`])),
+  ['conta/marca/bairro.svg', 'public/juntos/marca/bairro.svg'],
+  ['conta/perfil.css', 'src/v5/conta/perfil.css'],
 ]
 
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')

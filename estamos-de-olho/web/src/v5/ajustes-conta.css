@@ -1,0 +1,40 @@
+/* Encaixe da página Eu no app (não vem do kit, exceto o que está dito). Escrito à mão e carregado depois de
+   escopo/conta.css, com o mesmo escopo e o mesmo reforço de especificidade (REFORCO_CONTA em
+   scripts/v5/escopo-css.mjs): todo seletor começa em :root:not(#a):not(#b) :where(.conta-v5). */
+
+/* Do <style> de conta/perfil.html: margem do <main>, links do fim da página e atalhos. As regras
+   `header,footer{display:none}` da prévia não entram: o app não tem esses elementos nesta página. */
+:root:not(#a):not(#b) :where(.conta-v5) main { margin: 20px auto 38px; }
+:root:not(#a):not(#b) :where(.conta-v5) .linkVisita { color: var(--active); font-weight: 800; display: inline-flex; align-items: center; min-height: 44px; }
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca { margin-top: 0; }
+:root:not(#a):not(#b) :where(.conta-v5) #atalhoPub { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; gap: 12px; flex-wrap: wrap; }
+
+/* A casca antiga põe espaçamento em #tela e herda `overflow-wrap: anywhere` e o balanceamento dos títulos:
+   a página do kit tem a própria margem (main) e não herda nada disso. */
+:root:not(.v5) #tela:has(.conta-v5) { padding: 0; }
+:root:not(#a):not(#b) :where(.conta-v5) { overflow-wrap: normal; }
+:root:not(#a):not(#b) :where(.conta-v5) :where(h1, h2, h3) { text-wrap: auto; }
+
+/* Botões: as telas antigas dão a todo <button> altura mínima de 52 px, tamanho de 21 px aos svg de dentro
+   (aqui, o --tam que icone() grava), brilho ao passar o mouse e um deslocamento ao pressionar. */
+:root:not(#a):not(#b) :where(.conta-v5) button { min-height: auto; }
+:root:not(#a):not(#b) :where(.conta-v5) button > svg { width: var(--tam); height: var(--tam); flex: 0 1 auto; }
+:root:not(#a):not(#b) :where(.conta-v5) button:is(:hover, :active) { filter: none; transform: none; }
+
+/* Os relatos e as opções da conta que levam a outra página são links (<a>), com a aparência dos botões
+   da referência. */
+:root:not(#a):not(#b) :where(.conta-v5) a.relato { font: 800 14px/1.2 'Manrope Variable', sans-serif; }
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes a { display: inline-flex; align-items: center; min-height: 44px; font: 800 14px/1.2 'Manrope Variable', sans-serif; }
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes a:hover { text-decoration: underline; text-underline-offset: 4px; }
+
+/* Erro do apelido e da exclusão (o kit não tem: era só demonstração). */
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro { flex-basis: 100%; color: #b3261e; font-weight: 700; }
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro:empty { display: none; }
+@media (prefers-color-scheme: dark) {
+  :root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro { color: #ffb4a9; }
+}
+
+/* Aviso de falha ao recarregar (a página fica na tela, com "Tentar de novo"). */
+:root:not(#a):not(#b) :where(.conta-v5) .conta-aviso { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; padding: 12px 20px; background: var(--soft); border: 1px solid var(--border); border-radius: 22px; }
+:root:not(#a):not(#b) :where(.conta-v5) .conta-aviso button { min-height: 44px; font-size: 14px; font-weight: 800; color: var(--active); }
+:root:not(#a):not(#b) :where(.conta-v5) .conta-aviso button:hover { text-decoration: underline; text-underline-offset: 4px; }
