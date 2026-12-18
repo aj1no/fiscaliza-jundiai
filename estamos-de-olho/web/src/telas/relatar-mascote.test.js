@@ -2,7 +2,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../supabase.js', () => ({ supabase: {} }))
-vi.mock('leaflet', () => ({ default: {} }))
 vi.mock('../dom.js', () => ({
   no: (tag, classe) => {
     const ouvintes = {}

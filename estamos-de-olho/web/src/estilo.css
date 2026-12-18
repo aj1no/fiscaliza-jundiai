@@ -177,56 +177,8 @@ html:where(:not(.v5)), :where(:root:not(.v5)) body { height: 100%; margin: 0; }
 :where(:root:not(.v5)) .chip[aria-pressed="true"] { background: var(--destaque); color: var(--destaque-texto); border-color: var(--destaque); }
 :where(:root:not(.v5)) .mapa-aviso { padding: 8px 12px; background: var(--superficie); color: var(--erro); }
 :where(:root:not(.v5)) .mapa-area { position: relative; flex: 1; min-height: 0; }
-:where(:root:not(.v5)) .mapa-leaflet { position: absolute; inset: 0; background: #e8e6df; }
-:where(:root:not(.v5)) .mapa-legenda {
-  position: absolute; top: 10px; left: 10px; z-index: 1000;
-  display: flex; flex-direction: column; gap: 4px; padding: 8px 10px;
-  background: var(--fundo); color: var(--texto); border: 1px solid var(--borda);
-  border-radius: 10px; font-size: 15px; font-weight: 600;
-}
-:where(:root:not(.v5)) .legenda-item { display: flex; align-items: center; gap: 8px; }
-:where(:root:not(.v5)) .legenda-marca {
-  display: inline-flex; align-items: center; justify-content: center;
-  width: 22px; height: 22px; border-radius: 50%; border: 2px solid #fff;
-  box-shadow: 0 0 0 1px var(--borda); color: #fff; font-size: 15px; font-weight: 800; line-height: 1;
-}
-:where(:root:not(.v5)) .legenda-aberto { background: var(--aberto); }
-:where(:root:not(.v5)) .legenda-aguardando { background: var(--aguardando); border-style: dashed; padding-bottom: 6px; }
-:where(:root:not(.v5)) .legenda-resolvido { background: var(--resolvido); }
-:where(:root:not(.v5)) .mapa-perto {
-  position: absolute; right: 12px; bottom: 114px; z-index: 1000;
-  min-height: var(--toque); padding: 0 16px; white-space: nowrap;
-  background: var(--fundo); color: var(--texto); border: 1px solid var(--borda);
-  box-shadow: 0 2px 8px #0006;
-}
-:where(:root:not(.v5)) .mapa-relatar {
-  position: absolute; left: 12px; right: 12px; bottom: 34px; z-index: 1000;
-  height: 60px; display: flex; align-items: center; justify-content: center;
-  background: var(--destaque); color: var(--destaque-texto); border-radius: 14px;
-  font-size: 1.15rem; font-weight: 800; text-decoration: none; white-space: nowrap;
-  box-shadow: 0 2px 8px #0008;
-}
-:where(:root:not(.v5)) .pino-leaflet { background: none; border: 0; display: flex; align-items: center; justify-content: center; }
-:where(:root:not(.v5)) .pino { position: relative; display: block; width: 38px; height: 38px; }
-:where(:root:not(.v5)) .pino img { display: block; width: 38px; height: 38px; }
-:where(:root:not(.v5)) .pino-aguardando, :where(:root:not(.v5)) .pino-resolvido {
-  display: flex; align-items: center; justify-content: center;
-  border-radius: 50%; border: 3px solid #fff; box-shadow: 0 1px 4px #0008;
-}
-:where(:root:not(.v5)) .pino-aguardando { background: var(--aguardando); border-style: dashed; }
-:where(:root:not(.v5)) .pino-resolvido { background: var(--resolvido); }
-:where(:root:not(.v5)) .pino-aguardando img, :where(:root:not(.v5)) .pino-resolvido img { width: 28px; height: 28px; filter: invert(1); }
-:where(:root:not(.v5)) .pino-check, :where(:root:not(.v5)) .pino-espera {
-  position: absolute; right: -8px; top: -8px; width: 22px; height: 22px; border-radius: 50%;
-  display: flex; align-items: center; justify-content: center;
-  background: #fff; color: var(--resolvido); font-size: 15px; font-weight: 800; line-height: 1;
-  box-shadow: 0 1px 3px #0006;
-}
-/* O "…" fica na linha de base: sobe para o centro do círculo. */
-:where(:root:not(.v5)) .pino-espera { color: var(--aguardando); padding-bottom: 6px; }
 @media (prefers-color-scheme: dark) {
-  :where(:root:not(.v5)) .mapa-leaflet, :where(:root:not(.v5)) .relatar-mapa { background: #1b1b1b; }
-  :where(:root:not(.v5)) .leaflet-tile-pane { filter: invert(1) hue-rotate(180deg) brightness(.9) contrast(.9); }
+  :where(:root:not(.v5)) .relatar-mapa { background: #1b1b1b; }
 }
 
 /* Cartão do pino (folha que sobe de baixo) */
@@ -421,9 +373,6 @@ html:where(:not(.v5)), :where(:root:not(.v5)) body { height: 100%; margin: 0; }
 :where(:root:not(.v5)) .eu-logado .eu-linha { display: flex; align-items: center; min-height: var(--toque); color: var(--texto); border-top: 1px solid var(--borda); text-decoration: none; font-weight: 600; }
 :where(:root:not(.v5)) .excluir-conta { font-size: 15px; }
 
-/* Controles do Leaflet: alvo de 48px e letra de 15px */
-:where(:root:not(.v5)) .leaflet-bar.leaflet-control-zoom a { width: var(--toque); height: var(--toque); line-height: var(--toque); font-size: 22px; }
-:where(:root:not(.v5)) .leaflet-container .leaflet-control-attribution { font-size: 15px; line-height: 1.3; }
 
 /* Verificação em duas etapas do admin */
 :where(:root:not(.v5)) .mfa-qr { display: block; margin: 8px 0; background: #fff; padding: 8px; border-radius: 8px; }

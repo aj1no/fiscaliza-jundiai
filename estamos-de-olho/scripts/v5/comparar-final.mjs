@@ -5,6 +5,7 @@
 // Uso (em web/, depois de `npm run build`): KIT=<pasta do kit> npm run v5:final -- --pares 01,05,14
 // O kit é só leitura. Sem --pares, roda todos os pares definidos.
 // As tarefas seguintes acrescentam seus pares a PARES.
+import { createHash } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -69,6 +70,22 @@ export const PARES = [
       await p.waitForSelector('#ver-numeros:not([disabled])')
       await p.click('#ver-numeros')
       await p.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
+    },
+  },
+  {
+    id: '03', captura: '03-projeto', rota: '#sobre', inteira: true, mascaras: [],
+    nota: 'Sobre o projeto, com "Licenças e créditos" fechado.',
+    preparar: async (p) => { await p.waitForSelector('#pagina-projeto .autor-app'); await esperarEstavel(p); await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) }) },
+  },
+  {
+    id: '04', captura: '04-licencas', rota: '#sobre', inteira: true, mascaras: [],
+    nota: 'Sobre o projeto com "Licenças e créditos" aberto e a lista carregada (grupos fechados).',
+    preparar: async (p) => {
+      await p.waitForSelector('#licencas-app')
+      await p.click('#licencas-app > summary')
+      await p.waitForSelector('#lista-creditos .lic-grupo')
       await esperarEstavel(p)
       await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
     },
@@ -242,6 +259,85 @@ async function provarDetalhes(browser, base) {
   if (falhas.length) throw new Error(`${falhas.length} prova(s) de comportamento falharam`)
 }
 
+// Comportamento do Sobre (pares 03 e 04): marca, licenças, teclado, 320 px, falha de rede, download, assinatura.
+async function provarSobre(browser, base) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const ctx = await browser.newContext({ viewport: { width: 1000, height: 900 }, locale: 'pt-BR', acceptDownloads: true, serviceWorkers: 'block' })
+  const p = await ctx.newPage()
+  await p.goto(base + '#sobre', { waitUntil: 'load' })
+  await p.waitForSelector('#pagina-projeto .autor-app')
+  const marca = p.locator('#pagina-projeto a.assinatura')
+  checar('A marca é um link para #inicio-site, sem texto "Voltar ao início" visível',
+    (await marca.getAttribute('href')) === '#inicio-site' && !/Voltar ao início/.test(await p.locator('#pagina-projeto').innerText()))
+  checar('#licencas-app começa fechado', !(await p.evaluate(() => document.querySelector('#licencas-app').open)))
+  const a = await p.evaluate(() => {
+    const todos = document.querySelectorAll('.autor-app')
+    const e = todos[0]; const c = getComputedStyle(e)
+    const pagina = document.querySelector('#pagina-projeto')
+    const r = e.getBoundingClientRect()
+    return { n: todos.length, ultimo: pagina.lastElementChild === e, tam: c.fontSize, alin: c.textAlign, b: e.querySelector('b').textContent, visivel: r.width > 0 && r.height > 0 && c.visibility !== 'hidden', total: document.body.innerText.split('Aj1no').length - 1 }
+  })
+  checar('.autor-app: único, último de #pagina-projeto, visível, 11px, centrado, b = Aj1no', a.n === 1 && a.ultimo && a.visivel && a.tam === '11px' && a.alin === 'center' && a.b === 'Aj1no', JSON.stringify(a))
+  // Teclado: Enter abre a seção, Space abre um item.
+  await p.focus('#licencas-app > summary')
+  await p.keyboard.press('Enter')
+  await p.waitForSelector('#lista-creditos .lic-grupo')
+  checar('Enter abre "Licenças e créditos" e a lista carrega', await p.evaluate(() => document.querySelector('#licencas-app').open))
+  await p.focus('#lista-creditos .lic-grupo:nth-of-type(1) > summary')
+  await p.keyboard.press('Space')
+  const item = p.locator('#lista-creditos .lic-grupo[open] .lic-item > summary').first()
+  await item.focus()
+  await p.keyboard.press('Enter')
+  const pre = p.locator('#lista-creditos .lic-item[open] pre').first()
+  checar('Teclado abre grupo e item e mostra o texto da licença', (await pre.isVisible()) && (await pre.innerText()).trim().length > 20)
+  checar('Em itens, aria-label do pre cita o pacote', /^Licença de /.test((await pre.getAttribute('aria-label')) ?? ''))
+  // Item de texto mais longo, a 320 px.
+  const maior = await p.evaluate(async () => (await (await fetch('licencas.json')).json()).grupos.flatMap((g) => g.itens.map((i) => [g.nome, i])).sort((x, y) => y[1].texto.length - x[1].texto.length)[0].map((v, k) => (k ? v.nome : v)))
+  const cel = await browser.newContext({ viewport: { width: 320, height: 700 }, locale: 'pt-BR' })
+  const c = await cel.newPage()
+  await c.goto(base + '#sobre', { waitUntil: 'load' })
+  await c.waitForSelector('#licencas-app')
+  await c.click('#licencas-app > summary')
+  await c.waitForSelector('#lista-creditos .lic-grupo')
+  await c.evaluate(([g, n]) => {
+    for (const gr of document.querySelectorAll('#lista-creditos .lic-grupo')) if (gr.firstElementChild.textContent === g) { gr.open = true; for (const it of gr.querySelectorAll('.lic-item')) if (it.firstElementChild.textContent.startsWith(n + ' ')) it.open = true }
+  }, maior)
+  await esperarEstavel(c)
+  const larg = await c.evaluate(() => { const pre = document.querySelector('#lista-creditos .lic-item[open] pre'); return { sw: document.documentElement.scrollWidth, iw: innerWidth, pre: pre ? pre.scrollWidth <= pre.clientWidth : false } })
+  checar(`A 320 px o texto mais longo (${maior[1]}) não cria rolagem horizontal`, larg.sw <= larg.iw && larg.pre, JSON.stringify(larg))
+  await cel.close()
+  // Falha de rede e nova tentativa.
+  const q = await ctx.newPage()
+  let bloquear = true
+  await q.route('**/licencas.json', (r) => (bloquear ? r.abort() : r.continue()))
+  await q.goto(base + '#sobre', { waitUntil: 'load' })
+  await q.waitForSelector('#licencas-app')
+  await q.click('#licencas-app > summary')
+  await q.waitForFunction(() => /Não foi possível carregar a lista/.test(document.querySelector('#lista-creditos').textContent))
+  checar('Com licencas.json bloqueado aparece a mensagem de erro', true)
+  await q.click('#licencas-app > summary'); bloquear = false
+  await q.click('#licencas-app > summary')
+  await q.waitForSelector('#lista-creditos .lic-grupo')
+  checar('Ao reabrir com a rede liberada a lista carrega', true)
+  // Download do TXT.
+  const [dl] = await Promise.all([q.waitForEvent('download'), q.click('.baixar-creditos')])
+  const caminho = await dl.path()
+  const sha = (b) => createHash('sha256').update(b).digest('hex')
+  const baixado = sha(readFileSync(caminho))
+  const emDist = sha(readFileSync(join(RAIZ, 'web/dist/licencas.txt')))
+  checar('O TXT baixado tem o mesmo SHA-256 de dist/licencas.txt', baixado === emDist, baixado.slice(0, 12))
+  // Outras telas não têm "Aj1no".
+  for (const rota of ['', '#mapa', '#/e-agora']) {
+    const o = await ctx.newPage()
+    await o.goto(base + rota, { waitUntil: 'load' }); await esperarEstavel(o)
+    checar(`Nenhum "Aj1no" em ${rota || 'home'}`, !(await o.evaluate(() => document.body.innerText.includes('Aj1no'))))
+    await o.close()
+  }
+  await ctx.close()
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) do Sobre falharam`)
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.env.KIT) { console.error('Defina KIT com a pasta do kit da referência final (Juntos-de-Olho-Claude-Final).'); process.exit(1) }
   const pares = escolher()
@@ -251,6 +347,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     browser = await chromium.launch({ channel: 'chrome', args: ARGS })
     const utilitaria = await browser.newPage()
     if (pares.some((x) => x.id === '02')) await provarDetalhes(browser, base)
+    if (pares.some((x) => x.id === '03' || x.id === '04')) await provarSobre(browser, base)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {

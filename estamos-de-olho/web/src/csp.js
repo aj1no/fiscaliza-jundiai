@@ -20,7 +20,7 @@ export function politicaCsp(env = {}) {
     // o MapLibre roda o worker a partir de um blob:; 'self' mantém o service worker (sw.js)
     "worker-src 'self' blob:",
     "child-src 'self' blob:",
-    // 'unsafe-inline' fica pelo Leaflet de telas/relatar.js (estilos inline) até a etapa 3
+    // 'unsafe-inline' fica pelos estilos inline que o MapLibre e a v5 gravam no DOM (atributo style)
     "style-src 'self' 'unsafe-inline'",
     `img-src ${lista("'self'", 'data:', 'blob:', supa, tilesCuringa)}`,
     `connect-src ${lista("'self'", supa, ws, captcha)}`,

@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('../supabase.js', () => ({ supabase: {} }))
-vi.mock('leaflet', () => ({ default: {} }))
 
 import { inicioDoRelato } from './relatar.js'
 import { CATEGORIAS } from '../categorias.js'

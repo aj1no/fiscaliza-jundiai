@@ -2,6 +2,9 @@
 // Aparecem no diálogo "Dados do mapa" (telas/mapa.js), depois do conteúdo da v5.
 export { paragrafosComoFunciona } from '../como-funciona.js'
 
+// Parágrafo da página "Sobre o projeto" no lugar do texto da prévia (está também em index.html, #v5-projeto).
+export const TEXTO_SERVICO = 'O Juntos de Olho é uma iniciativa independente do Fiscaliza Jundiaí. Para relatar e confirmar, você entra com sua conta. Os relatos e as fotos ficam no serviço do projeto e aparecem para os outros moradores. Nada é enviado à Prefeitura.'
+
 export const PRIVACIDADE = [
   'É público: seu apelido, seus selos e os relatos, agregados por problema. Seu e-mail e o nome da sua conta Google nunca aparecem.',
   'Ao relatar ou confirmar, o app envia sua localização (GPS) só para conferir se você está perto do problema. Ela não fica guardada junto com o relato. O que fica guardado é o ponto do problema que você escolheu ou o ponto onde você deixou o 📍. Se você não mover o 📍, esse ponto é a posição em que você estava. O ponto do problema fica público, então quem conhece o lugar pode deduzir que alguém esteve ali. Enquanto um problema está pendente, ele aparece como uma área aproximada para quem está longe do local.',

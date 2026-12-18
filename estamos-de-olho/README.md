@@ -6,7 +6,7 @@ Mapa colaborativo de problemas de zeladoria urbana de Jundiaí (buracos, mato al
 
 Especificação: [`docs/superpowers/specs/2026-12-10-estamos-de-olho-design.md`](../docs/superpowers/specs/2026-12-10-estamos-de-olho-design.md).
 
-Estrutura: `web/` (site estático: Vite, JavaScript puro, Leaflet, supabase-js) e `supabase/` (migrations, testes SQL e scripts). Interface 100% em português do Brasil.
+Estrutura: `web/` (site estático: Vite, JavaScript puro, MapLibre GL, PMTiles, supabase-js) e `supabase/` (migrations, testes SQL e scripts). Interface 100% em português do Brasil.
 
 ## 2. Desenvolvimento local
 
@@ -255,4 +255,4 @@ Projetos no plano grátis são **pausados após 7 dias sem atividade**. Para rea
 
 - Mapa e bairros: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL. A delimitação dos bairros é aproximada.
 - Tiles: conforme o provedor escolhido (veja a atribuição em `VITE_TILE_ATTRIBUTION`).
-- Biblioteca de mapas: [Leaflet](https://leafletjs.com) (BSD-2-Clause).
+- Biblioteca de mapas: [MapLibre GL JS](https://maplibre.org) (BSD-3-Clause) e [PMTiles](https://github.com/protomaps/PMTiles) (BSD-3-Clause).

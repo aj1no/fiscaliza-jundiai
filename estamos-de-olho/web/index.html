@@ -108,13 +108,15 @@
     <template id="v5-projeto">
       <main id="pagina-projeto" aria-labelledby="titulo-projeto">
         <nav class="cabecalho largura" aria-label="Navegação do projeto">
-          <div class="assinatura">
+          <a
+            class="assinatura"
+            href="#inicio-site"
+            aria-label="Fiscaliza Jundiaí — voltar ao início"
+            title="Voltar ao início"
+          >
             <img alt="" src="juntos/olho.svg" width="56" height="48" />Fiscaliza
             Jundiaí
-          </div>
-          <a class="retorno" href="#inicio-site"
-            ><span data-i="next"></span>Voltar ao início</a
-          >
+          </a>
         </nav>
         <section class="historia largura">
           <div>
@@ -177,10 +179,7 @@
           <h2 id="titulo-previa">O que já dá para fazer?</h2>
           <div>
             <p>
-              Esta é uma prévia independente do Fiscaliza Jundiaí. Os relatos,
-              fotos e anotações ficam neste navegador. Você pode testar a
-              participação dos vizinhos com perfis simulados. A prévia não envia
-              dados à Prefeitura nem a outros moradores.
+              O Juntos de Olho é uma iniciativa independente do Fiscaliza Jundiaí. Para relatar e confirmar, você entra com sua conta. Os relatos e as fotos ficam no serviço do projeto e aparecem para os outros moradores. Nada é enviado à Prefeitura.
             </p>
             <p>
               O projeto não é um canal oficial da Prefeitura. Para solicitar
@@ -192,6 +191,20 @@
             ></a>
           </div>
         </section>
+        <section class="largura creditos-app" aria-labelledby="tit-creditos">
+          <details id="licencas-app">
+            <summary><h2 id="tit-creditos">Licenças e créditos</h2></summary>
+            <p>Conheça as fontes do mapa e os projetos de código aberto que ajudam a construir o Juntos de Olho.</p>
+            <details class="lic-grupo"><summary>Dados da cidade e transporte</summary>
+              <p>Ruas, bairros, áreas verdes e equipamentos públicos vêm do <a href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/" target="_blank" rel="noopener">GeoJundiaí</a>, da Prefeitura de Jundiaí. As linhas por terminal foram consultadas no <a href="https://situ.jundiai.sp.gov.br/" target="_blank" rel="noopener">SITU</a>.</p>
+              <p>Paradas de ônibus © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, sob a <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Extração via <a href="https://download.geofabrik.de/south-america/brazil.html" target="_blank" rel="noopener">Geofabrik</a>.</p>
+            </details>
+            <div id="lista-creditos"></div>
+            <p class="nota-creditos">A lista inclui as dependências do projeto e as ferramentas de teste. Cada licença se aplica ao componente indicado. Os textos originais estão em inglês.</p>
+            <a class="baixar-creditos" href="licencas.txt" download="Juntos-de-Olho-licencas.txt">Baixar licenças e créditos (TXT) <span aria-hidden="true">↓</span></a>
+          </details>
+        </section>
+        <small class="autor-app">by: <b>Aj1no</b> · <span lang="en">since 2026</span></small>
       </main>
     </template>
     <!-- Mapa e diálogo "Dados do mapa" copiados de juntos-verde/index.html (v5): div#atlas e dialog#info.

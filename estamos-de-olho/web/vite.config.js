@@ -3,6 +3,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import { politicaCsp } from './src/csp.js'
+import { gerar as gerarLicencas } from '../scripts/v5/licencas.mjs'
 
 // Só no build: põe a CSP no index.html publicado.
 const csp = (env) => ({
@@ -23,6 +24,29 @@ export const pedacosSobDemanda = (bundle) =>
     .filter((s) => s.type === 'chunk' && !s.isEntry && s.isDynamicEntry)
     .flatMap((s) => [s.fileName, ...(s.imports ?? []), ...(s.viteMetadata?.importedCss ?? [])])
     .sort()
+// Lista e texto de licenças da página Sobre ("Licenças e créditos"): gerados do lockfile e das pastas de
+// node_modules, emitidos no build e servidos no dev, e guardados pelo service worker na instalação.
+export const ARQUIVOS_LICENCAS = ['licencas.json', 'licencas.txt']
+const TIPOS_LICENCAS = { 'licencas.json': 'application/json; charset=utf-8', 'licencas.txt': 'text/plain; charset=utf-8' }
+const licencas = () => {
+  let gerado
+  const obter = () => (gerado ??= gerarLicencas(import.meta.dirname))
+  const conteudo = (nome) => (nome === 'licencas.json' ? obter().json : obter().txt)
+  return {
+    name: 'licencas',
+    generateBundle() {
+      for (const nome of ARQUIVOS_LICENCAS) this.emitFile({ type: 'asset', fileName: nome, source: conteudo(nome) })
+    },
+    configureServer(servidor) {
+      servidor.middlewares.use((req, res, next) => {
+        const nome = (req.url ?? '').split('?')[0].replace(/^\//, '')
+        if (!ARQUIVOS_LICENCAS.includes(nome)) return next()
+        res.setHeader('Content-Type', TIPOS_LICENCAS[nome])
+        res.end(conteudo(nome))
+      })
+    },
+  }
+}
 // Desenhos dos pinos (public/juntos/pinos/*.svg) e mascotes das categorias (public/juntos/emblemas/*.svg,
 // na escolha do problema): ficam fora do pacote do Vite, então entram na lista à parte, e o conteúdo
 // deles entra na versão (desenho novo troca o cache).
@@ -45,13 +69,14 @@ const swVersao = () => ({
   writeBundle(opcoes, bundle) {
     const desenhos = desenhosPublicos()
     const hash = createHash('sha256').update(Object.keys(bundle).sort().join('\n'))
+    for (const f of ARQUIVOS_LICENCAS) if (bundle[f]) hash.update('\n' + f + '\n').update(bundle[f].source)
     for (const f of desenhos) hash.update('\n' + f + '\n').update(readFileSync(resolve(PUBLICO_JUNTOS, f.slice('juntos/'.length))))
     const versao = hash.digest('hex').slice(0, 10)
     const arquivo = resolve(opcoes.dir || 'dist', 'sw.js')
     const fonte = readFileSync(arquivo, 'utf8')
     if (!fonte.includes('__VERSAO__')) throw new Error('sw.js sem o marcador __VERSAO__')
     if (!fonte.includes('/* __SOB_DEMANDA__ */')) throw new Error('sw.js sem o marcador __SOB_DEMANDA__')
-    const lista = [...pedacosSobDemanda(bundle), ...desenhos]
+    const lista = [...pedacosSobDemanda(bundle), ...ARQUIVOS_LICENCAS, ...desenhos]
       .map((f) => JSON.stringify(f))
       .join(', ')
     writeFileSync(arquivo, fonte.replace('__VERSAO__', versao).replace('/* __SOB_DEMANDA__ */', lista))
@@ -73,7 +98,7 @@ export const versaoDoPmtiles = (arquivo = resolve(import.meta.dirname, 'public/j
 }
 
 export default defineConfig(({ mode }) => ({
-  plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_')), swVersao()],
+  plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_')), licencas(), swVersao()],
   define: { __VERSAO_PMTILES__: JSON.stringify(versaoDoPmtiles()) },
   // Fontes sempre como arquivo: a CSP (default-src 'self', sem font-src) barra fontes em data:.
   build: { assetsInlineLimit: (arquivo) => (arquivo.endsWith('.woff2') ? false : undefined) },

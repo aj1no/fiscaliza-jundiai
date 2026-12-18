@@ -1,7 +1,6 @@
 import { describe, it, expect, vi } from 'vitest'
 
 vi.mock('./supabase.js', () => ({ supabase: {} }))
-vi.mock('leaflet', () => ({ default: {} }))
 
 import { limitarAoRaio, pinoInicialDoOnde, desfazerUltimaRecusa } from './telas/relatar.js'
 import { distanciaMetros } from './geo.js'
