@@ -178,3 +178,16 @@ P1, P3 e P5 são independentes entre si; P2 depende só de P1 (cabeçalho da cap
 - O kit só foi lido. Nenhum arquivo do app foi alterado.
 - A conta de teste local `ana_teste` é admin; abrir `#/admin` com ela iniciou a inscrição TOTP (a tela troca o fator pendente a cada abertura), deixando no máximo um fator não verificado no banco **local**. Por isso as telas 17 (moderação) e 18 (código) do app não puderam ser capturadas no estado da referência.
 - O ponto de GPS usado no app ficou longe dos problemas de teste; a captura 05 do app não mostra pinos (a da referência mostra os pinos de exemplo do Centro). Não afeta as conclusões de estrutura.
+
+## Decisões do dono (18/12/2026)
+
+O dono aprovou todas as recomendações:
+
+- C1: o app envia a precisão (`p_precisao_m`) nas RPCs de relatar e confirmar, e o servidor recusa precisão acima de `precisao_max_m` (100). A idade máxima de 30 s (`idade_max_s`) é conferida só no cliente. Os dois valores ficam em `public.config` e o cliente os lê do servidor: uma única fonte de verdade.
+- C2: os limites valem desde já.
+- C3: a semana começa na segunda-feira, no horário de `America/Sao_Paulo`. `olhar_atento` conta os problemas que estão em `outros` no momento do cálculo; uma reclassificação move o crédito.
+- C4: na estreia, todos os níveis já alcançados ficam marcados como comemorados, sem festa em massa.
+- C5: fica o texto do app sobre "Sua localização".
+- C6: `#/numeros` e `#/ranking` levam à home com os detalhes abertos.
+- C7: a dependência `leaflet` sai do projeto.
+- C8: "Dados de exemplo" sai; "Jundiaí, SP" fica como texto fixo no perfil público.
