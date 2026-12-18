@@ -212,7 +212,8 @@ select x.*, row_number() over (partition by x.bairro order by x.k) as n
     rodolfo_em timestamptz, vizinho uuid, vizinho_em timestamptz, pioneiro text, criado_em timestamptz,
     publicado_em timestamptz, resolvido_em timestamptz, confirmacao_em timestamptz);
 
--- pontos em espiral em volta do centro do bairro, a 40 m ou mais uns dos outros
+-- FIXTURE: não é dado válido do fluxo real (publicado sem os relatos ou o sorteio exigidos,
+-- resolvido sem as confirmações exigidas). Pontos em espiral em volta do centro do bairro.
 insert into public.problemas (id, categoria, ponto, bairro_id, status, criado_em, publicado_em,
                               resolvido_em, limiar_publicacao)
 select p.id, p.categoria, ST_Project(b.centro, 60 + 22 * p.n, radians(p.n * 137.508)), p.bairro, p.status,
@@ -248,7 +249,8 @@ union all
 select case when pioneiro = 'rodolfo' then ${r} else vizinho end, id, 1, 'pioneiro', 5, publicado_em
   from _p where publicado_em is not null;
 
--- confirmações de Rodolfo e o crédito que a resolução lança
+-- FIXTURE: não é dado válido do fluxo real (1 confirmação fecha o problema; o real exige
+-- confirmacoes_para_resolver). Confirmações de Rodolfo e o crédito que a resolução lança.
 insert into public.confirmacoes_resolucao (problema_id, ciclo, usuario_id, criado_em)
 select id, 1, ${r}, confirmacao_em from _p where confirmacao_em is not null;
 insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
@@ -272,12 +274,15 @@ select ${r}, e.codigo, k, app.agora()
   from app.emblemas_de(${r}) e cross join lateral generate_series(1, e.nivel) k
 on conflict (usuario_id, codigo, nivel) do nothing;`)
   if (!festa) return null
+  // TODO(Tarefa 9): testar este caminho com a tabela real. Apaga pela chave única
+  // (usuario_id, codigo, nivel), sem supor a coluna id.
   return Number(sql(`
-with alvo as (
-  select id from app.conquistas_exibicao
-   where usuario_id = ${r} and codigo = ${lit(festa)}
-   order by nivel desc limit 1)
-, apagado as (delete from app.conquistas_exibicao where id in (select id from alvo) returning nivel)
+with apagado as (
+  delete from app.conquistas_exibicao x
+   where x.usuario_id = ${r} and x.codigo = ${lit(festa)}
+     and x.nivel = (select max(y.nivel) from app.conquistas_exibicao y
+                     where y.usuario_id = ${r} and y.codigo = ${lit(festa)})
+  returning x.nivel)
 select coalesce(max(nivel), 0) from apagado;`))
 }
 

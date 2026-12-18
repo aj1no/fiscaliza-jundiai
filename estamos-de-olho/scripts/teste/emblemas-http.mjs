@@ -115,11 +115,15 @@ async function main() {
     assert.deepEqual(p.selos, NIVEIS.filter(([, nivel]) => nivel >= 1).map(([c]) => c).sort())
   })
 
-  await passo('outra conta: meus_emblemas devolve os dela, nunca os de Rodolfo', async () => {
+  await passo('outra conta (bia_teste): meus_emblemas devolve os níveis dela (primeiro relato e confirmador 1), nunca os de Rodolfo', async () => {
     const { data, error } = await outra.c.rpc('meus_emblemas')
     assert.equal(error, null, `meus_emblemas (outra): ${error?.message}`)
-    assert.equal(data.length, 13)
-    assert.notDeepEqual(data.map((e) => [e.codigo, e.nivel, e.total]), meus.map((e) => [e.codigo, e.nivel, e.total]))
+    // bia_teste em teste:criar: relatos publicados em 5 problemas de bairros diferentes (primeiro
+    // relato), 3 confirmações em problemas resolvidos (confirmador menta) e 1 pioneirismo.
+    assert.deepEqual(data.map((e) => [e.codigo, e.nivel]), NIVEIS.map(([c]) => [c,
+      c === 'primeiro_relato' || c === 'confirmador' ? 1 : 0]))
+    assert.deepEqual(Object.fromEntries(data.filter((e) => ['confirmador', 'pioneiro', 'fiscal_do_bairro'].includes(e.codigo))
+      .map((e) => [e.codigo, e.total])), { fiscal_do_bairro: 1, confirmador: 3, pioneiro: 1 })
     const comId = await outra.c.rpc('meus_emblemas', { p_usuario: rodolfo.id })
     assert.notEqual(comId.error, null, 'meus_emblemas não aceita escolher a pessoa')
   })

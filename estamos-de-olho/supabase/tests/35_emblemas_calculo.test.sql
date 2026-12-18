@@ -6,6 +6,17 @@ select plan(76);
 -- semanas de segunda 00:00 em America/Sao_Paulo (C3) e olhar_atento pela categoria atual.
 select tests.em('2026-12-18 12:00-03');
 
+-- Este teste confere o cálculo ao vivo (app.emblemas_de). A cópia guardada (app.emblemas_nivel)
+-- e os gatilhos dela têm o teste 37; aqui eles ficam desligados (só nesta transação) para a massa
+-- de milhares de contribuições não recalcular a pessoa a cada inserção.
+alter table public.pontos_lancamentos disable trigger emblemas_lanc_ins, disable trigger emblemas_lanc_del,
+  disable trigger emblemas_lanc_upd;
+alter table public.relatos disable trigger emblemas_relato_ins, disable trigger emblemas_relato_del,
+  disable trigger emblemas_relato_upd;
+alter table public.problemas disable trigger emblemas_problema_upd;
+alter table public.perfis disable trigger emblemas_perfil_upd;
+alter table app.metas_especialidades disable trigger emblemas_metas;
+
 insert into bairros (nome) values ('Emb A'), ('Emb B');
 
 -- Metas do §7 do MD, escritas aqui à mão para conferir a semente da migração.

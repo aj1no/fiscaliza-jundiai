@@ -1,0 +1,244 @@
+-- Emblemas, parte 2b: níveis guardados (Tarefa 6 da v5 final, correção 1).
+-- perfil_publico calculava app.emblemas_de para cada linha lida: um "select count(*)" ou um filtro
+-- de visitante custava um cálculo completo por conta. Agora os níveis >= 1 ficam em
+-- app.emblemas_nivel, mantidos por gatilhos, e a leitura pública é uma junção pela chave.
+-- meus_emblemas continua ao vivo (precisa de totais, metas e datas).
+
+create table app.emblemas_nivel (
+  usuario_id uuid not null references public.perfis (id) on delete cascade,
+  codigo text not null references app.especialidades (codigo),
+  nivel smallint not null check (nivel between 1 and 3),
+  primary key (usuario_id, codigo)
+);
+alter table app.emblemas_nivel enable row level security;
+revoke all on app.emblemas_nivel from public, anon, authenticated;
+
+-- Refaz as linhas de uma pessoa a partir do cálculo ao vivo. Conta banida ou excluída não guarda nada.
+create function app.recalcular_emblemas(p_usuario uuid) returns void
+language plpgsql volatile security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  delete from app.emblemas_nivel where usuario_id = p_usuario;
+  insert into app.emblemas_nivel (usuario_id, codigo, nivel)
+  select p_usuario, e.codigo, e.nivel
+    from public.perfis u
+   cross join lateral app.emblemas_de(u.id) e
+   where u.id = p_usuario and not u.banido and not u.excluido and e.nivel >= 1;
+end;
+$$;
+revoke all on function app.recalcular_emblemas(uuid) from public, anon, authenticated;
+
+-- ===== gatilhos (por comando: um recálculo por pessoa afetada, não por linha) =====
+create function app.gat_emblemas_por_usuario() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  -- "linhas" é a tabela de transição (nova ou velha, conforme o gatilho)
+  perform app.recalcular_emblemas(x.usuario_id)
+     from (select distinct usuario_id from linhas) x;
+  return null;
+end;
+$$;
+
+-- atualização: o dono antigo e o novo (uma vez cada)
+create function app.gat_emblemas_atualizado() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.recalcular_emblemas(x.usuario_id)
+     from (select usuario_id from novas union select usuario_id from velhas) x;
+  return null;
+end;
+$$;
+
+-- pontos_lancamentos: inserção, remoção (também em cascata) e mudança de data ou dono
+create trigger emblemas_lanc_ins after insert on public.pontos_lancamentos
+  referencing new table as linhas for each statement execute function app.gat_emblemas_por_usuario();
+create trigger emblemas_lanc_del after delete on public.pontos_lancamentos
+  referencing old table as linhas for each statement execute function app.gat_emblemas_por_usuario();
+create trigger emblemas_lanc_upd after update on public.pontos_lancamentos
+  referencing new table as novas old table as velhas
+  for each statement execute function app.gat_emblemas_atualizado();
+
+-- relatos: a data do relato é a data da contribuição (semanas). Só importa a quem já tem crédito
+-- no problema: o relato de um pendente (o caso comum de relatar) não recalcula nada.
+create function app.gat_emblemas_relato() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.recalcular_emblemas(x.usuario_id)
+     from (select distinct l.usuario_id from linhas l
+            where exists (select 1 from public.pontos_lancamentos pl
+                           where pl.usuario_id = l.usuario_id and pl.problema_id = l.problema_id)) x;
+  return null;
+end;
+$$;
+-- atualização: só quando muda a data, o dono ou o problema (ocultar por denúncia não recalcula)
+create function app.gat_emblemas_relato_upd() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.recalcular_emblemas(z.usuario_id)
+     from (select distinct y.usuario_id
+             from (select n.usuario_id, n.problema_id, v.usuario_id as u_velho, v.problema_id as p_velho
+                     from novas n join velhas v on v.id = n.id
+                    where (n.criado_em, n.usuario_id, n.problema_id)
+                          is distinct from (v.criado_em, v.usuario_id, v.problema_id)) m
+            cross join lateral (values (m.usuario_id, m.problema_id), (m.u_velho, m.p_velho)) y(usuario_id, problema_id)
+            where exists (select 1 from public.pontos_lancamentos pl
+                           where pl.usuario_id = y.usuario_id and pl.problema_id = y.problema_id)) z;
+  return null;
+end;
+$$;
+create trigger emblemas_relato_ins after insert on public.relatos
+  referencing new table as linhas for each statement execute function app.gat_emblemas_relato();
+create trigger emblemas_relato_del after delete on public.relatos
+  referencing old table as linhas for each statement execute function app.gat_emblemas_relato();
+create trigger emblemas_relato_upd after update on public.relatos
+  referencing new table as novas old table as velhas
+  for each statement execute function app.gat_emblemas_relato_upd();
+
+-- problemas: categoria (especialidade) e bairro (fiscal) mudam o crédito de quem contribuiu
+create function app.gat_emblemas_problema() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.recalcular_emblemas(x.usuario_id)
+     from (select distinct pl.usuario_id
+             from novas n join velhas v on v.id = n.id
+             join public.pontos_lancamentos pl on pl.problema_id = n.id
+            where n.categoria is distinct from v.categoria
+               or n.bairro_id is distinct from v.bairro_id) x;
+  return null;
+end;
+$$;
+create trigger emblemas_problema_upd after update on public.problemas
+  referencing new table as novas old table as velhas
+  for each statement execute function app.gat_emblemas_problema();
+
+-- perfis: banimento e exclusão tiram (e devolvem) os emblemas guardados
+create function app.gat_emblemas_perfil() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.recalcular_emblemas(x.id)
+     from (select n.id from novas n join velhas v on v.id = n.id
+            where n.banido is distinct from v.banido or n.excluido is distinct from v.excluido) x;
+  return null;
+end;
+$$;
+create trigger emblemas_perfil_upd after update on public.perfis
+  referencing new table as novas old table as velhas
+  for each statement execute function app.gat_emblemas_perfil();
+
+-- metas e especialidades: recálculo de todo mundo
+create function app.gat_emblemas_todos() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.recalcular_emblemas(u.id) from public.perfis u;
+  return null;
+end;
+$$;
+create trigger emblemas_metas after insert or update or delete or truncate on app.metas_especialidades
+  for each statement execute function app.gat_emblemas_todos();
+create trigger emblemas_especialidades after insert or update or delete or truncate on app.especialidades
+  for each statement execute function app.gat_emblemas_todos();
+
+revoke all on function app.gat_emblemas_por_usuario(), app.gat_emblemas_atualizado(), app.gat_emblemas_relato(), app.gat_emblemas_relato_upd(),
+  app.gat_emblemas_problema(),
+  app.gat_emblemas_perfil(), app.gat_emblemas_todos() from public, anon, authenticated;
+
+-- ===== carga inicial =====
+select app.recalcular_emblemas(u.id) from public.perfis u;
+
+-- ===== leitores =====
+create or replace function app.emblemas_publicos(p_usuario uuid)
+returns table (codigo text, nivel int, ordem smallint)
+language sql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+  select n.codigo, n.nivel::int, es.ordem
+    from app.emblemas_nivel n
+    join public.perfis u on u.id = n.usuario_id
+    join app.especialidades es on es.codigo = n.codigo
+   where n.usuario_id = p_usuario and not u.banido and not u.excluido
+$$;
+
+-- Lê a tabela direto (a visão acessa tabelas com o papel do dono): sem chamada de função por linha.
+create or replace view public.perfil_publico as
+select u.id,
+       u.apelido::text as apelido,
+       u.criado_em,
+       (   (select count(*) from public.pontos_lancamentos pl
+             where pl.usuario_id = u.id and pl.tipo = 'relato') >= app.cfg('verificado_relatos')
+       and u.criado_em <= app.agora() - make_interval(days => app.cfg('verificado_dias')::int)
+       ) as verificado,
+       coalesce((select array_agg(n.codigo order by n.codigo) from app.emblemas_nivel n
+                  where n.usuario_id = u.id), '{}'::text[]) as selos,
+       coalesce((select jsonb_agg(jsonb_build_object('codigo', n.codigo, 'nivel', n.nivel::int) order by es.ordem)
+                   from app.emblemas_nivel n join app.especialidades es on es.codigo = n.codigo
+                  where n.usuario_id = u.id), '[]'::jsonb) as emblemas
+  from public.perfis u
+ where not u.banido and not u.excluido;
+
+-- Distribuição pela tabela: nível 0 = pessoas ativas sem linha naquele código.
+create or replace function public.admin_distribuicao_emblemas() returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_ativos bigint;
+  v_niveis jsonb;
+  v_bairros jsonb;
+begin
+  perform app.exigir_admin();
+
+  select count(*) into v_ativos from public.perfis u where not u.banido and not u.excluido;
+
+  with contagem as (
+    select n.codigo, n.nivel::int as nivel, count(*) as pessoas
+      from app.emblemas_nivel n
+      join public.perfis u on u.id = n.usuario_id and not u.banido and not u.excluido
+     group by n.codigo, n.nivel
+  ),
+  grade as (
+    select es.codigo, es.ordem, g.nivel
+      from app.especialidades es
+     cross join lateral generate_series(
+       0, (select max(mt.nivel) from app.metas_especialidades mt where mt.codigo = es.codigo)) g(nivel)
+  )
+  select jsonb_agg(jsonb_build_object(
+           'codigo', g.codigo,
+           'nivel', g.nivel,
+           'pessoas', case when g.nivel = 0
+                           then v_ativos - coalesce((select sum(c.pessoas) from contagem c where c.codigo = g.codigo), 0)
+                           else coalesce((select c.pessoas from contagem c
+                                           where c.codigo = g.codigo and c.nivel = g.nivel), 0) end)
+         order by g.ordem, g.nivel)
+    into v_niveis
+    from grade g;
+
+  with cats as (
+    select c.bairro_id, count(distinct c.categoria) as n
+      from app.contribuicoes c
+     where c.codigo = 'fiscal_do_bairro'
+     group by c.bairro_id
+  )
+  select coalesce(jsonb_agg(jsonb_build_object('bairro', b.nome, 'categorias_elegiveis', coalesce(c.n, 0))
+                            order by b.nome, b.id), '[]'::jsonb)
+    into v_bairros
+    from public.bairros b
+    left join cats c on c.bairro_id = b.id;
+
+  return jsonb_build_object('niveis', coalesce(v_niveis, '[]'::jsonb), 'bairros', v_bairros);
+end;
+$$;
