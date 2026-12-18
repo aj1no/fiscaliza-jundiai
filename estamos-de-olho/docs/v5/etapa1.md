@@ -19,6 +19,7 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 | #cidade: 4 métricas com os rótulos da prévia | ok | Problemas publicados | Consertos confirmados | Em aberto agora | Tempo médio de conserto |
 | #cidade: os 4 números são os do banco local (estatisticas 30d) | ok | app: 7 | 4 | 6 | 14,2 dias; banco: 7 | 4 | 6 | 14,2 dias |
 | #cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" para #/numeros | ok | Últimos 30 dias · 6 moradores ajudaram nos últimos 30 dias. · #/numeros |
+| #cidade: uma só região de aviso (role="status"), com caixa, fora de #resumo-cidade | ok | 1 região(ões); "Números dos últimos 30 dias carregados." |
 | Rodapé da home: "Minha conta" sem "Números da cidade" | ok |  |
 | Home não chama navigator.geolocation | ok | chamadas: 0 |
 | Clique em "Sobre o projeto" vai para #sobre | ok | #sobre |
@@ -34,6 +35,7 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 | Celular (390): barra de abas escondida (--altura-abas 0px); marca e ícone da conta no cabeçalho | ok | display none; --altura-abas 0px |
 | #sobre: sem rolagem horizontal (390) | ok |  |
 | Celular não chamou geolocation | ok | chamadas: 0 |
+| #cidade: erro anunciado e "Tentar novamente" leva o foco aos números (não ao <body>) | ok | foco em metricas-cidade; aviso "Números dos últimos 30 dias carregados." |
 | Escolha do problema (390×844): 9 mascotes carregados (naturalWidth > 0), alt vazio, de /juntos/emblemas/ | ok | 9 de 9 |
 | Escolha do problema (390×844): "Lixo ou entulho" e "Vazamento ou esgoto" | ok | Buraco | Mato alto | Luz apagada | Lixo ou entulho | Calçada | Sinalização | Árvore | Vazamento ou esgoto | Outro |
 | Escolha do problema (390×844): sem rolagem horizontal | ok |  |

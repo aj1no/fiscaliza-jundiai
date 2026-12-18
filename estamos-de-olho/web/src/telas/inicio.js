@@ -4,7 +4,7 @@
 import { no } from '../dom.js'
 import { estatisticas } from '../api.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
-import { metricasDaCidade, notaMoradores, PERIODO_CIDADE } from '../v5/inicio.js'
+import { ligarResumoCidade } from '../v5/resumo-cidade.js'
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
@@ -23,34 +23,8 @@ export function montar(el) {
   try {
     const $ = (id) => capa.querySelector('#' + id)
 
-    // Números da cidade: carregando, as quatro métricas (com a linha dos moradores) ou o erro com
-    // "Tentar novamente". Resposta que chega depois de sair da home é descartada.
-    const resumo = $('resumo-cidade')
-    const carregarResumo = async () => {
-      resumo.replaceChildren(no('p', 'estado-cidade', 'Carregando os números…'))
-      let est
-      try {
-        est = await estatisticas(PERIODO_CIDADE)
-      } catch {
-        if (!ativa) return
-        const tentar = no('button', 'tentar-cidade', 'Tentar novamente')
-        tentar.type = 'button'
-        tentar.addEventListener('click', carregarResumo)
-        resumo.replaceChildren(no('p', 'estado-cidade', 'Não foi possível carregar os números.'), tentar)
-        return
-      }
-      if (!ativa) return
-      const grade = no('dl', 'metricas-cidade')
-      for (const [rotulo, valor] of metricasDaCidade(est ?? {})) {
-        const celula = no('div')
-        celula.append(no('dt', null, rotulo), no('dd', null, valor))
-        grade.append(celula)
-      }
-      resumo.replaceChildren(grade)
-      const nota = notaMoradores(est ?? {})
-      if (nota) resumo.append(no('p', 'participacao', nota))
-    }
-    carregarResumo()
+    // Números da cidade (v5/resumo-cidade.js). Resposta que chega depois de sair da home é descartada.
+    ligarResumoCidade({ resumo: $('resumo-cidade'), aviso: $('aviso-cidade'), buscar: estatisticas, ativa: () => ativa })()
 
     $('perto').addEventListener('click', () => { location.hash = 'mapa' })
     $('relatar-capa').addEventListener('click', () => { location.hash = 'mapa/relatar' })

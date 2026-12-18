@@ -102,6 +102,18 @@ export function mensagemDeSucesso(d, somou = false) {
   return 'Relato recebido.'
 }
 
+// Mascote da categoria na escolha do problema; se o desenho não carregar, troca pelo que
+// reserva() devolver (o ícone da categoria).
+export function mascoteCategoria(c, reserva) {
+  const img = no('img', 'mascote-categoria')
+  img.width = 72
+  img.height = 72
+  img.alt = ''
+  img.addEventListener('error', () => img.replaceWith(reserva()), { once: true })
+  img.src = srcMascote(c)
+  return img
+}
+
 export function montar(el, params = {}) {
   let ativo = true
   let mapa = null
@@ -144,16 +156,7 @@ export function montar(el, params = {}) {
   const iconeDe = (cat) => {
     return simboloCategoria(cat, 'folha-icone')
   }
-  // Mascote da categoria na escolha do problema; se o desenho não carregar, volta ao ícone.
-  const mascoteDe = (c) => {
-    const img = no('img', 'mascote-categoria')
-    img.width = 72
-    img.height = 72
-    img.alt = ''
-    img.addEventListener('error', () => img.replaceWith(iconeDe(c.id)), { once: true })
-    img.src = srcMascote(c)
-    return img
-  }
+  const mascoteDe = (c) => mascoteCategoria(c, () => iconeDe(c.id))
 
   // Página comum (sem mapa): passo 3, sucesso e erros.
   function pagina(...filhos) {

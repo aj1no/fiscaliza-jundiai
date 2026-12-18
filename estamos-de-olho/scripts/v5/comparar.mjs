@@ -149,6 +149,12 @@ try {
   checar('#cidade: 4 métricas com os rótulos da prévia', JSON.stringify(cidade.rotulos) === JSON.stringify(['Problemas publicados', 'Consertos confirmados', 'Em aberto agora', 'Tempo médio de conserto']), cidade.rotulos.join(' | '))
   checar('#cidade: os 4 números são os do banco local (estatisticas 30d)', JSON.stringify(cidade.valores) === JSON.stringify(doBanco), `app: ${cidade.valores.join(' | ')}; banco: ${doBanco.join(' | ')}`)
   checar('#cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" para #/numeros', cidade.periodo === 'Últimos 30 dias' && /moradores? ajud/.test(cidade.moradores ?? '') && cidade.detalhes === '#/numeros', `${cidade.periodo} · ${cidade.moradores} · ${cidade.detalhes}`)
+  const regiao = await p.evaluate(() => {
+    const vivos = [...document.querySelectorAll('#cidade [role="status"], #cidade [aria-live]')]
+    const a = document.querySelector('#aviso-cidade')
+    return { n: vivos.length, id: vivos[0]?.id, caixa: a ? getComputedStyle(a).display !== 'contents' && a.getClientRects().length > 0 : false, texto: a?.textContent }
+  })
+  checar('#cidade: uma só região de aviso (role="status"), com caixa, fora de #resumo-cidade', regiao.n === 1 && regiao.id === 'aviso-cidade' && regiao.caixa, `${regiao.n} região(ões); "${regiao.texto}"`)
   checar('Rodapé da home: "Minha conta" sem "Números da cidade"', (await p.locator('.rodape a[href="#/eu"]').count()) === 1 && (await p.locator('.rodape a[href="#/numeros"]').count()) === 0)
   checar('Home não chama navigator.geolocation', geo.length === 0, `chamadas: ${geo.length}`)
   await p.screenshot({ path: DOCS + 'depois/inicio-abertura.png' })
@@ -234,6 +240,22 @@ try {
   await c.screenshot({ path: DOCS + 'depois/projeto-celular.png', fullPage: true })
   checar('Celular não chamou geolocation', geo.length === 0, `chamadas: ${geo.length}`)
   await cel.close()
+
+  // 4a. números da home com falha na API: "Tentar novamente" recarrega e o foco vai para os números.
+  const falha = await novoContexto(390, 844)
+  let falhar = true
+  await falha.route('**/rest/v1/rpc/estatisticas', (r) => (falhar ? r.abort() : r.continue()))
+  const f = await falha.newPage()
+  await f.goto(base, { waitUntil: 'load' })
+  await f.waitForSelector('#cidade .tentar-cidade')
+  const avisoErro = await f.locator('#aviso-cidade').textContent()
+  falhar = false
+  await f.locator('#cidade .tentar-cidade').focus()
+  await f.keyboard.press('Enter')
+  await f.waitForFunction(() => document.querySelectorAll('#cidade .metricas-cidade dd').length === 4)
+  const depoisDoToque = await f.evaluate(() => ({ foco: document.activeElement?.className, aviso: document.querySelector('#aviso-cidade').textContent }))
+  checar('#cidade: erro anunciado e "Tentar novamente" leva o foco aos números (não ao <body>)', /Não foi possível/.test(avisoErro) && depoisDoToque.foco === 'metricas-cidade' && /carregados/.test(depoisDoToque.aviso), `foco em ${depoisDoToque.foco}; aviso "${depoisDoToque.aviso}"`)
+  await falha.close()
 
   // 4b. escolha do problema (#mapa/relatar, com login de teste e GPS no centro de Jundiaí):
   // 9 mascotes carregados, rótulos com "ou" e sem rolagem horizontal.
