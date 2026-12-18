@@ -54,6 +54,16 @@ describe('ligarResumoCidade', () => {
     expect(document.activeElement).toBeNull()
   })
 
+  it('aoCarregar recebe o mesmo objeto de estatisticas, uma vez por carga bem-sucedida', async () => {
+    const aoCarregar = vi.fn()
+    const buscar = vi.fn().mockRejectedValueOnce(new Error('rede')).mockResolvedValueOnce(EST)
+    await ligarResumoCidade({ resumo, aviso, buscar, ativa: () => true, aoCarregar })()
+    expect(aoCarregar).not.toHaveBeenCalled()
+    await resumo.filhos[1].clicar()
+    expect(aoCarregar).toHaveBeenCalledTimes(1)
+    expect(aoCarregar.mock.calls[0][0]).toBe(EST)
+  })
+
   it('erro mostra "Tentar novamente"; o toque recarrega e leva o foco aos números', async () => {
     const buscar = vi.fn().mockRejectedValueOnce(new Error('rede')).mockResolvedValueOnce(EST)
     await ligarResumoCidade({ resumo, aviso, buscar, ativa: () => true })()

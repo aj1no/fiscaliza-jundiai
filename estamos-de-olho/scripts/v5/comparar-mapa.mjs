@@ -419,7 +419,7 @@ try {
     checar('Ouvintes em window/document não acumulam (1ª saída = 10ª saída)', naHome[0].ouvintes === fim.ouvintes, `depois da 1ª: ${naHome[0].ouvintes}; da 10ª: ${fim.ouvintes}`)
     checar('10 entradas e saídas sem erro de script', errosCiclo.length === 0, errosCiclo.slice(0, 3).join(' | '))
     // Tela antiga depois da home: as cores originais da barra voltam (a clara e a do media escuro).
-    await p.evaluate(() => { location.hash = '#/numeros' })
+    await p.evaluate(() => { location.hash = '#/e-agora' })
     await p.waitForFunction(() => !document.documentElement.classList.contains('v5'))
     const antigas = await p.evaluate(() => [...document.querySelectorAll('meta[name="theme-color"]')].map((m) => m.content))
     // As cores originais são as do index.html servido, lidas antes de a home trocá-las (o dono

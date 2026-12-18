@@ -47,9 +47,9 @@ export function rotear(hash) {
       return { tela: a === 'p' ? 'detalhe' : 'perfil', params: { id } }
     }
     case 'numeros':
-      return b === undefined ? { tela: 'numeros', params: {} } : { ...MAPA }
+      return b === undefined ? { tela: 'inicio', params: { detalhes: true } } : { ...MAPA }
     case 'ranking':
-      return { tela: 'numeros', params: {} }
+      return { tela: 'inicio', params: { detalhes: true } }
     case 'e-agora': {
       if (b === undefined) return { tela: 'e-agora', params: {} }
       const id = decodificar(b)

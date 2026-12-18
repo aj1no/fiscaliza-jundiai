@@ -19,14 +19,6 @@
     "texto": "Dois motivos. (1) Contorno de foco no título só na referência, que foi fotografada depois de navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) O mesmo parágrafo trocado da prévia pelo do serviço. Mesma altura.",
     "teto": 3.0
   },
-  "numeros-desktop": {
-    "texto": "Prévia das 10:13 aprovada pelo dono: (1) a barra de abas no cabeçalho perdeu a aba \"Eu\" (o ícone da conta já a cobre) e as outras três se recentralizam; (2) os nomes curtos das categorias trocaram a barra por \"ou\" (\"Vazamento ou esgoto\", \"Lixo ou entulho\" em \"O que mais foi consertado\"). Resto idêntico. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
-    "teto": 1.7
-  },
-  "apos-inicio-numeros-desktop": {
-    "texto": "Os mesmos dois motivos de numeros-desktop: aba \"Eu\" fora da barra no computador e \"ou\" no lugar da barra nos nomes das categorias. O estilo da home não vaza para a tela (resto idêntico). Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
-    "teto": 1.7
-  },
   "eu-desktop": {
     "texto": "Só a barra de abas do cabeçalho: sem a aba \"Eu\" no computador (prévia das 10:13 aprovada pelo dono; o ícone da conta a cobre), as outras três se recentralizam. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
     "teto": 1.2
@@ -47,10 +39,6 @@
     "texto": "Só a barra de abas do cabeçalho, sem a aba \"Eu\" no computador; a aba Mapa, a ativa no detalhe, muda de lugar com a recentralização. Na referência final de 18/12 a aba \"Números\" saiu da barra do computador (a barra tem só \"Mapa\" e \"E agora?\"), então as abas restantes se recentralizam.",
     "teto": 1.5
   },
-  "numeros-celular": {
-    "texto": "Prévia das 10:13 aprovada pelo dono: no celular (menos de 900 px) a barra de abas de baixo some; no lugar dela aparece o conteúdo que estava por baixo (o botão \"Ver todos os tipos\"). Resto idêntico.",
-    "teto": 3.4
-  },
   "entrar-celular": {
     "texto": "Só o pé da tela: sem a barra de abas de baixo no celular (prévia das 10:13 aprovada pelo dono), aparece o que estava por baixo dela.",
     "teto": 2.2
@@ -67,7 +55,7 @@
     "texto": "Referência: a prévia das 10:13 de 17/12 (docs/v5/referencia-previa-1013/), que ficou ANTERIOR à referência final aprovada de 18/12 e não foi regravada. O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de \"Perto de mim\" e \"Relatar um problema\" com a seta em círculo (botão de 58 px) no lugar do \"+\", sem \"Ver ocorrências\". O resto da abertura é idêntico. O 01-home de v5:final compara a mesma área com a captura da referência final (0%).",
     "teto": 2.5
   },
-  "inicio-apos-numeros": {
+  "inicio-apos-e-agora": {
     "texto": "Mesmo motivo de inicio-abertura: O cabeçalho da home e a chamada seguem a referência final de 18/12 (P1): ícone do perfil ao lado de \"Perto de mim\" e \"Relatar um problema\" com a seta em círculo (botão de 58 px) no lugar do \"+\", sem \"Ver ocorrências\". O estilo da tela antiga não vaza para a home.",
     "teto": 2.5
   }

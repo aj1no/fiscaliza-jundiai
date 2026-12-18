@@ -102,7 +102,8 @@ async function sessaoDeTeste() {
 mkdirSync(DOCS + 'antes', { recursive: true })
 // O mapa saiu desta lista na etapa 2: a rota #mapa passou a ser o mapa da v5, comparado com as
 // prévias da v5 por comparar-mapa.mjs (docs/v5/etapa2.md).
-const telasAntigas = ['numeros', 'eu', 'entrar', 'detalhe']
+// 'numeros' saiu daqui: #/numeros agora abre a home com os detalhes (C6), sem tela antiga.
+const telasAntigas = ['eu', 'entrar', 'detalhe']
 // telas antigas, direto pelo capturas.mjs (carga fria de cada rota; sobe o próprio preview)
 mkdirSync(DOCS + 'depois', { recursive: true })
 // O detalhe de docs/v5/antes é o da luz apagada aberta com conserto informado (Traviú), o único
@@ -144,12 +145,12 @@ try {
     valores: [...document.querySelectorAll('#cidade .metricas-cidade dd')].map((e) => e.textContent),
     periodo: document.querySelector('#cidade .periodo-cidade')?.textContent,
     moradores: document.querySelector('#cidade .participacao')?.textContent ?? null,
-    detalhes: document.querySelector('#cidade #ver-numeros')?.getAttribute('href'),
+    detalhes: (() => { const b = document.querySelector('#cidade button#ver-numeros'); return b && `${b.getAttribute('aria-controls')}|${b.getAttribute('aria-expanded')}|${b.disabled}` })(),
   }))
   const doBanco = numerosDoBanco()
   checar('#cidade: 4 métricas com os rótulos da prévia', JSON.stringify(cidade.rotulos) === JSON.stringify(['Problemas publicados', 'Consertos confirmados', 'Em aberto agora', 'Tempo médio de conserto']), cidade.rotulos.join(' | '))
   checar('#cidade: os 4 números são os do banco local (estatisticas 30d)', JSON.stringify(cidade.valores) === JSON.stringify(doBanco), `app: ${cidade.valores.join(' | ')}; banco: ${doBanco.join(' | ')}`)
-  checar('#cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" para #/numeros', cidade.periodo === 'Últimos 30 dias' && /moradores? ajud/.test(cidade.moradores ?? '') && cidade.detalhes === '#/numeros', `${cidade.periodo} · ${cidade.moradores} · ${cidade.detalhes}`)
+  checar('#cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" (botão que expande #detalhes-cidade, fechado e habilitado depois de carregar)', cidade.periodo === 'Últimos 30 dias' && /moradores? ajud/.test(cidade.moradores ?? '') && cidade.detalhes === 'detalhes-cidade|false|false', `${cidade.periodo} · ${cidade.moradores} · ${cidade.detalhes}`)
   const regiao = await p.evaluate(() => {
     const vivos = [...document.querySelectorAll('#cidade [role="status"], #cidade [aria-live]')]
     const a = document.querySelector('#aviso-cidade')
@@ -185,7 +186,7 @@ try {
   checar('Sem erros de script na home e em #sobre', erros.length === 0, erros.join(' | '))
 
   // 3. isolamento de estilo: tela antiga depois da home e home depois de tela antiga
-  for (const tela of ['numeros', 'eu', 'entrar']) {
+  for (const tela of ['eu', 'entrar']) {
     await p.goto(base, { waitUntil: 'load' })
     await esperarHome(p)
     // Caminho de uma pessoa: "Ver detalhes" dos números da cidade e o ícone do perfil na home;
@@ -198,15 +199,15 @@ try {
     await p.screenshot({ path: DOCS + `depois/apos-inicio-${tela}-desktop.png` })
     await par(utilitaria, { id: `apos-inicio-${tela}-desktop`, grupo: 'Isolamento (tela antiga aberta depois da home)', tela: `${tela} depois da home (1440×900)`, ref: DOCS + `antes/${tela}-desktop.png`, app: DOCS + `depois/apos-inicio-${tela}-desktop.png` })
   }
-  await p.goto(base + '#/numeros', { waitUntil: 'load' })
+  await p.goto(base + '#/e-agora', { waitUntil: 'load' })
   await esperarEstavel(p)
   await p.locator('a.marca').click() // marca do cabeçalho antigo: volta à home
   await p.waitForSelector('#capa', { state: 'visible' })
   await esperarHome(p)
-  await p.screenshot({ path: DOCS + 'depois/inicio-apos-numeros.png' })
-  await par(utilitaria, { id: 'inicio-apos-numeros', grupo: 'Isolamento (home aberta depois de tela antiga)', tela: 'home depois de números (1440×900)', ref: REF_PREVIA + 'abertura.png', app: DOCS + 'depois/inicio-apos-numeros.png' })
+  await p.screenshot({ path: DOCS + 'depois/inicio-apos-e-agora.png' })
+  await par(utilitaria, { id: 'inicio-apos-e-agora', grupo: 'Isolamento (home aberta depois de tela antiga)', tela: 'home depois de E agora? (1440×900)', ref: REF_PREVIA + 'abertura.png', app: DOCS + 'depois/inicio-apos-e-agora.png' })
   // Barra de abas no computador: sem a aba "Eu" (o ícone da conta no cabeçalho a cobre).
-  await p.goto(base + '#/numeros', { waitUntil: 'load' })
+  await p.goto(base + '#/e-agora', { waitUntil: 'load' })
   await esperarEstavel(p)
   const abasDesk = await p.evaluate(() => ({
     barra: getComputedStyle(document.querySelector('#app > .abas')).display,
@@ -219,7 +220,7 @@ try {
   // 4. celular
   const cel = await novoContexto(390, 844)
   const c = await cel.newPage()
-  await c.goto(base + '#/numeros', { waitUntil: 'load' })
+  await c.goto(base + '#/e-agora', { waitUntil: 'load' })
   await esperarEstavel(c)
   const abasCel = await c.evaluate(() => ({
     barra: getComputedStyle(document.querySelector('#app > .abas')).display,

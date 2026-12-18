@@ -83,11 +83,11 @@ Cada captura reproduz as condições do script da v5 que gerou a prévia:
 ## `npm run teste:mapa`
 
 ```
-OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 118 ms · 229.2 KB
-OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 259 ms · 345.2 KB
-OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 83 ms · 229.2 KB
-OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 205 ms · 345.4 KB
-OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 83 ms · 229.2 KB
+OK 1. N=999 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 5, 5 dos sintéticos) · 129 ms · 229.2 KB
+OK 2. N=999 · problemas_na_area: 1005 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 225 ms · 345.2 KB
+OK 3. N=1000 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 6, 6 dos sintéticos) · 81 ms · 229.2 KB
+OK 4. N=1000 · problemas_na_area: 1006 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 216 ms · 345.4 KB
+OK 5. N=1001 (+6 outros abertos) · problemas_no_mapa: 1000 linhas (corte: faltam 7, 7 dos sintéticos) · 81 ms · 229.2 KB
 OK 6. N=1001 · problemas_na_area: 1007 ids únicos (0 repetido(s) de borda), em 5 consultas (1 incompleta(s), subdivididas) · 207 ms · 345.6 KB
 OK 7. limpeza: 1001 problema(s) sintético(s) apagados
 ```

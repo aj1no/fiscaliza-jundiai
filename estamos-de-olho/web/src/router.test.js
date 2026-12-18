@@ -42,10 +42,9 @@ describe('rotear: rotas da v5', () => {
     expect(rotear('#/u/xyz')).toEqual({ tela: 'perfil', params: { id: 'xyz' } })
     expect(rotear('#/relatar?problema=p1')).toEqual({ tela: 'relatar', params: { problema: 'p1' } })
     expect(rotear('#/relatar')).toEqual({ tela: 'relatar', params: {} })
-    for (const t of ['eu', 'entrar', 'apelido', 'admin', 'numeros']) {
+    for (const t of ['eu', 'entrar', 'apelido', 'admin']) {
       expect(rotear(`#/${t}`)).toEqual({ tela: t, params: {} })
     }
-    expect(rotear('#/ranking')).toEqual({ tela: 'numeros', params: {} })
     expect(rotear('#/e-agora')).toEqual({ tela: 'e-agora', params: {} })
     expect(rotear('#/e-agora/7')).toEqual({ tela: 'e-agora', params: { id: '7' } })
   })
@@ -80,14 +79,15 @@ describe('rotear', () => {
 })
 
 describe('rotas novas', () => {
-  it('numeros e e-agora são rotas', () => {
-    expect(rotear('#/numeros')).toEqual({ tela: 'numeros', params: {} })
+  it('numeros e ranking abrem a home com os detalhes (C6); e-agora é rota', () => {
+    expect(rotear('#/numeros')).toEqual({ tela: 'inicio', params: { detalhes: true } })
+    expect(rotear('#/ranking')).toEqual({ tela: 'inicio', params: { detalhes: true } })
     expect(rotear('#/e-agora')).toEqual({ tela: 'e-agora', params: {} })
     expect(rotear('#/e-agora/abc')).toEqual({ tela: 'e-agora', params: { id: 'abc' } })
   })
-  it('ranking redireciona para numeros', () => {
-    expect(rotear('#/ranking')).toEqual({ tela: 'numeros', params: {} })
-    expect(rotear('#/ranking/bairros')).toEqual({ tela: 'numeros', params: {} })
+  it('ranking com subcaminho também abre os detalhes; numeros com subcaminho cai no mapa', () => {
+    expect(rotear('#/ranking/bairros')).toEqual({ tela: 'inicio', params: { detalhes: true } })
+    expect(rotear('#/numeros/x')).toEqual({ tela: 'mapa', params: {} })
   })
   it('e-agora com id inválido (%E0) volta ao mapa', () => {
     expect(rotear('#/e-agora/%E0')).toEqual({ tela: 'mapa', params: {} })

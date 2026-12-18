@@ -12,8 +12,9 @@ export const TXT_ERRO = 'Não foi possível carregar os números.'
 export const TXT_CARREGADO = 'Números dos últimos 30 dias carregados.'
 
 // { resumo, aviso }: os elementos; buscar(periodo): a chamada à API; ativa(): false depois que a
-// home saiu (resposta atrasada é descartada). Devolve carregar(), que já pode ser chamada.
-export function ligarResumoCidade({ resumo, aviso, buscar, ativa }) {
+// home saiu (resposta atrasada é descartada); aoCarregar(est): chamada com o mesmo objeto da API
+// depois que os números aparecem. Devolve carregar(), que já pode ser chamada.
+export function ligarResumoCidade({ resumo, aviso, buscar, ativa, aoCarregar }) {
   const focar = (e) => {
     if (e.localName !== 'button') e.setAttribute('tabindex', '-1')
     e.focus()
@@ -47,6 +48,7 @@ export function ligarResumoCidade({ resumo, aviso, buscar, ativa }) {
     const nota = notaMoradores(est ?? {})
     if (nota) resumo.append(no('p', 'participacao', nota))
     aviso.textContent = TXT_CARREGADO
+    aoCarregar?.(est)
     if (porBotao) focar(grade)
   }
   return carregar

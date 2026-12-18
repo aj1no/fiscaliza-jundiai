@@ -5,12 +5,12 @@ import { mkdirSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { chromium, subirPreview, primeiroProblema } from './comum.mjs'
 
-const TELAS = ['inicio', 'sobre', 'numeros', 'eu', 'entrar', 'mapa', 'detalhe']
+const TELAS = ['inicio', 'sobre', 'eu', 'entrar', 'mapa', 'detalhe']
 const TAMANHOS = [
   { nome: 'desktop', width: 1440, height: 900, inteira: false },
   { nome: 'celular', width: 390, height: 844, inteira: true },
 ]
-const ROTAS = { inicio: '#/', sobre: '#/sobre', numeros: '#/numeros', eu: '#/eu', entrar: '#/entrar', mapa: '#mapa' }
+const ROTAS = { inicio: '#/', sobre: '#/sobre', eu: '#/eu', entrar: '#/entrar', mapa: '#mapa' }
 
 function args() {
   const a = process.argv.slice(2)

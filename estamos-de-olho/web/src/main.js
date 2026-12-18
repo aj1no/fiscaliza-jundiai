@@ -19,7 +19,6 @@ import * as mapa from './telas/mapa-carregador.js'
 import * as detalhe from './telas/detalhe.js'
 import * as relatar from './telas/relatar.js'
 import * as eu from './telas/eu.js'
-import * as numeros from './telas/numeros.js'
 import * as eAgora from './telas/e-agora.js'
 import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/projeto.js'
@@ -28,7 +27,7 @@ import * as admin from './telas/admin.js'
 
 // A conta e as listas filtradas compartilham a mesma consulta de relatos.
 const telas = {
-  inicio, entrar, apelido, mapa, detalhe, relatar, eu, numeros, 'e-agora': eAgora, perfil, sobre, admin,
+  inicio, entrar, apelido, mapa, detalhe, relatar, eu, 'e-agora': eAgora, perfil, sobre, admin,
   acompanhar: eu,
 }
 
@@ -69,7 +68,7 @@ window.addEventListener('tela', (e) => {
   const { tela } = e.detail
   const titulos = {
     eu: 'Minha conta', acompanhar: 'Meus relatos', entrar: 'Entrar', apelido: 'Apelido',
-    numeros: 'Números da cidade', 'e-agora': 'E agora?', perfil: 'Perfil',
+    'e-agora': 'E agora?', perfil: 'Perfil',
     relatar: 'Relatar um problema', detalhe: 'Ocorrência', admin: 'Administração',
   }
   if (titulos[tela]) {

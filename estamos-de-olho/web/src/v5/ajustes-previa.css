@@ -84,3 +84,4 @@
 @media(max-width:360px){html:where(.v5) #capa .assinatura{max-width:107px;line-height:1}:where(.v5) .acoesHome #perto{padding:0 9px}}
 @media(max-width:369px){html:where(.v5) #capa .assinatura{white-space:normal!important;max-width:116px;font-size:15px}html:where(.v5) #capa .assinatura img{width:32px;flex:none}html:where(.v5) #capa .acoesHome #perto{padding:0 8px;font-size:12px}:where(.v5) .acoesHome #perto [data-i]{display:none}}
 @media(max-width:349px){html:where(.v5) #capa .assinatura{max-width:101px}}
+:where(.v5) #detalhes-cidade .sr{position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}

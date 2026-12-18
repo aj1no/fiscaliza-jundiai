@@ -37,7 +37,7 @@ const esperarEstavel = async (pagina) => {
 // id: prefixo numérico da captura; captura: nome do arquivo em $KIT/capturas/ sem a largura;
 // rota: hash (ou '' para a home); mascaras: seletores cujo retângulo sai das duas imagens;
 // desvios: o que o teste faz de diferente da captura do kit de propósito (impresso na saída);
-// somente: se houver, só o que está dentro desses seletores é comparado; corte: seletor cujo topo
+// inteira: fotografa a página inteira mesmo sem corte; somente: se houver, só o que está dentro desses seletores é comparado; corte: seletor cujo topo
 // limita a altura comparada; fixas: retângulos [x,y,l,a] por largura que saem das duas imagens;
 // preparar(pagina): espera a tela ficar pronta.
 export const PARES = [
@@ -58,6 +58,20 @@ export const PARES = [
     desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens: o kit põe o menu (só da prévia) ao lado do ícone da conta e o app não tem esse menu, então o ícone muda de lugar e não existe par equivalente para compará-lo no mesmo ponto'],
     nota: 'A prévia tem o botão do menu Explorar ao lado do ícone da conta; o app não tem esse menu e o ícone da conta fica no canto. A faixa dos dois sai das imagens.',
     preparar: async (p) => { await p.waitForSelector('#tela h1'); await esperarEstavel(p) },
+  },
+  {
+    id: '02', captura: '02-detalhes', rota: '', inteira: true,
+    mascaras: ['#cidade dd', '#cidade .periodo-cidade', '#cidade .participacao', '#detalhes-cidade .numeros-trilho', '#detalhes-cidade .numeros-item.sem-icone .numeros-linha', '#detalhes-cidade .numeros-resolvidos'],
+    desvios: ['os nomes e a ordem dos tipos, os bairros e as barras vêm do banco local (dados do teste:criar), então a altura e o conteúdo das listas diferem da captura do kit (dados de exemplo)'],
+    nota: 'Home com os detalhes abertos. Valores dos números, período, moradores, barras, resolvidos e nomes dos bairros saem das duas imagens (dados do banco local). Como as listas têm dados diferentes, o par mede o desenho (cores, ondas, tipografia, mascotes) e não o texto.',
+    preparar: async (p) => {
+      await p.waitForSelector('#capa #eu-home')
+      await p.waitForSelector('#ver-numeros:not([disabled])')
+      await p.click('#ver-numeros')
+      await p.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
+    },
   },
 ]
 
@@ -108,7 +122,7 @@ export async function capturar(pagina, par, vp) {
   const altura = corte ? Math.round(corte[1]) : null
   const cobrir = [...(await retangulos(pagina, par.mascaras)), ...(par.fixas?.[vp.largura] ?? [])]
   const somente = par.somente ? await retangulos(pagina, par.somente) : null
-  const bruto = await pagina.screenshot({ fullPage: !!par.corte, type: 'png' })
+  const bruto = await pagina.screenshot({ fullPage: !!(par.corte || par.inteira), type: 'png' })
   const png = await mascarar(pagina, bruto, { altura, cobrir, somente })
   const arquivo = SAIDA + `app/${nome}.png`
   writeFileSync(arquivo, png)
@@ -152,6 +166,82 @@ function escolher() {
   return PARES.filter((p) => ids.includes(p.id))
 }
 
+// Comportamento dos detalhes dos números (par 02): roda no navegador, conta chamadas de rede.
+async function provarDetalhes(browser, base) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, locale: 'pt-BR' })
+  const p = await ctx.newPage()
+  let chamadas = 0
+  p.on('request', (r) => { if (r.url().includes('rpc/estatisticas')) chamadas++ })
+  await p.goto(base, { waitUntil: 'load' })
+  await p.waitForSelector('#ver-numeros:not([disabled])')
+  const exp = () => p.getAttribute('#ver-numeros', 'aria-expanded')
+  const hash = () => p.evaluate(() => location.hash)
+  const antes = await hash()
+  checar('Fechado ao carregar: aria-expanded=false e área escondida', (await exp()) === 'false' && (await p.locator('#detalhes-cidade').isHidden()))
+  await p.click('#ver-numeros')
+  await p.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
+  checar('"Ver detalhes" abre: aria-expanded=true, rótulo "Recolher detalhes"', (await exp()) === 'true' && /Recolher detalhes/.test(await p.textContent('#ver-numeros')))
+  checar('Clique não muda location.hash', (await hash()) === antes, `${antes} -> ${await hash()}`)
+  checar('Exatamente uma chamada rpc/estatisticas (a da home)', chamadas === 1, `${chamadas}`)
+  const tipos = await p.locator('#detalhes-cidade section').first().locator('li').count()
+  const temMais = await p.locator('#detalhes-cidade .btn-texto').count()
+  if (temMais) {
+    await p.click('#detalhes-cidade .btn-texto')
+    checar('"Ver todos os tipos" alterna aria-expanded e mostra mais de 3', (await p.getAttribute('#detalhes-cidade .btn-texto', 'aria-expanded')) === 'true' && (await p.locator('#detalhes-cidade section').first().locator('li').count()) > tipos)
+  }
+  await p.click('#ver-numeros')
+  checar('Clicar de novo fecha', (await exp()) === 'false' && (await p.locator('#detalhes-cidade').isHidden()))
+  await p.click('#ver-numeros')
+  await p.focus('#fim-detalhes')
+  await p.keyboard.press('Escape')
+  checar('Escape dentro da área fecha e o foco volta a #ver-numeros', (await exp()) === 'false' && (await p.evaluate(() => document.activeElement?.id)) === 'ver-numeros')
+  await p.click('#ver-numeros')
+  await p.click('#fim-detalhes')
+  checar('"Recolher detalhes" do fim fecha', (await exp()) === 'false')
+  checar('Ainda uma só chamada rpc/estatisticas depois de abrir e fechar várias vezes', chamadas === 1, `${chamadas}`)
+  await p.close()
+
+  // Rede bloqueada: "Tentar novamente" aparece e o clique recarrega.
+  const q = await ctx.newPage()
+  let bloquear = true
+  await q.route('**/rpc/estatisticas*', (r) => (bloquear ? r.abort() : r.continue()))
+  await q.goto(base, { waitUntil: 'load' })
+  await q.waitForSelector('#cidade .tentar-cidade')
+  checar('Rede bloqueada: aparece "Tentar novamente" e o botão fica desabilitado', /Tentar novamente/.test(await q.textContent('#cidade .tentar-cidade')) && (await q.isDisabled('#ver-numeros')))
+  bloquear = false
+  await q.click('#cidade .tentar-cidade')
+  await q.waitForSelector('#cidade .metricas-cidade')
+  await q.waitForSelector('#ver-numeros:not([disabled])')
+  await q.click('#ver-numeros')
+  await q.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
+  checar('O clique em "Tentar novamente" recarrega e os detalhes abrem', true)
+  await q.close()
+
+  // #/numeros e #/ranking abrem a home com os detalhes abertos (C6).
+  for (const rota of ['#/numeros', '#/ranking']) {
+    const r = await ctx.newPage()
+    await r.goto(base + rota, { waitUntil: 'load' })
+    await r.waitForSelector('#capa #eu-home')
+    await r.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
+    checar(`${rota} abre a home com os detalhes abertos`, (await r.getAttribute('#ver-numeros', 'aria-expanded')) === 'true')
+    await r.close()
+  }
+  await ctx.close()
+
+  // 320 px: sem rolagem horizontal, com os detalhes abertos.
+  const cel = await browser.newContext({ viewport: { width: 320, height: 700 }, locale: 'pt-BR' })
+  const c = await cel.newPage()
+  await c.goto(base + '#/numeros', { waitUntil: 'load' })
+  await c.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
+  await esperarEstavel(c)
+  const larg = await c.evaluate(() => ({ sw: document.documentElement.scrollWidth, iw: innerWidth }))
+  checar('A 320 px não há rolagem horizontal', larg.sw <= larg.iw, `${larg.sw} <= ${larg.iw}`)
+  await cel.close()
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) de comportamento falharam`)
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   if (!process.env.KIT) { console.error('Defina KIT com a pasta do kit da referência final (Juntos-de-Olho-Claude-Final).'); process.exit(1) }
   const pares = escolher()
@@ -160,6 +250,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     browser = await chromium.launch({ channel: 'chrome', args: ARGS })
     const utilitaria = await browser.newPage()
+    if (pares.some((x) => x.id === '02')) await provarDetalhes(browser, base)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {

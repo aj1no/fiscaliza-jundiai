@@ -4,20 +4,37 @@
 import { estatisticas } from '../api.js'
 import { abrirV5, telaAnterior } from '../v5/casca.js'
 import { ligarResumoCidade } from '../v5/resumo-cidade.js'
+import { ligarExpansor, montarDetalhes } from '../numeros-detalhes.js'
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
 // Foco a devolver ao voltar para a home (como o `origemFoco` da v5).
 let focoGuardado = null
 
-export function montar(el) {
+export function montar(el, params = {}) {
   const { conteudo: capa, fechar } = abrirV5(el, 'v5-inicio', TITULO)
   let ativa = true
   try {
     const $ = (id) => capa.querySelector('#' + id)
 
     // Números da cidade (v5/resumo-cidade.js). Resposta que chega depois de sair da home é descartada.
-    ligarResumoCidade({ resumo: $('resumo-cidade'), aviso: $('aviso-cidade'), buscar: estatisticas, ativa: () => ativa })()
+    // "Ver detalhes" expande os números ali mesmo, com os dados que a home já buscou (nenhuma outra
+    // chamada). #/numeros e #/ranking chegam aqui com params.detalhes e abrem já expandido.
+    let expansor = null
+    const aoCarregar = (est) => {
+      if (expansor || !ativa) return
+      const area = $('detalhes-cidade')
+      expansor = ligarExpansor({
+        botao: $('ver-numeros'),
+        area,
+        fim: $('fim-detalhes'),
+        montar: () => montarDetalhes(area.querySelector('.conteudo-local'), est),
+        reduzido: () => matchMedia('(prefers-reduced-motion: reduce)').matches,
+        janela: window,
+      })
+      if (params.detalhes) expansor.abrir()
+    }
+    ligarResumoCidade({ resumo: $('resumo-cidade'), aviso: $('aviso-cidade'), buscar: estatisticas, ativa: () => ativa, aoCarregar })()
 
     $('perto').addEventListener('click', () => { location.hash = 'mapa' })
     $('relatar-capa').addEventListener('click', () => { location.hash = 'mapa/relatar' })
@@ -36,6 +53,7 @@ export function montar(el) {
 
     return () => {
       ativa = false
+      expansor?.destruir()
       const ativo = document.activeElement
       if (ativo && capa.contains(ativo) && ativo !== $('projeto')) {
         if (ativo.id) focoGuardado = '#' + ativo.id
