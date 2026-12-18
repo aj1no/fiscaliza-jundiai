@@ -77,21 +77,23 @@ select is((select verificado from perfil_publico where id = :'v30'), true, '20 r
 select is((select verificado from perfil_publico where id = :'vp'), false, '19 relatos: não');
 
 -- ===== selos =====
+-- Desde a Tarefa 6 da v5 final, selo = emblema com nível >= 1 (metas de app.metas_especialidades):
+-- caçador 3 buracos, fiscal 5 no mesmo bairro, confirmador 3 problemas confirmados.
 select tests.criar_usuario('s10') as s10 \gset
-select tests.criar_usuario('s9') as s9 \gset
+select tests.criar_usuario('s2') as s2 \gset
 select tests.lancar(:'s10', 'relato', 10);
-select tests.lancar(:'s9', 'relato', 9);
+select tests.lancar(:'s2', 'relato', 2);
 select ok((select selos from perfil_publico where id = :'s10') @> array['cacador_buracos', 'fiscal_do_bairro', 'primeiro_relato'], '10 buracos: caçador, fiscal, primeiro relato');
-select ok(not (select selos from perfil_publico where id = :'s9') @> array['cacador_buracos'] and not (select selos from perfil_publico where id = :'s9') @> array['fiscal_do_bairro'], '9: sem caçador nem fiscal');
+select ok(not (select selos from perfil_publico where id = :'s2') @> array['cacador_buracos'] and not (select selos from perfil_publico where id = :'s2') @> array['fiscal_do_bairro'], '2: sem caçador nem fiscal');
 
-select tests.criar_usuario('conf10') as c10 \gset
-select tests.criar_usuario('conf10e') as c10e \gset
-select tests.lancar(:'c10', 'confirmacao', 10, 3);
-select tests.lancar(:'c10e', 'confirmacao', 10, 3);
+select tests.criar_usuario('conf3') as c3 \gset
+select tests.criar_usuario('conf3e') as c3e \gset
+select tests.lancar(:'c3', 'confirmacao', 3, 3);
+select tests.lancar(:'c3e', 'confirmacao', 3, 3);
 insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos)
-select :'c10e', id, 1, 'estorno_confirmacao', -3 from tests.pool where n = 1;
-select ok((select selos from perfil_publico where id = :'c10') @> array['confirmador'], '10 confirmações: confirmador');
-select ok(not (select selos from perfil_publico where id = :'c10e') @> array['confirmador'], '10 confirmações e 1 estorno: sem selo');
+select :'c3e', id, 1, 'estorno_confirmacao', -3 from tests.pool where n = 1;
+select ok((select selos from perfil_publico where id = :'c3') @> array['confirmador'], '3 confirmações: confirmador');
+select ok(not (select selos from perfil_publico where id = :'c3e') @> array['confirmador'], '3 confirmações e 1 estorno: sem selo');
 
 -- ===== banido e excluído =====
 select tests.criar_usuario('banido1') as bn \gset

@@ -96,6 +96,13 @@ export const adminDecidirAnalise = (problemaId, aprovar) =>
 export const adminDecidirVerificacao = (problemaId, decisao) =>
   rpc('admin_decidir_verificacao', { p_problema: problemaId, p_decisao: decisao })
 
+// Emblemas do titular: código, nível, totais, variedade, metas do próximo nível e conquistado_em.
+export const meusEmblemas = () => rpc('meus_emblemas')
+
+// Só admin (com a segunda etapa): { niveis: [{codigo, nivel, pessoas}], bairros: [{bairro, categorias_elegiveis}] }.
+export const adminDistribuicaoEmblemas = () => rpc('admin_distribuicao_emblemas')
+
+// Perfil público: id, apelido, criado_em, verificado, selos e emblemas ([{codigo, nivel}], nível >= 1).
 export const perfilPublico = async (id) =>
   (await chamar(supabase.from('perfil_publico').select('*').eq('id', id).maybeSingle())) ?? null
 

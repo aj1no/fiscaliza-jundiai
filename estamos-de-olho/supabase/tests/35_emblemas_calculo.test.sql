@@ -331,7 +331,7 @@ select ok(tests.nivel(:'antigo', 'confirmador') >= 1, 'selo antigo preservado: n
 select is((select conquistado_em from app.emblemas_de(:'antigo') where codigo = 'confirmador'),
           '2026-04-01 12:00-03'::timestamptz, 'preservado: conquistado_em é a contribuição mais recente');
 select ok(exists(select 1 from app.selos_usuario where usuario_id = :'antigo' and selo = 'confirmador'),
-          'app.selos_usuario continua com a regra antiga até a Tarefa 6');
+          'app.selos_usuario (nível >= 1) inclui o selo preservado');
 
 -- ===== metas ajustáveis =====
 select is(tests.nivel(:'ex2', 'luz_na_rua'), 0, 'metas: 2 iluminações antes da mudança dão 0');
