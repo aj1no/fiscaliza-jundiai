@@ -717,6 +717,11 @@ export function montar(el, params = {}) {
           pagina(titulo('Relatar um problema'), aviso(mensagemDe(cod), 'ok'), voltar)
           return
         }
+        // O servidor recusou a precisão: a mesma leitura não volta; pede outra, como a vencida.
+        if (cod === 'gps_impreciso') {
+          atualizarBotoes()
+          return renovarNaFoto(mensagemDe(cod))
+        }
         atualizarBotoes()
         msg.className = 'detalhe-msg erro'
         msg.setAttribute('role', 'alert')

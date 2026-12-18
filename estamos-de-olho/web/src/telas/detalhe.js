@@ -8,7 +8,8 @@ import {
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
-import { conferirLeitura, erroDePresenca, textoDoErro } from '../presenca.js'
+import { textoDoErro } from '../presenca.js'
+import { confirmarPresente } from './cartao.js'
 import { sessaoAtual } from '../sessao.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
 import { simboloCategoria, desenho } from '../v5/simbolos.js'
@@ -152,11 +153,8 @@ export function montar(el, params = {}) {
       case 'resolvido':
       case 'sim_consertado':
         return () => executar(async () => {
-          const p = await posicaoAtual()
           // Leitura vencida ou imprecisa não vai ao servidor; a precisão vai junto (gps_impreciso).
-          const falha = conferirLeitura(p, limites)
-          if (falha) throw erroDePresenca(falha)
-          await confirmarResolucao(d.id, p.lat, p.lng, p.precisao)
+          await confirmarPresente(d.id, posicaoAtual, limites, confirmarResolucao)
         }, 'Confirmação registrada.')
       default:
         return () => executar(async () => {

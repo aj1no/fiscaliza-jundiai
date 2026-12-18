@@ -14,8 +14,10 @@ export function obterPosicao({ timeoutMs = 15000 } = {}) {
   return new Promise((resolve, reject) => {
     const geo = typeof navigator !== 'undefined' ? navigator.geolocation : undefined
     if (!geo) return reject(new ErroApp('sem_gps'))
+    // instante: o relógio deste aparelho quando a leitura chega (maximumAge 0 garante leitura nova),
+    // e não p.timestamp, que pode vir com o relógio do GPS ou do sistema adiantado ou atrasado.
     geo.getCurrentPosition(
-      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy, instante: p.timestamp }),
+      (p) => resolve({ lat: p.coords.latitude, lng: p.coords.longitude, precisao: p.coords.accuracy, instante: Date.now() }),
       (e) => reject(new ErroApp(e && e.code === 1 ? 'gps_negado' : 'sem_gps')),
       { enableHighAccuracy: true, timeout: timeoutMs, maximumAge: 0 },
     )

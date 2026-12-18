@@ -28,6 +28,17 @@ function botaoIcone(nome, simbolo, fn) {
   return b
 }
 
+// Confirmação com a presença conferida: pede uma leitura nova (obter), confere idade e precisão
+// e só então chama confirmar(id, lat, lng, precisao). Leitura recusada lança erroDePresenca.
+// Usada pelo cartão e pelo detalhe.
+export async function confirmarPresente(id, obter, limites, confirmar, agora = () => Date.now()) {
+  const q = await obter()
+  const falha = conferirLeitura(q, limites, agora())
+  if (falha) throw erroDePresenca(falha)
+  await confirmar(id, q.lat, q.lng, q.precisao)
+  return q
+}
+
 // Abre o cartão do pino `p` ({ id, categoria, status }) em `caixa` (a #ficha do mapa).
 // pos: { lat, lng } da pessoa, ou null. aoFechar: chamado uma vez, depois de fechar.
 // devolverFoco: elemento que recebe o foco se o que tinha o foco antes sumiu.
@@ -102,11 +113,8 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
     if (acao === 'vi') return () => executar(() => euTambemVi(d.id), TEXTO_VI_OK)
     if (acao === 'resolvido' || acao === 'sim_consertado') {
       return () => executar(async () => {
-        const q = await posicaoAgora()
         // Leitura vencida ou imprecisa não vai ao servidor; a precisão vai junto (gps_impreciso).
-        const falha = conferirLeitura(q, limites)
-        if (falha) throw erroDePresenca(falha)
-        await confirmarResolucao(d.id, q.lat, q.lng, q.precisao)
+        await confirmarPresente(d.id, posicaoAgora, limites, confirmarResolucao)
       }, 'Confirmação registrada.')
     }
     return () => executar(async () => {
