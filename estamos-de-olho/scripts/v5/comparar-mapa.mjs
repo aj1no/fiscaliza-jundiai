@@ -241,7 +241,7 @@ try {
     await p.waitForTimeout(300)
     const depois = await tema(p)
     checar('Depois de sair do mapa, trocar o tema do aparelho na home não põe html.noite nem dá erro', !depois.noite && erros.length === errosAntes && depois.barras.every((c) => c === '#f9f8f4'), JSON.stringify(depois))
-    await p.click('#explorar-mapa')
+    await p.click('#perto')
     await p.waitForSelector('.me')
     await conferirTema(p, 'Mapa reaberto pela home', true)
     await p.click('#camadas'); await p.check('#divisas'); await p.click('#sairCamadas')
@@ -260,7 +260,7 @@ try {
     await p.click('#inicio')
     await abrirLocal(p, 'Terminal Central')
     await p.click('#inicio')
-    await p.click('#cidade')
+    await p.click('#ver-cidade')
     await esperarMapa(p)
     await p.screenshot({ path: SAIDA + 'app/municipio.png' })
     await ctx.close()
@@ -283,7 +283,7 @@ try {
     const p = await ctx.newPage(); vigiar(p, 'cel-mapa')
     await p.goto(base, { waitUntil: 'load' })
     await p.waitForSelector('#capa', { state: 'visible' })
-    await p.click('#explorar-mapa')
+    await p.click('#perto')
     await p.waitForSelector('#gps')
     await p.waitForSelector('.me')
     await esperarMapa(p, 1150)
@@ -400,7 +400,7 @@ try {
     const noMapa = []
     const naHome = []
     for (let i = 0; i < 10; i++) {
-      await p.click('#explorar-mapa')
+      await p.click('#perto')
       await p.waitForSelector('.me', { timeout: 20000 })
       await esperarMapa(p, 0)
       noMapa.push(await estado())

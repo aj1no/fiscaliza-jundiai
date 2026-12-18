@@ -36,6 +36,7 @@ const esperarEstavel = async (pagina) => {
 
 // id: prefixo numérico da captura; captura: nome do arquivo em $KIT/capturas/ sem a largura;
 // rota: hash (ou '' para a home); mascaras: seletores cujo retângulo sai das duas imagens;
+// desvios: o que o teste faz de diferente da captura do kit de propósito (impresso na saída);
 // somente: se houver, só o que está dentro desses seletores é comparado; corte: seletor cujo topo
 // limita a altura comparada; fixas: retângulos [x,y,l,a] por largura que saem das duas imagens;
 // preparar(pagina): espera a tela ficar pronta.
@@ -48,11 +49,13 @@ export const PARES = [
   {
     id: '05', captura: '05-mapa', rota: '#mapa', fixas: SO_DA_PREVIA.mapa,
     somente: ['#painel', '#topo', '#baixo', '#barra-fiscal'], mascaras: [],
+    desvios: ['#gps recebe a classe ativo (a captura do kit foi feita com GPS ativo)', 'o foco do teclado é tirado do elemento ativo (contorno de foco)'],
     nota: 'Só os controles (painel, ferramentas, GPS, barra de relatar). O mapa e os pinos são dados vivos. A captura do kit foi feita com o GPS ativo: o botão ganha a classe ativo, que é o estado dele com GPS concedido.',
     preparar: async (p) => { await p.waitForSelector('#atlas #painel'); await p.waitForSelector('canvas.maplibregl-canvas'); await esperarEstavel(p); await p.waitForTimeout(1500); await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#gps')?.classList.add('ativo') }) },
   },
   {
     id: '14', captura: '14-e-agora', rota: '#/e-agora', fixas: SO_DA_PREVIA.menu, mascaras: [],
+    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens: o kit põe o menu (só da prévia) ao lado do ícone da conta e o app não tem esse menu, então o ícone muda de lugar e não existe par equivalente para compará-lo no mesmo ponto'],
     nota: 'A prévia tem o botão do menu Explorar ao lado do ícone da conta; o app não tem esse menu e o ícone da conta fica no canto. A faixa dos dois sai das imagens.',
     preparar: async (p) => { await p.waitForSelector('#tela h1'); await esperarEstavel(p) },
   },
@@ -166,6 +169,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         await capturar(pagina, par, vp)
         await pagina.close()
         const r = await compararComKit(par, vp, utilitaria)
+        for (const d of par.desvios ?? []) console.log(`   DESVIO DELIBERADO (${par.id}): ${d}`)
         console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)
       }
       await ctx.close()

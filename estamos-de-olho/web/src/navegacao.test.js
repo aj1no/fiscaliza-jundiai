@@ -43,6 +43,12 @@ describe('navegação e cabeçalhos (P1)', () => {
     expect(visivel).not.toMatch(/\bEu\b/)
     expect(acoes.indexOf('id="perto"')).toBeLessThan(acoes.indexOf('id="eu-home"'))
   })
+  it('o rodapé da home não injeta "Minha conta"', () => {
+    const inicio = readFileSync(new URL('./telas/inicio.js', import.meta.url), 'utf8')
+    expect(inicio).not.toContain('Minha conta')
+    expect(inicio).not.toContain('rodape-link')
+    expect(bloco('class="rodape', 'nav')).not.toContain('Minha conta')
+  })
   it('o roteador não conhece a aba numeros', () => {
     const m = main.match(/ABA_DA_TELA\s*=\s*\{[^}]*\}/)
     expect(m).toBeTruthy()

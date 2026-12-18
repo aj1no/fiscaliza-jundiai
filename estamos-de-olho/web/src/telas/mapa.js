@@ -270,7 +270,7 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       const { center, zoom, offset } = posInicial()
       map.easeTo({ center, zoom, offset, duration: 520 })
     }
-    $('cidade').onclick = () => {
+    $('ver-cidade').onclick = () => {
       reset()
       map.fitBounds(limite[0].concat(limite[1]), {
         padding: mobile()
