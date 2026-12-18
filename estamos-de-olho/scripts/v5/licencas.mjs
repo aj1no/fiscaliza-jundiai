@@ -3,6 +3,7 @@
 // que a página Sobre carrega sob demanda) e licencas.txt (o download) a partir daqui.
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 export const GRUPOS = [
   'Dados da cidade e transporte',
@@ -42,27 +43,58 @@ export function grupoDe(nome, dev) {
   return 'Outras dependências'
 }
 
+// Licença declarada no package.json do pacote (campo `license` em texto ou objeto, ou o antigo `licenses`).
+export function licencaDoPackageJson(texto) {
+  let pkg
+  try { pkg = JSON.parse(texto) } catch { return null }
+  const um = (l) => (typeof l === 'string' ? l : l?.type)
+  const unica = um(pkg.license)
+  if (unica) return unica
+  const lista = (Array.isArray(pkg.licenses) ? pkg.licenses : pkg.licenses ? [pkg.licenses] : []).map(um).filter(Boolean)
+  if (!lista.length) return null
+  return lista.length === 1 ? lista[0] : `(${lista.join(' OR ')})`
+}
+
+// Pacotes de plataforma sem texto próprio usam o do pacote principal.
+const PRINCIPAL_DA_PLATAFORMA = [[/^lightningcss-/, 'lightningcss'], [/^@rolldown\/binding-/, 'rolldown']]
+
 // lock: o package-lock.json lido; lerPacote(chave) devolve { nomeDoArquivo: texto } com os arquivos de
-// licença e de aviso da pasta do pacote (chave é a do lockfile, "node_modules/x").
-export function inventario(lock, lerPacote) {
+// licença e de aviso da pasta do pacote (chave é a do lockfile, "node_modules/x") e, se houver, o
+// package.json. extras: { 'nome@versao': texto } para pacotes cujo tarball não traz o texto da licença;
+// só vale quando o disco não tem nenhum.
+export function inventario(lock, lerPacote, extras = {}) {
   const itens = []
   for (const [chave, v] of Object.entries(lock.packages ?? {})) {
     if (!chave.includes('node_modules/') || v.link) continue
     const nome = nomeDaChave(chave)
     const arquivos = lerPacote(chave) ?? {}
     const nomes = Object.keys(arquivos).sort(ordem)
-    const licenca = nomes.find((n) => ARQ_LICENCA.test(n))
+    const licencas = nomes.filter((n) => ARQ_LICENCA.test(n))
+    const versao = v.version ?? ''
+    let texto = SEM_TEXTO
+    if (licencas.length === 1) texto = arquivos[licencas[0]]
+    else if (licencas.length > 1) texto = licencas.map((n) => `=== ${n} ===\n\n${arquivos[n]}`).join('\n\n')
+    else if (extras[`${nome}@${versao}`]) texto = extras[`${nome}@${versao}`]
     itens.push({
       nome,
-      versao: v.version ?? '',
-      licenca: v.license ?? SEM_LICENCA,
+      versao,
+      licenca: v.license ?? (arquivos['package.json'] && licencaDoPackageJson(arquivos['package.json'])) ?? SEM_LICENCA,
       grupo: grupoDe(nome, v.dev === true),
       avisos: nomes.filter((n) => ARQ_AVISO.test(n)).map((n) => arquivos[n]),
-      texto: licenca ? arquivos[licenca] : SEM_TEXTO,
+      texto,
     })
+  }
+  for (const i of itens) {
+    if (i.texto !== SEM_TEXTO) continue
+    const regra = PRINCIPAL_DA_PLATAFORMA.find(([re]) => re.test(i.nome))
+    const principal = regra && itens.find((o) => o.nome === regra[1] && o.texto !== SEM_TEXTO)
+    if (principal) i.texto = principal.texto
   }
   return itens.sort((a, b) => ordem(a.nome, b.nome) || ordem(a.versao, b.versao))
 }
+
+// Itens de produção (não dev) sem texto de licença: o build falha com eles.
+export const semTextoDeProducao = (itens) => itens.filter((i) => i.grupo !== 'Desenvolvimento e testes' && i.texto === SEM_TEXTO)
 
 export const titulo = (i) => `${i.nome} ${i.versao} · ${i.licenca}`
 
@@ -91,7 +123,7 @@ export function lerPacoteDoDisco(raiz) {
     try { nomes = readdirSync(pasta) } catch { return {} }
     const saida = {}
     for (const n of nomes) {
-      if (!ARQ_LICENCA.test(n) && !ARQ_AVISO.test(n)) continue
+      if (!ARQ_LICENCA.test(n) && !ARQ_AVISO.test(n) && n !== 'package.json') continue
       const f = join(pasta, n)
       if (!statSync(f).isFile()) continue
       saida[n] = readFileSync(f, 'utf8').replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').trim()
@@ -100,9 +132,23 @@ export function lerPacoteDoDisco(raiz) {
   }
 }
 
+const PASTA_EXTRAS = fileURLToPath(new URL('./licencas-extra/', import.meta.url))
+
+// Textos versionados no repositório ("nome@versao.txt", com / do escopo trocado por __ se houver),
+// para pacotes cujo tarball não traz a licença.
+export function lerExtras(pasta = PASTA_EXTRAS) {
+  const saida = {}
+  for (const f of readdirSync(pasta)) {
+    if (f.endsWith('.txt')) saida[f.slice(0, -4).replace('__', '/')] = readFileSync(join(pasta, f), 'utf8').replace(/\r\n?/g, '\n').trim()
+  }
+  return saida
+}
+
 // licencas.json e licencas.txt prontos (texto), a partir do lockfile e das pastas de web/.
 export function gerar(raiz) {
   const lock = JSON.parse(readFileSync(join(raiz, 'package-lock.json'), 'utf8'))
-  const itens = inventario(lock, lerPacoteDoDisco(raiz))
+  const itens = inventario(lock, lerPacoteDoDisco(raiz), lerExtras())
+  const faltam = semTextoDeProducao(itens)
+  if (faltam.length) throw new Error(`Sem texto de licença (acrescente em scripts/v5/licencas-extra/): ${faltam.map((i) => `${i.nome}@${i.versao}`).join(', ')}`)
   return { json: JSON.stringify(paraJson(itens)), txt: paraTxt(itens, CREDITOS_CIDADE) }
 }

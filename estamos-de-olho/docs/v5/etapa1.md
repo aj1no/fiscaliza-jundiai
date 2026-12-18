@@ -77,8 +77,8 @@ A base das telas antigas (`docs/v5/antes/`) foi recapturada com `npm run v5:capt
 
 | Tela | Tamanho | Diferença | Onde | Explicação |
 |---|---|---|---|---|
-| Página do projeto (1440) | 1440×1612 → 1440×1718 | 0,870% | linhas 50–1611 | Idêntica fora do parágrafo da seção "O que já dá para fazer": o texto da prévia da v5 (dados só no navegador) foi trocado, no lugar, pelo do serviço conectado, com tamanho parecido. Mesma altura. (teto 1%) |
-| Página do projeto no celular (390) | 390×1907 → 390×2036 | 2,533% | linhas 37–1895 | Dois motivos. (1) Contorno de foco no título só na referência, que foi fotografada depois de navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) O mesmo parágrafo trocado da prévia pelo do serviço. Mesma altura. (teto 3%) |
+| Página do projeto (1440) | 1440×1612 | 0,653% | linhas 1261–1348 | Idêntica fora do parágrafo da seção "O que já dá para fazer": o texto da prévia da v5 (dados só no navegador) foi trocado, no lugar, pelo do serviço conectado, com tamanho parecido. Mesma altura. (teto 1%) |
+| Página do projeto no celular (390) | 390×1907 | 2,412% | linhas 91–1657 | Dois motivos. (1) Contorno de foco no título só na referência, que foi fotografada depois de navegação por teclado; no app, aberto por clique, o título recebe foco sem contorno. (2) O mesmo parágrafo trocado da prévia pelo do serviço. Mesma altura. (teto 3%) |
 
 ## Telas antigas (antes × depois)
 

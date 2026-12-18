@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto'
-import { readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { readdirSync, readFileSync, statSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { defineConfig, loadEnv } from 'vite'
 import { politicaCsp } from './src/csp.js'
@@ -30,7 +30,13 @@ export const ARQUIVOS_LICENCAS = ['licencas.json', 'licencas.txt']
 const TIPOS_LICENCAS = { 'licencas.json': 'application/json; charset=utf-8', 'licencas.txt': 'text/plain; charset=utf-8' }
 const licencas = () => {
   let gerado
-  const obter = () => (gerado ??= gerarLicencas(import.meta.dirname))
+  let marca = -1
+  // Recalcula quando o lockfile muda (o dev server fica aberto durante um npm install).
+  const obter = () => {
+    const m = statSync(resolve(import.meta.dirname, 'package-lock.json')).mtimeMs
+    if (!gerado || m !== marca) { gerado = gerarLicencas(import.meta.dirname); marca = m }
+    return gerado
+  }
   const conteudo = (nome) => (nome === 'licencas.json' ? obter().json : obter().txt)
   return {
     name: 'licencas',
@@ -39,7 +45,9 @@ const licencas = () => {
     },
     configureServer(servidor) {
       servidor.middlewares.use((req, res, next) => {
-        const nome = (req.url ?? '').split('?')[0].replace(/^\//, '')
+        const base = servidor.config.base ?? '/'
+        const caminho = (req.url ?? '').split('?')[0]
+        const nome = caminho.startsWith(base) ? caminho.slice(base.length) : ''
         if (!ARQUIVOS_LICENCAS.includes(nome)) return next()
         res.setHeader('Content-Type', TIPOS_LICENCAS[nome])
         res.end(conteudo(nome))

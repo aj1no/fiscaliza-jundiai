@@ -315,11 +315,12 @@ async function provarSobre(browser, base) {
   await q.waitForSelector('#licencas-app')
   await q.click('#licencas-app > summary')
   await q.waitForFunction(() => /Não foi possível carregar a lista/.test(document.querySelector('#lista-creditos').textContent))
-  checar('Com licencas.json bloqueado aparece a mensagem de erro', true)
+  checar('Com licencas.json bloqueado aparece a mensagem de erro e não há grupos', (await q.locator('#lista-creditos .lic-grupo').count()) === 0
+    && /Não foi possível carregar a lista\. Tente abrir a seção novamente ou baixe o arquivo abaixo\./.test(await q.textContent('#lista-creditos')))
   await q.click('#licencas-app > summary'); bloquear = false
   await q.click('#licencas-app > summary')
   await q.waitForSelector('#lista-creditos .lic-grupo')
-  checar('Ao reabrir com a rede liberada a lista carrega', true)
+  checar('Ao reabrir com a rede liberada a lista carrega, sem a mensagem de erro', (await q.locator('#lista-creditos .lic-grupo').count()) >= 5 && !/Não foi possível/.test(await q.textContent('#lista-creditos')))
   // Download do TXT.
   const [dl] = await Promise.all([q.waitForEvent('download'), q.click('.baixar-creditos')])
   const caminho = await dl.path()
@@ -328,7 +329,7 @@ async function provarSobre(browser, base) {
   const emDist = sha(readFileSync(join(RAIZ, 'web/dist/licencas.txt')))
   checar('O TXT baixado tem o mesmo SHA-256 de dist/licencas.txt', baixado === emDist, baixado.slice(0, 12))
   // Outras telas não têm "Aj1no".
-  for (const rota of ['', '#mapa', '#/e-agora']) {
+  for (const rota of ['', '#mapa', '#/e-agora', '#/eu', '#/entrar']) {
     const o = await ctx.newPage()
     await o.goto(base + rota, { waitUntil: 'load' }); await esperarEstavel(o)
     checar(`Nenhum "Aj1no" em ${rota || 'home'}`, !(await o.evaluate(() => document.body.innerText.includes('Aj1no'))))
