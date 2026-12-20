@@ -129,6 +129,28 @@ sem refazer nada.
 - O bloco "Pergunte" do painel é ocultado.
 - `docker-compose.yml` fica só com `backend` e `frontend`.
 
+### Histórico e mandatos
+- **Começa do zero.** Não há migração do PostgreSQL antigo: o histórico é
+  buscado direto das fontes oficiais (decisão do usuário, por recomendação).
+- **Carga histórica** por comando: `python -m app.cli historico --desde 2025 --ate 2026`.
+  - Vale para todas as fontes: Portal (receitas, despesas, licitações,
+    contratos, remuneração), Imprensa Oficial (navegando nas páginas antigas
+    de edições) e Câmara (sessões).
+  - **Retomável:** guarda até onde chegou e, se cair no meio, continua dali.
+  - **Educado com os sites:** pausa entre requisições e limite de requisições
+    por minuto.
+  - **Idempotente:** rodar de novo não duplica nada (usa hash e chave natural).
+- **Ordem:** primeiro 2025–2026 (mandato atual até agora). Depois, anos
+  anteriores, um mandato por vez (2021–2024, 2017–2020…), com o mesmo comando.
+- **Tabela de referência `mandatos`** (inicio, fim, prefeito, legislatura),
+  preenchida à mão no repositório. Cada dado com data ganha o mandato
+  correspondente, para permitir comparar mandatos depois.
+- **Limite conhecido:** só dá para voltar até onde cada fonte oficial ainda
+  publica. O relatório registra o primeiro ano realmente encontrado em cada
+  fonte.
+- **Fora do escopo desta fase, mas preparado:** corrigir valores pela inflação
+  (IPCA) para comparar mandatos de forma justa. Fica para a fase de análise.
+
 ### Relatório de qualidade
 - Gerado em `data/relatorio.md` e `data/relatorio.json`.
 - Conteúdo:
