@@ -156,8 +156,8 @@ export const PARES = [
     mascaras: ['.conta-v5 .assunto small'],
     desvios: ['tempos relativos mascarados nas duas imagens (dependem da hora da execução)',
       'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07',
-      'a ficha não traz o botão "Compartilhar conquista": ele chega com a Tarefa 10 (ponto de encaixe acoesFicha), então a caixa da ficha é mais curta que a da captura',
-      'a vitrine atrás da ficha segue a ordem real das conquistas (dados sintéticos), não a da captura; remedir o par na Tarefa 10, com o compartilhar'],
+      'o kit mostra o diálogo dentro de um iframe que começa abaixo do cabeçalho da prévia (68 px a 390, 75 px a 1440): o cabeçalho fica sem a cortina do modal e o diálogo centra numa viewport menor; no app a cortina cobre a página inteira e o diálogo centra na tela. É o que mais pesa na porcentagem (a caixa inteira desloca ~34 px)',
+      'a vitrine atrás da ficha segue a ordem real das conquistas (dados sintéticos), não a da captura'],
     desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
     nota: 'Ficha do Caçador de buracos (23 buracos, 6 semanas: nível II) aberta pela vitrine da página Eu de Rodolfo.',
     preparar: async (p) => {
@@ -198,7 +198,7 @@ export const PARES = [
     mascaras: ['#tela .conta-v5 .assunto small'],
     desvios: ['movimento reduzido (reducedMotion: reduce) no app: os confetes ficam parados na posição final, como na captura do kit',
       'tempos relativos e faixa do ícone da conta + menu Explorar mascarados nas duas imagens, como no par 07',
-      'a festa não traz o botão "Compartilhar nos Stories": ele chega com a Tarefa 10 (aoCompartilhar), então a caixa da festa é mais curta que a da captura',
+      'o kit mostra o diálogo dentro de um iframe que começa abaixo do cabeçalho da prévia (68 px a 390, 75 px a 1440): o cabeçalho fica sem a cortina do modal e o diálogo centra numa viewport menor; no app a cortina cobre a página inteira e o diálogo centra na tela. É o que mais pesa na porcentagem (a caixa inteira desloca ~34 px)',
       'a página Eu atrás da festa segue a ordem real das conquistas (dados sintéticos), como no par 07'],
     desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
     nota: `Festa de ${codigo} de Rodolfo: teste:rodolfo --festa ${codigo} (fixture local) reabre a conquista na fila do servidor e a página Eu, aberta logada, comemora sozinha.`,
@@ -207,6 +207,32 @@ export const PARES = [
     preparar: async (p) => {
       await p.waitForSelector('#camada-conta dialog.festa[open]', { timeout: 15000 })
       await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
+    },
+  })),
+  // Prévia do Story aberta por cima da festa (kit: validar.mjs, `.festa .story-action` e depois a captura 11).
+  ...FESTAS.map((codigo) => ({
+    id: `11-${codigo}`, grupo: '11', captura: `11-${codigo}`, rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    contexto: { reducedMotion: 'reduce' },
+    mascaras: ['#tela .conta-v5 .assunto small'],
+    desvios: ['movimento reduzido (reducedMotion: reduce) no app, como no kit',
+      'tempos relativos e faixa do ícone da conta + menu Explorar mascarados nas duas imagens, como no par 07',
+      'o kit mostra o diálogo dentro de um iframe que começa abaixo do cabeçalho da prévia (68 px a 390, 75 px a 1440): o cabeçalho fica sem a cortina do modal e o diálogo centra numa viewport menor; no app a cortina cobre a página inteira e o diálogo centra na tela. É o que mais pesa na porcentagem (a caixa inteira desloca ~34 px)',
+      'a página Eu atrás da festa segue a ordem real das conquistas (dados sintéticos), como no par 07',
+      'o kit mostra a prévia dentro de um iframe de ~776 px de altura (abaixo do cabeçalho da prévia): 32dvh dá uma miniatura de 248 x 442 e o diálogo centra mais abaixo; o app tem a viewport inteira (844 px): miniatura de 270 x 480 e diálogo centrado na tela. É a mesma regra de CSS (perfil.css, byte a byte)',
+      'o foco do teclado é tirado do elemento ativo (contorno de foco do botão fechar)',
+      'os PNGs inteiros são medidos à parte (linhas STORY)'],
+    desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
+    nota: `Prévia do Story de ${codigo} sobre a festa de Rodolfo (teste:rodolfo --festa ${codigo}): "Compartilhar nos Stories" abre "Sua conquista" por cima da festa.`,
+    antes: () => reabrirFesta(codigo),
+    depois: () => reabrirFesta(),
+    preparar: async (p) => {
+      await p.waitForSelector('#camada-conta dialog.festa[open]', { timeout: 15000 })
+      await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await p.locator('#camada-conta dialog.festa[open] .story-action').click()
+      await p.waitForSelector('#camada-conta dialog.story-preview[open] a.story-action:not([hidden])', { timeout: 20000 })
+      await p.waitForFunction(() => { const i = document.querySelector('dialog.story-preview img'); return i && i.complete && i.naturalWidth > 0 }, null, { timeout: 15000 })
       await esperarEstavel(p)
       await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
     },
@@ -329,7 +355,7 @@ function escolher() {
   const i = process.argv.indexOf('--pares')
   if (i < 0) return PARES
   const ids = process.argv[i + 1].split(',').map((s) => s.trim())
-  const faltam = ids.filter((id) => !PARES.some((p) => p.id === id || p.grupo === id))
+  const faltam = ids.filter((id) => id !== 'story' && !PARES.some((p) => p.id === id || p.grupo === id))
   if (faltam.length) throw new Error(`Par desconhecido: ${faltam.join(', ')}`)
   return PARES.filter((p) => ids.includes(p.id) || ids.includes(p.grupo))
 }
@@ -805,8 +831,8 @@ async function provarColecao(browser, base) {
     ficha.titulo === 'Caçador de buracos' && ficha.acao === 'Registre buracos diferentes que sejam publicados no mapa.'
     && JSON.stringify(ficha.estados) === JSON.stringify(['Conquistado', 'Seu nível', 'Próxima meta'])
     && JSON.stringify(ficha.requisitos) === JSON.stringify(['3 buracos', '10 buracos + 3 semanas', '30 buracos + 8 semanas']), JSON.stringify(ficha))
-  checar('Ficha: "Faltam 7 buracos e 2 semanas para chegar ao ouro.", 2 barras e a nota das semanas, sem compartilhar (Tarefa 10)',
-    ficha.falta === 'Faltam 7 buracos e 2 semanas para chegar ao ouro.' && ficha.barras === 2 && ficha.nota === 'Cada problema conta uma vez. As semanas com atividade podem ser alternadas.' && !ficha.compartilhar, JSON.stringify(ficha))
+  checar('Ficha: "Faltam 7 buracos e 2 semanas para chegar ao ouro.", 2 barras e a nota das semanas e o botão "Compartilhar conquista" (titular, nível II)',
+    ficha.falta === 'Faltam 7 buracos e 2 semanas para chegar ao ouro.' && ficha.barras === 2 && ficha.nota === 'Cada problema conta uma vez. As semanas com atividade podem ser alternadas.' && ficha.compartilhar, JSON.stringify(ficha))
   await p.keyboard.press('Escape')
   await p.waitForFunction(() => !document.querySelector('#ficha').open)
   checar('Escape fecha a ficha e o foco volta ao cartão que a abriu', (await foco(p)) === 'selo|Caçador de buracos', await foco(p))
@@ -1197,6 +1223,246 @@ commit;`)
   if (falhas.length) throw new Error(`${falhas.length} prova(s) da comemoração falharam`)
 }
 
+// Arte para Stories (pares 11 e os PNGs): o PNG baixado tem 1080x1920 e se parece com $KIT/capturas/story-*.png;
+// Compartilhar usa navigator.share com arquivo (stubado: o seletor nativo não roda no navegador de teste);
+// Escape na prévia aninhada fecha só a prévia; abrir e fechar não vaza URL nem diálogo; falha da arte avisa;
+// visitante e emblema bloqueado não têm o botão; a CSP não registra violação. Usa Rodolfo; nada é gravado.
+// Teto da diferença do PNG inteiro contra o do kit, em % de pixels. Medido: 0,000% nos três (mesmas fontes, mesmas coordenadas);
+// o teto só dá folga para uma troca de versão das fontes, não para erro de desenho.
+const TETO_STORY = 0.5
+async function provarStory(browser, base, utilitaria) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const kit = process.env.KIT
+  const vp = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light', serviceWorkers: 'block', reducedMotion: 'reduce', acceptDownloads: true }
+  const FESTA = '#camada-conta dialog.festa[open]'
+  const PREVIA = '#camada-conta dialog.story-preview[open]'
+  const esperarFesta = (p, ms = 15000) => p.waitForSelector(FESTA, { timeout: ms }).then(() => true, () => false)
+  const assentar = async (p) => { await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(1000) }
+  const msg = (p) => p.locator(`${PREVIA} p[role=status]`).innerText()
+  const previaPronta = (p) => p.waitForSelector(`${PREVIA} a.story-action:not([hidden])`, { timeout: 20000 })
+  const marcou = (p) => p.waitForResponse((r) => /\/rpc\/marcar_conquista_exibida\b/.test(r.url()), { timeout: 10000 }).then((r) => r.ok(), () => false)
+  // Contexto de Rodolfo com espiões: URLs de blob criadas/revogadas, violações de CSP e o stub do Web Share.
+  const contexto = async (modo = null, extra = {}) => {
+    const ctx = await contextoComSessao(browser, { ...vp, ...extra }, 'rodolfo')
+    await ctx.addInitScript((m) => {
+      window.__urls = { criadas: 0, revogadas: 0 }
+      const criar = URL.createObjectURL.bind(URL)
+      const revogar = URL.revokeObjectURL.bind(URL)
+      URL.createObjectURL = (o) => { window.__urls.criadas++; return criar(o) }
+      URL.revokeObjectURL = (u) => { window.__urls.revogadas++; return revogar(u) }
+      window.__csp = []
+      document.addEventListener('securitypolicyviolation', (e) => window.__csp.push(`${e.violatedDirective} ${e.blockedURI}`))
+      window.__compartilhados = []
+      if (m) {
+        const def = (k, v) => Object.defineProperty(navigator, k, { value: v, configurable: true })
+        if (m === 'sem') { def('share', undefined); def('canShare', undefined) } else {
+          def('canShare', (d) => !!d?.files?.length && d.files.every((f) => f.type === 'image/png'))
+          def('share', async (d) => {
+            window.__compartilhados.push(d.files.map((f) => ({ nome: f.name, tipo: f.type, tamanho: f.size })))
+            if (m === 'abort') throw new DOMException('cancelado', 'AbortError')
+            if (m === 'falha') throw new Error('falha de teste')
+          })
+        }
+      }
+    }, modo)
+    const erros = []
+    ctx.on('page', (pg) => pg.on('console', (m) => { if (m.type() === 'error') erros.push(m.text()) }))
+    return { ctx, erros }
+  }
+  const abrirFicha = async (p, nome) => {
+    await p.waitForSelector('.conta-v5 #destaques button')
+    await p.locator(`#destaques button[aria-label^="${nome}"]`).click()
+    await p.waitForSelector('dialog#ficha[open] .degraus, dialog#ficha[open] #tituloFicha')
+  }
+
+  // 1. PNG baixado: 1080x1920 e comparação com o story do kit (3 conquistas).
+  mkdirSync(SAIDA + 'story', { recursive: true })
+  for (const codigo of FESTAS) {
+    reabrirFesta(codigo)
+    const { ctx } = await contexto()
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    const veio = await esperarFesta(p)
+    await p.locator(`${FESTA} .story-action`).click()
+    await previaPronta(p)
+    const dl = p.waitForEvent('download')
+    await p.locator(`${PREVIA} a.story-action`).click()
+    const arquivo = await dl
+    const buf = readFileSync(await arquivo.path())
+    const ihdr = buf.subarray(0, 8).toString('hex') === '89504e470d0a1a0a' ? [buf.readUInt32BE(16), buf.readUInt32BE(20)] : null
+    checar(`${codigo}: o download é um PNG de 1080 x 1920 (IHDR) chamado juntos-de-olho-${codigo}-N.png`,
+      veio && ihdr?.[0] === 1080 && ihdr?.[1] === 1920 && new RegExp(`^juntos-de-olho-${codigo}-[123]\\.png$`).test(arquivo.suggestedFilename()), `${ihdr} ${arquivo.suggestedFilename()}`)
+    const meu = SAIDA + `story/story-${codigo}.png`
+    writeFileSync(meu, buf)
+    const r = await compararImagens(utilitaria, join(kit, 'capturas', `story-${codigo}.png`), meu, TOLERANCIA)
+    writeFileSync(SAIDA + `story/diff-${codigo}.png`, Buffer.from(r.mapa, 'base64'))
+    const pct = (r.pixels / r.area) * 100
+    console.log(`STORY ${codigo} 1080x1920: ${pct.toFixed(3)}%  (${r.larguraA}x${r.alturaA} kit, ${r.larguraB}x${r.alturaB} app)`)
+    checar(`${codigo}: o PNG do app tem as mesmas medidas do story do kit e a diferença fica no teto de ${TETO_STORY}%`,
+      r.larguraA === r.larguraB && r.alturaA === r.alturaB && pct <= TETO_STORY, `${pct.toFixed(3)}%`)
+    await p.locator(`${PREVIA} .story-close`).click()
+    const m = marcou(p)
+    await p.locator(`${FESTA} button.seguir`).click()
+    await m
+    await ctx.close()
+  }
+
+  // 2. Escape na prévia aninhada fecha só a prévia: a festa continua aberta e nada é marcado.
+  reabrirFesta('cacador_buracos')
+  {
+    const { ctx } = await contexto()
+    const p = await ctx.newPage()
+    let marcadas = 0
+    p.on('request', (r) => { if (/\/rpc\/marcar_conquista_exibida\b/.test(r.url())) marcadas++ })
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    await esperarFesta(p)
+    await p.locator(`${FESTA} .story-action`).click()
+    await previaPronta(p)
+    const aberto = await p.evaluate(() => ({ dialogos: document.querySelectorAll('dialog[open]').length, foco: document.activeElement?.className }))
+    checar('Prévia sobre a festa: dois diálogos abertos e o foco entra na prévia (botão fechar)', aberto.dialogos === 2 && aberto.foco === 'story-close', JSON.stringify(aberto))
+    await p.keyboard.press('Escape')
+    await p.waitForTimeout(800)
+    const dep = await p.evaluate(() => ({ previas: document.querySelectorAll('.story-preview').length, festa: document.querySelectorAll('dialog.festa[open]').length,
+      foco: document.activeElement?.textContent }))
+    checar('Escape na prévia fecha só a prévia: a festa continua aberta e o foco volta a "Compartilhar nos Stories"',
+      dep.previas === 0 && dep.festa === 1 && dep.foco === 'Compartilhar nos Stories', JSON.stringify(dep))
+    await p.waitForTimeout(1500)
+    checar('Fechar a prévia não marca a conquista como exibida (nenhuma chamada a marcar_conquista_exibida)', marcadas === 0, `${marcadas}`)
+    // o X também só fecha a prévia
+    await p.locator(`${FESTA} .story-action`).click()
+    await previaPronta(p)
+    await p.locator(`${PREVIA} .story-close`).click()
+    await p.waitForTimeout(800)
+    checar('O X da prévia também devolve à festa sem marcar', (await p.locator(FESTA).count()) === 1 && (await p.locator('.story-preview').count()) === 0 && marcadas === 0)
+    // sem a prévia, Escape fecha a festa e marca
+    const m = marcou(p)
+    await p.keyboard.press('Escape')
+    checar('Depois, Escape na festa fecha e marca como exibida', (await m) && (await p.locator(FESTA).count()) === 0)
+    await ctx.close()
+  }
+
+  // 3. Compartilhar (Web Share com arquivo), pela ficha do Caçador de buracos (nível II).
+  reabrirFesta()
+  const verficha = async (modo) => {
+    const { ctx } = await contexto(modo)
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    await abrirFicha(p, 'Caçador de buracos')
+    await p.locator('dialog#ficha .story-action', { hasText: 'Compartilhar conquista' }).click()
+    await previaPronta(p)
+    return { ctx, p }
+  }
+  {
+    const { ctx, p } = await verficha('ok')
+    const botao = p.locator(`${PREVIA} button.story-action`)
+    checar('Com suporte a arquivos: o botão "Compartilhar" aparece e a mensagem é a do seletor', (await botao.isVisible()) && /^Escolha o Instagram ao compartilhar/.test(await msg(p)), await msg(p))
+    await botao.click()
+    await p.waitForFunction(() => window.__compartilhados.length === 1)
+    const dados = await p.evaluate(() => window.__compartilhados)
+    checar('share recebe 1 arquivo image/png com o nome e o tamanho do PNG', dados.length === 1 && dados[0].length === 1 && dados[0][0].tipo === 'image/png'
+      && dados[0][0].nome === 'juntos-de-olho-cacador_buracos-2.png' && dados[0][0].tamanho > 10000, JSON.stringify(dados))
+    await ctx.close()
+  }
+  {
+    const { ctx, p } = await verficha('sem')
+    checar('Sem suporte: o botão "Compartilhar" fica oculto e a mensagem manda usar a galeria',
+      (await p.locator(`${PREVIA} button.story-action`).isHidden()) && (await msg(p)) === 'Salve a imagem e selecione o arquivo na galeria ao criar um Story no Instagram.', await msg(p))
+    checar('Sem suporte: "Salvar imagem" continua disponível', await p.locator(`${PREVIA} a.story-action`).isVisible())
+    await ctx.close()
+  }
+  {
+    const { ctx, p } = await verficha('abort')
+    const antes = await msg(p)
+    await p.locator(`${PREVIA} button.story-action`).click()
+    await p.waitForFunction(() => window.__compartilhados.length === 1)
+    await p.waitForTimeout(500)
+    checar('AbortError (a pessoa cancelou): nenhuma mensagem de erro e o botão volta a funcionar', (await msg(p)) === antes && !/Não foi possível/.test(await msg(p))
+      && (await p.locator(`${PREVIA} button.story-action`).isEnabled()), await msg(p))
+    await ctx.close()
+  }
+  {
+    const { ctx, p } = await verficha('falha')
+    await p.locator(`${PREVIA} button.story-action`).click()
+    await p.waitForFunction(() => window.__compartilhados.length === 1)
+    await p.waitForTimeout(500)
+    checar('Outra falha do share: "Não foi possível compartilhar. Salve a imagem para publicar nos Stories."', (await msg(p)) === 'Não foi possível compartilhar. Salve a imagem para publicar nos Stories.', await msg(p))
+    await ctx.close()
+  }
+
+  // 4. Ciclo de vida: abrir e fechar 10 vezes; arte em 404; CSP e console limpos.
+  {
+    const { ctx, erros } = await contexto('ok')
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    await abrirFicha(p, 'Caçador de buracos')
+    const botaoFicha = p.locator('dialog#ficha .story-action', { hasText: 'Compartilhar conquista' })
+    const antes = await p.evaluate(() => ({ ...window.__urls }))
+    let focoVoltou = true
+    for (let i = 0; i < 10; i++) {
+      await botaoFicha.click()
+      await previaPronta(p)
+      if (i % 2) await p.locator(`${PREVIA} .story-close`).click(); else await p.keyboard.press('Escape')
+      await p.waitForFunction(() => !document.querySelector('.story-preview'))
+      focoVoltou &&= await p.evaluate(() => document.activeElement?.textContent === 'Compartilhar conquista')
+    }
+    const dep = await p.evaluate(() => ({ ...window.__urls, previas: document.querySelectorAll('.story-preview').length, ficha: !!document.querySelector('dialog#ficha[open]') }))
+    const criadas = dep.criadas - antes.criadas
+    const revogadas = dep.revogadas - antes.revogadas
+    checar('Abrir e fechar 10 vezes: 0 diálogos .story-preview, a ficha segue aberta e o foco volta ao botão', dep.previas === 0 && dep.ficha && focoVoltou, JSON.stringify(dep))
+    checar('Abrir e fechar 10 vezes: revokeObjectURL tantas vezes quanto createObjectURL', criadas > 0 && criadas === revogadas, `${criadas} criadas, ${revogadas} revogadas`)
+    const csp = await p.evaluate(() => window.__csp)
+    checar('A CSP do build não registra violação (img blob:, fetch do SVG) e o console não tem erro', csp.length === 0 && erros.length === 0, JSON.stringify({ csp, erros }))
+    await ctx.close()
+  }
+  {
+    const { ctx } = await contexto('ok')
+    const p = await ctx.newPage()
+    await p.route('**/juntos/emblemas/niveis/cacador_buracos-2.svg', (r) => r.fulfill({ status: 404, body: 'não existe' }))
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    await abrirFicha(p, 'Caçador de buracos')
+    await p.locator('dialog#ficha .story-action', { hasText: 'Compartilhar conquista' }).click()
+    await p.waitForFunction(() => /Não foi possível preparar a imagem/.test(document.querySelector('dialog.story-preview p')?.textContent ?? ''), null, { timeout: 15000 })
+    checar('Arte em 404: "Não foi possível preparar a imagem. Feche a prévia e tente novamente." e nenhuma imagem nem botão de salvar',
+      (await msg(p)) === 'Não foi possível preparar a imagem. Feche a prévia e tente novamente.' && (await p.locator(`${PREVIA} img`).isHidden()) && (await p.locator(`${PREVIA} a.story-action`).isHidden()))
+    await p.keyboard.press('Escape')
+    await ctx.close()
+  }
+
+  // 5. Onde aparece: ficha do titular (ganho) sim; bloqueado e visitante não.
+  {
+    const { ctx } = await contexto()
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu?emblemas', { waitUntil: 'load' })
+    await p.waitForSelector('.conta-v5 #lista .selo')
+    await p.locator('#lista .selo:has(.arte.bloqueado)').first().click()
+    await p.waitForSelector('dialog#ficha[open]')
+    checar('Emblema bloqueado: a ficha não tem "Compartilhar conquista"', (await p.locator('dialog#ficha .story-action').count()) === 0)
+    await p.keyboard.press('Escape')
+    await p.locator('#lista .selo', { hasText: 'Primeiro relato' }).click()
+    await p.waitForSelector('dialog#ficha[open]')
+    checar('Conquista única (Primeiro relato): a ficha tem "Compartilhar conquista"', (await p.locator('dialog#ficha .story-action', { hasText: 'Compartilhar conquista' }).count()) === 1)
+    await p.keyboard.press('Escape')
+    await p.locator('#lista .selo', { hasText: 'Rua limpa' }).click()
+    await p.waitForSelector('dialog#ficha[open]')
+    checar('Nível III (Rua limpa): a ficha tem "Compartilhar conquista"', (await p.locator('dialog#ficha .story-action', { hasText: 'Compartilhar conquista' }).count()) === 1)
+    await ctx.close()
+  }
+  {
+    const ctx = await browser.newContext({ ...vp })
+    const p = await ctx.newPage()
+    await p.goto(base + `#/u/${idDeRodolfo()}`, { waitUntil: 'load' })
+    await p.waitForSelector('.conta-v5 #lista .selo')
+    await p.locator('#lista .selo').first().click()
+    await p.waitForSelector('dialog#ficha[open]')
+    checar('Visitante no perfil público: nenhuma ficha tem "Compartilhar conquista"', (await p.locator('.story-action').count()) === 0 && !/Compartilhar/.test(await p.locator('dialog#ficha').innerText()))
+    await ctx.close()
+  }
+
+  reabrirFesta()
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) dos Stories falharam`)
+}
+
 // JPEG 8x8 válido (o mesmo de scripts/teste/fotos-http.mjs), para anexar na prova.
 const JPEG_PROVA = Buffer.from(
   '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1R'
@@ -1227,6 +1493,8 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (pares.some((x) => x.id === '07')) await provarEu(browser, base)
     if (pares.some((x) => ['08', '09', '12'].includes(x.id))) await provarColecao(browser, base)
     if (pares.some((x) => x.grupo === '10')) await provarFesta(browser, base)
+    const pedido = process.argv.indexOf('--pares')
+    if (pedido < 0 || pares.some((x) => x.grupo === '11') || process.argv[pedido + 1].split(',').map((t) => t.trim()).includes('story')) await provarStory(browser, base, utilitaria)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {

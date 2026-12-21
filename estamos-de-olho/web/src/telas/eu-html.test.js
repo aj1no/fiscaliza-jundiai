@@ -70,7 +70,7 @@ describe('perfil público e coleção', () => {
     expect(perfil).toContain("'Perfil público · Juntos de Olho'")
     expect(perfil).toMatch(/ficha\?\.open\) ficha\.close\(\)/)
   })
-  it('o ponto de encaixe acoesFicha existe em eu.js e começa vazio', () => {
-    expect(codigo).toMatch(/const acoesFicha = \(\) => \[\]/)
+  it('acoesFicha oferece "Compartilhar conquista" só com nível >= 1 (emblema bloqueado não tem)', () => {
+    expect(codigo).toMatch(/const acoesFicha = \(e\) => \(e\.nivel >= 1 \? \[botaoCompartilhar\(e\)\] : \[\]\)/)
   })
 })

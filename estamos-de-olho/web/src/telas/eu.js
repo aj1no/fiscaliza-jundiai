@@ -13,7 +13,7 @@ import {
   estadoRelato, destaques, proximaConquista, tudoCompleto, estadoEu, hashEu, filtrarColecao, contagemFiltros,
 } from '../eu-regras.js'
 import { mensagemAuth, entrarComGoogle } from './entrar.js'
-import { arte, progresso, etiquetaNivel, cartao, fichaPessoal, abrirFicha, ligarFicha } from './emblemas-ui.js'
+import { arte, progresso, etiquetaNivel, cartao, fichaPessoal, abrirFicha, ligarFicha, botaoCompartilhar } from './emblemas-ui.js'
 
 // A pessoa acabou de voltar da coleção: o foco vai ao link "Ver todos os emblemas" (como na referência).
 let voltouDaColecao = false
@@ -52,8 +52,8 @@ function telaSemLogin(el, ativo) {
 }
 
 
-// A ficha de cada emblema pode ganhar ações (o compartilhar entra aqui, na Tarefa 10): por ora, nenhuma.
-const acoesFicha = () => []
+// A ficha do titular oferece "Compartilhar conquista" em qualquer emblema já ganho (nível >= 1); o bloqueado não.
+const acoesFicha = (e) => (e.nivel >= 1 ? [botaoCompartilhar(e)] : [])
 
 function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado, tela) {
   const modelo = document.getElementById('conta-eu')

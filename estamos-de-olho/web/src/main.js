@@ -30,6 +30,7 @@ import * as admin from './telas/admin.js'
 import { minhasConquistasNovas, marcarConquistaExibida, renovarConquista } from './api.js'
 import { criarFila, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 import { mostrarFesta } from './telas/festa.js'
+import { abrirStoryDoEmblema } from './telas/emblemas-ui.js'
 
 // A conta e as listas filtradas compartilham a mesma consulta de relatos.
 const telas = {
@@ -77,7 +78,7 @@ const fila = criarFila({
   buscar: minhasConquistasNovas,
   marcar: marcarConquistaExibida,
   renovar: renovarConquista,
-  mostrar: (item) => mostrarFesta(item),
+  mostrar: (item) => mostrarFesta(item, { aoCompartilhar: abrirStoryDoEmblema }),
   podeAgora: () => podeComemorarAgora({ oculto: document.hidden, dialogoAberto: dialogoAberto(), ocupado: estaOcupado() }),
 })
 const verificarAoNavegar = limitarIntervalo(() => fila.verificar(), 30000)

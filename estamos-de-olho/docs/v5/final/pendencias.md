@@ -13,6 +13,17 @@ Criado na Tarefa 3 e completado na Tarefa 11.
   "O pacote não inclui o texto da licença." no inventário. Os binários de `lightningcss-*` e
   `@rolldown/binding-*` herdam o texto do pacote principal, e `pmtiles` e `murmurhash-js` têm o texto em
   `scripts/v5/licencas-extra/`. O build falha se um item de produção ficar sem texto.
+- [ ] **Stories em aparelho real.** O navegador de teste não abre o seletor nativo de compartilhamento: a prova
+  automática stuba `navigator.share` e `navigator.canShare`. Conferir à mão, com uma conquista de verdade (a
+  ficha "Compartilhar conquista" e a festa "Compartilhar nos Stories"):
+  - Android (Chrome): o botão "Compartilhar" aparece, o seletor nativo lista o Instagram, o PNG de 1080 × 1920
+    chega ao Story sem corte e cancelar o seletor não mostra erro;
+  - iOS (Safari): o mesmo, e "Salvar imagem" grava o arquivo para escolher na galeria;
+  - desktop (Chrome, Firefox e Safari): "Salvar imagem" baixa `juntos-de-olho-<emblema>-<nível>.png`; onde o
+    navegador não aceita arquivos no Web Share, o botão "Compartilhar" fica oculto e a mensagem manda usar a galeria.
+  É manual e fica separado das provas automáticas (`npm run v5:final`).
+- **Texto novo dos Stories para o dono aprovar:** nenhum; toda a cópia dos Stories (prévia, mensagens, alt, botões e
+  as linhas da arte) é a de `conta/story.js` do kit.
 
 ## Convenções
 

@@ -1,4 +1,7 @@
-import { describe, it, expect, vi } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { criarDocumentoFalso } from './dom-falso.js'
+import { mostrarFesta } from './telas/festa.js'
+import { abrirPreviaStory } from './story.js'
 import { textoFesta, criarFila, podeComemorarAgora, marcarOcupado, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 
 describe('textoFesta (celebrar() de conta/perfil.js)', () => {
@@ -215,8 +218,6 @@ describe('criarFila', () => {
     expect(t.marcar).toHaveBeenCalledWith(7)
   })
 
-  // TODO(Tarefa 10): o teste real de "cancelar o Story não marca nem fecha a festa" é da Tarefa 10 (prévia do
-  // Story por cima da festa, no navegador). Aqui só se prova o lado da fila.
   it('enquanto a festa está aberta, verificar e liberar não marcam nem abrem outra', async () => {
     const t = montarFila({ itens: [item(8)] })
     t.fila.aoTrocarConta('A')
@@ -315,5 +316,85 @@ describe('criarFila', () => {
     expect(t.mostrar).toHaveBeenCalledTimes(2)
     t.buscar.mockRejectedValueOnce(new Error('rede'))
     await expect(t.fila.verificar()).resolves.toBeUndefined()
+  })
+})
+
+
+// A prévia do Story abre por cima da festa. Escape (ou o X) fecha só a prévia: a festa segue aberta, o
+// emblema não é marcado como exibido e o foco volta ao botão "Compartilhar nos Stories". A prova no
+// navegador real (Escape do <dialog> aninhado) está em scripts/v5/comparar-final.mjs (pares 11).
+describe('festa com a prévia do Story por cima', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  function montar() {
+    const doc = criarDocumentoFalso()
+    vi.stubGlobal('document', doc)
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:1', revokeObjectURL() {} })
+    vi.stubGlobal('File', class { constructor(_p, nome, o) { this.name = nome; this.type = o.type } })
+    vi.stubGlobal('navigator', {})
+    const camada = doc.createElement('div')
+    camada.id = 'camada-conta'
+    doc.body.append(camada)
+    const marcar = vi.fn(async () => {})
+    const fila = criarFila({
+      buscar: async () => [{ id: 7, codigo: 'cacador_buracos', nivel: 2, anterior: 1, quantidade: 10, variedade: 3 }],
+      marcar, podeAgora: () => true,
+      mostrar: (it) => mostrarFesta(it, {
+        aoCompartilhar: (e, origem) => abrirPreviaStory({ codigo: e.codigo, nivel: e.nivel, nome: 'Caçador de buracos', faixa: 'Nível II · Prata', arteUrl: 'x.svg', origem, gerar: async () => ({}) }),
+      }),
+    })
+    return { doc, camada, marcar, fila }
+  }
+
+  it('Escape na prévia fecha só a prévia: a festa continua e marcar não é chamado; depois o Escape da festa marca', async () => {
+    const { doc, camada, marcar, fila } = montar()
+    fila.aoTrocarConta('A')
+    await fila.verificar()
+    const festa = camada.querySelector('dialog.festa')
+    expect(festa.open).toBe(true)
+    const story = festa.querySelector('button.story-action')
+    expect(story.textContent).toBe('Compartilhar nos Stories')
+    story.click()
+    const previa = camada.querySelector('dialog.story-preview')
+    expect(previa.open).toBe(true)
+    expect(doc.topo).toHaveLength(2)
+
+    doc.teclarEscape()
+    await esperar()
+    expect(previa.open).toBe(false)
+    expect(camada.querySelector('dialog.story-preview')).toBeNull()
+    expect(festa.open).toBe(true)
+    expect(doc.activeElement).toBe(story)
+    expect(marcar).not.toHaveBeenCalled()
+
+    doc.teclarEscape()
+    await esperar()
+    expect(festa.open).toBe(false)
+    expect(marcar).toHaveBeenCalledTimes(1)
+    expect(marcar).toHaveBeenCalledWith(7)
+  })
+
+  it('o X da prévia também devolve à festa sem marcar; "Continuar" depois marca', async () => {
+    const { camada, marcar, fila } = montar()
+    fila.aoTrocarConta('A')
+    await fila.verificar()
+    const festa = camada.querySelector('dialog.festa')
+    festa.querySelector('button.story-action').click()
+    camada.querySelector('button.story-close').click()
+    await esperar()
+    expect(festa.open).toBe(true)
+    expect(marcar).not.toHaveBeenCalled()
+    festa.querySelector('button.seguir').click()
+    await esperar()
+    expect(marcar).toHaveBeenCalledWith(7)
+  })
+
+  it('sem aoCompartilhar a festa não tem o botão', async () => {
+    const doc = criarDocumentoFalso()
+    vi.stubGlobal('document', doc)
+    const p = mostrarFesta({ id: 1, codigo: 'rua_limpa', nivel: 3, anterior: 2, quantidade: 30, variedade: 8 })
+    expect(doc.querySelector('button.story-action')).toBeNull()
+    doc.querySelector('dialog.festa').close()
+    await p
   })
 })

@@ -3,6 +3,7 @@
 import { no } from '../dom.js'
 import { icone } from '../icone-linha.js'
 import { SELOS, arteDe, rotuloNivel } from '../selos.js'
+import { abrirPreviaStory } from '../story.js'
 import { passosProgresso, textoFalta, degraus, notaSemanas, textoPublico, ROMANOS, quantia, unidadeSegundoCriterio } from '../eu-regras.js'
 
 export const etiquetaNivel = (e) => (SELOS[e.codigo].unica && e.nivel ? 'Conquista única' : rotuloNivel(e.nivel))
@@ -69,12 +70,27 @@ export function cartao(e, { publico = false, aoAbrir }) {
   return b
 }
 
+// Abre a prévia do Story do emblema (o PNG leva só a arte do nível, a faixa e o nome do emblema).
+export const abrirStoryDoEmblema = (e, origem) => abrirPreviaStory({
+  codigo: e.codigo, nivel: e.nivel, nome: SELOS[e.codigo].nome, faixa: etiquetaNivel(e), arteUrl: arteDe(e.codigo, e.nivel), origem,
+})
+
+// "Compartilhar conquista" (botaoStory do kit): só para o titular, em emblema já ganho.
+export function botaoCompartilhar(e, rotulo = 'Compartilhar conquista') {
+  const b = no('button', 'story-action', rotulo)
+  b.type = 'button'
+  b.setAttribute('aria-haspopup', 'dialog')
+  b.prepend(icone('share', 20))
+  b.addEventListener('click', () => abrirStoryDoEmblema(e, b))
+  return b
+}
+
 // Ficha pública: arte, nome, etiqueta e uma frase. Sem degraus, progresso nem compartilhar.
 export function fichaPublica(e) {
   return [arte(e.codigo, e.nivel), no('h2', null, SELOS[e.codigo].nome), etiqueta(e), no('p', null, textoPublico(e.codigo))].map(marcarTitulo)
 }
 
-// Ficha de quem está logado. `acoes(e)` devolve botões extras (o compartilhar entra aqui, na Tarefa 10).
+// Ficha de quem está logado. `acoes(e)` devolve botões extras (o compartilhar entra aqui).
 export function fichaPessoal(e, acoes = () => []) {
   const s = SELOS[e.codigo]
   if (s.unica) {

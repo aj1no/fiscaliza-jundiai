@@ -9,7 +9,8 @@ import { textoFesta } from '../comemoracao.js'
 import { arte } from './emblemas-ui.js'
 
 // item: { codigo, nivel, anterior, quantidade, variedade } (minhas_conquistas_novas).
-// aoCompartilhar(item, botao): abre a prévia do Story por cima da festa (Tarefa 10). Sem ele, não há o botão.
+// aoCompartilhar(item, botao): abre a prévia do Story por cima da festa; fechar a prévia (X ou Escape) devolve à festa, que segue aberta.
+// Sem ele, não há o botão.
 export function mostrarFesta(item, { aoCompartilhar } = {}) {
   const { titulo, faixa, motivo } = textoFesta(item)
   const origem = document.activeElement
