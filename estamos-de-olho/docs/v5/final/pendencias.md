@@ -58,3 +58,14 @@ Criado na Tarefa 3 e completado na Tarefa 11.
   alternadas: conta o número de semanas distintas com contribuição.
 - **Olhar atento.** `olhar_atento` conta os problemas que estão na categoria `outros` no momento do
   cálculo. Reclassificar um problema move o crédito para a especialidade da nova categoria (e de volta).
+
+## Operação do banco
+
+- **Mudar metas ou catálogo de emblemas.** Alterar `app.metas_especialidades` ou `app.especialidades`
+  dispara o recálculo de todas as contas numa única transação, que bloqueia as gravações de pontuação
+  enquanto durar. Faça isso fora do horário de pico e, antes de a base crescer, passe o recálculo para
+  lotes (várias transações curtas).
+- **Deadlock raro (40P01).** Reaberturas simultâneas que recalculam as mesmas pessoas em comandos
+  diferentes podem, raramente, cruzar as travas por pessoa entre um comando e outro (SQLSTATE 40P01).
+  Dentro de um comando a ordem das travas é sempre por id. Conhecido e aceito: o banco aborta uma das
+  transações e a repetição resolve.

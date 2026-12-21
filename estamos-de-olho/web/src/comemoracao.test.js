@@ -2,7 +2,7 @@ import { describe, it, expect, vi, afterEach } from 'vitest'
 import { criarDocumentoFalso } from './teste/dom-falso.js'
 import { mostrarFesta } from './telas/festa.js'
 import { abrirPreviaStory } from './story.js'
-import { textoFesta, criarFila, podeComemorarAgora, marcarOcupado, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
+import { textoFesta, fecharDialogosDaConta, criarFila, podeComemorarAgora, marcarOcupado, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 
 describe('textoFesta (celebrar() de conta/perfil.js)', () => {
   it('primeiro relato: conquista única', () => {
@@ -347,6 +347,21 @@ describe('festa com a prévia do Story por cima', () => {
     })
     return { doc, camada, marcar, fila }
   }
+
+  it('trocar de conta fecha a festa e a prévia dos Stories', async () => {
+    const { camada, fila } = montar()
+    fila.aoTrocarConta('A')
+    await fila.verificar()
+    const festa = camada.querySelector('dialog.festa')
+    festa.querySelector('button.story-action').click()
+    const previa = camada.querySelector('dialog.story-preview')
+    expect(festa.open).toBe(true)
+    expect(previa.open).toBe(true)
+    expect(fila.aoTrocarConta('B')).toBe(true)
+    fecharDialogosDaConta(camada)
+    expect(previa.open).toBe(false)
+    expect(festa.open).toBe(false)
+  })
 
   it('Escape na prévia fecha só a prévia: a festa continua e marcar não é chamado; depois o Escape da festa marca', async () => {
     const { doc, camada, marcar, fila } = montar()

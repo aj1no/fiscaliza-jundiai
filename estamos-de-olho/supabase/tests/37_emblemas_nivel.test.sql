@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(35);
+select plan(39);
 
 -- Níveis guardados (app.emblemas_nivel): perfil_publico lê a tabela em vez de calcular
 -- app.emblemas_de por linha. Os gatilhos mantêm a tabela igual ao cálculo ao vivo.
@@ -154,6 +154,22 @@ select ok(:n1 >= 40 and :n2 >= 40, 'as leituras de anon viram as 40 contas da ma
 select pg_temp.chamadas() as antes \gset
 update pontos_lancamentos set pontos = pontos + 1 where usuario_id = :'u';
 select is(pg_temp.chamadas(), :'antes'::bigint, 'mudar só os pontos de um lançamento não recalcula');
+
+-- tipos que app.contribuicoes não lê (sorteio) não recalculam: inserir, atualizar e apagar
+create function pg_temp.recalculos() returns bigint language sql as $$
+  select coalesce(pg_stat_get_xact_function_calls('app.recalcular_emblemas(uuid)'::regprocedure), 0)
+$$;
+select problema_id as prob from pontos_lancamentos where usuario_id = :'w' limit 1 \gset
+select pg_temp.recalculos() as antes \gset
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+values (:'w', :'prob', 1, 'confirmacao_sorteada', 5, '2026-11-21 12:00-03');
+select is(pg_temp.recalculos(), :'antes'::bigint, 'inserir lançamento de sorteio não recalcula');
+update pontos_lancamentos set criado_em = '2026-11-22 12:00-03' where usuario_id = :'w' and tipo = 'confirmacao_sorteada';
+select is(pg_temp.recalculos(), :'antes'::bigint, 'mudar a data de um lançamento de sorteio não recalcula');
+delete from pontos_lancamentos where usuario_id = :'w' and tipo = 'confirmacao_sorteada';
+select is(pg_temp.recalculos(), :'antes'::bigint, 'apagar lançamento de sorteio não recalcula');
+update pontos_lancamentos set criado_em = criado_em + interval '1 day' where usuario_id = :'w' and tipo = 'relato';
+select ok(pg_temp.recalculos() > :'antes'::bigint, 'mudar a data de um relato recalcula');
 
 -- trava por pessoa no recálculo (a prova com duas sessões é npm run teste:emblemas-concorrencia)
 select ok((select prosrc from pg_proc where oid = 'app.recalcular_emblemas(uuid)'::regprocedure)

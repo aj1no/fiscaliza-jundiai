@@ -44,7 +44,9 @@ declare
   v uuid;
 begin
   -- "linhas" é a tabela de transição (nova ou velha, conforme o gatilho)
-  for v in select distinct usuario_id from linhas order by 1 loop
+  -- só os tipos que app.contribuicoes lê mexem no nível (os de sorteio e "continua" não)
+  for v in select distinct usuario_id from linhas
+             where tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao') order by 1 loop
     perform app.recalcular_emblemas(v);
   end loop;
   return null;
@@ -66,6 +68,8 @@ begin
      cross join lateral (values (n.usuario_id), (o.usuario_id)) y(usuario_id)
      where (n.usuario_id, n.tipo, n.problema_id, n.ciclo, n.criado_em)
            is distinct from (o.usuario_id, o.tipo, o.problema_id, o.ciclo, o.criado_em)
+       and (n.tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao')
+            or o.tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao'))
      group by y.usuario_id
      order by y.usuario_id
   loop
@@ -230,18 +234,6 @@ revoke all on function app.gat_emblemas_por_usuario(), app.gat_emblemas_atualiza
 select app.recalcular_emblemas_todos();
 
 -- ===== leitores =====
-create or replace function app.emblemas_publicos(p_usuario uuid)
-returns table (codigo text, nivel int, ordem smallint)
-language sql stable security definer
-set search_path = public, app, extensions, pg_temp
-as $$
-  select n.codigo, n.nivel::int, es.ordem
-    from app.emblemas_nivel n
-    join public.perfis u on u.id = n.usuario_id
-    join app.especialidades es on es.codigo = n.codigo
-   where n.usuario_id = p_usuario and not u.banido and not u.excluido
-$$;
-
 -- Lê a tabela direto (a visão acessa tabelas com o papel do dono): sem chamada de função por linha.
 create or replace view public.perfil_publico as
 select u.id,
@@ -258,6 +250,9 @@ select u.id,
                   where n.usuario_id = u.id), '[]'::jsonb) as emblemas
   from public.perfis u
  where not u.banido and not u.excluido;
+
+-- A função intermediária da 0300 deixou de ter leitor: sai com o grant para anon e authenticated.
+drop function app.emblemas_publicos(uuid);
 
 -- Distribuição pela tabela: nível 0 = pessoas ativas sem linha naquele código.
 create or replace function public.admin_distribuicao_emblemas() returns jsonb

@@ -26,6 +26,14 @@ export function textoFesta({ codigo, nivel, anterior, quantidade, variedade }) {
   }
 }
 
+// Troca de conta: fecha a festa e a prévia dos Stories (a prévia é filha da festa) da conta anterior.
+export function fecharDialogosDaConta(camada) {
+  if (!camada) return
+  for (const seletor of ['dialog.festa', 'dialog.story-preview']) {
+    for (const d of camada.querySelectorAll(seletor)) d.close()
+  }
+}
+
 // Momento seguro: página visível, nenhum diálogo aberto e nenhum envio em curso.
 export const podeComemorarAgora = ({ oculto, dialogoAberto, ocupado }) => !oculto && !dialogoAberto && !ocupado
 

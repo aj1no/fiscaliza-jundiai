@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(43);
+select plan(41);
 
 -- Exposição dos emblemas (Tarefa 6): app.selos_usuario passa a ser "nível >= 1" de app.emblemas_de,
 -- perfil_publico ganha emblemas [{codigo, nivel}] e o admin lê a distribuição agregada.
@@ -101,16 +101,8 @@ select ok(has_table_privilege('anon', 'public.perfil_publico', 'select')
           and has_table_privilege('authenticated', 'public.perfil_publico', 'select'),
           'perfil_publico: select para anon e authenticated');
 
--- app.emblemas_publicos: a única porta dos emblemas para quem lê perfil_publico
-select ok((select prosecdef from pg_proc where oid = 'app.emblemas_publicos(uuid)'::regprocedure)
-          and (select proconfig from pg_proc where oid = 'app.emblemas_publicos(uuid)'::regprocedure)
-              = array['search_path=public, app, extensions, pg_temp']
-          and not has_function_privilege('public', 'app.emblemas_publicos(uuid)', 'execute'),
-          'app.emblemas_publicos: security definer, search_path fixo, sem grant para public');
-select is((select array_agg(a order by n) from pg_proc p, unnest(p.proargnames) with ordinality u(a, n)
-            where p.oid = 'app.emblemas_publicos(uuid)'::regprocedure),
-          array['p_usuario', 'codigo', 'nivel', 'ordem'], 'app.emblemas_publicos: só código, nível e ordem');
-select is((select count(*)::int from app.emblemas_publicos(:'bn')), 0, 'app.emblemas_publicos: nada de conta banida');
+-- app.emblemas_publicos não existe mais (a 0310 lê a tabela de níveis)
+select hasnt_function('app', 'emblemas_publicos', array['uuid'], 'app.emblemas_publicos removida');
 
 -- ===== app.selos_usuario =====
 select is((select array_agg(column_name::text || ' ' || data_type order by ordinal_position)

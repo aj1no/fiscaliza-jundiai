@@ -28,7 +28,7 @@ import * as sobre from './telas/projeto.js'
 import * as inicio from './telas/inicio.js'
 import * as admin from './telas/admin.js'
 import { minhasConquistasNovas, marcarConquistaExibida, renovarConquista } from './api.js'
-import { criarFila, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
+import { criarFila, fecharDialogosDaConta, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 import { mostrarFesta } from './telas/festa.js'
 import { abrirStoryDoEmblema } from './telas/emblemas-ui.js'
 
@@ -126,7 +126,7 @@ async function iniciar() {
   aoMudarSessao((evento, estado) => {
     atualizarBotaoConta(estado)
     if (fila.aoTrocarConta(estado.usuario?.id ?? null)) {
-      for (const d of document.querySelectorAll('#camada-conta dialog.festa')) d.close()
+      fecharDialogosDaConta(document.getElementById('camada-conta'))
     }
     if (evento === 'SIGNED_IN') fila.verificar()
     if (evento !== 'PASSWORD_RECOVERY') reavaliarRota()

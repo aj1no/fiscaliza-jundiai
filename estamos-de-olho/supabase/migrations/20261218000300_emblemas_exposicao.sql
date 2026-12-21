@@ -12,11 +12,9 @@ select u.id as usuario_id, e.codigo as selo
  where e.nivel >= 1 and not u.banido;
 revoke all on app.selos_usuario from public, anon, authenticated;
 
--- ===== a parte pública dos emblemas =====
--- A visão perfil_publico roda com o papel de quem lê, e a execução de função é conferida para
--- esse papel: anon e authenticated não executam app.emblemas_de (que tem totais, metas e datas).
--- Esta função devolve só código, nível (>= 1) e a ordem do catálogo, e nada de conta banida ou
--- excluída. O esquema app não é exposto pela API, então ela não vira RPC.
+-- ===== a parte pública dos emblemas (passo intermediário) =====
+-- Só para a visão abaixo funcionar até a 20261218000310, que guarda os níveis numa tabela, troca a
+-- leitura da visão e REMOVE esta função (com o grant). Não é uma API: o esquema app não é exposto.
 create function app.emblemas_publicos(p_usuario uuid)
 returns table (codigo text, nivel int, ordem smallint)
 language sql stable security definer
