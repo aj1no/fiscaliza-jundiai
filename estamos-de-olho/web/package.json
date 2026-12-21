@@ -27,7 +27,9 @@
     "v5:final": "node ../scripts/v5/comparar-final.mjs",
     "v5:comparar": "node ../scripts/v5/comparar.mjs",
     "v5:comparar-mapa": "node ../scripts/v5/comparar-mapa.mjs",
-    "v5:referencia-previa": "node ../scripts/v5/referencia-previa.mjs"
+    "v5:referencia-previa": "node ../scripts/v5/referencia-previa.mjs",
+    "v5:estados": "node ../scripts/v5/estados.mjs",
+    "v5:fluxo": "node ../scripts/v5/fluxo.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
