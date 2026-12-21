@@ -353,7 +353,8 @@ update app.metas_especialidades set quantidade = 3 where codigo = 'luz_na_rua' a
 -- ===== meus_emblemas e permissões =====
 select string_agg(e::text, ';' order by e.codigo) as esp_ex23 from app.emblemas_de(:'ex23') e \gset
 select tests.como(:'ex23');
-select is((select string_agg(m::text, ';' order by m.codigo) from public.meus_emblemas() m), :'esp_ex23',
+-- (as 7 colunas de emblemas_de; a 8ª, metas, é testada em 38_meus_emblemas_metas)
+select is((select string_agg((m.codigo, m.nivel, m.total, m.variedade, m.prox_quantidade, m.prox_variedade, m.conquistado_em)::text, ';' order by m.codigo) from public.meus_emblemas() m), :'esp_ex23',
           'meus_emblemas: as mesmas linhas de app.emblemas_de para auth.uid()');
 select throws_ok($$select * from app.especialidades$$, '42501', null, 'authenticated não lê app.especialidades');
 select throws_ok($$select * from app.emblemas_de(gen_random_uuid())$$, '42501', null, 'authenticated não chama app.emblemas_de');
@@ -388,7 +389,7 @@ select is((select array_agg(a order by a) from pg_proc p, unnest(p.proargnames) 
           'meus_emblemas não tem coluna de bairro');
 select is((select array_agg(a order by n) from pg_proc p, unnest(p.proargnames) with ordinality u(a, n)
             where p.oid = 'public.meus_emblemas()'::regprocedure),
-          array['codigo', 'nivel', 'total', 'variedade', 'prox_quantidade', 'prox_variedade', 'conquistado_em'],
+          array['codigo', 'nivel', 'total', 'variedade', 'prox_quantidade', 'prox_variedade', 'conquistado_em', 'metas'],
           'meus_emblemas: colunas do contrato');
 
 -- ===== desempenho: 10 mil lançamentos sintéticos =====

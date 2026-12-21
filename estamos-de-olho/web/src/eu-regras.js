@@ -22,7 +22,7 @@ export function estadoRelato(status) {
   return { visual: 'pendente', rotulo: 'Em validação' }
 }
 
-const quantia = (n, [singular, plural]) => `${n} ${n === 1 ? singular : plural}`
+export const quantia = (n, [singular, plural]) => `${n} ${n === 1 ? singular : plural}`
 const maisRecente = (a, b) => new Date(b.relatado_em) - new Date(a.relatado_em)
 
 // Um relato por problema, o mais recente primeiro.
@@ -86,7 +86,7 @@ export function proximaConquista(emblemas) {
 // Todos os 13 emblemas no nível máximo (nenhuma próxima meta). Lista vazia ou incompleta nunca é "tudo completo".
 export const tudoCompleto = (emblemas) => Array.isArray(emblemas) && emblemas.length === ORDEM.length && emblemas.every((e) => e.prox_quantidade == null)
 
-const unidadeSegundoCriterio = (codigo) => (SELOS[codigo]?.bairro ? ['categoria', 'categorias'] : ['semana', 'semanas'])
+export const unidadeSegundoCriterio = (codigo) => (SELOS[codigo]?.bairro ? ['categoria', 'categorias'] : ['semana', 'semanas'])
 
 // Uma barra por critério da próxima meta (total e variedade nunca se somam). Sem meta (nível máximo) ou
 // em emblema de conquista única, não há passos.
@@ -117,25 +117,8 @@ export function textoFalta(e) {
 
 // ----- coleção e ficha -----
 
-// Metas de cada nível [quantidade, variedade] (a tabela de conta/regras.js). Só para mostrar os degraus:
-// o nível de cada pessoa e a meta do próximo nível vêm do servidor, que vale quando difere desta tabela.
-const METAS = {
-  primeiro_relato: [[1, 0]],
-  cacador_buracos: [[3, 0], [10, 3], [30, 8]],
-  olho_no_mato: [[3, 0], [10, 3], [30, 8]],
-  luz_na_rua: [[3, 0], [10, 3], [30, 8]],
-  rua_limpa: [[3, 0], [10, 3], [30, 8]],
-  passo_seguro: [[3, 0], [10, 3], [30, 8]],
-  direcao_certa: [[3, 0], [10, 3], [30, 8]],
-  guardiao_das_arvores: [[2, 0], [6, 3], [15, 8]],
-  olho_na_agua: [[2, 0], [6, 3], [15, 8]],
-  olhar_atento: [[3, 0], [10, 3], [30, 8]],
-  fiscal_do_bairro: [[5, 0], [15, 3], [40, 5]],
-  confirmador: [[3, 0], [10, 3], [25, 8]],
-  pioneiro: [[2, 0], [8, 3], [20, 6]],
-}
 const NOMES_NIVEL = ['', 'Menta', 'Prata', 'Ouro']
-const ROMANOS = ['', 'I', 'II', 'III']
+export const ROMANOS = ['', 'I', 'II', 'III']
 
 // Os 13 emblemas na ordem do catálogo, só os do filtro: todos, conquistados (nível >= 1) ou a_conquistar.
 export function filtrarColecao(emblemas, ver) {
@@ -151,19 +134,15 @@ export function contagemFiltros(emblemas) {
   return { todos: lista.length, conquistados, a_conquistar: lista.length - conquistados }
 }
 
-// Os degraus da ficha: um por nível, com o que cada um pede e em que pé a pessoa está. A meta do próximo
-// nível é a que o servidor devolveu; as demais, da tabela acima.
+// Os degraus da ficha: um por nível, com o que cada um pede e em que pé a pessoa está. As metas vêm do
+// servidor (e.metas, de meus_emblemas: [[quantidade, variedade], ...]), a mesma fonte que calcula o nível.
 export function degraus(e) {
   const s = SELOS[e?.codigo]
-  const metas = METAS[e?.codigo]
-  if (!s || !metas) return []
-  const [uTotal, uVariedade] = [s.unidade, unidadeSegundoCriterio(e.codigo)]
-  return metas.map(([tabelaQ, tabelaV], k) => {
+  if (!s || !Array.isArray(e.metas)) return []
+  const uVariedade = unidadeSegundoCriterio(e.codigo)
+  return e.metas.map(([q, v], k) => {
     const nivel = k + 1
-    const proximo = nivel === e.nivel + 1 && e.prox_quantidade > 0
-    const q = proximo ? e.prox_quantidade : tabelaQ
-    const v = proximo ? (e.prox_variedade ?? 0) : tabelaV
-    const requisitos = [quantia(q, uTotal), ...(v ? [`+ ${quantia(v, uVariedade)}`] : [])]
+    const requisitos = [quantia(q, s.unidade), ...(v ? [`+ ${quantia(v, uVariedade)}`] : [])]
     const estado = nivel === e.nivel ? 'Seu nível' : nivel < e.nivel ? 'Conquistado' : nivel === e.nivel + 1 ? 'Próxima meta' : 'Bloqueado'
     return { nivel, rotulo: s.unica ? 'Conquista única' : `${ROMANOS[nivel]} · ${NOMES_NIVEL[nivel]}`, requisitos, estado }
   })

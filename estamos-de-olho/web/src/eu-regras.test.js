@@ -8,8 +8,13 @@ import {
 // As 13 linhas de Rodolfo (teste:rodolfo): meus_emblemas() com as datas de conquista reais da fixture.
 // O destaque ordenado por conquistado_em dá rua_limpa, cacador_buracos, olho_no_mato; a referência
 // mostra o caçador primeiro. DESVIO ACEITO: vale a ordem real (dados sintéticos).
+const M3 = [[3, 0], [10, 3], [30, 8]]
+const METAS_TESTE = {
+  primeiro_relato: [[1, 0]], guardiao_das_arvores: [[2, 0], [6, 3], [15, 8]], olho_na_agua: [[2, 0], [6, 3], [15, 8]],
+  fiscal_do_bairro: [[5, 0], [15, 3], [40, 5]], confirmador: [[3, 0], [10, 3], [25, 8]], pioneiro: [[2, 0], [8, 3], [20, 6]],
+}
 const L = (codigo, nivel, total, variedade, prox_quantidade, prox_variedade, conquistado_em) =>
-  ({ codigo, nivel, total, variedade, prox_quantidade, prox_variedade, conquistado_em })
+  ({ codigo, nivel, total, variedade, prox_quantidade, prox_variedade, conquistado_em, metas: METAS_TESTE[codigo] ?? M3 })
 const RODOLFO = [
   L('cacador_buracos', 2, 23, 6, 30, 8, '2026-11-16T12:00:00Z'),
   L('olho_no_mato', 1, 8, 4, 10, 3, '2026-11-10T14:00:00Z'),
@@ -221,9 +226,12 @@ describe('coleção de emblemas', () => {
   it('o fiscal usa categorias como segundo critério', () => {
     expect(degraus(porCodigo('fiscal_do_bairro'))[2].requisitos).toEqual(['40 relatos', '+ 5 categorias'])
   })
-  it('a meta do próximo nível é a que o servidor devolveu', () => {
-    const e = { ...porCodigo('cacador_buracos'), prox_quantidade: 35, prox_variedade: 9 }
-    expect(degraus(e)[2].requisitos).toEqual(['35 buracos', '+ 9 semanas'])
+  it('metas alteradas pelo admin chegam à ficha (degraus vêm de e.metas)', () => {
+    const e = { ...porCodigo('cacador_buracos'), metas: [[3, 0], [4, 1], [35, 9]], prox_quantidade: 35, prox_variedade: 9 }
+    expect(degraus(e).map((x) => x.requisitos)).toEqual([['3 buracos'], ['4 buracos', '+ 1 semana'], ['35 buracos', '+ 9 semanas']])
+  })
+  it('sem metas no dado, não há degraus', () => {
+    expect(degraus({ ...porCodigo('cacador_buracos'), metas: undefined })).toEqual([])
   })
   it('primeiro_relato tem um degrau só', () => {
     expect(degraus(porCodigo('primeiro_relato'))).toHaveLength(1)

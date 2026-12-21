@@ -141,7 +141,8 @@ export const PARES = [
     mascaras: ['.conta-v5 .assunto small'],
     desvios: ['tempos relativos mascarados nas duas imagens (dependem da hora da execução)',
       'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07',
-      'a ficha não traz o botão "Compartilhar conquista": ele chega com a Tarefa 10 (ponto de encaixe acoesFicha), então a caixa da ficha é mais curta que a da captura'],
+      'a ficha não traz o botão "Compartilhar conquista": ele chega com a Tarefa 10 (ponto de encaixe acoesFicha), então a caixa da ficha é mais curta que a da captura',
+      'a vitrine atrás da ficha segue a ordem real das conquistas (dados sintéticos), não a da captura; remedir o par na Tarefa 10, com o compartilhar'],
     desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
     nota: 'Ficha do Caçador de buracos (23 buracos, 6 semanas: nível II) aberta pela vitrine da página Eu de Rodolfo.',
     preparar: async (p) => {
@@ -868,10 +869,36 @@ async function provarColecao(browser, base) {
   const larg = await r.pg.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: innerWidth }))
   checar('Público a 320 px: sem rolagem horizontal', larg.doc <= larg.janela, JSON.stringify(larg))
   await r.c.close()
-  // Id que não existe
-  r = await (async () => { const c = await browser.newContext({ locale: 'pt-BR', serviceWorkers: 'block' }); const pg = await c.newPage(); await pg.goto(base + '#/u/00000000-0000-0000-0000-000000000000', { waitUntil: 'load' }); await pg.waitForSelector('#tela a.btn'); return { c, pg } })()
-  checar('Perfil que não existe: "Perfil não encontrado."', /Perfil não encontrado\./.test(await r.pg.locator('#tela').innerText()))
-  await r.c.close()
+  // Id que não existe e id que nem é uuid (este não chama o servidor)
+  for (const [rota, chama] of [['#/u/00000000-0000-0000-0000-000000000000', true], ['#/u/abc', false]]) {
+    const c = await browser.newContext({ locale: 'pt-BR', serviceWorkers: 'block' })
+    const pg = await c.newPage()
+    let n = 0
+    pg.on('request', (q) => { if (q.url().includes('/rest/v1/perfil_publico')) n++ })
+    await pg.goto(base + rota, { waitUntil: 'load' })
+    await pg.waitForSelector('#tela a.btn')
+    checar(`${rota}: "Perfil não encontrado." ${chama ? 'depois de consultar' : 'sem chamar'} perfil_publico`, /Perfil não encontrado\./.test(await pg.locator('#tela').innerText()) && (chama ? n >= 1 : n === 0), `${n} chamada(s)`)
+    await c.close()
+  }
+  // Falha de rede: "Tentar de novo" recarrega
+  {
+    const c = await browser.newContext({ locale: 'pt-BR', serviceWorkers: 'block' })
+    const pg = await c.newPage()
+    let bloquear = true
+    await pg.route('**/rest/v1/perfil_publico*', (rt) => (bloquear ? rt.abort() : rt.continue()))
+    await pg.goto(base + `#/u/${id}`, { waitUntil: 'load' })
+    await pg.waitForSelector('#tela .detalhe-msg.erro')
+    bloquear = false
+    await pg.click('#tela button:has-text("Tentar de novo")')
+    await pg.waitForSelector('.conta-v5 #lista .selo')
+    checar('Público com falha de rede: "Tentar de novo" carrega os emblemas e o título é "Perfil público · Juntos de Olho"', (await pg.locator('#lista .selo').count()) === 8 && (await pg.title()) === 'Perfil público · Juntos de Olho')
+    await pg.locator('#lista .selo').first().click()
+    await pg.waitForSelector('dialog#ficha[open]')
+    await pg.evaluate(() => { location.hash = '#/mapa' })
+    await pg.waitForFunction(() => !document.querySelector('.conta-v5'))
+    checar('Sair da página com a ficha aberta fecha o diálogo (nenhum <dialog> aberto fica na tela)', (await pg.locator('dialog[open]').count()) === 0)
+    await c.close()
+  }
   if (falhas.length) throw new Error(`${falhas.length} prova(s) da coleção e do perfil público falharam`)
 }
 

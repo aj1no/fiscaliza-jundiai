@@ -80,6 +80,7 @@ async function main() {
     assert.deepEqual(obtido, EXEMPLOS)
     const cacador = meus.find((e) => e.codigo === 'cacador_buracos')
     assert.deepEqual([cacador.prox_quantidade, cacador.prox_variedade], [30, 8])
+    assert.deepEqual(cacador.metas, [[3, 0], [10, 3], [30, 8]])
   })
 
   await passo('Rodolfo: as 3 conquistas mais recentes são rua_limpa, cacador_buracos e olho_no_mato', async () => {

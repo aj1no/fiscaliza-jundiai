@@ -64,6 +64,12 @@ describe('perfil público e coleção', () => {
       expect(fonte).not.toMatch(/meusEmblemas|meus_emblemas/)
     }
   })
+  it('perfil.js: id que não é uuid não consulta, erro tem "Tentar de novo", título do kit e fecha a ficha ao sair', () => {
+    expect(perfil).toMatch(/UUID\.test/)
+    expect(perfil).toContain("'Tentar de novo'")
+    expect(perfil).toContain("'Perfil público · Juntos de Olho'")
+    expect(perfil).toMatch(/ficha\?\.open\) ficha\.close\(\)/)
+  })
   it('o ponto de encaixe acoesFicha existe em eu.js e começa vazio', () => {
     expect(codigo).toMatch(/const acoesFicha = \(\) => \[\]/)
   })

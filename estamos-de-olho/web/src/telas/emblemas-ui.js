@@ -3,12 +3,9 @@
 import { no } from '../dom.js'
 import { icone } from '../icone-linha.js'
 import { SELOS, arteDe, rotuloNivel } from '../selos.js'
-import { passosProgresso, textoFalta, degraus, notaSemanas, textoPublico } from '../eu-regras.js'
+import { passosProgresso, textoFalta, degraus, notaSemanas, textoPublico, ROMANOS, quantia, unidadeSegundoCriterio } from '../eu-regras.js'
 
-const ROMANOS = ['', 'I', 'II', 'III']
 export const etiquetaNivel = (e) => (SELOS[e.codigo].unica && e.nivel ? 'Conquista única' : rotuloNivel(e.nivel))
-const quantia = (n, [singular, plural]) => `${n} ${n === 1 ? singular : plural}`
-const unidadeVariedade = (codigo) => (SELOS[codigo].bairro ? ['categoria', 'categorias'] : ['semana', 'semanas'])
 
 // Arte do emblema: em cor quando conquistado; em cinza, com cadeado, quando ainda falta.
 export function arte(codigo, nivel, aberto = nivel > 0) {
@@ -97,7 +94,7 @@ export function fichaPessoal(e, acoes = () => []) {
   const falta = textoFalta(e)
   if (falta) resumo.append(no('h3', null, falta))
   if (e.nivel < 3) resumo.append(progresso(e))
-  else resumo.append(no('p', null, `${quantia(e.total, s.unidade)} em ${quantia(e.variedade, unidadeVariedade(e.codigo))}.`))
+  else resumo.append(no('p', null, `${quantia(e.total, s.unidade)} em ${quantia(e.variedade, unidadeSegundoCriterio(e.codigo))}.`))
   nos.push(resumo)
   const nota = notaSemanas(e)
   if (nota) nos.push(no('p', 'nota', nota))

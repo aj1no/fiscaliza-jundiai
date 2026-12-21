@@ -96,7 +96,7 @@ export const adminDecidirAnalise = (problemaId, aprovar) =>
 export const adminDecidirVerificacao = (problemaId, decisao) =>
   rpc('admin_decidir_verificacao', { p_problema: problemaId, p_decisao: decisao })
 
-// Emblemas do titular: código, nível, totais, variedade, metas do próximo nível e conquistado_em.
+// Emblemas do titular: código, nível, totais, variedade, metas do próximo nível, conquistado_em e metas (as metas de todos os níveis: [[quantidade, variedade], ...]).
 export const meusEmblemas = () => rpc('meus_emblemas')
 
 // Só admin (com a segunda etapa): { niveis: [{codigo, nivel, pessoas}], bairros: [{bairro, categorias_elegiveis}] }.
