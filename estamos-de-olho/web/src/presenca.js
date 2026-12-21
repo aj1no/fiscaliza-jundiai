@@ -7,6 +7,7 @@ import { ErroApp, mensagemDe } from './erros.js'
 
 export const TXT_ATUALIZE = 'Atualize sua localização para relatar.'
 export const TXT_IMPRECISO = 'GPS impreciso. Tente localizar novamente.'
+export const TXT_LOCALIZACAO_ATUALIZADA = 'Localização atualizada. Toque em enviar.'
 const CODIGO = 'presenca'
 
 const numero = (n) => n.toLocaleString('pt-BR')
@@ -52,6 +53,10 @@ export function falhaDePresenca(texto) {
   if (texto.startsWith('GPS impreciso.')) return 'impreciso'
   return 'distancia'
 }
+
+// Depois de renovar na foto: com leitura nova, o aviso de sucesso (como status, sem reenviar sozinho);
+// sem leitura, null (quem chama mantém o texto da falha).
+export const avisoAposRenovar = (pos) => (pos ? { texto: TXT_LOCALIZACAO_ATUALIZADA, tipo: 'status' } : null)
 
 // A leitura expirou: só ela sai. Categoria, pino, descrição, foto e recusados ficam.
 export function estadoAposExpirar(s) {

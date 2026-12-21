@@ -4,20 +4,21 @@
 // (marcar_conquista_exibida): nada aqui usa localStorage nem parâmetros da URL.
 import { SELOS, rotuloNivel } from './selos.js'
 import { quantia, unidadeSegundoCriterio } from './eu-regras.js'
+import { contagem, plural } from './plural.js'
 
 // Textos de celebrar() em conta/perfil.js, com a meta do nível que veio do servidor.
 export function textoFesta({ codigo, nivel, anterior, quantidade, variedade }) {
   const s = SELOS[codigo]
   const q = quantidade
   const v = variedade
-  const meta = s.unica ? '' : quantia(q, s.unidade) + (v ? ` em ${quantia(v, unidadeSegundoCriterio(codigo))} diferentes` : '')
+  const meta = s.unica ? '' : quantia(q, s.unidade) + (v ? ` em ${quantia(v, unidadeSegundoCriterio(codigo))} ${plural(v, 'diferente', 'diferentes')}` : '')
   const motivo = {
     primeiro_relato: 'Seu primeiro relato foi publicado! Agora seus vizinhos podem acompanhar o problema com você.',
-    cacador_buracos: `Você ajudou a colocar ${q} buracos no mapa${v ? `, com relatos em ${v} semanas diferentes` : ''}.`,
-    rua_limpa: `Você registrou ${q} pontos de lixo ou entulho${v ? ` ao longo de ${v} semanas` : ''}.`,
-    olho_no_mato: `Você identificou ${q} locais com mato alto e ajudou a dar visibilidade ao problema.`,
+    cacador_buracos: `Você ajudou a colocar ${contagem(q, 'buraco', 'buracos')} no mapa${v ? `, com relatos em ${contagem(v, 'semana', 'semanas')} ${plural(v, 'diferente', 'diferentes')}` : ''}.`,
+    rua_limpa: `Você registrou ${contagem(q, 'ponto', 'pontos')} de lixo ou entulho${v ? ` ao longo de ${contagem(v, 'semana', 'semanas')}` : ''}.`,
+    olho_no_mato: `Você identificou ${contagem(q, 'local', 'locais')} com mato alto e ajudou a dar visibilidade ao problema.`,
     fiscal_do_bairro: `Você publicou ${meta} no mesmo bairro.`,
-    confirmador: `Você fez ${meta} de consertos no mapa.`,
+    confirmador: `Você fez ${meta} ${plural(q, 'de conserto', 'de consertos')} no mapa.`,
   }[codigo]
   return {
     titulo: anterior ? `Você chegou ${nivel === 3 ? 'ao ouro!' : 'à prata!'}` : 'Nova conquista!',

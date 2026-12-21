@@ -677,17 +677,27 @@ async function provarPresenca(browser, base) {
   await p.setInputFiles('#relatar-foto', { name: 'prova.jpg', mimeType: 'image/jpeg', buffer: JPEG_PROVA })
   await p.waitForSelector('.relatar-previa img', { timeout: 10000 }).catch(() => {})
   const fotoAntes = await p.locator('.relatar-previa img').count()
+  await p.evaluate(() => {
+    // todo texto que a mensagem do passo da foto mostra, em ordem
+    window.__avisos = []
+    const msg = document.querySelector('.relatar .detalhe-msg')
+    new MutationObserver(() => { const t = msg.textContent; if (t && window.__avisos.at(-1) !== t) window.__avisos.push(t) })
+      .observe(msg, { childList: true, characterData: true, subtree: true })
+  })
   await p.clock.install()
   await p.clock.fastForward(31000)
   await p.click('button:has-text("Enviar relato")')
-  await p.waitForFunction(() => /Atualize sua localização para relatar\./.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {})
+  await p.waitForFunction(() => /Localização atualizada\. Toque em enviar\./.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {})
+  const avisos = await p.evaluate(() => window.__avisos)
   const depois = await p.evaluate(() => ({
     descricao: document.querySelector('#relatar-descricao')?.value,
     foto: document.querySelectorAll('.relatar-previa img').length,
     passo: document.querySelector('.relatar h1')?.textContent,
   }))
-  checar('Relógio +31 s: o envio pede "Atualize sua localização para relatar." e não chama relatar',
-    /Atualize sua localização para relatar\./.test(await texto(p)) && relatos.length === 0, `relatar chamado ${relatos.length}x`)
+  checar('Relógio +31 s: o envio pede "Atualize sua localização para relatar.", renova e termina em "Localização atualizada. Toque em enviar."; não chama relatar',
+    avisos[0] === 'Atualize sua localização para relatar.' && avisos.at(-1) === 'Localização atualizada. Toque em enviar.' && relatos.length === 0, `avisos ${JSON.stringify(avisos)}; relatar chamado ${relatos.length}x`)
+  checar('Relógio +31 s: o aviso de sucesso é status (não alerta) e a pessoa não é reenviada sozinha',
+    (await p.locator('.relatar .detalhe-msg').getAttribute('role')) === 'status' && relatos.length === 0)
   checar('Relógio +31 s: a descrição e a foto continuam lá, no mesmo passo',
     depois.descricao === 'descrição da prova de presença' && fotoAntes === 1 && depois.foto === 1 && depois.passo === 'Quer mandar uma foto?', JSON.stringify(depois))
   await ctx.close()
@@ -833,7 +843,25 @@ async function provarEu(browser, base) {
     await pg.route('**/rest/v1/rpc/meus_emblemas*', resposta)
     await pg.goto(base + '#/eu', { waitUntil: 'load' })
     await pg.waitForSelector('#tela .detalhe-msg.erro')
-    checar(`meus_emblemas ${nome}: aviso com "Tentar de novo", sem a página e sem "tudo completo"`, (await pg.locator('#tela button', { hasText: 'Tentar de novo' }).count()) === 1 && (await pg.locator('#tela .conta-v5').count()) === 0 && !(await pg.evaluate(() => document.body.innerText)).includes('Você chegou ao máximo'))
+    checar(`meus_emblemas ${nome}: aviso com "Tentar de novo", sem a página e sem "tudo completo"`, (await pg.locator('#tela button', { hasText: 'Tentar de novo' }).count()) === 1 && (await pg.locator('#tela .conta-v5').count()) === 0 && !(await pg.evaluate(() => document.body.innerText)).includes('nível máximo em todos os emblemas'))
+    await c.close()
+  }
+
+  // Todos os 13 no nível máximo (a resposta de meus_emblemas é trocada): a conclusão aprovada pelo dono e o filtro "A conquistar" vazio
+  {
+    const c = await contextoComSessao(browser, { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, 'rodolfo')
+    const pg = await c.newPage()
+    await pg.route('**/rest/v1/rpc/meus_emblemas*', async (r) => {
+      const resp = await r.fetch()
+      const todos = await resp.json()
+      await r.fulfill({ response: resp, json: todos.map((e) => ({ ...e, nivel: 3, prox_quantidade: null, prox_variedade: null })) })
+    })
+    await pg.goto(base + '#/eu', { waitUntil: 'load' })
+    await pg.waitForSelector('.conta-v5 #caminho')
+    checar('Tudo no nível máximo: "Parabéns! Você alcançou o nível máximo em todos os emblemas!"', (await pg.locator('#caminho').innerText()).trim() === 'Parabéns! Você alcançou o nível máximo em todos os emblemas!', await pg.locator('#caminho').innerText())
+    await pg.goto(base + '#/eu?emblemas&ver=a_conquistar', { waitUntil: 'load' })
+    await pg.waitForSelector('.conta-v5 #lista')
+    checar('Coleção "A conquistar" sem nenhum: "Nenhum emblema nesta situação."', (await pg.locator('#lista').innerText()).trim() === 'Nenhum emblema nesta situação.' && (await pg.locator('#aviso').innerText()).trim() === '0 emblemas. A conquistar', `${await pg.locator('#lista').innerText()} | ${await pg.locator('#aviso').innerText()}`)
     await c.close()
   }
 
@@ -1050,7 +1078,7 @@ async function provarColecao(browser, base) {
     const sem = (o) => ({ ...o, emblemas: [], selos: [] })
     await rt.fulfill({ response: resp, json: Array.isArray(corpo) ? corpo.map(sem) : sem(corpo) })
   }))
-  checar('Público sem emblemas: estado vazio "Nenhum selo ainda." e nenhum cartão', (await r.pg.locator('#lista .selo').count()) === 0 && /Nenhum selo ainda\./.test(await r.pg.locator('#lista').innerText()))
+  checar('Público sem emblemas: estado vazio "Nenhum emblema conquistado ainda." e nenhum cartão', (await r.pg.locator('#lista .selo').count()) === 0 && (await r.pg.locator('#lista').innerText()).trim() === 'Nenhum emblema conquistado ainda.' && !/selo/i.test(await r.pg.locator('#lista').innerText()))
   await r.c.close()
   // 320 px sem rolagem horizontal
   r = await anonimo(`#/u/${id}`, null, 320)

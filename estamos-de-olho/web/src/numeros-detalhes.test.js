@@ -56,6 +56,7 @@ describe('escalaBairros', () => {
 describe('textos', () => {
   it('textoResolvidos', () => {
     expect(textoResolvidos(8, 24)).toEqual(['8 de 24', ' problemas publicados no período já foram resolvidos.'])
+    expect(textoResolvidos(1234, 2000)[0]).toBe('1.234 de 2.000')
     expect(textoResolvidos(1, 1)).toEqual(['1 de 1', ' problema publicado no período já foi resolvido.'])
     expect(textoResolvidos(0, 0)).toBeNull()
     expect(textoResolvidos(null, 5)).toBeNull()
@@ -66,6 +67,10 @@ describe('textos', () => {
     expect(textoBarraBairro(1)).toBe('1 problema aberto')
     expect(textoBarraBairro(3)).toBe('3 problemas abertos')
     expect(textoBarraConserto(8, 24)).toBe('8 de 24 resolvidos')
+    expect(textoBarraConserto(1, 1)).toBe('1 de 1 resolvido')
+    expect(textoBarraConserto(0, 1)).toBe('0 de 1 resolvido')
+    expect(textoBarraConserto(1, 2)).toBe('1 de 2 resolvidos')
+    expect(textoBarraConserto(1234, 2000)).toBe('1.234 de 2.000 resolvidos')
   })
 })
 

@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   conferirPresenca, conferirLeitura, estadoAposExpirar, falhaDePresenca, erroDePresenca, textoDoErro,
-  TXT_ATUALIZE, TXT_IMPRECISO,
+  TXT_ATUALIZE, TXT_IMPRECISO, TXT_LOCALIZACAO_ATUALIZADA, avisoAposRenovar,
 } from './presenca.js'
 import { distanciaMetros } from './geo.js'
 import { ErroApp, mensagemDe } from './erros.js'
@@ -126,5 +126,19 @@ describe('estadoAposExpirar', () => {
     expect(t.categoria).toBe('buraco')
     expect(t.recusados).toEqual(['a'])
     expect(s.pos).not.toBe(null)
+  })
+})
+
+describe('aviso depois de renovar a leitura (decisão do dono, 21/12)', () => {
+  it('o texto é exato e não é um dos avisos de erro', () => {
+    expect(TXT_LOCALIZACAO_ATUALIZADA).toBe('Localização atualizada. Toque em enviar.')
+    expect(TXT_LOCALIZACAO_ATUALIZADA).not.toBe(TXT_ATUALIZE)
+  })
+  it('com leitura nova, mostra a localização atualizada, como status (não como alerta)', () => {
+    expect(avisoAposRenovar(leitura())).toEqual({ texto: TXT_LOCALIZACAO_ATUALIZADA, tipo: 'status' })
+  })
+  it('sem leitura (falha), não há aviso de sucesso: quem chama mantém o texto da falha', () => {
+    expect(avisoAposRenovar(null)).toBeNull()
+    expect(avisoAposRenovar(undefined)).toBeNull()
   })
 })

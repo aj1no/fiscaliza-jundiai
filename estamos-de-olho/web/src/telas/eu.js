@@ -11,6 +11,7 @@ import { SELOS, ORDEM } from '../selos.js'
 import {
   resumoRelatos, filtrarRelatos, quantosMostrar, proximoLimite, rotuloMais, textoTempoRelato, rotuloRelato,
   estadoRelato, destaques, proximaConquista, tudoCompleto, estadoEu, hashEu, filtrarColecao, contagemFiltros,
+  TXT_TUDO_COMPLETO, TXT_COLECAO_VAZIA, rotulosImpacto, textoInfoRelatos, textoAvisoColecao,
 } from '../eu-regras.js'
 import { mensagemAuth, entrarComGoogle } from './entrar.js'
 import { arte, progresso, etiquetaNivel, cartao, fichaPessoal, abrirFicha, ligarFicha, botaoCompartilhar } from './emblemas-ui.js'
@@ -78,8 +79,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     return s
   }
   $('impacto').append(
-    numero(enviados, enviados === 1 ? 'relato enviado' : 'relatos enviados'),
-    numero(resolvidos, resolvidos === 1 ? 'resolvido' : 'resolvidos'),
+    ...rotulosImpacto(enviados, resolvidos).map((texto, i) => numero([enviados, resolvidos][i], texto)),
   )
   $('verPublico').href = `#/u/${encodeURIComponent(uid)}`
 
@@ -107,7 +107,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     const qtd = Math.min(quantosMostrar({ compacto: compacto.matches, limite: estado.limite }), casos.length)
     const anterior = $('historico').children.length
     $('historico').replaceChildren(...casos.slice(0, qtd).map(linhaRelato))
-    $('infoRelatos').textContent = `${qtd} de ${casos.length} relatos`
+    $('infoRelatos').textContent = textoInfoRelatos(qtd, casos.length)
     if (!qtd) $('historico').textContent = relatos.length ? 'Nenhum relato nesta situação.' : 'Você ainda não fez nenhum relato.'
     $('rodapeRelatos').hidden = casos.length <= base
     $('painelEu').classList.toggle('expandido', estado.limite > 0)
@@ -163,7 +163,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     b.addEventListener('click', () => abrir(proxima, b))
     $('caminho').append(b)
   } else if (tudoCompleto(emblemas)) {
-    $('caminho').append(no('p', null, 'Você chegou ao máximo em todos os emblemas.'))
+    $('caminho').append(no('p', null, TXT_TUDO_COMPLETO))
   }
   $('todosSelos').append(icone('seta', 19))
   $('retorno').addEventListener('click', () => { voltouDaColecao = true })
@@ -173,9 +173,9 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
   const desenharColecao = () => {
     const itens = filtrarColecao(emblemas, estado.ver)
     if (itens.length) $('lista').replaceChildren(...itens.map((e) => cartao(e, { aoAbrir: abrir })))
-    else $('lista').replaceChildren(no('p', 'dica', 'Nenhum emblema neste filtro.'))
+    else $('lista').replaceChildren(no('p', 'dica', TXT_COLECAO_VAZIA))
     for (const b of $('filtros').children) b.setAttribute('aria-pressed', String(b.dataset.ver === estado.ver))
-    $('aviso').textContent = `${itens.length} ${itens.length === 1 ? 'emblema' : 'emblemas'}. ${NOMES_FILTRO[estado.ver]}`
+    $('aviso').textContent = textoAvisoColecao(itens.length, NOMES_FILTRO[estado.ver])
   }
   for (const ver of Object.keys(NOMES_FILTRO)) {
     const b = no('button', null, NOMES_FILTRO[ver])

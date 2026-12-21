@@ -1,3 +1,5 @@
+import { plural } from './plural.js'
+
 const num = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 
 export function textoPeriodo(p) {
@@ -15,9 +17,9 @@ export function linhasConsertadas(cats) {
     .sort((a, b) => b.publicados_resolvidos - a.publicados_resolvidos || b.publicados - a.publicados)
 }
 
-export const textoTempo = (d) => (d == null ? '—' : `${num(d)} dias`)
+export const textoTempo = (d) => (d == null ? '—' : `${num(d)} ${plural(d, 'dia', 'dias')}`)
 
 export function textoMoradores(n) {
   if (!n || n < 1) return null
-  return n === 1 ? '1 morador ajudou nos últimos 30 dias' : `${n} moradores ajudaram nos últimos 30 dias`
+  return n === 1 ? '1 morador ajudou nos últimos 30 dias' : `${num(n)} moradores ajudaram nos últimos 30 dias`
 }

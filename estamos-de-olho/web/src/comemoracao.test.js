@@ -41,6 +41,17 @@ describe('textoFesta (celebrar() de conta/perfil.js)', () => {
     expect(textoFesta({ codigo: 'olho_no_mato', nivel: 1, anterior: 0, quantidade: 3, variedade: 0 }).motivo)
       .toBe('Você identificou 3 locais com mato alto e ajudou a dar visibilidade ao problema.')
   })
+  it('concordância no singular', () => {
+    const motivo = (codigo, quantidade, variedade = 0) => textoFesta({ codigo, nivel: 1, anterior: 0, quantidade, variedade }).motivo
+    expect(motivo('cacador_buracos', 1)).toBe('Você ajudou a colocar 1 buraco no mapa.')
+    expect(motivo('cacador_buracos', 10, 1)).toBe('Você ajudou a colocar 10 buracos no mapa, com relatos em 1 semana diferente.')
+    expect(motivo('rua_limpa', 1)).toBe('Você registrou 1 ponto de lixo ou entulho.')
+    expect(motivo('rua_limpa', 30, 1)).toBe('Você registrou 30 pontos de lixo ou entulho ao longo de 1 semana.')
+    expect(motivo('olho_no_mato', 1)).toBe('Você identificou 1 local com mato alto e ajudou a dar visibilidade ao problema.')
+    expect(motivo('fiscal_do_bairro', 1, 1)).toBe('Você publicou 1 relato em 1 categoria diferente no mesmo bairro.')
+    expect(motivo('confirmador', 1)).toBe('Você fez 1 confirmação de conserto no mapa.')
+    expect(motivo('luz_na_rua', 1)).toBe('Você atingiu a meta de 1 caso.')
+  })
   it('salto de 0 para 2: nova conquista, com a faixa da prata', () => {
     const t = textoFesta({ codigo: 'cacador_buracos', nivel: 2, anterior: 0, quantidade: 10, variedade: 3 })
     expect(t.titulo).toBe('Nova conquista!')

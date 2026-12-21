@@ -23,7 +23,7 @@ export function arte(codigo, nivel, aberto = nivel > 0) {
   return span
 }
 
-// Barras da próxima meta, uma por critério. Conquista única sem o selo: só o aviso.
+// Barras da próxima meta, uma por critério. Conquista única sem o emblema: só o aviso.
 export function progresso(e) {
   if (SELOS[e.codigo].unica) {
     const feito = no('span', 'feito', e.nivel ? 'Primeiro relato publicado' : 'Aguardando o primeiro relato publicado')

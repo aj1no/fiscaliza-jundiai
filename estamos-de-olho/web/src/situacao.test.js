@@ -238,3 +238,14 @@ describe('blocoSituacao com a regra única', () => {
     expect(b.detalhe).toBe('1 relato · visto de novo por 1 pessoa')
   })
 })
+
+describe('concordância das metas (singular)', () => {
+  it('meta de 1: "0 de 1 confirmação" e "0 de 1 relato"', () => {
+    expect(regraDePublicacao({ limiar_sorteado: 1, sorteadas_sim: 0 }).texto).toBe('0 de 1 confirmação')
+    expect(regraDePublicacao({ limiar_publicacao: 1, relatores_ciclo: 0 }).texto).toBe('0 de 1 relato')
+  })
+  it('resolução com meta de 1: "1 de 1 confirmação"', () => {
+    const b = blocoSituacao({ status: 'aberto', confirmacoes_pendentes: 1, limiar_resolucao: 1, dias_aberto: 3 })
+    expect(b.detalhe).toBe('1 de 1 confirmação')
+  })
+})

@@ -24,11 +24,15 @@ describe('numeros', () => {
   it('textoTempo', () => {
     expect(textoTempo(null)).toBe('—')
     expect(textoTempo(8.5)).toBe('8,5 dias')
+    expect(textoTempo(1)).toBe('1 dia')
+    expect(textoTempo(0)).toBe('0 dias')
+    expect(textoTempo(1234)).toBe('1.234 dias')
   })
 
   it('textoMoradores', () => {
     expect(textoMoradores(12)).toBe('12 moradores ajudaram nos últimos 30 dias')
     expect(textoMoradores(1)).toBe('1 morador ajudou nos últimos 30 dias')
+    expect(textoMoradores(1234)).toBe('1.234 moradores ajudaram nos últimos 30 dias')
     expect(textoMoradores(0)).toBeNull()
     expect(textoMoradores(undefined)).toBeNull()
     expect(textoMoradores(null)).toBeNull()

@@ -4,7 +4,7 @@ import { config } from '../config.js'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
-import { conferirPresenca, conferirLeitura, estadoAposExpirar, falhaDePresenca } from '../presenca.js'
+import { conferirPresenca, conferirLeitura, estadoAposExpirar, falhaDePresenca, avisoAposRenovar } from '../presenca.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
 import { marcarOcupado } from '../comemoracao.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
@@ -631,8 +631,17 @@ export function montar(el, params = {}) {
       if (!s.pos) {
         avisarFoto(s.erroPos ? mensagemDe(codigoDe(s.erroPos)) : passoOnde({ pos: null }).aviso)
         tentar.hidden = false
-      } else if (!texto) {
-        msg.textContent = ''
+      } else {
+        // Leitura nova e boa: o aviso de "atualize" ou de GPS impreciso dá lugar ao de sucesso (não reenvia
+        // sozinho). Se a leitura nova também não serve, vale o texto dessa falha.
+        const falha = conferirAgora()
+        if (falha) {
+          avisarFoto(falha)
+          tentar.hidden = falhaDePresenca(falha) !== 'impreciso'
+        } else {
+          const ok = avisoAposRenovar(s.pos)
+          avisarFoto(ok.texto, ok.tipo)
+        }
       }
       atualizarBotoes()
     }

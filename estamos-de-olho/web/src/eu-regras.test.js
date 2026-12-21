@@ -3,6 +3,7 @@ import {
   resumoRelatos, filtrarRelatos, quantosMostrar, proximoLimite, rotuloMais, textoTempoRelato,
   destaques, proximaConquista, textoFalta, passosProgresso, estadoEu, hashEu, tudoCompleto, rotuloRelato, estadoRelato,
   filtrarColecao, contagemFiltros, degraus, notaSemanas, textoPublico,
+  TXT_TUDO_COMPLETO, TXT_COLECAO_VAZIA, TXT_PERFIL_VAZIO, rotulosImpacto, textoInfoRelatos, textoAvisoColecao, quantia,
 } from './eu-regras.js'
 
 // As 13 linhas de Rodolfo (teste:rodolfo): meus_emblemas() com as datas de conquista reais da fixture.
@@ -251,5 +252,34 @@ describe('coleção de emblemas', () => {
     expect(textoPublico('rua_limpa')).toBe('Lixo ou entulho')
     expect(textoPublico('luz_na_rua')).toBe('Iluminação pública')
     expect(textoPublico('primeiro_relato')).toBe('Primeiro relato publicado na cidade.')
+  })
+})
+
+describe('textos da decisão do dono (21/12) e concordância', () => {
+  it('textos exatos', () => {
+    expect(TXT_TUDO_COMPLETO).toBe('Parabéns! Você alcançou o nível máximo em todos os emblemas!')
+    expect(TXT_COLECAO_VAZIA).toBe('Nenhum emblema nesta situação.')
+    expect(TXT_PERFIL_VAZIO).toBe('Nenhum emblema conquistado ainda.')
+  })
+  it('rotulosImpacto: singular e plural', () => {
+    expect(rotulosImpacto(1, 1)).toEqual(['relato enviado', 'resolvido'])
+    expect(rotulosImpacto(0, 0)).toEqual(['relatos enviados', 'resolvidos'])
+    expect(rotulosImpacto(5, 2)).toEqual(['relatos enviados', 'resolvidos'])
+  })
+  it('textoInfoRelatos concorda com o total (leitor de tela)', () => {
+    expect(textoInfoRelatos(1, 1)).toBe('1 de 1 relato')
+    expect(textoInfoRelatos(4, 12)).toBe('4 de 12 relatos')
+    expect(textoInfoRelatos(1, 2)).toBe('1 de 2 relatos')
+    expect(textoInfoRelatos(0, 0)).toBe('0 de 0 relatos')
+  })
+  it('textoAvisoColecao concorda com a quantidade (leitor de tela)', () => {
+    expect(textoAvisoColecao(1, 'Conquistados')).toBe('1 emblema. Conquistados')
+    expect(textoAvisoColecao(13, 'Todos')).toBe('13 emblemas. Todos')
+    expect(textoAvisoColecao(0, 'A conquistar')).toBe('0 emblemas. A conquistar')
+  })
+  it('quantia concorda, com milhar em pt-BR', () => {
+    expect(quantia(1, ['semana', 'semanas'])).toBe('1 semana')
+    expect(quantia(2, ['semana', 'semanas'])).toBe('2 semanas')
+    expect(quantia(1234, ['relato', 'relatos'])).toBe('1.234 relatos')
   })
 })

@@ -1,6 +1,7 @@
 // Regras puras da página Eu: relatos, destaques, próxima conquista, textos de progresso e estado da rota.
 // Os níveis e os totais vêm do servidor (meus_emblemas); aqui só se decide o que mostrar e como escrever.
 import { SELOS, ORDEM } from './selos.js'
+import { plural, contagem } from './plural.js'
 
 const SITUACOES = ['todos', 'pendente', 'aberto', 'resolvido']
 const VER = ['todos', 'conquistados', 'a_conquistar']
@@ -22,7 +23,22 @@ export function estadoRelato(status) {
   return { visual: 'pendente', rotulo: 'Em validação' }
 }
 
-export const quantia = (n, [singular, plural]) => `${n} ${n === 1 ? singular : plural}`
+export const quantia = (n, [singular, plurais]) => contagem(n, singular, plurais)
+
+// Textos aprovados pelo dono (21/12).
+export const TXT_TUDO_COMPLETO = 'Parabéns! Você alcançou o nível máximo em todos os emblemas!'
+export const TXT_COLECAO_VAZIA = 'Nenhum emblema nesta situação.'
+export const TXT_PERFIL_VAZIO = 'Nenhum emblema conquistado ainda.'
+
+// Os dois números do cabeçalho da página Eu, com a palavra concordando com cada um.
+export const rotulosImpacto = (enviados, resolvidos) => [
+  `${plural(enviados, 'relato', 'relatos')} ${plural(enviados, 'enviado', 'enviados')}`,
+  plural(resolvidos, 'resolvido', 'resolvidos'),
+]
+
+// Só para leitor de tela: "4 de 12 relatos" (concorda com o total) e "13 emblemas. Todos".
+export const textoInfoRelatos = (mostrados, total) => `${mostrados} de ${contagem(total, 'relato', 'relatos')}`
+export const textoAvisoColecao = (n, situacao) => `${contagem(n, 'emblema', 'emblemas')}. ${situacao}`
 const maisRecente = (a, b) => new Date(b.relatado_em) - new Date(a.relatado_em)
 
 // Um relato por problema, o mais recente primeiro.

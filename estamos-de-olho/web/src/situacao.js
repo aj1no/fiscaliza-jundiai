@@ -1,10 +1,12 @@
+import { contagem } from './plural.js'
+
 const DIA_MS = 86400000
 
 export const AVISO_VERIFICACAO = 'Moradores disseram que talvez não esteja mais aqui'
 
 const n0 = (v) => v ?? 0
 
-const pessoas = (n) => (n === 1 ? '1 pessoa' : `${n} pessoas`)
+const pessoas = (n) => contagem(n, 'pessoa', 'pessoas')
 
 const NEUTRO = 'Esperando confirmação'
 const CONFERINDO = 'As confirmações estão sendo conferidas.'
@@ -21,7 +23,7 @@ export function regraDePublicacao(d) {
     }
     return {
       modo: 'sorteio', feitos, meta: d.limiar_sorteado,
-      texto: `${feitos} de ${d.limiar_sorteado} confirmações`,
+      texto: `${feitos} de ${contagem(d.limiar_sorteado, 'confirmação', 'confirmações')}`,
       titulo: 'Esperando confirmação de quem passa pelo local',
     }
   }
@@ -32,7 +34,7 @@ export function regraDePublicacao(d) {
     }
     return {
       modo: 'classico', feitos, meta: d.limiar_publicacao,
-      texto: `${feitos} de ${d.limiar_publicacao} relatos`,
+      texto: `${feitos} de ${contagem(d.limiar_publicacao, 'relato', 'relatos')}`,
       titulo: 'Esperando mais pessoas relatarem',
     }
   }
@@ -42,7 +44,7 @@ export function regraDePublicacao(d) {
 // Relatos e vistos nunca se somam; vistos_ciclo pode faltar num servidor antigo.
 export function contagemAberto(d) {
   const r = n0(d.relatores_ciclo)
-  const base = r === 1 ? '1 relato' : `${r} relatos`
+  const base = contagem(r, 'relato', 'relatos')
   const v = n0(d.vistos_ciclo)
   return v > 0 ? `${base} · visto de novo por ${pessoas(v)}` : base
 }
@@ -54,14 +56,14 @@ export function textoLugar(d) {
 function tituloAberto(diasAberto) {
   const n = n0(diasAberto)
   if (n === 0) return 'Aberto desde hoje'
-  return n === 1 ? 'Aberto há 1 dia' : `Aberto há ${n} dias`
+  return `Aberto há ${contagem(n, 'dia', 'dias')}`
 }
 
 // Arredondamento único, para baixo: 0 vira "menos de 1 dia".
 export function textoDias(n) {
   const d = Math.max(0, Math.floor(n0(n)))
   if (d === 0) return 'menos de 1 dia'
-  return d === 1 ? '1 dia' : `${d} dias`
+  return contagem(d, 'dia', 'dias')
 }
 
 const diasEntre = (de, ate) => Math.floor((ate - de) / DIA_MS)
@@ -102,7 +104,7 @@ export function blocoSituacao(d) {
     return {
       cor: 'aguardando',
       titulo: 'Alguém disse que foi consertado',
-      detalhe: `${n0(d.confirmacoes_pendentes)} de ${n0(d.limiar_resolucao)} confirmações`,
+      detalhe: `${n0(d.confirmacoes_pendentes)} de ${contagem(n0(d.limiar_resolucao), 'confirmação', 'confirmações')}`,
       ...aviso,
     }
   }

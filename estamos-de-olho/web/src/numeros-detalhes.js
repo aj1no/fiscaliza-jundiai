@@ -4,6 +4,7 @@
 import { no } from './dom.js'
 import { categoria, srcMascote as srcPadrao } from './categorias.js'
 import { linhasConsertadas } from './numeros.js'
+import { plural } from './plural.js'
 
 export const RODAPE = 'Os números contam só problemas confirmados por várias pessoas.'
 export const RESSALVA = 'Bairro pelo ponto marcado no mapa; perto da divisa pode ser o vizinho.'
@@ -47,12 +48,12 @@ export function escalaBairros(bairros) {
 export function textoResolvidos(resolvidos, publicados) {
   if (resolvidos == null || !publicados) return null
   return publicados === 1
-    ? [`${resolvidos} de ${publicados}`, ' problema publicado no período já foi resolvido.']
-    : [`${resolvidos} de ${publicados}`, ' problemas publicados no período já foram resolvidos.']
+    ? [`${fmt(resolvidos)} de ${fmt(publicados)}`, ' problema publicado no período já foi resolvido.']
+    : [`${fmt(resolvidos)} de ${fmt(publicados)}`, ' problemas publicados no período já foram resolvidos.']
 }
 
 export const textoBarraTipo = (n) => `${fmt(n)} ${n === 1 ? 'problema publicado' : 'problemas publicados'}`
-export const textoBarraConserto = (r, p) => `${r} de ${p} resolvidos`
+export const textoBarraConserto = (r, p) => `${fmt(r)} de ${fmt(p)} ${plural(p, 'resolvido', 'resolvidos')}`
 export const textoBarraBairro = (n) => `${fmt(n)} ${n === 1 ? 'problema aberto' : 'problemas abertos'}`
 
 function barra(pct) {

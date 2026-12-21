@@ -145,18 +145,24 @@ horizontal nem controles sobrepostos.
 4. **Seção "Perguntas (30 dias)" na administração (par 17).** O app mostra essa seção (métricas das perguntas
    sorteadas) depois de "Denúncias". Ela não existe na captura do kit. Faz parte do app real e fica.
 
-## Decisões pendentes com o dono
+## Decisões do dono (21/12)
 
-| # | Onde | Texto ou comportamento atual | Alternativa sugerida |
+O dono decidiu os oito itens. Os textos estão aplicados exatamente como foram aprovados.
+
+| # | Onde | Decisão | Texto no app |
 |---|---|---|---|
-| 1 | Eu sem login (tela de entrada) | "Sobre o Juntos de Olho" é um link para a página Sobre (`#/sobre`) | Abrir o diálogo do kit no lugar do link |
-| 2 | Eu, próxima conquista | "Você chegou ao máximo em todos os emblemas." (texto novo, para quem tem tudo no máximo) | Aprovar ou trocar o texto |
-| 3 | Eu e coleção | Singulares: "1 relato enviado", "1 resolvido", "1 emblema." | Aprovar (o kit só mostra plurais) |
-| 4 | Eu, falha ao carregar | Aviso vermelho com o botão "Tentar de novo" | Aprovar o aviso e as cores |
-| 5 | Coleção, filtro sem resultado | "Nenhum emblema neste filtro." | "Nenhum emblema nesta situação." (paralelo a "Nenhum relato nesta situação.") |
-| 6 | Perfil público sem emblemas | "Nenhum selo ainda." | "Nenhum emblema conquistado ainda." |
-| 7 | Relatar, depois de renovar a localização | "Atualize sua localização para relatar." continua na tela depois de uma leitura nova | "Localização atualizada. Toque em enviar." |
-| 8 | Home, detalhes dos números (só para leitor de tela) | Barra de conserto: "1 de 1 resolvidos" | "1 de 1 resolvido" no singular (o código não foi mudado) |
+| 1 | Eu sem login (tela de entrada) | "Sobre o Juntos de Olho" continua como página própria (`#/sobre`) | sem mudança |
+| 2 | Eu, próxima conquista (tudo no máximo) | Texto trocado | "Parabéns! Você alcançou o nível máximo em todos os emblemas!" |
+| 3 | Eu, coleção e números | Singulares aprovados e concordância de número auditada em todo o app | "1 relato enviado", "1 resolvido", "1 emblema." |
+| 4 | Eu, falha ao carregar | Aviso com o botão "Tentar de novo" mantido | sem mudança |
+| 5 | Coleção, filtro sem resultado | Texto trocado | "Nenhum emblema nesta situação." |
+| 6 | Perfil público sem emblemas | Texto trocado | "Nenhum emblema conquistado ainda." |
+| 7 | Relatar, depois de renovar a localização | Aviso trocado quando a leitura nova é boa; não reenvia sozinho | "Localização atualizada. Toque em enviar." |
+| 8 | Leitores de tela | Concordância também em `.sr` e `aria-label` | "1 de 1 resolvido" |
+
+O nome "emblema" vale em todo o app: não há mais "selo" para emblemas em texto visível, `aria-label`, título ou aviso
+(a política de privacidade agora diz "seus emblemas"). O que continua com "selo" é interno (colunas e tabelas, nomes de
+módulo e de função, classes CSS) ou é o selo de conta verificada, que não é um emblema.
 
 ## Pendências manuais
 
