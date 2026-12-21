@@ -6,6 +6,7 @@ import { no } from '../dom.js'
 import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
 import { conferirPresenca, conferirLeitura, estadoAposExpirar, falhaDePresenca } from '../presenca.js'
 import { relatar, problemasProximos, detalheProblema } from '../api.js'
+import { marcarOcupado } from '../comemoracao.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { CATEGORIAS, categoria, textoParecido, passoOnde, srcMascote } from '../categorias.js'
 import { simboloCategoria, desenho } from '../v5/simbolos.js'
@@ -649,6 +650,8 @@ export function montar(el, params = {}) {
       }
       tentar.hidden = true
       enviando = true
+      // A festa de uma conquista espera o envio terminar.
+      const liberarOcupado = marcarOcupado('relatar')
       atualizarBotoes()
       msg.className = 'detalhe-msg'
       msg.textContent = 'Enviando...'
@@ -691,6 +694,7 @@ export function montar(el, params = {}) {
         let d = null
         try { d = await detalheProblema(id, s.pos) } catch { d = null }
         if (ativo) etapaSucesso(id, mensagemDeSucesso(d, Boolean(s.problemaId)))
+        window.dispatchEvent(new CustomEvent('conquistas-verificar'))
       } catch (err) {
         // Se relatar falhar depois do upload, s.fotoEnviada guarda o caminho para a próxima tentativa.
         if (!ativo) return
@@ -726,6 +730,8 @@ export function montar(el, params = {}) {
         msg.className = 'detalhe-msg erro'
         msg.setAttribute('role', 'alert')
         msg.textContent = mensagemDe(cod)
+      } finally {
+        liberarOcupado()
       }
     }
 

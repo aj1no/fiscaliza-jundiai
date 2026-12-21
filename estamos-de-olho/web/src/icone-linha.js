@@ -8,6 +8,8 @@ const LINHAS = {
   right: [['path', { d: 'm9 6 6 6-6 6' }]],
   seta: [['path', { d: 'M4 12h16m-7-7 7 7-7 7' }]],
   close: [['path', { d: 'M6 6l12 12M6 18 18 6' }]],
+  // shareIcon de conta/story.js
+  share: [['circle', { cx: 5, cy: 12, r: 3 }], ['circle', { cx: 18, cy: 5, r: 3 }], ['circle', { cx: 18, cy: 19, r: 3 }], ['path', { d: 'M8 10.5l7-4M8 13.5l7 4' }]],
   verified: [
     ['path', { d: 'M12 1l3 2 4 .5.8 3.8L22.7 12l-2.9 3.5L19 20l-4 .6-3 2.4-3-2.4L5 20l-.8-4.5-2.9-3.5 2.9-4.7.8-3.8L9 3Z', fill: 'currentColor' }],
     ['path', { d: 'm7.5 12 3.2 3 5.8-6.4', stroke: 'var(--menta)', 'stroke-width': '2.4' }],

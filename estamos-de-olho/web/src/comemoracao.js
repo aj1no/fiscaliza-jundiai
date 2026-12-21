@@ -1,0 +1,140 @@
+// Comemoração automática (§8 do MD): textos da festa e a fila que mostra as conquistas novas do servidor.
+// Sem DOM: quem mostra é telas/festa.js; quem liga tudo é main.js. O servidor decide o que é novo
+// (minhas_conquistas_novas reserva cada linha por 2 minutos) e guarda o que já foi exibido
+// (marcar_conquista_exibida): nada aqui usa localStorage nem parâmetros da URL.
+import { SELOS, rotuloNivel } from './selos.js'
+import { quantia, unidadeSegundoCriterio } from './eu-regras.js'
+
+// Textos de celebrar() em conta/perfil.js, com a meta do nível que veio do servidor.
+export function textoFesta({ codigo, nivel, anterior, quantidade, variedade }) {
+  const s = SELOS[codigo]
+  const q = quantidade
+  const v = variedade
+  const meta = s.unica ? '' : quantia(q, s.unidade) + (v ? ` em ${quantia(v, unidadeSegundoCriterio(codigo))} diferentes` : '')
+  const motivo = {
+    primeiro_relato: 'Seu primeiro relato foi publicado! Agora seus vizinhos podem acompanhar o problema com você.',
+    cacador_buracos: `Você ajudou a colocar ${q} buracos no mapa${v ? `, com relatos em ${v} semanas diferentes` : ''}.`,
+    rua_limpa: `Você registrou ${q} pontos de lixo ou entulho${v ? ` ao longo de ${v} semanas` : ''}.`,
+    olho_no_mato: `Você identificou ${q} locais com mato alto e ajudou a dar visibilidade ao problema.`,
+    fiscal_do_bairro: `Você publicou ${meta} no mesmo bairro.`,
+    confirmador: `Você fez ${meta} de consertos no mapa.`,
+  }[codigo]
+  return {
+    titulo: anterior ? `Você chegou ${nivel === 3 ? 'ao ouro!' : 'à prata!'}` : 'Nova conquista!',
+    faixa: s.unica ? 'Conquista única' : rotuloNivel(nivel),
+    motivo: motivo ?? `Você atingiu a meta de ${meta}.`,
+  }
+}
+
+// Momento seguro: página visível, nenhum diálogo aberto e nenhum envio em curso.
+export const podeComemorarAgora = ({ oculto, dialogoAberto, ocupado }) => !oculto && !dialogoAberto && !ocupado
+
+// ----- ocupado: o relatar durante o envio; o cartão e o detalhe durante a confirmação -----
+const ocupacoes = new Set()
+const aoLiberar = new Set()
+
+// Devolve a função que libera (idempotente). Quando a última ocupação sai, avisa quem pediu.
+export function marcarOcupado(motivo) {
+  const marca = { motivo }
+  ocupacoes.add(marca)
+  return () => {
+    if (!ocupacoes.delete(marca) || ocupacoes.size) return
+    for (const fn of [...aoLiberar]) fn()
+  }
+}
+export const estaOcupado = () => ocupacoes.size > 0
+export function aoLiberarOcupacao(fn) {
+  aoLiberar.add(fn)
+  return () => aoLiberar.delete(fn)
+}
+
+// No máximo uma chamada a cada `ms` (o evento `tela` dispara a cada navegação).
+export function limitarIntervalo(fn, ms, agora = Date.now) {
+  let ultima = -Infinity
+  return (...args) => {
+    const t = agora()
+    if (t - ultima < ms) return undefined
+    ultima = t
+    return fn(...args)
+  }
+}
+
+// A reserva do servidor dura 2 minutos. Um item guardado aqui por mais que isso (a pessoa estava
+// enviando um relato, por exemplo) pode já ter ido para outra aba: é descartado e pedido de novo.
+const VALIDADE_MS = 110000
+
+// buscar(): linhas de minhas_conquistas_novas; marcar(id): marcar_conquista_exibida; mostrar(item): a festa,
+// resolvida quando fecha ("Continuar" ou Escape); podeAgora(): momento seguro; agora(): relógio em ms.
+export function criarFila({ buscar, marcar, mostrar, podeAgora, agora = Date.now }) {
+  let conta = null
+  let geracao = 0 // muda a cada troca de conta: respostas e festas da conta anterior não valem mais
+  let pendentes = []
+  let mostrando = false
+  let buscando = null
+
+  async function verificar() {
+    if (!conta) return
+    if (buscando) return buscando
+    const minha = geracao
+    buscando = (async () => {
+      let itens = []
+      try {
+        itens = (await buscar()) ?? []
+      } catch {
+        itens = []
+      }
+      if (minha !== geracao) return
+      const t = agora()
+      for (const it of itens) {
+        if (!pendentes.some((p) => p.item.id === it.id)) pendentes.push({ item: it, recebido: t })
+      }
+    })()
+    try {
+      await buscando
+    } finally {
+      buscando = null
+    }
+    void drenar()
+  }
+
+  // Roda solta: quem verifica não espera a festa fechar.
+  async function drenar() {
+    while (!mostrando && pendentes.length && podeAgora()) {
+      const { item, recebido } = pendentes[0]
+      if (agora() - recebido > VALIDADE_MS) {
+        pendentes = []
+        void verificar()
+        return
+      }
+      pendentes.shift()
+      const minha = geracao
+      mostrando = true
+      try {
+        await mostrar(item)
+        if (minha === geracao) await marcar(item.id).catch(() => {})
+      } finally {
+        mostrando = false
+      }
+      if (minha !== geracao) return
+    }
+  }
+
+  return {
+    verificar,
+    // Troca de conta (ou saída): o que era da conta anterior some antes de a nova ver qualquer coisa.
+    // Devolve true quando a conta mudou (quem chama fecha a festa aberta da conta anterior).
+    aoTrocarConta(uid) {
+      const nova = uid ?? null
+      if (nova === conta) return false
+      conta = nova
+      geracao++
+      pendentes = []
+      return true
+    },
+    // O momento ficou seguro (envio terminou, diálogo fechou, página voltou): mostra o que há e pergunta de novo.
+    async liberar() {
+      void drenar()
+      await verificar()
+    },
+  }
+}

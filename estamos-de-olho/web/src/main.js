@@ -27,6 +27,9 @@ import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/projeto.js'
 import * as inicio from './telas/inicio.js'
 import * as admin from './telas/admin.js'
+import { minhasConquistasNovas, marcarConquistaExibida } from './api.js'
+import { criarFila, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
+import { mostrarFesta } from './telas/festa.js'
 
 // A conta e as listas filtradas compartilham a mesma consulta de relatos.
 const telas = {
@@ -65,7 +68,27 @@ function atualizarBotaoConta({ usuario, perfil }) {
   }
 }
 
+// Comemoração automática (§8 do MD): o servidor diz o que é novo; a festa espera um momento seguro
+// (página visível, nenhum diálogo aberto, nenhum relato ou confirmação em envio).
+const dialogoAberto = () => {
+  try { return Boolean(document.querySelector('dialog:modal')) } catch { return Boolean(document.querySelector('dialog[open]')) }
+}
+const fila = criarFila({
+  buscar: minhasConquistasNovas,
+  marcar: marcarConquistaExibida,
+  mostrar: (item) => mostrarFesta(item),
+  podeAgora: () => podeComemorarAgora({ oculto: document.hidden, dialogoAberto: dialogoAberto(), ocupado: estaOcupado() }),
+})
+const verificarAoNavegar = limitarIntervalo(() => fila.verificar(), 30000)
+aoLiberarOcupacao(() => fila.liberar())
+document.addEventListener('visibilitychange', () => { if (!document.hidden) fila.liberar() })
+// O evento close do <dialog> não sobe: a captura no documento vê todos (a ficha, a denúncia, a festa).
+document.addEventListener('close', (e) => { if (e.target instanceof HTMLDialogElement) setTimeout(() => fila.liberar(), 0) }, true)
+// Relatar, cartão e detalhe avisam depois de um sucesso.
+window.addEventListener('conquistas-verificar', () => fila.verificar())
+
 window.addEventListener('tela', (e) => {
+  verificarAoNavegar()
   marcarAba(e.detail.tela)
   registrarTela(e.detail.tela)
   const { tela } = e.detail
@@ -100,9 +123,16 @@ async function iniciar() {
   // Assinar antes do primeiro await: PASSWORD_RECOVERY chega logo após o initialize do cliente.
   aoMudarSessao((evento, estado) => {
     atualizarBotaoConta(estado)
+    if (fila.aoTrocarConta(estado.usuario?.id ?? null)) {
+      for (const d of document.querySelectorAll('#camada-conta dialog.festa')) d.close()
+    }
+    if (evento === 'SIGNED_IN') fila.verificar()
     if (evento !== 'PASSWORD_RECOVERY') reavaliarRota()
   }, { irPara })
-  atualizarBotaoConta(await estadoSessao())
+  const inicial = await estadoSessao()
+  atualizarBotaoConta(inicial)
+  fila.aoTrocarConta(inicial.usuario?.id ?? null)
+  fila.verificar()
   if (emRecuperacaoDeSenha() && location.hash !== '#/entrar') location.hash = '#/entrar'
   iniciarRoteador(telas, document.getElementById('tela'), window, destinoDaGuarda)
   window.addEventListener('perfil-atualizado', async () => {

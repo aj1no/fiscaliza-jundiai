@@ -31,3 +31,7 @@
 /* Erro do apelido e da exclusão (o kit não tem: era só demonstração): cor --erro do app (claro e escuro). */
 :root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro { flex-basis: 100%; color: var(--erro); font-weight: 700; }
 :root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro:empty { display: none; }
+
+/* Camada dos diálogos da conta (#camada-conta, fora de #tela; a festa da Tarefa 9): a mesma letra e cor que
+   .conta-pagina dá à página Eu (conta/perfil.html, body), em vez das do body da casca antiga. */
+:root:not(#a):not(#b) :where(.conta-v5)#camada-conta { color: var(--text); font: 600 15px/1.5 'Manrope Variable', sans-serif; }

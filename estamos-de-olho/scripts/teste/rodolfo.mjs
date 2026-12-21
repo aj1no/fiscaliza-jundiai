@@ -14,8 +14,8 @@
 // "rodolfo"); nunca é impressa. Rodar de novo apaga o Rodolfo anterior e recria tudo.
 // teste:criar apaga Rodolfo (e-mail @teste.local): rode teste:rodolfo depois dele.
 //
-// --festa <primeiro_relato|cacador_buracos|rua_limpa>: depois da Tarefa 9 (fila de comemorações),
-// apaga a linha de exibição do nível mais alto desse código, para a próxima abertura comemorar.
+// --festa <primeiro_relato|cacador_buracos|rua_limpa>: apaga a linha de exibição do nível mais alto desse
+// código na fila de comemorações (app.conquistas_exibicao), para a próxima abertura comemorar.
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { ambienteLocal, cliente, ehPrincipal, ErroCurto, lit, rodar, sql } from './comum.mjs'
@@ -258,11 +258,14 @@ select ${r}, id, 1, 'confirmacao', 5, resolvido_em from _p where confirmacao_em 
 commit;`)
 }
 
-// Depois da Tarefa 9: todo nível alcançado fica marcado como exibido (C4) e --festa reabre um.
+// Fila de comemorações (Tarefa 9): como na carga histórica da migração (C4), todo nível alcançado fica
+// marcado como exibido; --festa apaga a linha do nível mais alto daquele código. A próxima abertura
+// autenticada chama minhas_conquistas_novas, que recria a linha (não exibida) e a festa aparece.
+// Nada disto concede ponto: os níveis já existem pela fixture; só a marca de exibição muda.
 const temFila = () => sql(`select to_regclass('app.conquistas_exibicao') is not null`) === 't'
-const SEM_FILA = '--festa precisa da fila de comemorações (app.conquistas_exibicao), que chega na Tarefa 9.'
+const SEM_FILA = '--festa precisa da fila de comemorações (app.conquistas_exibicao, migração 20261218000400).'
 
-function prepararFesta(rodolfo, festa) {
+export function prepararFesta(rodolfo, festa) {
   if (!temFila()) {
     if (festa) throw new ErroCurto(SEM_FILA)
     return null
@@ -270,12 +273,12 @@ function prepararFesta(rodolfo, festa) {
   const r = `${lit(rodolfo)}::uuid`
   sql(`
 insert into app.conquistas_exibicao (usuario_id, codigo, nivel, exibido_em)
-select ${r}, e.codigo, k, app.agora()
-  from app.emblemas_de(${r}) e cross join lateral generate_series(1, e.nivel) k
-on conflict (usuario_id, codigo, nivel) do nothing;`)
+select n.usuario_id, n.codigo, k, app.agora()
+  from app.emblemas_nivel n cross join lateral generate_series(1, n.nivel) k
+ where n.usuario_id = ${r}
+on conflict (usuario_id, codigo, nivel) do update
+   set exibido_em = coalesce(app.conquistas_exibicao.exibido_em, excluded.exibido_em), reservado_ate = null;`)
   if (!festa) return null
-  // TODO(Tarefa 9): testar este caminho com a tabela real. Apaga pela chave única
-  // (usuario_id, codigo, nivel), sem supor a coluna id.
   return Number(sql(`
 with apagado as (
   delete from app.conquistas_exibicao x

@@ -11,6 +11,7 @@ import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { textoDoErro } from '../presenca.js'
 import { confirmarPresente } from './cartao.js'
 import { sessaoAtual } from '../sessao.js'
+import { marcarOcupado } from '../comemoracao.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
 import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
@@ -76,8 +77,11 @@ export function montar(el, params = {}) {
   async function executar(fn, sucesso) {
     if (emVoo) return
     travarAcoes(true)
+    // A festa de uma conquista espera a ação terminar; depois do sucesso, o app pergunta ao servidor.
+    const liberar = marcarOcupado('confirmar')
     try {
       await fn()
+      window.dispatchEvent(new CustomEvent('conquistas-verificar'))
       if (!ativo) return
       msgAtual = { texto: sucesso, tipo: 'ok' }
     } catch (err) {
@@ -86,6 +90,8 @@ export function montar(el, params = {}) {
       msgAtual = ehSucessoEquivalente(cod)
         ? { texto: mensagemDe(cod), tipo: 'ok' }
         : { texto: textoDoErro(err), tipo: 'erro' }
+    } finally {
+      liberar()
     }
     travarAcoes(false)
     carregar()

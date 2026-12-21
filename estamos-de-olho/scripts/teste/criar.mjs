@@ -342,6 +342,21 @@ async function main() {
     process.removeListener('SIGINT', aoInterromper)
   }
 
+  // Fila de comemorações (Tarefa 9): as contas de teste começam com tudo comemorado, como a carga histórica
+  // da migração (C4); senão cada uma abriria o app com a festa do primeiro relato e as provas tropeçariam nela.
+  sql(`
+do $$ begin
+  if to_regclass('app.conquistas_exibicao') is not null then
+    insert into app.conquistas_exibicao (usuario_id, codigo, nivel, exibido_em)
+    select n.usuario_id, n.codigo, k, app.agora()
+      from app.emblemas_nivel n
+      join auth.users u on u.id = n.usuario_id and u.email like '%@teste.local'
+     cross join lateral generate_series(1, n.nivel) k
+    on conflict (usuario_id, codigo, nivel) do update
+       set exibido_em = coalesce(app.conquistas_exibicao.exibido_em, excluded.exibido_em), reservado_ate = null;
+  end if;
+end $$;`)
+
   // ana_teste é admin (sem verificação em duas etapas cadastrada); libera as contas de teste
   // que estiverem em observação, como um admin com aal2
   sql(`

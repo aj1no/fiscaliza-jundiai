@@ -12,6 +12,7 @@ import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, subirPreview, compararImagens, sqlLocal, SEM_FIXTURE_RODOLFO } from './comum.mjs'
 import { ambienteLocal, cliente } from '../teste/comum.mjs'
+import { FESTAS, prepararFesta } from '../teste/rodolfo.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const SAIDA = join(RAIZ, 'docs/v5/final/')
@@ -68,6 +69,20 @@ const idDeRodolfo = () => {
   const id = sqlLocal("select id from auth.users where email = 'rodolfo@teste.local'")
   if (!id) throw new Error('Rodolfo não existe: rode `npm run teste:rodolfo`.')
   return id
+}
+
+// A festa de Rodolfo pela fixture local (teste:rodolfo --festa): reabre a conquista de `codigo` na fila do
+// servidor (apaga a linha de exibição do nível mais alto) ou, sem código, marca tudo como exibido. Nenhum
+// ponto é concedido: os níveis já existem na fixture.
+const reabrirFesta = (codigo = null) => prepararFesta(idDeRodolfo(), codigo)
+// O que cada festa de Rodolfo mostra (níveis da fixture: primeiro relato, caçador II, rua limpa III).
+const FESTA_ESPERADA = {
+  primeiro_relato: { titulo: 'Nova conquista!', faixa: 'Conquista única', nome: 'Primeiro relato',
+    motivo: 'Seu primeiro relato foi publicado! Agora seus vizinhos podem acompanhar o problema com você.' },
+  cacador_buracos: { titulo: 'Você chegou à prata!', faixa: 'Nível II · Prata', nome: 'Caçador de buracos',
+    motivo: 'Você ajudou a colocar 10 buracos no mapa, com relatos em 3 semanas diferentes.' },
+  rua_limpa: { titulo: 'Você chegou ao ouro!', faixa: 'Nível III · Ouro', nome: 'Rua limpa',
+    motivo: 'Você registrou 30 pontos de lixo ou entulho ao longo de 8 semanas.' },
 }
 
 const esperarEstavel = async (pagina) => {
@@ -177,6 +192,25 @@ export const PARES = [
       await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
     },
   },
+  ...FESTAS.map((codigo) => ({
+    id: `10-${codigo}`, grupo: '10', captura: `10-${codigo}`, rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    contexto: { reducedMotion: 'reduce' },
+    mascaras: ['.conta-v5 .assunto small'],
+    desvios: ['movimento reduzido (reducedMotion: reduce) no app: os confetes ficam parados na posição final, como na captura do kit',
+      'tempos relativos e faixa do ícone da conta + menu Explorar mascarados nas duas imagens, como no par 07',
+      'a festa não traz o botão "Compartilhar nos Stories": ele chega com a Tarefa 10 (aoCompartilhar), então a caixa da festa é mais curta que a da captura',
+      'a página Eu atrás da festa segue a ordem real das conquistas (dados sintéticos), como no par 07'],
+    desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
+    nota: `Festa de ${codigo} de Rodolfo: teste:rodolfo --festa ${codigo} (fixture local) reabre a conquista na fila do servidor e a página Eu, aberta logada, comemora sozinha.`,
+    antes: () => reabrirFesta(codigo),
+    depois: () => reabrirFesta(),
+    preparar: async (p) => {
+      await p.waitForSelector('#camada-conta dialog.festa[open]', { timeout: 15000 })
+      await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
+    },
+  })),
   {
     id: '02', captura: '02-detalhes', rota: '', inteira: true,
     mascaras: ['#cidade dd', '#cidade .periodo-cidade', '#cidade .participacao', '#detalhes-cidade .numeros-trilho', '#detalhes-cidade .numeros-item.sem-icone .numeros-linha', '#detalhes-cidade .numeros-resolvidos'],
@@ -295,9 +329,9 @@ function escolher() {
   const i = process.argv.indexOf('--pares')
   if (i < 0) return PARES
   const ids = process.argv[i + 1].split(',').map((s) => s.trim())
-  const faltam = ids.filter((id) => !PARES.some((p) => p.id === id))
+  const faltam = ids.filter((id) => !PARES.some((p) => p.id === id || p.grupo === id))
   if (faltam.length) throw new Error(`Par desconhecido: ${faltam.join(', ')}`)
-  return PARES.filter((p) => ids.includes(p.id))
+  return PARES.filter((p) => ids.includes(p.id) || ids.includes(p.grupo))
 }
 
 // Comportamento dos detalhes dos números (par 02): roda no navegador, conta chamadas de rede.
@@ -598,7 +632,7 @@ async function provarEu(browser, base) {
   const rolagemAntes = await p.evaluate(() => document.querySelector('#tela').scrollTop)
   const destino = await p.locator('#historico > a.relato').nth(9).getAttribute('href')
   await p.locator('#historico > a.relato').nth(9).click()
-  await p.waitForFunction((d) => location.hash === d && !document.querySelector('.conta-v5'), destino, { timeout: 15000 })
+  await p.waitForFunction((d) => location.hash === d && !document.querySelector('#tela .conta-v5'), destino, { timeout: 15000 })
   checar('Um item abre #/p/<id>', /^#\/p\/[0-9a-f-]{36}$/.test(await hash(p)), await hash(p))
   await p.goBack()
   await p.waitForSelector('.conta-v5 #historico a')
@@ -645,7 +679,7 @@ async function provarEu(browser, base) {
     await pg.route('**/rest/v1/rpc/meus_emblemas*', resposta)
     await pg.goto(base + '#/eu', { waitUntil: 'load' })
     await pg.waitForSelector('#tela .detalhe-msg.erro')
-    checar(`meus_emblemas ${nome}: aviso com "Tentar de novo", sem a página e sem "tudo completo"`, (await pg.locator('#tela button', { hasText: 'Tentar de novo' }).count()) === 1 && (await pg.locator('.conta-v5').count()) === 0 && !(await pg.evaluate(() => document.body.innerText)).includes('Você chegou ao máximo'))
+    checar(`meus_emblemas ${nome}: aviso com "Tentar de novo", sem a página e sem "tudo completo"`, (await pg.locator('#tela button', { hasText: 'Tentar de novo' }).count()) === 1 && (await pg.locator('#tela .conta-v5').count()) === 0 && !(await pg.evaluate(() => document.body.innerText)).includes('Você chegou ao máximo'))
     await c.close()
   }
 
@@ -659,7 +693,7 @@ async function provarEu(browser, base) {
   })
   const medidas = (pg) => pg.evaluate(() => {
     const tela = document.querySelector('#tela')
-    const raiz = document.querySelector('.conta-v5')
+    const raiz = document.querySelector('#tela .conta-v5')
     const cortados = []
     for (const e of raiz.querySelectorAll('*')) {
       const c = getComputedStyle(e)
@@ -705,7 +739,7 @@ async function provarEu(browser, base) {
     await a.waitForSelector('.eu-entrada', { timeout: 15000 }).catch(() => {})
     const texto = await a.evaluate(() => document.querySelector('#tela').innerText)
     checar('Sair em outra aba: a página da conta some e a entrada aparece, sem nada da conta anterior',
-      (await a.locator('.eu-entrada').count()) === 1 && (await a.locator('.conta-v5').count()) === 0 && !texto.includes(nome.replace('Olá, ', '')), nome.replace(/./g, '*'))
+      (await a.locator('.eu-entrada').count()) === 1 && (await a.locator('#tela .conta-v5').count()) === 0 && !texto.includes(nome.replace('Olá, ', '')), nome.replace(/./g, '*'))
     await c.close()
   }
   if (falhas.length) throw new Error(`${falhas.length} prova(s) da página Eu falharam`)
@@ -895,11 +929,181 @@ async function provarColecao(browser, base) {
     await pg.locator('#lista .selo').first().click()
     await pg.waitForSelector('dialog#ficha[open]')
     await pg.evaluate(() => { location.hash = '#/mapa' })
-    await pg.waitForFunction(() => !document.querySelector('.conta-v5'))
+    await pg.waitForFunction(() => !document.querySelector('#tela .conta-v5'))
     checar('Sair da página com a ficha aberta fecha o diálogo (nenhum <dialog> aberto fica na tela)', (await pg.locator('dialog[open]').count()) === 0)
     await c.close()
   }
   if (falhas.length) throw new Error(`${falhas.length} prova(s) da coleção e do perfil público falharam`)
+}
+
+// Comemoração automática (pares 10). Usa o Rodolfo de teste:rodolfo e reabre cada festa pela fixture local
+// (reabrirFesta = teste:rodolfo --festa). Nenhum relato, voto ou ponto é gravado: o relato da prova
+// "enviando" é respondido pela própria prova com um erro, sem chegar ao servidor.
+async function provarFesta(browser, base) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const vp = { viewport: { width: 390, height: 844 }, deviceScaleFactor: 1, colorScheme: 'light', serviceWorkers: 'block' }
+  const SELETOR = '#camada-conta dialog.festa[open]'
+  const festaAberta = (p) => p.locator(SELETOR).count()
+  // Espera a festa (até `ms`); devolve se apareceu.
+  const esperarFesta = (p, ms = 15000) => p.waitForSelector(SELETOR, { timeout: ms }).then(() => true, () => false)
+  // Espera a página assentar (a sessão, a primeira verificação e a resposta do servidor).
+  const assentar = async (p) => { await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(1500) }
+  const fecharComContinuar = async (p) => {
+    const marcou = p.waitForResponse((r) => /\/rpc\/marcar_conquista_exibida\b/.test(r.url()), { timeout: 10000 }).then((r) => r.ok(), () => false)
+    await p.locator(`${SELETOR} button.seguir`).click()
+    return marcou
+  }
+
+  // 1. Para cada festa: aparece sozinha no #/eu (sem abrir a coleção), com o texto da referência; Continuar
+  //    fecha e marca; recarregar não traz outra festa.
+  for (const codigo of FESTAS) {
+    reabrirFesta(codigo)
+    const ctx = await contextoComSessao(browser, vp, 'rodolfo')
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    const veio = await esperarFesta(p)
+    const e = FESTA_ESPERADA[codigo]
+    const lido = veio ? await p.evaluate((sel) => {
+      const d = document.querySelector(sel)
+      return { titulo: d.querySelector('#tituloFesta')?.textContent, faixa: d.querySelector('.faixa')?.textContent,
+        nome: d.querySelector('.premio strong')?.textContent, motivo: d.querySelector('#motivoFesta')?.textContent,
+        confetes: d.querySelectorAll('.brilhos i').length, nivel: d.dataset.nivel, rotulo: d.getAttribute('aria-labelledby'),
+        descricao: d.getAttribute('aria-describedby'), colecao: location.hash }
+    }, SELETOR) : null
+    checar(`${codigo}: a festa aparece no #/eu sem abrir a coleção`, veio && lido.colecao === '#/eu', JSON.stringify(lido?.colecao))
+    checar(`${codigo}: título, faixa, nome e motivo da referência; 26 confetes; aria-labelledby/describedby`,
+      veio && lido.titulo === e.titulo && lido.faixa === e.faixa && lido.nome === e.nome && lido.motivo === e.motivo &&
+      lido.confetes === 26 && lido.rotulo === 'tituloFesta' && lido.descricao === 'motivoFesta', JSON.stringify(lido))
+    const marcou = veio ? await fecharComContinuar(p) : false
+    checar(`${codigo}: "Continuar" fecha a festa e marca a conquista como exibida`, marcou && (await festaAberta(p)) === 0)
+    await p.reload({ waitUntil: 'load' })
+    await assentar(p)
+    checar(`${codigo}: ao recarregar, não há festa`, !(await esperarFesta(p, 3000)))
+    await ctx.close()
+  }
+
+  // 2. Escape também fecha e marca; sem temporizador (a festa continua aberta depois de 6 s).
+  reabrirFesta('cacador_buracos')
+  {
+    const ctx = await contextoComSessao(browser, vp, 'rodolfo')
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    await esperarFesta(p)
+    await p.waitForTimeout(6000)
+    checar('Sem temporizador: a festa continua aberta depois de 6 s', (await festaAberta(p)) === 1)
+    const marcou = p.waitForResponse((r) => /\/rpc\/marcar_conquista_exibida\b/.test(r.url()), { timeout: 10000 }).then((r) => r.ok(), () => false)
+    await p.keyboard.press('Escape')
+    checar('Escape fecha a festa e marca como exibida', (await marcou) && (await festaAberta(p)) === 0)
+    await ctx.close()
+  }
+
+  // 3. Duas abas no mesmo contexto (mesma conta): só uma mostra; recarregar as duas não traz festa.
+  reabrirFesta('rua_limpa')
+  {
+    const ctx = await contextoComSessao(browser, vp, 'rodolfo')
+    const [a, b] = [await ctx.newPage(), await ctx.newPage()]
+    await Promise.all([a.goto(base + '#/eu', { waitUntil: 'load' }), b.goto(base + '#/eu', { waitUntil: 'load' })])
+    await Promise.all([assentar(a), assentar(b)])
+    await Promise.race([esperarFesta(a, 10000), esperarFesta(b, 10000)])
+    await a.waitForTimeout(1500)
+    const [fa, fb] = [await festaAberta(a), await festaAberta(b)]
+    checar('Duas abas: a festa aparece em uma só', fa + fb === 1, `aba A ${fa}, aba B ${fb}`)
+    const comFesta = fa ? a : b
+    if (fa + fb) await fecharComContinuar(comFesta)
+    await Promise.all([a.reload({ waitUntil: 'load' }), b.reload({ waitUntil: 'load' })])
+    await Promise.all([assentar(a), assentar(b)])
+    checar('Duas abas: recarregar as duas não traz outra festa', (await festaAberta(a)) + (await festaAberta(b)) === 0)
+    await ctx.close()
+  }
+
+  // 4. Fora do ar: a conquista chega com o app fechado e aparece na próxima abertura autenticada, em
+  //    qualquer página (aqui, "E agora?").
+  {
+    const ctx = await contextoComSessao(browser, vp, 'rodolfo')
+    let p = await ctx.newPage()
+    await p.goto(base + '#/e-agora', { waitUntil: 'load' })
+    await assentar(p)
+    const antes = await festaAberta(p)
+    await p.close()
+    reabrirFesta('primeiro_relato')
+    p = await ctx.newPage()
+    await p.goto(base + '#/e-agora', { waitUntil: 'load' })
+    const veio = await esperarFesta(p)
+    checar('Fora do ar: a conquista que chegou com o app fechado aparece na próxima abertura (em "E agora?")', antes === 0 && veio, `antes ${antes}`)
+    if (veio) await fecharComContinuar(p)
+    await ctx.close()
+  }
+
+  // 5. Enviando: com o relato em envio, a festa espera; quando o envio termina, ela aparece.
+  {
+    reabrirFesta()
+    const ctx = await contextoComSessao(browser, { ...vp, permissions: ['geolocation'], geolocation: { ...CENTRO, accuracy: 12 } }, 'rodolfo')
+    const p = await ctx.newPage()
+    let soltar
+    const segurado = new Promise((r) => { soltar = r })
+    let pedidoRelatar = false
+    // O relato não chega ao servidor: a prova segura o pedido e depois responde com um erro.
+    await p.route(/\/rest\/v1\/rpc\/relatar\b/, async (rota) => {
+      pedidoRelatar = true
+      await segurado
+      await rota.fulfill({ status: 400, contentType: 'application/json', body: JSON.stringify({ code: 'P0001', message: 'desconhecido' }) })
+    })
+    const buscas = []
+    p.on('response', (r) => { if (/\/rpc\/minhas_conquistas_novas\b/.test(r.url())) buscas.push(r) })
+    await p.goto(base + '#mapa/relatar', { waitUntil: 'load' })
+    await p.waitForSelector('.relatar-categorias .relatar-categoria')
+    await p.click('.relatar-categorias .relatar-categoria:has-text("Outro")')
+    const pronto = p.locator('.relatar-folha button:not([disabled])', { hasText: /Confirmar este ponto|Não, é outro problema/ })
+    await pronto.first().waitFor({ timeout: 20000 })
+    await pronto.first().click()
+    await p.waitForSelector('button:has-text("Enviar sem foto")', { timeout: 10000 })
+    await assentar(p)
+    await p.click('button:has-text("Enviar sem foto")')
+    await p.waitForFunction(() => /Enviando/.test(document.body.innerText), null, { timeout: 5000 }).catch(() => {})
+    // a conquista chega durante o envio e o app pergunta (o evento que o próprio app usa depois de um sucesso)
+    reabrirFesta('rua_limpa')
+    const nBuscas = buscas.length
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('conquistas-verificar')))
+    await p.waitForTimeout(2500)
+    const recebeu = buscas.length > nBuscas
+    const duranteEnvio = await festaAberta(p)
+    checar('Enviando: a conquista já veio do servidor, mas a festa espera o envio terminar', pedidoRelatar && recebeu && duranteEnvio === 0,
+      `relatar segurado ${pedidoRelatar}, busca ${recebeu}, festa ${duranteEnvio}`)
+    soltar()
+    const depois = await esperarFesta(p, 10000)
+    checar('Enviando: quando o envio termina, a festa aparece', depois)
+    if (depois) await fecharComContinuar(p)
+    await ctx.close()
+  }
+
+  // 6. Movimento reduzido: nenhuma animação nos confetes nem na arte; com movimento, há animação.
+  for (const reducedMotion of ['reduce', 'no-preference']) {
+    reabrirFesta('cacador_buracos')
+    const ctx = await contextoComSessao(browser, { ...vp, reducedMotion }, 'rodolfo')
+    const p = await ctx.newPage()
+    await p.goto(base + '#/eu', { waitUntil: 'load' })
+    const veio = await esperarFesta(p)
+    const n = veio ? await p.evaluate((sel) => document.querySelector(sel).getAnimations({ subtree: true }).length, SELETOR) : -1
+    if (reducedMotion === 'reduce') checar('Movimento reduzido: getAnimations().length === 0 na festa', veio && n === 0, `${n} animações`)
+    else checar('Sem pedido de menos movimento: a festa anima (confetes e arte)', veio && n > 0, `${n} animações`)
+    if (veio) await fecharComContinuar(p)
+    await ctx.close()
+  }
+
+  // 7. O build final não lê ?celebrar= nem ?caso=: com eles na URL, nada aparece.
+  reabrirFesta()
+  {
+    const ctx = await contextoComSessao(browser, vp, 'rodolfo')
+    const p = await ctx.newPage()
+    await p.goto(base + '?celebrar=rua_limpa&caso=1#/eu', { waitUntil: 'load' })
+    await assentar(p)
+    checar('?celebrar= e ?caso= não comemoram nada', !(await esperarFesta(p, 3000)))
+    await ctx.close()
+  }
+
+  reabrirFesta()
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) da comemoração falharam`)
 }
 
 // JPEG 8x8 válido (o mesmo de scripts/teste/fotos-http.mjs), para anexar na prova.
@@ -924,11 +1128,14 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     browser = await chromium.launch({ channel: 'chrome', args: ARGS })
     const utilitaria = await browser.newPage()
+    // Rodolfo sem festa pendente (um `teste:rodolfo --festa` anterior cobriria os pares 07 a 09).
+    if (pares.some((x) => x.sessao === 'rodolfo')) reabrirFesta()
     if (pares.some((x) => x.id === '02')) await provarDetalhes(browser, base)
     if (pares.some((x) => x.id === '03' || x.id === '04')) await provarSobre(browser, base)
     if (pares.some((x) => ['05', '06', '13'].includes(x.id))) await provarPresenca(browser, base)
     if (pares.some((x) => x.id === '07')) await provarEu(browser, base)
     if (pares.some((x) => ['08', '09', '12'].includes(x.id))) await provarColecao(browser, base)
+    if (pares.some((x) => x.grupo === '10')) await provarFesta(browser, base)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {
@@ -938,10 +1145,12 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         const ctxPar = par.sessao ? await contextoComSessao(browser, opcoes, par.sessao === true ? 'conta' : par.sessao) : extra ? await browser.newContext(opcoes) : ctx
         const pagina = await ctxPar.newPage()
         const rota = typeof par.rota === 'function' ? par.rota() : par.rota
+        await par.antes?.()
         await pagina.goto(base + (rota || ''), { waitUntil: 'load' })
         await par.preparar?.(pagina)
         await capturar(pagina, par, vp)
         await pagina.close()
+        await par.depois?.()
         if (ctxPar !== ctx) await ctxPar.close()
         const r = await compararComKit(par, vp, utilitaria)
         for (const d of par.desvios ?? []) console.log(`   DESVIO DELIBERADO (${par.id}): ${d}`)

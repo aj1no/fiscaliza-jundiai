@@ -99,6 +99,12 @@ export const adminDecidirVerificacao = (problemaId, decisao) =>
 // Emblemas do titular: código, nível, totais, variedade, metas do próximo nível, conquistado_em e metas (as metas de todos os níveis: [[quantidade, variedade], ...]).
 export const meusEmblemas = () => rpc('meus_emblemas')
 
+// Comemoração (fila no servidor): as conquistas ainda não exibidas, reservadas por 2 minutos para esta aba
+// ([{id, codigo, nivel, anterior, quantidade, variedade}]), e a confirmação de que a festa fechou.
+export const minhasConquistasNovas = () => rpc('minhas_conquistas_novas')
+
+export const marcarConquistaExibida = (id) => rpc('marcar_conquista_exibida', { p_id: id })
+
 // Só admin (com a segunda etapa): { niveis: [{codigo, nivel, pessoas}], bairros: [{bairro, categorias_elegiveis}] }.
 export const adminDistribuicaoEmblemas = () => rpc('admin_distribuicao_emblemas')
 

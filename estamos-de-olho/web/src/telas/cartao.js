@@ -13,6 +13,7 @@ import { estadoCartao } from '../cartao-estado.js'
 import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { conferirLeitura, erroDePresenca, textoDoErro } from '../presenca.js'
 import { sessaoAtual } from '../sessao.js'
+import { marcarOcupado } from '../comemoracao.js'
 import { icon } from '../v5/lugares.js'
 import { estiloDoPino, simboloDaCategoria } from '../v5/pinos.js'
 
@@ -91,14 +92,19 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
     if (emVoo) return
     emVoo = true
     for (const b of corpo.querySelectorAll('.actions button:not([data-bloqueado])')) b.disabled = true
+    // A festa de uma conquista espera a confirmação terminar; depois do sucesso, o app pergunta ao servidor.
+    const liberar = marcarOcupado('confirmar')
     try {
       await fn()
       mensagem = { texto: sucesso, tipo: 'ok' }
+      window.dispatchEvent(new CustomEvent('conquistas-verificar'))
     } catch (err) {
       const cod = err instanceof ErroApp ? err.codigo : 'desconhecido'
       mensagem = ehSucessoEquivalente(cod)
         ? { texto: mensagemDe(cod), tipo: 'ok' }
         : { texto: textoDoErro(err), tipo: 'erro' }
+    } finally {
+      liberar()
     }
     emVoo = false
     if (aberto) carregar(false)
