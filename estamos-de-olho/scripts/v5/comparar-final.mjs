@@ -10,7 +10,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { chromium, subirPreview, compararImagens, sqlLocal } from './comum.mjs'
+import { chromium, subirPreview, compararImagens, sqlLocal, SEM_FIXTURE_RODOLFO } from './comum.mjs'
 import { ambienteLocal, cliente } from '../teste/comum.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
@@ -57,7 +57,7 @@ async function contextoComSessao(browser, opcoes, quem = 'conta') {
 
 // Um buraco aberto de teste:criar (o par 13 e a prova da presença no detalhe).
 const buracoAberto = () => {
-  const l = sqlLocal("select id || ' ' || ST_Y(ponto::geometry) || ' ' || ST_X(ponto::geometry) from problemas where status = 'aberto' and categoria = 'buraco' order by id limit 1")
+  const l = sqlLocal("select id || ' ' || ST_Y(ponto::geometry) || ' ' || ST_X(ponto::geometry) from problemas where status = 'aberto' and categoria = 'buraco' and " + SEM_FIXTURE_RODOLFO + " order by id limit 1")
   if (!l) throw new Error('Nenhum buraco aberto: rode `npm run teste:criar`.')
   const [id, lat, lng] = l.split(' ')
   return { id, latitude: Number(lat), longitude: Number(lng) }
@@ -589,6 +589,17 @@ async function provarEu(browser, base) {
   ;({ ctx, p } = await abrir(390, 844, { antes: comRelatos(() => []) }))
   checar('Sem relatos: "Você ainda não fez nenhum relato."', (await p.locator('#historico').innerText()) === 'Você ainda não fez nenhum relato.' && (await p.locator('#impacto').innerText()).replace(/\s+/g, ' ').trim() === '0 relatos enviados 0 resolvidos')
   await ctx.close()
+
+  // meus_emblemas vazio ou com erro: aviso com "Tentar de novo", nunca a mensagem de tudo completo
+  for (const [nome, resposta] of [['vazio', (r) => r.fulfill({ json: [] })], ['com erro', (r) => r.abort()]]) {
+    const c = await contextoComSessao(browser, { viewport: { width: 390, height: 844 }, serviceWorkers: 'block' }, 'rodolfo')
+    const pg = await c.newPage()
+    await pg.route('**/rest/v1/rpc/meus_emblemas*', resposta)
+    await pg.goto(base + '#/eu', { waitUntil: 'load' })
+    await pg.waitForSelector('#tela .detalhe-msg.erro')
+    checar(`meus_emblemas ${nome}: aviso com "Tentar de novo", sem a página e sem "tudo completo"`, (await pg.locator('#tela button', { hasText: 'Tentar de novo' }).count()) === 1 && (await pg.locator('.conta-v5').count()) === 0 && !(await pg.evaluate(() => document.body.innerText)).includes('Você chegou ao máximo'))
+    await c.close()
+  }
 
   // Apelido de 40 caracteres com acentos, a 320 px, e o texto a 200 % (1440 → 720 px; 320 px)
   const apelidoLongo = 'ÁéíóúÇãõÂêÁéíóúÇãõÂêÁéíóúÇãõÂêÁéíóúÇãõÂê'.slice(0, 40)

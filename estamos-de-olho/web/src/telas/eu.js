@@ -10,7 +10,7 @@ import { icone } from '../icone-linha.js'
 import { SELOS, ORDEM, arteDe, rotuloNivel } from '../selos.js'
 import {
   resumoRelatos, filtrarRelatos, quantosMostrar, proximoLimite, rotuloMais, textoTempoRelato, rotuloRelato,
-  estadoRelato, destaques, proximaConquista, passosProgresso, estadoEu, hashEu,
+  estadoRelato, destaques, proximaConquista, tudoCompleto, passosProgresso, estadoEu, hashEu,
 } from '../eu-regras.js'
 import { mensagemAuth, entrarComGoogle } from './entrar.js'
 
@@ -202,7 +202,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     b.append(arte(proxima.codigo, proxima.nivel), falta, icone('right', 17))
     b.addEventListener('click', irParaColecao)
     $('caminho').append(b)
-  } else {
+  } else if (tudoCompleto(emblemas)) {
     $('caminho').append(no('p', null, 'Você chegou ao máximo em todos os emblemas.'))
   }
   $('todosSelos').append(icone('seta', 19))
@@ -307,6 +307,7 @@ export function montar(el, { filtro } = {}) {
     desfazer?.()
     desfazer = null
     dados = null
+    tela?.setAttribute('role', 'main') // telaLogada tira o papel; as outras telas o têm
     el.replaceChildren()
   }
 
@@ -316,22 +317,21 @@ export function montar(el, { filtro } = {}) {
     el.replaceChildren(p)
   }
 
-  // Falha: com a página já na tela, um aviso no topo (o conteúdo fica); sem ela, só o aviso.
+  // Falha: só o aviso e "Tentar de novo" (a página só aparece com perfil, relatos e os 13 emblemas).
   const aviso = (codigo) => {
-    const caixa = no('div', 'conta-aviso')
-    const msg = no('p', null, mensagemDe(codigo))
+    const raiz = no('section', 'perfil')
+    const msg = no('p', 'detalhe-msg erro', mensagemDe(codigo))
     msg.setAttribute('role', 'alert')
     const de_novo = no('button', null, 'Tentar de novo')
     de_novo.type = 'button'
     de_novo.addEventListener('click', () => carregar())
-    caixa.append(msg, de_novo)
-    return caixa
+    raiz.append(msg, de_novo)
+    return raiz
   }
 
   async function carregar() {
     const minha = ++seq
-    const jaTem = !!dados
-    if (!jaTem) carregando()
+    carregando()
     try {
       const { usuario } = await estadoSessao()
       if (!vivo || minha !== seq) return
@@ -350,21 +350,16 @@ export function montar(el, { filtro } = {}) {
         el.replaceChildren(msg)
         return
       }
+      // Os 13 emblemas são parte da página: resposta vazia ou incompleta é falha (nunca "tudo completo").
+      if (!Array.isArray(emblemas) || emblemas.length !== ORDEM.length) throw new ErroApp('desconhecido')
       desfazer?.()
-      dados = { p, relatos: relatos ?? [], emblemas: emblemas ?? [], resumo }
+      dados = { p, relatos: relatos ?? [], emblemas, resumo }
       ;({ desfazer } = telaLogada(el, { ativo, uid }, dados, estado, tela))
       const rolagem = history.state?.euRolagem
-      if (rolagem > 0 && !jaTem) tela.scrollTop = rolagem
+      if (rolagem > 0) tela.scrollTop = rolagem
     } catch (err) {
       if (!vivo || minha !== seq) return
-      if (dados) {
-        el.querySelector('.conta-aviso')?.remove()
-        el.querySelector('main')?.prepend(aviso(codigoDe(err)))
-        return
-      }
-      const raiz = no('section', 'perfil')
-      raiz.append(aviso(codigoDe(err)))
-      el.replaceChildren(raiz)
+      el.replaceChildren(aviso(codigoDe(err)))
     }
   }
 

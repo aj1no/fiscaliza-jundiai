@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   resumoRelatos, filtrarRelatos, quantosMostrar, proximoLimite, rotuloMais, textoTempoRelato,
-  destaques, proximaConquista, textoFalta, passosProgresso, estadoEu, hashEu, rotuloRelato, estadoRelato,
+  destaques, proximaConquista, textoFalta, passosProgresso, estadoEu, hashEu, tudoCompleto, rotuloRelato, estadoRelato,
 } from './eu-regras.js'
 
 // As 13 linhas de Rodolfo (teste:rodolfo): meus_emblemas() com as datas de conquista reais da fixture.
@@ -24,6 +24,7 @@ const RODOLFO = [
   L('direcao_certa', 0, 0, 0, 3, 0, null),
   L('olhar_atento', 0, 1, 1, 3, 0, null),
 ]
+const ORDEM_TESTE = () => RODOLFO.map((e) => e.codigo)
 const porCodigo = (c) => RODOLFO.find((e) => e.codigo === c)
 
 describe('relatos', () => {
@@ -155,6 +156,20 @@ describe('emblemas', () => {
     expect(textoFalta(L('primeiro_relato', 0, 0, 0, 1, 0, null))).toBe('Falta 1 relato para ganhar o emblema.')
     expect(textoFalta(porCodigo('primeiro_relato'))).toBeNull()
     expect(textoFalta(porCodigo('olho_no_mato'))).toBe('Faltam 2 casos para chegar à prata.')
+  })
+})
+
+describe('tudoCompleto', () => {
+  const maximo = ORDEM_TESTE().map((codigo) => L(codigo, 3, 30, 8, null, null, '2026-12-01T00:00:00Z'))
+  it('só com os 13 no máximo', () => {
+    expect(tudoCompleto(maximo)).toBe(true)
+    expect(tudoCompleto(RODOLFO)).toBe(false)
+  })
+  it('lista vazia, incompleta ou ausente nunca é completa', () => {
+    expect(tudoCompleto([])).toBe(false)
+    expect(tudoCompleto(maximo.slice(0, 12))).toBe(false)
+    expect(tudoCompleto(null)).toBe(false)
+    expect(tudoCompleto(undefined)).toBe(false)
   })
 })
 

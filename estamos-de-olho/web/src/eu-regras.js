@@ -83,6 +83,9 @@ export function proximaConquista(emblemas) {
   return [...base].sort((a, b) => faltaRelativa(a) - faltaRelativa(b) || posicao(a.codigo) - posicao(b.codigo))[0] ?? null
 }
 
+// Todos os 13 emblemas no nível máximo (nenhuma próxima meta). Lista vazia ou incompleta nunca é "tudo completo".
+export const tudoCompleto = (emblemas) => Array.isArray(emblemas) && emblemas.length === ORDEM.length && emblemas.every((e) => e.prox_quantidade == null)
+
 const unidadeSegundoCriterio = (codigo) => (SELOS[codigo]?.bairro ? ['categoria', 'categorias'] : ['semana', 'semanas'])
 
 // Uma barra por critério da próxima meta (total e variedade nunca se somam). Sem meta (nível máximo) ou

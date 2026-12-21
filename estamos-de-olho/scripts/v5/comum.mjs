@@ -26,9 +26,13 @@ export async function subirPreview() {
   return { base: `http://127.0.0.1:${porta}/`, parar: () => vite.kill() }
 }
 
+// Filtro SQL: problemas que não são da fixture de teste:rodolfo (Rodolfo e os vizinhos sintéticos). As provas
+// que escolhem "o primeiro problema aberto" usam isto, para o resultado não mudar com Rodolfo no banco.
+export const SEM_FIXTURE_RODOLFO = "not exists (select 1 from relatos r join auth.users u on u.id = r.usuario_id where r.problema_id = problemas.id and u.email in ('rodolfo@teste.local', 'vizinho_a_teste@teste.local', 'vizinho_b_teste@teste.local'))"
+
 export function primeiroProblema() {
   const out = execFileSync('docker', ['exec', '-i', process.env.DB_CONTAINER || 'supabase_db_estamos-de-olho', 'psql', '-U', 'postgres', '-d', 'postgres',
-    '-At', '-c', "select id from problemas where status='aberto' order by id limit 1"], { encoding: 'utf8' }).trim()
+    '-At', '-c', "select id from problemas where status='aberto' and " + SEM_FIXTURE_RODOLFO + " order by id limit 1"], { encoding: 'utf8' }).trim()
   if (!out) throw new Error('Nenhum problema aberto: rode `npm run teste:criar`.')
   return out
 }

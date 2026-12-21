@@ -11,7 +11,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, subirPreview, WEB, sqlLocal, compararImagens, avaliarPares } from './comum.mjs'
+import { chromium, subirPreview, WEB, sqlLocal, compararImagens, avaliarPares, SEM_FIXTURE_RODOLFO } from './comum.mjs'
 import { NOMES_PINOS } from '../../web/src/v5/pinos.js'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
@@ -466,7 +466,7 @@ try {
 
   // 6. Pinos reais (teste:criar): aparecem na área e o toque abre o cartão.
   await etapa('pinos', async () => {
-    const [lat, lng, id] = sqlLocal("select ST_Y(ponto::geometry), ST_X(ponto::geometry), id from problemas where status='aberto' and categoria='buraco' order by id limit 1").split('|')
+    const [lat, lng, id] = sqlLocal("select ST_Y(ponto::geometry), ST_X(ponto::geometry), id from problemas where status='aberto' and categoria='buraco' and " + SEM_FIXTURE_RODOLFO + " order by id limit 1").split('|')
     const ctx = await novoContexto({ largura: 1280, altura: 800, semPinos: false })
     const p = await ctx.newPage(); vigiar(p, 'pinos')
     const respostas = []

@@ -68,12 +68,23 @@ describe('escopo-css: modo conta (página Eu)', () => {
   })
   it('a folha gerada reforça a especificidade de todo seletor (vence o CSS das telas antigas)', async () => {
     const { gerarConta, CABECALHO_CONTA } = await import('./escopo-css.mjs')
-    const css = gerarConta('.a,.b{x:y}:root{--c:1}@media (max-width:1px){.d{e:f}}.dark .g{h:i}')
+    const css = gerarConta('body{z:w}.a,.b{x:y}:root{--c:1}@media (max-width:1px){.d{e:f}}.dark .g{h:i}')
     expect(css).toContain(':root:not(#a):not(#b) :where(.conta-v5) .a,:root:not(#a):not(#b) :where(.conta-v5) .b{x:y}')
     expect(css).toContain(':root:not(#a):not(#b) :where(.conta-v5){--c:1}')
+    expect(css).toContain(':root:not(#a):not(#b) :where(.conta-v5.conta-pagina){z:w}')
     expect(css).toContain('@media (max-width:1px){:root:not(#a):not(#b) :where(.conta-v5) .d{e:f}}')
     expect(css).toContain('@media (prefers-color-scheme: dark){:root:not(#a):not(#b) :where(.conta-v5) .g{h:i}}')
     expect(css.slice(CABECALHO_CONTA.length).replaceAll(':root:not(#a):not(#b) :where(.conta-v5', '').includes(':where(.conta-v5')).toBe(false)
+  })
+  it('ajustes-conta.css só tem seletores com o prefixo reforçado (PREFIXO_CONTA)', async () => {
+    const { readFileSync } = await import('node:fs')
+    const { PREFIXO_CONTA } = await import('./escopo-css.mjs')
+    const css = readFileSync(new URL('../../web/src/v5/ajustes-conta.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
+    // regras no topo (sem recuo) e dentro de @media (com recuo): o seletor é o que vem antes do "{"
+    const fora = css.split('\n').map((l) => l.trim()).filter((l) => l.includes('{') && !l.startsWith('@') && !l.startsWith('}'))
+      .map((l) => l.slice(0, l.indexOf('{')).trim())
+      .filter((sel) => !sel.startsWith(PREFIXO_CONTA) && !sel.startsWith(':root:not(.v5) #tela:has(.conta-v5)'))
+    expect(fora).toEqual([])
   })
   it('a folha gerada está em dia com a cópia do kit', async () => {
     const { readFileSync } = await import('node:fs')

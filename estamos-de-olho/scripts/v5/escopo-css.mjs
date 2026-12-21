@@ -256,6 +256,9 @@ export function gerar(original, nome) {
 // mesma medida para todas as regras da folha: a cascata entre elas fica igual à do kit. Vale também nos
 // diálogos fora da casca (comemoração) e nas telas da v5, porque não depende de `.v5` nem de #tela.
 export const REFORCO_CONTA = ':root:not(#a):not(#b) '
+// Início de todo seletor da página Eu depois do reforço. QUALQUER CSS novo da página (ajustes à mão, Tarefa 8
+// coleção/ficha, Tarefa 9 comemoração) tem de começar por ele, ou perde para o CSS das telas antigas.
+export const PREFIXO_CONTA = REFORCO_CONTA + ':where(.conta-v5)'
 
 export const CABECALHO_CONTA = `/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/conta/perfil.css (cópia byte a byte do kit).
    Não edite: rode \`npm run v5:escopo\`. Técnica: o escopo é :where(.conta-v5), reforçado com
@@ -264,7 +267,7 @@ export const CABECALHO_CONTA = `/* GERADO por scripts/v5/escopo-css.mjs a partir
 `
 
 export function gerarConta(original) {
-  return CABECALHO_CONTA + escopar(original, 'conta').replaceAll(CONTA, REFORCO_CONTA + CONTA)
+  return CABECALHO_CONTA + escopar(original, 'conta').replaceAll(/:where\(\.conta-v5(?:\.conta-pagina)?\)/g, (m) => REFORCO_CONTA + m)
 }
 
 // Execução direta: regrava web/src/v5/escopo/*.css.

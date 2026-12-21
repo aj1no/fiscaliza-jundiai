@@ -1,6 +1,7 @@
 /* Encaixe da página Eu no app (não vem do kit, exceto o que está dito). Escrito à mão e carregado depois de
    escopo/conta.css, com o mesmo escopo e o mesmo reforço de especificidade (REFORCO_CONTA em
-   scripts/v5/escopo-css.mjs): todo seletor começa em :root:not(#a):not(#b) :where(.conta-v5). */
+   scripts/v5/escopo-css.mjs): todo seletor começa em :root:not(#a):not(#b) :where(.conta-v5) (PREFIXO_CONTA; o teste de escopo-css confere).
+   As Tarefas 8 (coleção e ficha) e 9 (comemoração) devem usar o mesmo prefixo. */
 
 /* Do <style> de conta/perfil.html: margem do <main>, links do fim da página e atalhos. As regras
    `header,footer{display:none}` da prévia não entram: o app não tem esses elementos nesta página. */
@@ -27,14 +28,6 @@
 :root:not(#a):not(#b) :where(.conta-v5) .opcoes a { display: inline-flex; align-items: center; min-height: 44px; font: 800 14px/1.2 'Manrope Variable', sans-serif; }
 :root:not(#a):not(#b) :where(.conta-v5) .opcoes a:hover { text-decoration: underline; text-underline-offset: 4px; }
 
-/* Erro do apelido e da exclusão (o kit não tem: era só demonstração). */
-:root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro { flex-basis: 100%; color: #b3261e; font-weight: 700; }
+/* Erro do apelido e da exclusão (o kit não tem: era só demonstração): cor --erro do app (claro e escuro). */
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro { flex-basis: 100%; color: var(--erro); font-weight: 700; }
 :root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro:empty { display: none; }
-@media (prefers-color-scheme: dark) {
-  :root:not(#a):not(#b) :where(.conta-v5) .opcoes small.erro { color: #ffb4a9; }
-}
-
-/* Aviso de falha ao recarregar (a página fica na tela, com "Tentar de novo"). */
-:root:not(#a):not(#b) :where(.conta-v5) .conta-aviso { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 16px; padding: 12px 20px; background: var(--soft); border: 1px solid var(--border); border-radius: 22px; }
-:root:not(#a):not(#b) :where(.conta-v5) .conta-aviso button { min-height: 44px; font-size: 14px; font-weight: 800; color: var(--active); }
-:root:not(#a):not(#b) :where(.conta-v5) .conta-aviso button:hover { text-decoration: underline; text-underline-offset: 4px; }

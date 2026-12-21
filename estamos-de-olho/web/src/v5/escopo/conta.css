@@ -7,7 +7,7 @@
 :root:not(#a):not(#b) :where(.conta-v5){--tinta:#03594d;--menta:#82eda6;--bg:#f9f8f4;--text:var(--tinta);--muted:#45665e;--box:#fffefa;--border:#c3d9cb;--soft:#e1efe5;--active:var(--tinta);--inv:#fffefa;--fill:#128260;--focus:#143ddb;--track:#dceae1;--ghost:.67;--title:'League Spartan Variable',sans-serif}
 
 :root:not(#a):not(#b) :where(.conta-v5) *,:root:not(#a):not(#b) :where(.conta-v5){box-sizing:border-box}
-:where(.conta-v5.conta-pagina){margin:0;background:var(--bg);color:var(--text);font:600 15px/1.5 'Manrope Variable',sans-serif}
+:root:not(#a):not(#b) :where(.conta-v5.conta-pagina){margin:0;background:var(--bg);color:var(--text);font:600 15px/1.5 'Manrope Variable',sans-serif}
 :root:not(#a):not(#b) :where(.conta-v5) [hidden]{display:none!important}
 :root:not(#a):not(#b) :where(.conta-v5) h1,:root:not(#a):not(#b) :where(.conta-v5) h2,:root:not(#a):not(#b) :where(.conta-v5) h3,:root:not(#a):not(#b) :where(.conta-v5) p,:root:not(#a):not(#b) :where(.conta-v5) ol{margin:0}
 :root:not(#a):not(#b) :where(.conta-v5) button,:root:not(#a):not(#b) :where(.conta-v5) a{color:inherit;touch-action:manipulation;cursor:pointer;text-decoration:none;border:0}
@@ -66,7 +66,7 @@
 :root:not(#a):not(#b) :where(.conta-v5) footer a{text-decoration:underline;text-underline-offset:4px}
 :root:not(#a):not(#b) :where(.conta-v5) dialog{width:min(94%,562px);padding:35px 24px 26px;border-radius:30px;border:1px solid var(--border);color:var(--text);background:var(--box);text-align:center;max-height:93dvh;overscroll-behavior:contain}
 :root:not(#a):not(#b) :where(.conta-v5) dialog::backdrop{background:#001e19b8}
-:where(.conta-v5.conta-pagina):has(dialog[open]){overflow:hidden}
+:root:not(#a):not(#b) :where(.conta-v5.conta-pagina):has(dialog[open]){overflow:hidden}
 :root:not(#a):not(#b) :where(.conta-v5) #fechar{position:absolute;right:12px;top:12px;z-index:1}
 :root:not(#a):not(#b) :where(.conta-v5) #conteudo>.arte{max-width:160px;margin:0 auto 14px}
 :root:not(#a):not(#b) :where(.conta-v5) dialog h2{font-size:34px;margin:0 28px 10px;text-wrap:balance}

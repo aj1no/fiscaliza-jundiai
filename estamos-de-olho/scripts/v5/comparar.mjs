@@ -15,7 +15,7 @@ import { execFileSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { chromium, subirPreview, WEB, compararImagens as comparar, avaliarPares, sqlLocal } from './comum.mjs'
+import { chromium, subirPreview, WEB, compararImagens as comparar, avaliarPares, sqlLocal, SEM_FIXTURE_RODOLFO } from './comum.mjs'
 import { ambienteLocal, cliente } from '../teste/comum.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
@@ -108,7 +108,7 @@ const telasAntigas = ['eu', 'entrar', 'detalhe']
 mkdirSync(DOCS + 'depois', { recursive: true })
 // O detalhe de docs/v5/antes é o da luz apagada aberta com conserto informado (Traviú), o único
 // problema aberto de iluminação de `teste:criar`: o mesmo problema dos dois lados do par.
-const idDetalhe = sqlLocal("select id from problemas where status='aberto' and categoria='iluminacao' order by id limit 1")
+const idDetalhe = sqlLocal("select id from problemas where status='aberto' and categoria='iluminacao' and " + SEM_FIXTURE_RODOLFO + " order by id limit 1")
 if (!idDetalhe) throw new Error('Sem o problema de iluminação aberto: rode `npm run teste:criar`.')
 execFileSync(process.execPath, [fileURLToPath(new URL('./capturas.mjs', import.meta.url)), '--saida', DOCS + 'depois', '--telas', telasAntigas.join(','), '--problema', idDetalhe], { stdio: 'inherit', cwd: WEB })
 const { base, parar } = await subirPreview()
