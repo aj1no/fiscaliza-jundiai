@@ -13,6 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, subirPreview, compararImagens, sqlLocal, SEM_FIXTURE_RODOLFO } from './comum.mjs'
 import { ambienteLocal, cliente, sql as sqlTeste, lit } from '../teste/comum.mjs'
 import { FESTAS, prepararFesta } from '../teste/rodolfo.mjs'
+import { contaAdminMfa, contaSemApelido } from '../teste/admin-mfa.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const SAIDA = join(RAIZ, 'docs/v5/final/')
@@ -36,6 +37,9 @@ const SO_DA_PREVIA = {
 // O app roda nessa viewport (390x776 e 1440x876) e o kit é cortado nesse ponto; só o interior do diálogo
 // de cima entra na porcentagem. A página inteira fica só como informação.
 const IFRAME_KIT = { 390: 68, 1440: 84 }
+// Pares sem diálogo: acima de 0,5% de pixels diferentes, o par precisa de { teto: { 390, 1440 }, explicacao } aqui.
+const TETO_SEM_EXPLICACAO = 0.5
+const EXPLICACOES = JSON.parse(readFileSync(new URL('./comparar-final-explicacoes.json', import.meta.url), 'utf8'))
 const TETO_MODAL = 3 // % de pixels dentro do diálogo
 
 // Centro de Jundiaí (o mesmo ponto dos testes do banco): dentro da área e do recorte do mapa.
@@ -46,8 +50,26 @@ const CENTRO = { latitude: -23.1857, longitude: -46.8978 }
 // (fora do git) e nunca é impressa.
 const sessaoCache = {}
 // `quem`: 'conta' (a primeira de teste:criar) ou 'rodolfo' (o perfil sintético de teste:rodolfo).
+// 'admin-aal1', 'admin-aal2' e 'sem-apelido' são contas sintéticas de scripts/teste/admin-mfa.mjs (pares 16 a 18),
+// apagadas no fim da execução (apagarContasSinteticas).
+const contasSinteticas = {}
+async function sessaoSintetica(quem) {
+  const env = ambienteLocal()
+  const chave = `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`
+  if (quem === 'sem-apelido') {
+    contasSinteticas.semApelido ??= await contaSemApelido()
+    return { chave, valor: JSON.stringify(contasSinteticas.semApelido.sessao) }
+  }
+  contasSinteticas.admin ??= await contaAdminMfa()
+  return { chave, valor: JSON.stringify(quem === 'admin-aal2' ? contasSinteticas.admin.aal2 : contasSinteticas.admin.aal1) }
+}
+function apagarContasSinteticas() {
+  for (const k of Object.keys(contasSinteticas)) { contasSinteticas[k].apagar(); delete contasSinteticas[k] }
+}
+
 async function sessaoDeTeste(quem = 'conta') {
   if (sessaoCache[quem]) return sessaoCache[quem]
+  if (['admin-aal1', 'admin-aal2', 'sem-apelido'].includes(quem)) return (sessaoCache[quem] = await sessaoSintetica(quem))
   const env = ambienteLocal()
   const arquivo = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
   const { email, senha } = quem === 'rodolfo' ? (arquivo.rodolfo ?? {}) : { email: arquivo.contas[0].email, senha: arquivo.senha }
@@ -105,6 +127,7 @@ const esperarEstavel = async (pagina) => {
 // limita a altura comparada; fixas: retângulos [x,y,l,a] por largura que saem das duas imagens;
 // preparar(pagina): espera a tela ficar pronta.
 const NOTA_MODAL = 'geometria do kit: o app roda em 390x776 / 1440x876 (a viewport do iframe do kit) e o kit é cortado abaixo do cabeçalho da prévia (68 px / 84 px); a medida é só o interior do diálogo de cima (getBoundingClientRect), sem máscaras; a página inteira sai como informação (campo "página")'
+const NOTA_FAIXA = 'faixa "Acesso de demonstração" (só da prévia, previa.css): a prova aplica a mesma regra do kit à página do app e mascara a faixa nas duas imagens, para o formulário ficar na mesma altura'
 export const PARES = [
   {
     id: '01', captura: '01-home', rota: '', corte: '#cidade', mascaras: ['#cidade'], fixas: {},
@@ -271,7 +294,57 @@ export const PARES = [
       await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
     },
   },
+  {
+    id: '15', captura: '15-entrar', rota: '#/entrar', fixas: SO_DA_PREVIA.menu, mascaras: ['.faixa-previa-prova'],
+    desvios: [NOTA_FAIXA, 'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
+      'o foco do teclado é tirado do elemento ativo (contorno de foco)'],
+    nota: 'Entrar, como visitante (sem sessão), na aba "Entrar".',
+    preparar: async (p) => { await p.waitForSelector('.cartao-form form'); await faixaDaPrevia(p); await esperarEstavel(p); await p.evaluate(() => document.activeElement?.blur()) },
+  },
+  {
+    id: '16', captura: '16-apelido', rota: '#/apelido', sessao: 'sem-apelido', fixas: SO_DA_PREVIA.menu, mascaras: ['.faixa-previa-prova'],
+    desvios: [NOTA_FAIXA, 'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
+      'o foco do teclado é tirado do elemento ativo (contorno de foco)'],
+    nota: 'Escolha do apelido com uma conta sintética que entrou e ainda não tem apelido (scripts/teste/admin-mfa.mjs, apagada no fim).',
+    preparar: async (p) => { await p.waitForSelector('.cartao-form #apelido'); await faixaDaPrevia(p); await esperarEstavel(p); await p.evaluate(() => document.activeElement?.blur()) },
+  },
+  {
+    id: '17', captura: '17-moderacao', rota: '#/admin', sessao: 'admin-aal2', fixas: SO_DA_PREVIA.menu,
+    mascaras: ['#tela section .admin-lista', '#tela section > p.dica'],
+    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
+      'o conteúdo das listas (contas, problemas e denúncias) é mascarado: vem do banco local de teste:criar, com outros itens e outra altura que os da prévia',
+      'admin sintético com o TOTP confirmado pela API do Supabase local (sessão em aal2, scripts/teste/admin-mfa.mjs, apagado no fim)'],
+    nota: 'Administração com a sessão em aal2: os cartões e títulos das seções. As listas são dados vivos.',
+    preparar: async (p) => {
+      await p.waitForFunction(() => document.querySelectorAll('#tela section h2').length >= 3 && !/Carregando/.test(document.querySelector('#tela').innerText), null, { timeout: 15000 })
+      await esperarEstavel(p); await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0; window.scrollTo(0, 0) })
+    },
+  },
+  {
+    id: '18', captura: '18-mfa', rota: '#/admin', sessao: 'admin-aal1', fixas: SO_DA_PREVIA.menu, mascaras: [],
+    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
+      'admin sintético com o TOTP já confirmado e uma sessão nova em aal1: a administração pede o código (o foco fica no campo, como no kit)'],
+    nota: 'Verificação em duas etapas de um admin com o aplicativo já cadastrado.',
+    preparar: async (p) => { await p.waitForSelector('#mfa-codigo'); await esperarEstavel(p) },
+  },
 ]
+
+// Pares 15 e 16: a prévia põe "Acesso de demonstração · Use dados fictícios." acima de todo .cartao-form (regra
+// de previa.css, só da prévia). Na prova, o app recebe a mesma regra (só nesta página do navegador de teste)
+// para a página ficar com a mesma geometria; a faixa sai das duas imagens.
+async function faixaDaPrevia(p) {
+  await p.addStyleTag({ content: '#tela:has(.cartao-form):before{content:"Acesso de demonstração · Use dados fictícios.";display:block;text-align:center;font-size:14px;margin:0 auto 16px}' })
+  await p.evaluate(() => {
+    const tela = document.querySelector('#tela')
+    const form = document.querySelector('#tela .cartao-form')
+    const t = tela.getBoundingClientRect()
+    const topo = t.top + parseFloat(getComputedStyle(tela).paddingTop)
+    const m = document.createElement('div')
+    m.className = 'faixa-previa-prova'
+    Object.assign(m.style, { position: 'absolute', left: '0px', width: '100%', top: `${topo + scrollY}px`, height: `${form.getBoundingClientRect().top - topo}px`, pointerEvents: 'none' })
+    document.body.append(m)
+  })
+}
 
 const nomeArq = (par, vp) => `${vp.largura}-${par.id}`
 
@@ -1517,6 +1590,116 @@ async function provarStory(browser, base, utilitaria) {
   if (falhas.length) throw new Error(`${falhas.length} prova(s) dos Stories falharam`)
 }
 
+// --tudo (ou sem --pares): cada tela dos pares sem diálogo, nos dois temas, nas larguras 320, 360, 390, 430, 768, 1280 e
+// 1440: sem rolagem horizontal (scrollWidth <= innerWidth) e sem controles principais sobrepostos (caixas de botões,
+// links-botão, campos e selects visíveis que se cruzam, sem um conter o outro). Grava os temas invertidos (390 claro e
+// 1440 escuro) em docs/v5/final/invertido/ para conferência a olho: o kit não tem essas capturas.
+export const LARGURAS = [320, 360, 390, 430, 768, 1280, 1440]
+async function provarLarguras(browser, base, pares) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { if (!ok) { console.log(`FALHA ${nome}${detalhe ? ' — ' + detalhe : ''}`); falhas.push(nome) } }
+  mkdirSync(SAIDA + 'invertido', { recursive: true })
+  let n = 0
+  for (const par of pares.filter((x) => !x.modal)) {
+    for (const tema of ['dark', 'light']) {
+      for (const largura of LARGURAS) {
+        const extra = typeof par.contexto === 'function' ? par.contexto() : par.contexto
+        const opcoes = { viewport: { width: largura, height: largura < 768 ? 844 : 960 }, deviceScaleFactor: 1, colorScheme: tema, locale: 'pt-BR', serviceWorkers: 'block', ...extra }
+        const ctx = par.sessao ? await contextoComSessao(browser, opcoes, par.sessao === true ? 'conta' : par.sessao) : await browser.newContext(opcoes)
+        const p = await ctx.newPage()
+        await par.antes?.()
+        await p.goto(base + ((typeof par.rota === 'function' ? par.rota() : par.rota) || ''), { waitUntil: 'load' })
+        await par.preparar?.(p)
+        const m = await p.evaluate(() => {
+          const visivel = (e) => { const r = e.getBoundingClientRect(); const c = getComputedStyle(e); return r.width > 1 && r.height > 1 && c.visibility !== 'hidden' && !e.closest('[hidden], dialog:not([open]), .sr, .maplibregl-ctrl-attrib-inner') }
+          const ctl = [...document.querySelectorAll('#tela button, #tela a.btn, #tela input:not([type=hidden]):not([type=file]), #tela select, header button, header a')].filter(visivel)
+          const cruzam = []
+          for (let i = 0; i < ctl.length; i++) for (let j = i + 1; j < ctl.length; j++) {
+            const a = ctl[i]; const b = ctl[j]
+            if (a.contains(b) || b.contains(a) || a.closest('label') === b.closest('label') && a.closest('label')) continue
+            const ra = a.getBoundingClientRect(); const rb = b.getBoundingClientRect()
+            const l = Math.min(ra.right, rb.right) - Math.max(ra.left, rb.left)
+            const h = Math.min(ra.bottom, rb.bottom) - Math.max(ra.top, rb.top)
+            if (l > 2 && h > 2) cruzam.push(`${a.tagName.toLowerCase()}.${a.className || a.id}|${b.tagName.toLowerCase()}.${b.className || b.id}`)
+          }
+          return { sw: document.documentElement.scrollWidth, iw: innerWidth, cruzam }
+        })
+        n++
+        checar(`${par.id} ${largura} ${tema}: sem rolagem horizontal`, m.sw <= m.iw, `${m.sw} > ${m.iw}`)
+        checar(`${par.id} ${largura} ${tema}: controles sem sobreposição`, m.cruzam.length === 0, m.cruzam.slice(0, 4).join('; '))
+        if ((largura === 390 && tema === 'light') || (largura === 1440 && tema === 'dark')) await p.screenshot({ path: SAIDA + `invertido/${largura}-${tema}-${par.id}.png` })
+        await p.close()
+        await par.depois?.()
+        await ctx.close()
+      }
+    }
+  }
+  console.log(`${falhas.length ? 'FALHA' : 'OK   '} Larguras ${LARGURAS.join(', ')} nos dois temas: ${n} telas, ${falhas.length} falha(s)`)
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) de largura falharam`)
+}
+
+// --tudo (ou sem --pares): o build servido. Os 27 pinos, os 9 mascotes das categorias, as fontes e os ícones de dist/
+// respondem 200; o PMTiles responde 206 a Range: bytes=0-15; o sw.js do build barra Range e /rest/; axe sem violação
+// séria ou crítica em cada tela dos pares sem diálogo, nos dois temas (CSP contornada só aqui, para injetar o axe);
+// Tab põe o foco num controle com contorno visível.
+async function provarBuild(browser, base, pares) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const { readdirSync } = await import('node:fs')
+  const { CATEGORIAS } = await import(pathToFileURL(join(RAIZ, 'web/src/categorias.js')).href)
+  const DIST = join(RAIZ, 'web/dist/')
+  const listar = (pasta, ext) => readdirSync(DIST + pasta, { recursive: true }).map(String).filter((f) => f.endsWith(ext)).map((f) => pasta + '/' + f.replaceAll('\\', '/'))
+  const pinos = listar('juntos/pinos', '.svg')
+  const mascotes = [...new Set(CATEGORIAS.map((c) => `juntos/emblemas/${c.mascote}.svg`))]
+  const fontes = listar('assets', '.woff2')
+  const icones = listar('icons', '.png').concat(listar('icones', '.svg'))
+  const status = async (u) => (await fetch(base + u)).status
+  const ruins = async (lista) => (await Promise.all(lista.map(async (u) => [u, await status(u)]))).filter(([, st]) => st !== 200)
+  checar(`27 pinos sem 404 (${pinos.length} em dist/juntos/pinos)`, pinos.length === 27 && (await ruins(pinos)).length === 0, JSON.stringify(await ruins(pinos)))
+  checar(`9 mascotes das categorias sem 404 (${mascotes.length})`, mascotes.length === 9 && (await ruins(mascotes)).length === 0, JSON.stringify(await ruins(mascotes)))
+  checar(`Fontes (${fontes.length}) e ícones (${icones.length}) do build sem 404`, fontes.length > 0 && icones.length > 0 && (await ruins([...fontes, ...icones])).length === 0)
+  const r = await fetch(base + 'juntos/jundiai.pmtiles', { headers: { Range: 'bytes=0-15' } })
+  const corpo = Buffer.from(await r.arrayBuffer())
+  checar('PMTiles: Range bytes=0-15 dá 206 com 16 bytes (cabeçalho PMTiles)', r.status === 206 && corpo.length === 16 && corpo.subarray(0, 7).toString() === 'PMTiles', `${r.status}, ${corpo.length} bytes`)
+  const sw = readFileSync(DIST + 'sw.js', 'utf8')
+  checar('sw.js do build: requisições com Range e caminhos rest/ nunca passam pelo cache', /headers\.has\('range'\)\) return false/.test(sw) && sw.includes("'rest/'"))
+
+  const resumo = []
+  for (const par of pares.filter((x) => !x.modal)) {
+    for (const [largura, tema] of [[390, 'dark'], [1440, 'light'], [390, 'light'], [1440, 'dark']]) {
+      const extra = typeof par.contexto === 'function' ? par.contexto() : par.contexto
+      const opcoes = { viewport: { width: largura, height: largura < 768 ? 844 : 960 }, deviceScaleFactor: 1, colorScheme: tema, locale: 'pt-BR', serviceWorkers: 'block', bypassCSP: true, ...extra }
+      const ctx = par.sessao ? await contextoComSessao(browser, opcoes, par.sessao === true ? 'conta' : par.sessao) : await browser.newContext(opcoes)
+      const p = await ctx.newPage()
+      await par.antes?.()
+      await p.goto(base + ((typeof par.rota === 'function' ? par.rota() : par.rota) || ''), { waitUntil: 'load' })
+      await par.preparar?.(p)
+      await p.evaluate(() => document.querySelector('.faixa-previa-prova')?.remove())
+      await p.addScriptTag({ path: join(RAIZ, 'web/node_modules/axe-core/axe.min.js') })
+      const res = await p.evaluate(() => axe.run(document, { resultTypes: ['violations'] }))
+      const graves = res.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      resumo.push(`${par.id} ${largura} ${tema}: ${res.violations.length} violação(ões), ${graves.length} grave(s)`)
+      checar(`axe ${par.id} ${largura} ${tema}: sem violação séria ou crítica`, graves.length === 0, graves.map((v) => `${v.id} (${v.nodes.length})`).join(', '))
+      // Foco visível: Tab a partir do topo chega a um controle com contorno (outline ou box-shadow).
+      await p.evaluate(() => { document.activeElement?.blur(); window.scrollTo(0, 0) })
+      await p.keyboard.press('Tab')
+      const foco = await p.evaluate(() => {
+        const e = document.activeElement
+        if (!e || e === document.body) return { ok: false, alvo: 'body' }
+        const c = getComputedStyle(e)
+        const contorno = (c.outlineStyle !== 'none' && parseFloat(c.outlineWidth) > 0) || (c.boxShadow && c.boxShadow !== 'none')
+        return { ok: contorno, alvo: `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}`, outline: `${c.outlineStyle} ${c.outlineWidth}`, sombra: c.boxShadow }
+      })
+      checar(`Foco visível ${par.id} ${largura} ${tema}: Tab leva a um controle com contorno`, foco.ok, JSON.stringify(foco))
+      await p.close()
+      await par.depois?.()
+      await ctx.close()
+    }
+  }
+  console.log(`AXE ${resumo.length} telas: ${resumo.filter((x) => !x.endsWith(' 0 grave(s)')).length} com violação grave`)
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) do build falharam`)
+}
+
 // JPEG 8x8 válido (o mesmo de scripts/teste/fotos-http.mjs), para anexar na prova.
 const JPEG_PROVA = Buffer.from(
   '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1R'
@@ -1550,6 +1733,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (pares.some((x) => x.grupo === '10')) await provarFesta(browser, base)
     const ids = pedidos()
     if (!ids || pares.some((x) => x.grupo === '11') || ids.includes('story')) await provarStory(browser, base, utilitaria)
+    if (!ids || process.argv.includes('--tudo')) { await provarLarguras(browser, base, pares); await provarBuild(browser, base, pares) }
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {
@@ -1575,13 +1759,19 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
           if (r.diferenca > par.teto) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% > ${par.teto}%`)
         } else {
           console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)
+          // Acima de TETO_SEM_EXPLICACAO, a diferença precisa de explicação e teto em comparar-final-explicacoes.json.
+          const ex = EXPLICACOES[par.id]
+          if (r.diferenca > TETO_SEM_EXPLICACAO && !ex) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% sem explicação`)
+          else if (ex && r.diferenca > ex.teto[vp.largura]) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% > teto ${ex.teto[vp.largura]}%`)
+          if (ex) console.log(`   EXPLICAÇÃO (${par.id}): ${ex.explicacao}`)
         }
       }
       await ctx.close()
     }
-    if (excedidos.length) throw new Error(`Teto do diálogo excedido: ${excedidos.join('; ')}`)
+    if (excedidos.length) throw new Error(`Teto excedido: ${excedidos.join('; ')}`)
   } finally {
     await browser?.close()
     parar()
+    apagarContasSinteticas()
   }
 }

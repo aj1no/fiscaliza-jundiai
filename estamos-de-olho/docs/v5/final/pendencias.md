@@ -22,6 +22,18 @@ Criado na Tarefa 3 e completado na Tarefa 11.
   - desktop (Chrome, Firefox e Safari): "Salvar imagem" baixa `juntos-de-olho-<emblema>-<nível>.png`; onde o
     navegador não aceita arquivos no Web Share, o botão "Compartilhar" fica oculto e a mensagem manda usar a galeria.
   É manual e fica separado das provas automáticas (`npm run v5:final`).
+- [ ] **Teclado virtual em aparelho real.** Relatar (descrição), Entrar, apelido e o código da verificação em duas
+  etapas com o teclado do celular aberto: o botão de enviar continua visível e nada fica sob a área segura. O
+  navegador de teste só confere o CSS (`env(safe-area-inset-*)`), não o teclado de verdade.
+- [ ] **Mapa contra a fonte oficial.** As divergências de traçado, estilo ou dado ausente nos cruzamentos
+  conferidos (Centro, Teatro Polytheama, Parque da Uva, Fábrica das Infâncias, terminal, escola e praça) precisam
+  ser comparadas à mão com o GeoJundiaí. A prova automática só confere camadas, zoom, pinos, mascotes e atribuições.
+- [ ] **Painel de estatísticas da administração (fora desta entrega).** O MD deixa o painel detalhado para a próxima
+  etapa. A distribuição dos emblemas para admin existe no servidor (Tarefa 6), sem tela.
+- [ ] **Clientes antigos em cache (C2).** Quem ainda tem a versão anterior do app guardada pelo service worker manda o
+  relato e a confirmação de conserto sem a precisão do GPS: a assinatura antiga de `relatar` e `confirmar_resolucao`
+  saiu (migração `20261218000100`), então o servidor recusa até o app atualizar. Conferir em um aparelho com a versão
+  antiga instalada qual mensagem aparece, que a atualização chega e que, depois dela, o relato passa.
 - **Texto novo dos Stories para o dono aprovar:** nenhum; toda a cópia dos Stories (prévia, mensagens, alt, botões e
   as linhas da arte) é a de `conta/story.js` do kit.
 
