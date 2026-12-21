@@ -38,3 +38,33 @@ describe('telas/eu.js', () => {
     expect(codigo).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/)
   })
 })
+
+describe('perfil público e coleção', () => {
+  const j = html.indexOf('<template id="conta-publico">')
+  const publico = html.slice(j, html.indexOf('</template>', j))
+  const perfil = readFileSync(new URL('./perfil.js', import.meta.url), 'utf8')
+  const ui = readFileSync(new URL('./emblemas-ui.js', import.meta.url), 'utf8')
+  it('o template público não tem relatos, filtros, retorno nem atalhos, e tem a ficha', () => {
+    expect(publico).toMatch(/<div class="conta-v5 conta-pagina">/)
+    expect(publico).toContain('<h2 id="titulo" tabindex="-1">Emblemas conquistados</h2>')
+    expect(publico).toContain('<dialog id="ficha" aria-labelledby="tituloFicha">')
+    for (const proibido of ['id="historico"', 'id="filtros"', 'id="retorno"', 'id="atalhoPub"', 'Meus relatos', 'Compartilhar', 'id="painelEu"']) {
+      expect(publico, proibido).not.toContain(proibido)
+    }
+  })
+  it('perfil.js só usa ids do template público e o texto fixo "Jundiaí, SP"', () => {
+    const ids = new Set([...publico.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))
+    for (const id of new Set([...perfil.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))) expect(ids.has(id), id).toBe(true)
+    expect(perfil).toContain("'Jundiaí, SP'")
+    expect(perfil).not.toContain('Dados de exemplo')
+  })
+  it('perfil.js e emblemas-ui.js não usam innerHTML nem chamam meus_emblemas', () => {
+    for (const fonte of [perfil, ui]) {
+      expect(fonte).not.toMatch(/innerHTML|insertAdjacentHTML|outerHTML/)
+      expect(fonte).not.toMatch(/meusEmblemas|meus_emblemas/)
+    }
+  })
+  it('o ponto de encaixe acoesFicha existe em eu.js e começa vazio', () => {
+    expect(codigo).toMatch(/const acoesFicha = \(\) => \[\]/)
+  })
+})

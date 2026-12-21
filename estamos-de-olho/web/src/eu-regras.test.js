@@ -2,6 +2,7 @@ import { describe, it, expect } from 'vitest'
 import {
   resumoRelatos, filtrarRelatos, quantosMostrar, proximoLimite, rotuloMais, textoTempoRelato,
   destaques, proximaConquista, textoFalta, passosProgresso, estadoEu, hashEu, tudoCompleto, rotuloRelato, estadoRelato,
+  filtrarColecao, contagemFiltros, degraus, notaSemanas, textoPublico,
 } from './eu-regras.js'
 
 // As 13 linhas de Rodolfo (teste:rodolfo): meus_emblemas() com as datas de conquista reais da fixture.
@@ -192,5 +193,55 @@ describe('estado da rota', () => {
     expect(hashEu({ colecao: false, filtro: 'todos', limite: 0, ver: 'todos' })).toBe('#/eu')
     expect(hashEu({ colecao: true, filtro: 'todos', limite: 0, ver: 'conquistados' })).toBe('#/eu?emblemas&ver=conquistados')
     expect(hashEu({ colecao: true, filtro: 'todos', limite: 0, ver: 'todos' })).toBe('#/eu?emblemas')
+  })
+})
+
+describe('coleção de emblemas', () => {
+  it('contagemFiltros de Rodolfo: 13, 8 e 5', () => {
+    expect(contagemFiltros(RODOLFO)).toEqual({ todos: 13, conquistados: 8, a_conquistar: 5 })
+  })
+  it('filtrarColecao separa conquistados e a conquistar, na ordem do catálogo', () => {
+    expect(filtrarColecao(RODOLFO, 'todos').map((e) => e.codigo)).toEqual(ORDEM_TESTE())
+    expect(filtrarColecao(RODOLFO, 'conquistados')).toHaveLength(8)
+    expect(filtrarColecao(RODOLFO, 'conquistados').every((e) => e.nivel >= 1)).toBe(true)
+    expect(filtrarColecao(RODOLFO, 'a_conquistar').map((e) => e.codigo)).toEqual(['luz_na_rua', 'passo_seguro', 'guardiao_das_arvores', 'direcao_certa', 'olhar_atento'])
+    expect(filtrarColecao([...RODOLFO].reverse(), 'todos').map((e) => e.codigo)).toEqual(ORDEM_TESTE())
+    expect(filtrarColecao(RODOLFO, 'xx')).toHaveLength(13)
+  })
+  it('degraus do caçador (23 buracos, 6 semanas, nível 2)', () => {
+    const d = degraus(porCodigo('cacador_buracos'))
+    expect(d.map((x) => x.estado)).toEqual(['Conquistado', 'Seu nível', 'Próxima meta'])
+    expect(d.map((x) => x.requisitos)).toEqual([['3 buracos'], ['10 buracos', '+ 3 semanas'], ['30 buracos', '+ 8 semanas']])
+    expect(d.map((x) => x.rotulo)).toEqual(['I · Menta', 'II · Prata', 'III · Ouro'])
+  })
+  it('degraus de quem está no nível 0 e no 3', () => {
+    expect(degraus(porCodigo('luz_na_rua')).map((x) => x.estado)).toEqual(['Próxima meta', 'Bloqueado', 'Bloqueado'])
+    expect(degraus(porCodigo('rua_limpa')).map((x) => x.estado)).toEqual(['Conquistado', 'Conquistado', 'Seu nível'])
+  })
+  it('o fiscal usa categorias como segundo critério', () => {
+    expect(degraus(porCodigo('fiscal_do_bairro'))[2].requisitos).toEqual(['40 relatos', '+ 5 categorias'])
+  })
+  it('a meta do próximo nível é a que o servidor devolveu', () => {
+    const e = { ...porCodigo('cacador_buracos'), prox_quantidade: 35, prox_variedade: 9 }
+    expect(degraus(e)[2].requisitos).toEqual(['35 buracos', '+ 9 semanas'])
+  })
+  it('primeiro_relato tem um degrau só', () => {
+    expect(degraus(porCodigo('primeiro_relato'))).toHaveLength(1)
+    expect(degraus({ ...porCodigo('primeiro_relato'), nivel: 0 })[0].estado).toBe('Próxima meta')
+  })
+  it('notaSemanas: aparece fora do fiscal e abaixo do ouro', () => {
+    const nota = 'Cada problema conta uma vez. As semanas com atividade podem ser alternadas.'
+    expect(notaSemanas(porCodigo('cacador_buracos'))).toBe(nota)
+    expect(notaSemanas(porCodigo('luz_na_rua'))).toBe(nota)
+    expect(notaSemanas(porCodigo('fiscal_do_bairro'))).toBeNull()
+    expect(notaSemanas(porCodigo('rua_limpa'))).toBeNull()
+    expect(notaSemanas(porCodigo('primeiro_relato'))).toBeNull()
+  })
+  it('textoPublico: texto da referência, ou o rótulo da categoria, ou o primeiro relato', () => {
+    expect(textoPublico('cacador_buracos')).toBe('Buracos na via')
+    expect(textoPublico('fiscal_do_bairro')).toBe('Problemas publicados no mesmo bairro')
+    expect(textoPublico('rua_limpa')).toBe('Lixo ou entulho')
+    expect(textoPublico('luz_na_rua')).toBe('Iluminação pública')
+    expect(textoPublico('primeiro_relato')).toBe('Primeiro relato publicado na cidade.')
   })
 })

@@ -7,12 +7,16 @@ import { desenho } from '../v5/simbolos.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { seloVerificado } from '../selo.js'
 import { icone } from '../icone-linha.js'
-import { SELOS, ORDEM, arteDe, rotuloNivel } from '../selos.js'
+import { SELOS, ORDEM } from '../selos.js'
 import {
   resumoRelatos, filtrarRelatos, quantosMostrar, proximoLimite, rotuloMais, textoTempoRelato, rotuloRelato,
-  estadoRelato, destaques, proximaConquista, tudoCompleto, passosProgresso, estadoEu, hashEu,
+  estadoRelato, destaques, proximaConquista, tudoCompleto, estadoEu, hashEu, filtrarColecao, contagemFiltros,
 } from '../eu-regras.js'
 import { mensagemAuth, entrarComGoogle } from './entrar.js'
+import { arte, progresso, etiquetaNivel, cartao, fichaPessoal, abrirFicha, ligarFicha } from './emblemas-ui.js'
+
+// A pessoa acabou de voltar da coleção: o foco vai ao link "Ver todos os emblemas" (como na referência).
+let voltouDaColecao = false
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
@@ -48,53 +52,8 @@ function telaSemLogin(el, ativo) {
 }
 
 
-const ROMANOS = ['', 'I', 'II', 'III']
-const etiquetaNivel = (e) => (SELOS[e.codigo].unica && e.nivel ? 'Conquista única' : rotuloNivel(e.nivel))
-
-// Arte do emblema: em cor quando conquistado; em cinza, com cadeado, quando ainda falta.
-function arte(codigo, nivel, aberto = nivel > 0) {
-  const span = no('span', aberto ? 'arte' : 'arte bloqueado')
-  const img = no('img')
-  img.src = arteDe(codigo, nivel)
-  img.alt = ''
-  span.append(img)
-  if (!aberto) {
-    const cadeado = no('span', 'cadeado')
-    cadeado.append(icone('lock', 16))
-    span.append(cadeado)
-  }
-  return span
-}
-
-// Barras da próxima meta, uma por critério. Conquista única sem o selo: só o aviso.
-function progresso(e) {
-  if (SELOS[e.codigo].unica) {
-    const feito = no('span', 'feito', e.nivel ? 'Primeiro relato publicado' : 'Aguardando o primeiro relato publicado')
-    if (e.nivel) feito.prepend(icone('ok', 17))
-    return feito
-  }
-  const passos = passosProgresso(e)
-  if (!passos.length) {
-    const feito = no('span', 'feito', 'Nível máximo')
-    feito.prepend(icone('ok', 17))
-    return feito
-  }
-  const raiz = no('span', 'progresso')
-  raiz.append(no('span', 'sr', `Para o nível ${ROMANOS[e.nivel + 1]}`))
-  for (const p of passos) {
-    const conta = no('span', 'conta', p.texto)
-    if (p.cumprido) conta.append(icone('ok', 15))
-    const barra = no('span')
-    barra.style.width = `${p.pct}%`
-    const trilho = no('span', 'trilho')
-    trilho.setAttribute('aria-hidden', 'true')
-    trilho.append(barra)
-    const passo = no('span', 'passo')
-    passo.append(conta, trilho)
-    raiz.append(passo)
-  }
-  return raiz
-}
+// A ficha de cada emblema pode ganhar ações (o compartilhar entra aqui, na Tarefa 10): por ora, nenhuma.
+const acoesFicha = () => []
 
 function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado, tela) {
   const modelo = document.getElementById('conta-eu')
@@ -180,32 +139,58 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
   const aoMudarTamanho = () => { if (!estado.limite) desenharRelatos() }
   compacto.addEventListener('change', aoMudarTamanho)
 
-  // ----- meus emblemas -----
+  // ----- meus emblemas: a vitrine do perfil e a coleção (#/eu?emblemas) abrem a mesma ficha -----
   const conquistados = emblemas.filter((e) => e.nivel >= 1).length
   $('qtd').textContent = `${conquistados} de ${ORDEM.length}`
-  // A ficha de cada emblema chega com a coleção (Tarefa 8): por ora o toque leva à coleção.
-  const irParaColecao = () => { location.hash = '#/eu?emblemas' }
+  const abrir = (e, origem) => abrirFicha($('ficha'), fichaPessoal(e, acoesFicha), origem)
   for (const e of destaques(emblemas)) {
     const b = no('button')
     b.type = 'button'
+    b.setAttribute('aria-haspopup', 'dialog')
     b.setAttribute('aria-label', `${SELOS[e.codigo].nome} · ${etiquetaNivel(e)}`)
     b.append(arte(e.codigo, e.nivel), no('span', null, SELOS[e.codigo].nome))
-    b.addEventListener('click', irParaColecao)
+    b.addEventListener('click', () => abrir(e, b))
     $('destaques').append(b)
   }
   const proxima = proximaConquista(emblemas)
   if (proxima) {
     const b = no('button')
     b.type = 'button'
+    b.setAttribute('aria-haspopup', 'dialog')
     const falta = no('span', 'falta')
     falta.append(no('small', null, 'Próxima conquista'), no('strong', null, SELOS[proxima.codigo].nome), progresso(proxima))
     b.append(arte(proxima.codigo, proxima.nivel), falta, icone('right', 17))
-    b.addEventListener('click', irParaColecao)
+    b.addEventListener('click', () => abrir(proxima, b))
     $('caminho').append(b)
   } else if (tudoCompleto(emblemas)) {
     $('caminho').append(no('p', null, 'Você chegou ao máximo em todos os emblemas.'))
   }
   $('todosSelos').append(icone('seta', 19))
+  $('retorno').addEventListener('click', () => { voltouDaColecao = true })
+
+  const NOMES_FILTRO = { todos: 'Todos', conquistados: 'Conquistados', a_conquistar: 'A conquistar' }
+  const contagem = contagemFiltros(emblemas)
+  const desenharColecao = () => {
+    const itens = filtrarColecao(emblemas, estado.ver)
+    if (itens.length) $('lista').replaceChildren(...itens.map((e) => cartao(e, { aoAbrir: abrir })))
+    else $('lista').replaceChildren(no('p', 'dica', 'Nenhum emblema neste filtro.'))
+    for (const b of $('filtros').children) b.setAttribute('aria-pressed', String(b.dataset.ver === estado.ver))
+    $('aviso').textContent = `${itens.length} ${itens.length === 1 ? 'emblema' : 'emblemas'}. ${NOMES_FILTRO[estado.ver]}`
+  }
+  for (const ver of Object.keys(NOMES_FILTRO)) {
+    const b = no('button', null, NOMES_FILTRO[ver])
+    b.type = 'button'
+    b.dataset.ver = ver
+    b.append(' ', no('span', null, String(contagem[ver])))
+    b.addEventListener('click', () => { estado.ver = ver; desenharColecao(); gravar() })
+    $('filtros').append(b)
+  }
+  if (estado.colecao) {
+    $('painelEu').hidden = true
+    $('atalhoPub').hidden = true
+    $('colecaoPessoal').hidden = false
+    desenharColecao()
+  }
 
   // ----- minha conta -----
   $('engrenagem').append(icone('user'))
@@ -280,8 +265,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
       $('excluirSim').disabled = false
     }
   })
-  $('fechar').append(icone('close', 22))
-  $('fechar').addEventListener('click', () => $('ficha').close())
+  ligarFicha($('ficha'), $('fechar'))
 
   desenharRelatos()
   tela?.removeAttribute('role') // o <main> da página assume o papel
@@ -357,6 +341,13 @@ export function montar(el, { filtro } = {}) {
       ;({ desfazer } = telaLogada(el, { ativo, uid }, dados, estado, tela))
       const rolagem = history.state?.euRolagem
       if (rolagem > 0) tela.scrollTop = rolagem
+      if (estado.colecao) {
+        document.title = 'Meus emblemas · Juntos de Olho'
+        el.querySelector('#titulo').focus({ preventScroll: true })
+      } else if (voltouDaColecao) {
+        el.querySelector('#todosSelos').focus({ preventScroll: true })
+      }
+      voltouDaColecao = false
     } catch (err) {
       if (!vivo || minha !== seq) return
       el.replaceChildren(aviso(codigoDe(err)))

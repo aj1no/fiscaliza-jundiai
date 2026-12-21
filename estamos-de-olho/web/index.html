@@ -420,6 +420,22 @@
          ficha, sem o cabeçalho da prévia (marca, Eu/Perfil público, tema e menu), sem o rodapé da prévia e sem
          "Ajustes de demonstração". Os ícones, os relatos, os emblemas e os textos dinâmicos entram por
          src/telas/eu.js (DOM e textContent); o selo #verificada é recriado por eu.js (seloVerificado), por isso não está no markup. "Sobre" é o link da página Sobre e "Sair"/"Excluir" funcionam. -->
+    <template id="conta-publico">
+      <div class="conta-v5 conta-pagina">
+<main>
+<div class="cabeca">
+<div><h1><span id="nome"></span></h1>
+<div id="impacto"></div></div>
+</div>
+<section id="colecaoPessoal" aria-labelledby="titulo">
+<div class="linha"><h2 id="titulo" tabindex="-1">Emblemas conquistados</h2></div>
+<p id="aviso" class="sr" role="status"></p>
+<div id="lista" class="publico"></div>
+</section>
+</main>
+<dialog id="ficha" aria-labelledby="tituloFicha"><button id="fechar" type="button" aria-label="Fechar" autofocus></button><div id="conteudo"></div></dialog>
+      </div>
+    </template>
     <template id="conta-eu">
       <div class="conta-v5 conta-pagina">
 <main>

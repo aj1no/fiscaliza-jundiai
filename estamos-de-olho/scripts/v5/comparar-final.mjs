@@ -63,6 +63,13 @@ const buracoAberto = () => {
   return { id, latitude: Number(lat), longitude: Number(lng) }
 }
 
+// O id (uuid) da conta sintética de teste:rodolfo, para abrir o perfil público dela.
+const idDeRodolfo = () => {
+  const id = sqlLocal("select id from auth.users where email = 'rodolfo@teste.local'")
+  if (!id) throw new Error('Rodolfo não existe: rode `npm run teste:rodolfo`.')
+  return id
+}
+
 const esperarEstavel = async (pagina) => {
   await pagina.evaluate(() => document.fonts.ready)
   await pagina.waitForLoadState('networkidle').catch(() => {})
@@ -124,6 +131,46 @@ export const PARES = [
     nota: 'Eu de Rodolfo (teste:rodolfo): 71 relatos, 45 resolvidos, 8 de 13 emblemas. Os destaques seguem a regra real (conquistas mais recentes primeiro): rua_limpa, cacador_buracos, olho_no_mato; a referência mostra o caçador primeiro.',
     preparar: async (p) => {
       await p.waitForSelector('.conta-v5 #historico a')
+      await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
+    },
+  },
+  {
+    id: '08', captura: '08-insignia', rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    mascaras: ['.conta-v5 .assunto small'],
+    desvios: ['tempos relativos mascarados nas duas imagens (dependem da hora da execução)',
+      'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07',
+      'a ficha não traz o botão "Compartilhar conquista": ele chega com a Tarefa 10 (ponto de encaixe acoesFicha), então a caixa da ficha é mais curta que a da captura'],
+    desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
+    nota: 'Ficha do Caçador de buracos (23 buracos, 6 semanas: nível II) aberta pela vitrine da página Eu de Rodolfo.',
+    preparar: async (p) => {
+      await p.waitForSelector('.conta-v5 #destaques button')
+      await p.locator('#destaques button[aria-label^="Caçador de buracos"]').click()
+      await p.waitForSelector('dialog#ficha[open] .degraus')
+      await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+    },
+  },
+  {
+    id: '09', captura: '09-colecao', rota: '#/eu?emblemas', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    mascaras: [],
+    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07'],
+    nota: 'Coleção "Meus emblemas" de Rodolfo: 13 cartões com os níveis e as barras reais do servidor.',
+    preparar: async (p) => {
+      await p.waitForSelector('.conta-v5 #lista .selo')
+      await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await esperarEstavel(p)
+      await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
+    },
+  },
+  {
+    id: '12', captura: '12-publico', rota: () => `#/u/${idDeRodolfo()}`, fixas: SO_DA_PREVIA.menu, mascaras: [],
+    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07',
+      'visitante anônimo, sem sessão (como pede a prova do perfil público)'],
+    nota: 'Perfil público de Rodolfo visto por quem não entrou: faixa com "Jundiaí, SP" e os 8 emblemas conquistados.',
+    preparar: async (p) => {
+      await p.waitForSelector('.conta-v5 #lista .selo')
       await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
       await esperarEstavel(p)
       await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
@@ -663,6 +710,171 @@ async function provarEu(browser, base) {
   if (falhas.length) throw new Error(`${falhas.length} prova(s) da página Eu falharam`)
 }
 
+// Coleção, ficha e perfil público (pares 08, 09 e 12). Usa o Rodolfo de teste:rodolfo. Nada é gravado.
+async function provarColecao(browser, base) {
+  const falhas = []
+  const checar = (nome, ok, detalhe = '') => { console.log(`${ok ? 'OK   ' : 'FALHA'} ${nome}${detalhe ? ' — ' + detalhe : ''}`); if (!ok) falhas.push(nome) }
+  const abrirEu = async (rota, largura = 1440, altura = 960) => {
+    const ctx = await contextoComSessao(browser, { viewport: { width: largura, height: altura }, colorScheme: 'light', serviceWorkers: 'block' }, 'rodolfo')
+    const p = await ctx.newPage()
+    await p.goto(base + rota, { waitUntil: 'load' })
+    await p.waitForSelector(rota.includes('emblemas') ? '.conta-v5 #lista .selo' : '.conta-v5 #destaques button')
+    await esperarEstavel(p)
+    return { ctx, p }
+  }
+  const hash = (p) => p.evaluate(() => location.hash)
+  const foco = (p) => p.evaluate(() => document.activeElement?.className + '|' + (document.activeElement?.querySelector('.nomeSelo')?.textContent ?? document.activeElement?.textContent))
+  const pressionados = (p) => p.evaluate(() => [...document.querySelectorAll('#filtros button')].filter((b) => b.getAttribute('aria-pressed') === 'true').map((b) => b.textContent.replace(/\s+/g, ' ').trim()))
+
+  // ----- coleção de Rodolfo -----
+  let { ctx, p } = await abrirEu('#/eu?emblemas')
+  checar('Coleção: título "Meus emblemas", retorno ao perfil e aviso role=status', (await p.locator('#titulo').innerText()) === 'Meus emblemas'
+    && (await p.locator('#retorno').getAttribute('href')) === '#/eu' && (await p.locator('#aviso').getAttribute('role')) === 'status', await p.locator('#aviso').innerText())
+  checar('Filtros com contagem "Todos 13", "Conquistados 8", "A conquistar 5" e Todos pressionado',
+    JSON.stringify(await p.locator('#filtros button').allInnerTexts().then((t) => t.map((x) => x.replace(/\s+/g, ' ').trim()))) === JSON.stringify(['Todos 13', 'Conquistados 8', 'A conquistar 5'])
+    && JSON.stringify(await pressionados(p)) === JSON.stringify(['Todos 13']))
+  const cartoes = await p.evaluate(() => [...document.querySelectorAll('#lista .selo')].map((b) => ({
+    nome: b.querySelector('.nomeSelo').textContent, tag: b.querySelector('.tag').textContent,
+    cadeado: !!b.querySelector('.arte.bloqueado .cadeado'), barras: b.querySelectorAll('.trilho').length,
+  })))
+  const ganhos = cartoes.filter((c) => !c.cadeado)
+  checar('13 cartões: 8 em cor com o nível e 5 em cinza com cadeado e "A conquistar"',
+    cartoes.length === 13 && ganhos.length === 8 && cartoes.filter((c) => c.cadeado && c.tag === 'A conquistar').length === 5 && ganhos.every((c) => /^(Nível|Conquista única)/.test(c.tag)), `${ganhos.length}/${cartoes.length}`)
+  checar('"Primeiro relato" mostra "Conquista única" e as barras por critério vêm do servidor (caçador: 2 barras)',
+    cartoes.find((c) => c.nome === 'Primeiro relato')?.tag === 'Conquista única' && cartoes.find((c) => c.nome === 'Caçador de buracos')?.barras === 2)
+  const pagina = await p.evaluate(() => document.body.innerText)
+  checar('Sem "Dados de exemplo" na coleção', !/Dados de exemplo/.test(pagina))
+
+  // filtro mantém o estado ao voltar da ficha; Escape fecha e o foco volta ao cartão
+  await p.locator('#filtros button', { hasText: 'Conquistados' }).click()
+  checar('Filtro "Conquistados": 8 cartões, aria-pressed e ver=conquistados na rota', (await p.locator('#lista .selo').count()) === 8
+    && JSON.stringify(await pressionados(p)) === JSON.stringify(['Conquistados 8']) && (await hash(p)) === '#/eu?emblemas&ver=conquistados')
+  const cartao = p.locator('#lista .selo', { hasText: 'Caçador de buracos' })
+  await cartao.click()
+  await p.waitForSelector('dialog#ficha[open] .degraus')
+  const ficha = await p.evaluate(() => {
+    const d = document.querySelector('#ficha')
+    return {
+      titulo: d.querySelector('#tituloFicha')?.textContent,
+      acao: d.querySelector('#conteudo > p')?.textContent,
+      estados: [...d.querySelectorAll('.degraus b')].map((b) => b.textContent),
+      requisitos: [...d.querySelectorAll('.degraus li')].map((li) => [...li.querySelectorAll('span:not(.arte):not(.cadeado)')].map((s) => s.textContent).join(' ')),
+      falta: d.querySelector('.resumo h3')?.textContent,
+      barras: d.querySelectorAll('.resumo .trilho').length,
+      nota: d.querySelector('.nota')?.textContent,
+      compartilhar: /Compartilhar/.test(d.textContent),
+      rotulado: d.getAttribute('aria-labelledby') === 'tituloFicha',
+    }
+  })
+  checar('Ficha do caçador: ação, 3 degraus (Conquistado, Seu nível, Próxima meta) e os requisitos',
+    ficha.titulo === 'Caçador de buracos' && ficha.acao === 'Registre buracos diferentes que sejam publicados no mapa.'
+    && JSON.stringify(ficha.estados) === JSON.stringify(['Conquistado', 'Seu nível', 'Próxima meta'])
+    && JSON.stringify(ficha.requisitos) === JSON.stringify(['3 buracos', '10 buracos + 3 semanas', '30 buracos + 8 semanas']), JSON.stringify(ficha))
+  checar('Ficha: "Faltam 7 buracos e 2 semanas para chegar ao ouro.", 2 barras e a nota das semanas, sem compartilhar (Tarefa 10)',
+    ficha.falta === 'Faltam 7 buracos e 2 semanas para chegar ao ouro.' && ficha.barras === 2 && ficha.nota === 'Cada problema conta uma vez. As semanas com atividade podem ser alternadas.' && !ficha.compartilhar, JSON.stringify(ficha))
+  await p.keyboard.press('Escape')
+  await p.waitForFunction(() => !document.querySelector('#ficha').open)
+  checar('Escape fecha a ficha e o foco volta ao cartão que a abriu', (await foco(p)) === 'selo|Caçador de buracos', await foco(p))
+  checar('O filtro e a rota continuam ao voltar da ficha', (await p.locator('#lista .selo').count()) === 8 && JSON.stringify(await pressionados(p)) === JSON.stringify(['Conquistados 8']) && (await hash(p)) === '#/eu?emblemas&ver=conquistados')
+  // clique no X e clique fora também fecham
+  await cartao.click()
+  await p.waitForSelector('dialog#ficha[open]')
+  await p.click('#fechar')
+  checar('O X fecha a ficha e o foco volta ao cartão', !(await p.evaluate(() => document.querySelector('#ficha').open)) && (await foco(p)) === 'selo|Caçador de buracos')
+  await cartao.click()
+  await p.waitForSelector('dialog#ficha[open]')
+  await p.mouse.click(5, 5)
+  checar('Clique fora da caixa fecha a ficha', !(await p.evaluate(() => document.querySelector('#ficha').open)))
+  // conquista única
+  await p.locator('#filtros button', { hasText: 'Todos' }).click()
+  await p.locator('#lista .selo', { hasText: 'Primeiro relato' }).click()
+  await p.waitForSelector('dialog#ficha[open]')
+  const unica = await p.evaluate(() => ({ tag: document.querySelector('#ficha .tag')?.textContent, degraus: document.querySelectorAll('#ficha .degraus').length, largura: Math.round(document.querySelector('#conteudo > .arte').getBoundingClientRect().width) }))
+  checar('Ficha do primeiro relato: "Conquista única", sem degraus, arte de 160 px', unica.tag === 'Conquista única' && unica.degraus === 0 && unica.largura === 160, JSON.stringify(unica))
+  await p.keyboard.press('Escape')
+  // filtro A conquistar
+  await p.locator('#filtros button', { hasText: 'A conquistar' }).click()
+  checar('Filtro "A conquistar": 5 cartões, todos com cadeado', (await p.locator('#lista .selo').count()) === 5 && (await p.locator('#lista .arte.bloqueado').count()) === 5)
+  // recarregar com ver= na rota
+  await p.goto(base + '#/eu?emblemas&ver=a_conquistar', { waitUntil: 'load' })
+  await p.waitForSelector('.conta-v5 #lista .selo')
+  checar('#/eu?emblemas&ver=a_conquistar abre o filtro "A conquistar"', (await p.locator('#lista .selo').count()) === 5 && JSON.stringify(await pressionados(p)) === JSON.stringify(['A conquistar 5']))
+  // voltar ao perfil: o foco vai ao link "Ver todos os emblemas"
+  await p.click('#retorno')
+  await p.waitForSelector('.conta-v5 #painelEu:not([hidden]) #todosSelos')
+  await p.waitForFunction(() => document.activeElement?.id === 'todosSelos', null, { timeout: 5000 }).catch(() => {})
+  checar('"Voltar ao meu perfil" leva ao perfil e põe o foco em "Ver todos os emblemas"', (await hash(p)) === '#/eu' && (await p.evaluate(() => document.activeElement?.id)) === 'todosSelos')
+  // ficha pela vitrine do perfil: Escape devolve o foco ao botão
+  await p.locator('#destaques button').first().click()
+  await p.waitForSelector('dialog#ficha[open]')
+  await p.keyboard.press('Escape')
+  checar('Ficha aberta pela vitrine do perfil: Escape fecha e o foco volta ao botão', (await p.evaluate(() => document.activeElement?.parentElement?.id)) === 'destaques')
+  await ctx.close()
+
+  // 320 px: sem rolagem horizontal na coleção e com a ficha aberta
+  ;({ ctx, p } = await abrirEu('#/eu?emblemas', 320, 700))
+  await p.locator('#lista .selo').first().click()
+  await p.waitForSelector('dialog#ficha[open] .degraus')
+  const m = await p.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: innerWidth, dialogo: document.querySelector('#ficha').scrollWidth <= document.querySelector('#ficha').clientWidth }))
+  checar('A 320 px a coleção com a ficha aberta não tem rolagem horizontal', m.doc <= m.janela && m.dialogo, JSON.stringify(m))
+  await ctx.close()
+
+  // ----- perfil público, como visitante anônimo -----
+  const id = idDeRodolfo()
+  const anonimo = async (rota, antes, largura = 1440) => {
+    const c = await browser.newContext({ viewport: { width: largura, height: 960 }, colorScheme: 'light', locale: 'pt-BR', serviceWorkers: 'block' })
+    const pg = await c.newPage()
+    const rpcs = []
+    pg.on('request', (r) => { const u = r.url(); if (u.includes('/rest/v1/')) rpcs.push(u.split('/rest/v1/')[1].split('?')[0]) })
+    await antes?.(pg)
+    await pg.goto(base + rota, { waitUntil: 'load' })
+    await pg.waitForSelector('.conta-v5 #lista')
+    await esperarEstavel(pg)
+    return { c, pg, rpcs }
+  }
+  let r = await anonimo(`#/u/${id}`)
+  const nomes = await r.pg.locator('#lista .selo .nomeSelo').allInnerTexts()
+  const corpo = await r.pg.evaluate(() => document.querySelector('#tela').innerText)
+  checar('Público (anônimo): 8 emblemas, na ordem do catálogo, só os conquistados',
+    JSON.stringify(nomes) === JSON.stringify(['Caçador de buracos', 'Olho no mato', 'Primeiro relato', 'Rua limpa', 'Fiscal do bairro', 'De olho na água', 'Confirmador', 'Pioneiro']), nomes.join(', '))
+  checar('Público: "Rodolfo" verificada, "Jundiaí, SP", "Emblemas conquistados", sem "Dados de exemplo"',
+    (await r.pg.locator('#nome').innerText()) === 'Rodolfo' && (await r.pg.locator('#verificada[aria-label="Conta verificada"]').count()) === 1
+    && (await r.pg.locator('#impacto').innerText()) === 'Jundiaí, SP' && (await r.pg.locator('#titulo').innerText()) === 'Emblemas conquistados' && !/Dados de exemplo/.test(corpo))
+  checar('Público: nenhum "Faltam", "meta", "Compartilhar" nem "relatos enviados"; sem barras, filtros, retorno nem relatos',
+    !/Faltam|\bmeta\b|Compartilhar|relatos enviados/i.test(corpo) && (await r.pg.locator('.trilho, .progresso, #filtros, #retorno, #historico, .relato').count()) === 0)
+  checar('Público: a rede chama perfil_publico e nunca meus_emblemas', r.rpcs.includes('perfil_publico') && !r.rpcs.some((u) => /meus_emblemas|meus_relatos/.test(u)), [...new Set(r.rpcs)].join(', '))
+  await r.pg.locator('#lista .selo', { hasText: 'Caçador de buracos' }).click()
+  await r.pg.waitForSelector('dialog#ficha[open]')
+  const pub = await r.pg.evaluate(() => {
+    const d = document.querySelector('#ficha')
+    return { nome: d.querySelector('#tituloFicha')?.textContent, tag: d.querySelector('.tag')?.textContent, texto: d.querySelector('#conteudo > p')?.textContent, extra: d.querySelectorAll('.degraus, .resumo, .trilho, .nota, button:not(#fechar)').length, largura: Math.round(d.querySelector('#conteudo > .arte').getBoundingClientRect().width), texto2: d.textContent }
+  })
+  checar('Ficha pública: arte de 160 px, nome, etiqueta e "Buracos na via"; sem degraus, progresso nem compartilhar',
+    pub.nome === 'Caçador de buracos' && pub.tag === 'Nível II · Prata' && pub.texto === 'Buracos na via' && pub.extra === 0 && pub.largura === 160 && !/Faltam|Compartilhar/.test(pub.texto2), JSON.stringify(pub))
+  await r.pg.keyboard.press('Escape')
+  checar('Ficha pública: Escape fecha e o foco volta ao cartão', (await r.pg.evaluate(() => document.activeElement?.querySelector('.nomeSelo')?.textContent)) === 'Caçador de buracos')
+  await r.c.close()
+
+  // Sem emblemas: estado vazio, nada de cartões
+  r = await anonimo(`#/u/${id}`, (pg) => pg.route('**/rest/v1/perfil_publico*', async (rt) => {
+    const resp = await rt.fetch(); const corpo = await resp.json()
+    const sem = (o) => ({ ...o, emblemas: [], selos: [] })
+    await rt.fulfill({ response: resp, json: Array.isArray(corpo) ? corpo.map(sem) : sem(corpo) })
+  }))
+  checar('Público sem emblemas: estado vazio "Nenhum selo ainda." e nenhum cartão', (await r.pg.locator('#lista .selo').count()) === 0 && /Nenhum selo ainda\./.test(await r.pg.locator('#lista').innerText()))
+  await r.c.close()
+  // 320 px sem rolagem horizontal
+  r = await anonimo(`#/u/${id}`, null, 320)
+  const larg = await r.pg.evaluate(() => ({ doc: document.documentElement.scrollWidth, janela: innerWidth }))
+  checar('Público a 320 px: sem rolagem horizontal', larg.doc <= larg.janela, JSON.stringify(larg))
+  await r.c.close()
+  // Id que não existe
+  r = await (async () => { const c = await browser.newContext({ locale: 'pt-BR', serviceWorkers: 'block' }); const pg = await c.newPage(); await pg.goto(base + '#/u/00000000-0000-0000-0000-000000000000', { waitUntil: 'load' }); await pg.waitForSelector('#tela a.btn'); return { c, pg } })()
+  checar('Perfil que não existe: "Perfil não encontrado."', /Perfil não encontrado\./.test(await r.pg.locator('#tela').innerText()))
+  await r.c.close()
+  if (falhas.length) throw new Error(`${falhas.length} prova(s) da coleção e do perfil público falharam`)
+}
+
 // JPEG 8x8 válido (o mesmo de scripts/teste/fotos-http.mjs), para anexar na prova.
 const JPEG_PROVA = Buffer.from(
   '/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDABALDA4MChAODQ4SERATGCgaGBYWGDEjJR0oOjM9PDkzODdASFxOQERXRTc4UG1R'
@@ -689,6 +901,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (pares.some((x) => x.id === '03' || x.id === '04')) await provarSobre(browser, base)
     if (pares.some((x) => ['05', '06', '13'].includes(x.id))) await provarPresenca(browser, base)
     if (pares.some((x) => x.id === '07')) await provarEu(browser, base)
+    if (pares.some((x) => ['08', '09', '12'].includes(x.id))) await provarColecao(browser, base)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {

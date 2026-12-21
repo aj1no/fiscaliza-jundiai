@@ -1,60 +1,59 @@
+// Perfil público de outra pessoa (#/u/<id>), no layout da referência (conta/perfil.js, modo "Perfil público"):
+// faixa com o apelido e "Jundiaí, SP", e só os emblemas conquistados. Nenhum relato, contador ou meta.
+// O perfil de quem está logado fica em eu.js.
 import { no } from '../dom.js'
 import { perfilPublico } from '../api.js'
-import { selosDe, arteDe } from '../selos.js'
 import { ErroApp, mensagemDe } from '../erros.js'
 import { seloVerificado } from '../selo.js'
+import { filtrarColecao } from '../eu-regras.js'
+import { SELOS } from '../selos.js'
+import { cartao, fichaPublica, abrirFicha, ligarFicha } from './emblemas-ui.js'
 
 const codigoDe = (err) => (err instanceof ErroApp ? err.codigo : 'desconhecido')
 
-export function listaSelos(codigos) {
-  const itens = selosDe(codigos)
-  if (!itens.length) return no('p', 'dica', 'Nenhum selo ainda.')
-  const ul = no('ul', 'selos')
-  for (const s of itens) {
-    const li = no('li', 'selo')
-    const ic = no('span', 'selo-icone')
-    const arte = no('img')
-    arte.src = arteDe(s.codigo, 1)
-    arte.alt = ''
-    ic.append(arte)
-    const txt = no('span')
-    txt.append(no('strong', null, s.nome), no('br'), no('small', 'dica', s.descricao))
-    li.append(ic, txt)
-    ul.append(li)
-  }
-  return ul
-}
-
-function secao(titulo, ...filhos) {
-  const s = no('div', 'detalhe-secao')
-  s.append(no('h2', null, titulo), ...filhos)
-  return s
-}
-
-// Perfil público de outra pessoa (#/u/<id>). O perfil de quem está logado fica em eu.js.
 export function montar(el, params = {}) {
   let ativo = true
-  const raiz = no('section', 'perfil')
-  raiz.append(no('p', 'dica', 'Carregando...'))
-  el.replaceChildren(raiz)
+  const tela = document.getElementById('tela')
+  const carregando = no('p', 'dica', 'Carregando...')
+  carregando.setAttribute('role', 'status')
+  el.replaceChildren(carregando)
   perfilPublico(params.id).then((p) => {
     if (!ativo) return
     if (!p) {
       const voltar = no('a', 'btn secundario', 'Ver os números da cidade')
       voltar.href = '#/numeros'
-      raiz.replaceChildren(no('p', null, 'Perfil não encontrado.'), voltar)
+      el.replaceChildren(no('p', null, 'Perfil não encontrado.'), voltar)
       return
     }
-    const topo = no('header', 'perfil-topo')
-    const h1 = no('h1', null, p.apelido ?? 'Conta')
-    if (p.verificado) h1.append(' ', seloVerificado())
-    topo.append(h1)
-    raiz.replaceChildren(topo, secao('Selos', listaSelos(p.selos)))
+    const pagina = document.getElementById('conta-publico').content.firstElementChild.cloneNode(true)
+    const $ = (id) => pagina.querySelector('#' + id)
+    $('nome').textContent = p.apelido ?? 'Conta'
+    if (p.verificado) {
+      const v = seloVerificado(26)
+      v.id = 'verificada'
+      v.removeAttribute('class')
+      v.setAttribute('aria-label', 'Conta verificada')
+      v.removeAttribute('title')
+      $('nome').after(v)
+    }
+    $('impacto').textContent = 'Jundiaí, SP'
+    // Só o que a conta conquistou (nível >= 1), na ordem do catálogo; códigos desconhecidos ficam de fora.
+    const emblemas = filtrarColecao((p.emblemas ?? []).filter((e) => Object.hasOwn(SELOS, e.codigo)), 'conquistados')
+    const abrir = (e, origem) => abrirFicha($('ficha'), fichaPublica(e), origem)
+    if (emblemas.length) $('lista').append(...emblemas.map((e) => cartao(e, { publico: true, aoAbrir: abrir })))
+    else $('lista').append(no('p', 'dica', 'Nenhum selo ainda.'))
+    $('aviso').textContent = `${emblemas.length} ${emblemas.length === 1 ? 'emblema' : 'emblemas'}. Perfil público`
+    ligarFicha($('ficha'), $('fechar'))
+    tela?.removeAttribute('role') // o <main> da página assume o papel
+    el.replaceChildren(pagina)
   }).catch((err) => {
     if (!ativo) return
     const p = no('p', 'detalhe-msg erro', mensagemDe(codigoDe(err)))
     p.setAttribute('role', 'alert')
-    raiz.replaceChildren(p)
+    el.replaceChildren(p)
   })
-  return () => { ativo = false }
+  return () => {
+    ativo = false
+    tela?.setAttribute('role', 'main')
+  }
 }
