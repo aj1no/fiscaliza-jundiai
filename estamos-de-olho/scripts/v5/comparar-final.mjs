@@ -31,6 +31,13 @@ const SO_DA_PREVIA = {
   menu: { 390: [[266, 8, 110, 54]], 1440: [[1156, 14, 120, 56]] },
 }
 
+// Pares de diálogo (08, 10, 11): o kit fotografa o app dentro de um iframe que começa abaixo do cabeçalho da
+// prévia (medido nas capturas: 68 px a 390 e 84 px a 1440, a primeira linha da cortina escura do modal).
+// O app roda nessa viewport (390x776 e 1440x876) e o kit é cortado nesse ponto; só o interior do diálogo
+// de cima entra na porcentagem. A página inteira fica só como informação.
+const IFRAME_KIT = { 390: 68, 1440: 84 }
+const TETO_MODAL = 3 // % de pixels dentro do diálogo
+
 // Centro de Jundiaí (o mesmo ponto dos testes do banco): dentro da área e do recorte do mapa.
 const CENTRO = { latitude: -23.1857, longitude: -46.8978 }
 
@@ -97,6 +104,7 @@ const esperarEstavel = async (pagina) => {
 // inteira: fotografa a página inteira mesmo sem corte; somente: se houver, só o que está dentro desses seletores é comparado; corte: seletor cujo topo
 // limita a altura comparada; fixas: retângulos [x,y,l,a] por largura que saem das duas imagens;
 // preparar(pagina): espera a tela ficar pronta.
+const NOTA_MODAL = 'geometria do kit: o app roda em 390x776 / 1440x876 (a viewport do iframe do kit) e o kit é cortado abaixo do cabeçalho da prévia (68 px / 84 px); a medida é só o interior do diálogo de cima (getBoundingClientRect), sem máscaras; a página inteira sai como informação (campo "página")'
 export const PARES = [
   {
     id: '01', captura: '01-home', rota: '', corte: '#cidade', mascaras: ['#cidade'], fixas: {},
@@ -152,12 +160,10 @@ export const PARES = [
     },
   },
   {
-    id: '08', captura: '08-insignia', rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
-    mascaras: ['.conta-v5 .assunto small'],
-    desvios: ['tempos relativos mascarados nas duas imagens (dependem da hora da execução)',
-      'faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07',
-      'o kit mostra o diálogo dentro de um iframe que começa abaixo do cabeçalho da prévia (68 px a 390, 75 px a 1440): o cabeçalho fica sem a cortina do modal e o diálogo centra numa viewport menor; no app a cortina cobre a página inteira e o diálogo centra na tela. É o que mais pesa na porcentagem (a caixa inteira desloca ~34 px)',
-      'a vitrine atrás da ficha segue a ordem real das conquistas (dados sintéticos), não a da captura'],
+    id: '08', captura: '08-insignia', rota: '#/eu', sessao: 'rodolfo', modal: true, fixas: {}, teto: TETO_MODAL,
+    mascaras: [],
+    desvios: [NOTA_MODAL,
+      'a vitrine atrás da ficha não entra na medida (só o interior do diálogo); fora do diálogo a página segue a ordem real das conquistas (dados sintéticos)'],
     desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
     nota: 'Ficha do Caçador de buracos (23 buracos, 6 semanas: nível II) aberta pela vitrine da página Eu de Rodolfo.',
     preparar: async (p) => {
@@ -165,6 +171,7 @@ export const PARES = [
       await p.locator('#destaques button[aria-label^="Caçador de buracos"]').click()
       await p.waitForSelector('dialog#ficha[open] .degraus')
       await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
+      await p.mouse.move(0, 0) // o ponteiro parado sobre o botão do diálogo ativaria o :hover (brilho)
       await esperarEstavel(p)
     },
   },
@@ -193,13 +200,11 @@ export const PARES = [
     },
   },
   ...FESTAS.map((codigo) => ({
-    id: `10-${codigo}`, grupo: '10', captura: `10-${codigo}`, rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    id: `10-${codigo}`, grupo: '10', captura: `10-${codigo}`, rota: '#/eu', sessao: 'rodolfo', modal: true, fixas: {}, teto: TETO_MODAL,
     contexto: { reducedMotion: 'reduce' },
-    mascaras: ['#tela .conta-v5 .assunto small'],
-    desvios: ['movimento reduzido (reducedMotion: reduce) no app: os confetes ficam parados na posição final, como na captura do kit',
-      'tempos relativos e faixa do ícone da conta + menu Explorar mascarados nas duas imagens, como no par 07',
-      'o kit mostra o diálogo dentro de um iframe que começa abaixo do cabeçalho da prévia (68 px a 390, 75 px a 1440): o cabeçalho fica sem a cortina do modal e o diálogo centra numa viewport menor; no app a cortina cobre a página inteira e o diálogo centra na tela. É o que mais pesa na porcentagem (a caixa inteira desloca ~34 px)',
-      'a página Eu atrás da festa segue a ordem real das conquistas (dados sintéticos), como no par 07'],
+    mascaras: [],
+    desvios: [NOTA_MODAL, 'movimento reduzido (reducedMotion: reduce) no app: os confetes ficam parados na posição final, como na captura do kit',
+      'a página Eu atrás da festa não entra na medida (só o interior do diálogo)'],
     desviosAceitos: ['ordem das conquistas recentes (dados sintéticos)'],
     nota: `Festa de ${codigo} de Rodolfo: teste:rodolfo --festa ${codigo} (fixture local) reabre a conquista na fila do servidor e a página Eu, aberta logada, comemora sozinha.`,
     antes: () => reabrirFesta(codigo),
@@ -213,13 +218,11 @@ export const PARES = [
   })),
   // Prévia do Story aberta por cima da festa (kit: validar.mjs, `.festa .story-action` e depois a captura 11).
   ...FESTAS.map((codigo) => ({
-    id: `11-${codigo}`, grupo: '11', captura: `11-${codigo}`, rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
+    id: `11-${codigo}`, grupo: '11', captura: `11-${codigo}`, rota: '#/eu', sessao: 'rodolfo', modal: true, fixas: {}, teto: TETO_MODAL,
     contexto: { reducedMotion: 'reduce' },
-    mascaras: ['#tela .conta-v5 .assunto small'],
-    desvios: ['movimento reduzido (reducedMotion: reduce) no app, como no kit',
-      'tempos relativos e faixa do ícone da conta + menu Explorar mascarados nas duas imagens, como no par 07',
-      'o kit mostra o diálogo dentro de um iframe que começa abaixo do cabeçalho da prévia (68 px a 390, 75 px a 1440): o cabeçalho fica sem a cortina do modal e o diálogo centra numa viewport menor; no app a cortina cobre a página inteira e o diálogo centra na tela. É o que mais pesa na porcentagem (a caixa inteira desloca ~34 px)',
-      'a página Eu atrás da festa segue a ordem real das conquistas (dados sintéticos), como no par 07',
+    mascaras: [],
+    desvios: [NOTA_MODAL, 'movimento reduzido (reducedMotion: reduce) no app, como no kit',
+      'a página Eu atrás da festa e da prévia não entra na medida (só o interior do diálogo de cima, a prévia)',
       'o kit mostra a prévia dentro de um iframe de ~776 px de altura (abaixo do cabeçalho da prévia): 32dvh dá uma miniatura de 248 x 442 e o diálogo centra mais abaixo; o app tem a viewport inteira (844 px): miniatura de 270 x 480 e diálogo centrado na tela. É a mesma regra de CSS (perfil.css, byte a byte)',
       'o foco do teclado é tirado do elemento ativo (contorno de foco do botão fechar)',
       'os PNGs inteiros são medidos à parte (linhas STORY)'],
@@ -233,6 +236,7 @@ export const PARES = [
       await p.locator('#camada-conta dialog.festa[open] .story-action').click()
       await p.waitForSelector('#camada-conta dialog.story-preview[open] a.story-action:not([hidden])', { timeout: 20000 })
       await p.waitForFunction(() => { const i = document.querySelector('dialog.story-preview img'); return i && i.complete && i.naturalWidth > 0 }, null, { timeout: 15000 })
+      await p.mouse.move(0, 0)
       await esperarEstavel(p)
       await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0 })
     },
@@ -316,12 +320,32 @@ export async function capturar(pagina, par, vp) {
   const altura = corte ? Math.round(corte[1]) : null
   const cobrir = [...(await retangulos(pagina, par.mascaras)), ...(par.fixas?.[vp.largura] ?? [])]
   const somente = par.somente ? await retangulos(pagina, par.somente) : null
+  // Pares de diálogo: a caixa do diálogo de cima (o último aberto no documento; a prévia vem depois da festa).
+  const caixa = par.modal ? await pagina.evaluate(() => {
+    const abertos = [...document.querySelectorAll('dialog[open]')]
+    const d = abertos[abertos.length - 1]
+    if (!d) return null
+    const b = d.getBoundingClientRect()
+    return [Math.round(b.left), Math.round(b.top), Math.round(b.width), Math.round(b.height)]
+  }) : null
+  if (par.modal && !caixa) throw new Error(`par ${par.id}: nenhum diálogo aberto`)
   const bruto = await pagina.screenshot({ fullPage: !!(par.corte || par.inteira), type: 'png' })
   const png = await mascarar(pagina, bruto, { altura, cobrir, somente })
   const arquivo = SAIDA + `app/${nome}.png`
   writeFileSync(arquivo, png)
-  writeFileSync(SAIDA + `app/${nome}.json`, JSON.stringify({ altura, cobrir, somente }))
+  writeFileSync(SAIDA + `app/${nome}.json`, JSON.stringify({ altura, cobrir, somente, caixa }))
   return arquivo
+}
+
+// Recorta [x,y,l,a] de um PNG (canvas de uma página qualquer).
+async function recortar(pagina, png, [x, y, l, a]) {
+  const b64 = await pagina.evaluate(async ({ b64, x, y, l, a }) => {
+    const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = 'data:image/png;base64,' + b64 })
+    const c = document.createElement('canvas'); c.width = l; c.height = a
+    c.getContext('2d').drawImage(img, x, y, l, a, 0, 0, l, a)
+    return c.toDataURL('image/png').split(',')[1]
+  }, { b64: png.toString('base64'), x, y, l, a })
+  return Buffer.from(b64, 'base64')
 }
 
 // Compara a captura do app com a do kit (mesmas máscaras e corte nas duas). Grava lado/<nome>.png
@@ -333,11 +357,30 @@ export async function compararComKit(par, vp, pagina) {
   const nome = nomeArq(par, vp)
   const extra = JSON.parse(readFileSync(SAIDA + `app/${nome}.json`, 'utf8'))
   const arquivoKit = join(kit, 'capturas', `${vp.largura}-${par.captura}.png`)
-  const mascaradoKit = await mascarar(pagina, readFileSync(arquivoKit), extra)
-  const tmp = join(tmpdir(), `v5final-kit-${nome}.png`)
-  writeFileSync(tmp, mascaradoKit)
   const app = SAIDA + `app/${nome}.png`
-  const r = await compararImagens(pagina, tmp, app, TOLERANCIA)
+  let mascaradoKit
+  let r
+  let pagina_ = null // % da página inteira (só informação nos pares de diálogo)
+  if (extra.caixa) {
+    // O kit sem o cabeçalho da prévia = a viewport do app; os dois recortados na caixa do diálogo.
+    const corte = IFRAME_KIT[vp.largura]
+    const kitPng = readFileSync(arquivoKit)
+    mascaradoKit = await recortar(pagina, kitPng, [0, corte, vp.largura, vp.altura - corte])
+    const tmpKit = join(tmpdir(), `v5final-kit-${nome}.png`)
+    writeFileSync(tmpKit, mascaradoKit)
+    const inteira = await compararImagens(pagina, tmpKit, app, TOLERANCIA)
+    pagina_ = (inteira.pixels / inteira.area) * 100
+    const tmpA = join(tmpdir(), `v5final-kit-caixa-${nome}.png`)
+    const tmpB = join(tmpdir(), `v5final-app-caixa-${nome}.png`)
+    writeFileSync(tmpA, await recortar(pagina, mascaradoKit, extra.caixa))
+    writeFileSync(tmpB, await recortar(pagina, readFileSync(app), extra.caixa))
+    r = await compararImagens(pagina, tmpA, tmpB, TOLERANCIA)
+  } else {
+    mascaradoKit = await mascarar(pagina, readFileSync(arquivoKit), extra)
+    const tmp = join(tmpdir(), `v5final-kit-${nome}.png`)
+    writeFileSync(tmp, mascaradoKit)
+    r = await compararImagens(pagina, tmp, app, TOLERANCIA)
+  }
   writeFileSync(SAIDA + `diff/${nome}.png`, Buffer.from(r.mapa, 'base64'))
   const lado = await pagina.evaluate(async ({ a, b }) => {
     const carregar = (s) => new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = 'data:image/png;base64,' + s })
@@ -348,13 +391,18 @@ export async function compararComKit(par, vp, pagina) {
     return c.toDataURL('image/png').split(',')[1]
   }, { a: mascaradoKit.toString('base64'), b: readFileSync(app).toString('base64') })
   writeFileSync(SAIDA + `lado/${nome}.png`, Buffer.from(lado, 'base64'))
-  return { diferenca: (r.pixels / r.area) * 100, lado: SAIDA + `lado/${nome}.png`, diff: SAIDA + `diff/${nome}.png`, medidas: r }
+  return { diferenca: (r.pixels / r.area) * 100, pagina: pagina_, caixa: extra.caixa, lado: SAIDA + `lado/${nome}.png`, diff: SAIDA + `diff/${nome}.png`, medidas: r }
+}
+
+// Os ids de --pares (ou null sem a opção). 'story' pede só as provas dos Stories.
+const pedidos = () => {
+  const i = process.argv.indexOf('--pares')
+  return i < 0 ? null : process.argv[i + 1].split(',').map((s) => s.trim())
 }
 
 function escolher() {
-  const i = process.argv.indexOf('--pares')
-  if (i < 0) return PARES
-  const ids = process.argv[i + 1].split(',').map((s) => s.trim())
+  const ids = pedidos()
+  if (!ids) return PARES
   const faltam = ids.filter((id) => id !== 'story' && !PARES.some((p) => p.id === id || p.grupo === id))
   if (faltam.length) throw new Error(`Par desconhecido: ${faltam.join(', ')}`)
   return PARES.filter((p) => ids.includes(p.id) || ids.includes(p.grupo))
@@ -1238,7 +1286,6 @@ async function provarStory(browser, base, utilitaria) {
   const FESTA = '#camada-conta dialog.festa[open]'
   const PREVIA = '#camada-conta dialog.story-preview[open]'
   const esperarFesta = (p, ms = 15000) => p.waitForSelector(FESTA, { timeout: ms }).then(() => true, () => false)
-  const assentar = async (p) => { await p.waitForLoadState('networkidle').catch(() => {}); await p.waitForTimeout(1000) }
   const msg = (p) => p.locator(`${PREVIA} p[role=status]`).innerText()
   const previaPronta = (p) => p.waitForSelector(`${PREVIA} a.story-action:not([hidden])`, { timeout: 20000 })
   const marcou = (p) => p.waitForResponse((r) => /\/rpc\/marcar_conquista_exibida\b/.test(r.url()), { timeout: 10000 }).then((r) => r.ok(), () => false)
@@ -1322,7 +1369,7 @@ async function provarStory(browser, base, utilitaria) {
     const aberto = await p.evaluate(() => ({ dialogos: document.querySelectorAll('dialog[open]').length, foco: document.activeElement?.className }))
     checar('Prévia sobre a festa: dois diálogos abertos e o foco entra na prévia (botão fechar)', aberto.dialogos === 2 && aberto.foco === 'story-close', JSON.stringify(aberto))
     await p.keyboard.press('Escape')
-    await p.waitForTimeout(800)
+    await p.waitForFunction(() => !document.querySelector('.story-preview'))
     const dep = await p.evaluate(() => ({ previas: document.querySelectorAll('.story-preview').length, festa: document.querySelectorAll('dialog.festa[open]').length,
       foco: document.activeElement?.textContent }))
     checar('Escape na prévia fecha só a prévia: a festa continua aberta e o foco volta a "Compartilhar nos Stories"',
@@ -1333,7 +1380,7 @@ async function provarStory(browser, base, utilitaria) {
     await p.locator(`${FESTA} .story-action`).click()
     await previaPronta(p)
     await p.locator(`${PREVIA} .story-close`).click()
-    await p.waitForTimeout(800)
+    await p.waitForFunction(() => !document.querySelector('.story-preview'))
     checar('O X da prévia também devolve à festa sem marcar', (await p.locator(FESTA).count()) === 1 && (await p.locator('.story-preview').count()) === 0 && marcadas === 0)
     // sem a prévia, Escape fecha a festa e marca
     const m = marcou(p)
@@ -1376,7 +1423,7 @@ async function provarStory(browser, base, utilitaria) {
     const antes = await msg(p)
     await p.locator(`${PREVIA} button.story-action`).click()
     await p.waitForFunction(() => window.__compartilhados.length === 1)
-    await p.waitForTimeout(500)
+    await p.waitForFunction(() => !document.querySelector('dialog.story-preview button.story-action')?.disabled)
     checar('AbortError (a pessoa cancelou): nenhuma mensagem de erro e o botão volta a funcionar', (await msg(p)) === antes && !/Não foi possível/.test(await msg(p))
       && (await p.locator(`${PREVIA} button.story-action`).isEnabled()), await msg(p))
     await ctx.close()
@@ -1385,7 +1432,7 @@ async function provarStory(browser, base, utilitaria) {
     const { ctx, p } = await verficha('falha')
     await p.locator(`${PREVIA} button.story-action`).click()
     await p.waitForFunction(() => window.__compartilhados.length === 1)
-    await p.waitForTimeout(500)
+    await p.waitForFunction(() => /Não foi possível compartilhar/.test(document.querySelector('dialog.story-preview p')?.textContent ?? ''))
     checar('Outra falha do share: "Não foi possível compartilhar. Salve a imagem para publicar nos Stories."', (await msg(p)) === 'Não foi possível compartilhar. Salve a imagem para publicar nos Stories.', await msg(p))
     await ctx.close()
   }
@@ -1485,6 +1532,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     browser = await chromium.launch({ channel: 'chrome', args: ARGS })
     const utilitaria = await browser.newPage()
+    const excedidos = []
     // Rodolfo sem festa pendente (um `teste:rodolfo --festa` anterior cobriria os pares 07 a 09).
     if (pares.some((x) => x.sessao === 'rodolfo')) reabrirFesta()
     if (pares.some((x) => x.id === '02')) await provarDetalhes(browser, base)
@@ -1493,14 +1541,15 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     if (pares.some((x) => x.id === '07')) await provarEu(browser, base)
     if (pares.some((x) => ['08', '09', '12'].includes(x.id))) await provarColecao(browser, base)
     if (pares.some((x) => x.grupo === '10')) await provarFesta(browser, base)
-    const pedido = process.argv.indexOf('--pares')
-    if (pedido < 0 || pares.some((x) => x.grupo === '11') || process.argv[pedido + 1].split(',').map((t) => t.trim()).includes('story')) await provarStory(browser, base, utilitaria)
+    const ids = pedidos()
+    if (!ids || pares.some((x) => x.grupo === '11') || ids.includes('story')) await provarStory(browser, base, utilitaria)
     for (const vp of VIEWPORTS) {
       const ctx = await browser.newContext({ viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR' })
       for (const par of pares) {
         // Pares com login ou GPS abrem num contexto próprio, com o mesmo viewport e tema.
         const extra = typeof par.contexto === 'function' ? par.contexto() : par.contexto
-        const opcoes = { viewport: { width: vp.largura, height: vp.altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR', ...extra }
+        const altura = par.modal ? vp.altura - IFRAME_KIT[vp.largura] : vp.altura
+        const opcoes = { viewport: { width: vp.largura, height: altura }, deviceScaleFactor: 1, colorScheme: vp.tema, locale: 'pt-BR', ...extra }
         const ctxPar = par.sessao ? await contextoComSessao(browser, opcoes, par.sessao === true ? 'conta' : par.sessao) : extra ? await browser.newContext(opcoes) : ctx
         const pagina = await ctxPar.newPage()
         const rota = typeof par.rota === 'function' ? par.rota() : par.rota
@@ -1514,10 +1563,16 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         const r = await compararComKit(par, vp, utilitaria)
         for (const d of par.desvios ?? []) console.log(`   DESVIO DELIBERADO (${par.id}): ${d}`)
         for (const d of par.desviosAceitos ?? []) console.log(`   DESVIO ACEITO: ${d}`)
-        console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)
+        if (r.caixa) {
+          console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura - IFRAME_KIT[vp.largura]} ${vp.tema}: ${r.diferenca.toFixed(3)}% no diálogo ${r.caixa.join(',')} (teto ${par.teto}%; página inteira, só informação: ${r.pagina.toFixed(3)}%)`)
+          if (r.diferenca > par.teto) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% > ${par.teto}%`)
+        } else {
+          console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)
+        }
       }
       await ctx.close()
     }
+    if (excedidos.length) throw new Error(`Teto do diálogo excedido: ${excedidos.join('; ')}`)
   } finally {
     await browser?.close()
     parar()

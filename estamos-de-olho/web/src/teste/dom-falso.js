@@ -50,12 +50,18 @@ export class NoFalso {
   }
   querySelector(seletor) { return this.querySelectorAll(seletor)[0] ?? null }
   // <dialog>
-  showModal() { this.open = true; this.doc.topo.push(this) }
+  // Como o navegador: showModal() num diálogo fora do documento ou já aberto lança InvalidStateError.
+  showModal() {
+    if (!this.isConnected || this.open) throw Object.assign(new Error('InvalidStateError'), { name: 'InvalidStateError' })
+    this.open = true
+    this.doc.topo.push(this)
+  }
+  // O evento close é enfileirado (tarefa assíncrona), não síncrono: open já é false quando ele chega.
   close() {
     if (!this.open) return
     this.open = false
     this.doc.topo = this.doc.topo.filter((d) => d !== this)
-    this.disparar('close')
+    queueMicrotask(() => this.disparar('close'))
   }
 }
 

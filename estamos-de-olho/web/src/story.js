@@ -108,7 +108,10 @@ export async function gerarStory({ nome, faixa, arteUrl, logoUrl = 'juntos/olho.
 }
 
 // A prévia "Sua conquista" (botaoStory do kit). `origem`: quem a abriu (o foco volta para lá ao fechar).
-// `gerar`: só para teste.
+/**
+ * @param {object} p
+ * @param {Function} [p.gerar] Somente para testes: troca gerarStory por um gerador falso. O app nunca passa este parâmetro.
+ */
 export function abrirPreviaStory({ codigo, nivel, nome, faixa, arteUrl, origem, gerar = gerarStory }) {
   const dlg = no('dialog', 'story-preview')
   dlg.setAttribute('aria-labelledby', 'story-title')

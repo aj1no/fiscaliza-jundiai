@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
-import { criarDocumentoFalso } from './dom-falso.js'
+import { criarDocumentoFalso } from './teste/dom-falso.js'
 import { mostrarFesta } from './telas/festa.js'
 import { abrirPreviaStory } from './story.js'
 import { textoFesta, criarFila, podeComemorarAgora, marcarOcupado, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
@@ -321,8 +321,10 @@ describe('criarFila', () => {
 
 
 // A prévia do Story abre por cima da festa. Escape (ou o X) fecha só a prévia: a festa segue aberta, o
-// emblema não é marcado como exibido e o foco volta ao botão "Compartilhar nos Stories". A prova no
-// navegador real (Escape do <dialog> aninhado) está em scripts/v5/comparar-final.mjs (pares 11).
+// emblema não é marcado como exibido e o foco volta ao botão "Compartilhar nos Stories". Este teste usa um
+// DOM falso (teste/dom-falso.js) que SIMULA a pilha de diálogos: ele cobre a ligação do código, não o
+// navegador. A prova autoritativa do Escape no <dialog> aninhado é a do navegador real, em
+// scripts/v5/comparar-final.mjs (provarStory, pares 11).
 describe('festa com a prévia do Story por cima', () => {
   afterEach(() => { vi.unstubAllGlobals() })
 

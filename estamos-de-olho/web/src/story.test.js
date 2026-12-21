@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { criarDocumentoFalso } from './dom-falso.js'
+import { criarDocumentoFalso } from './teste/dom-falso.js'
 import { CORES, FONTE_TITULO, FONTE_TEXTO, desenharStory, nomeArquivo, abrirPreviaStory } from './story.js'
 
 // Contexto 2D falso: grava as chamadas de desenho na ordem. measureText usa 0,4 do tamanho da fonte por caractere.
@@ -220,6 +220,7 @@ describe('abrirPreviaStory', () => {
     await pronto(d)
     d.querySelector('button.story-close').click()
     expect(d.open).toBe(false)
+    await Promise.resolve() // o evento close chega numa tarefa enfileirada
     expect(d.isConnected).toBe(false)
     expect(c.urls.revogadas).toBe(c.urls.criadas)
     expect(c.doc.activeElement).toBe(c.origem)
@@ -241,6 +242,7 @@ describe('abrirPreviaStory', () => {
       const d = c.abrir()
       await pronto(d)
       c.doc.teclarEscape()
+      await Promise.resolve()
     }
     expect(c.camada.querySelectorAll('dialog.story-preview')).toHaveLength(0)
     expect(c.urls.criadas).toBe(10)
