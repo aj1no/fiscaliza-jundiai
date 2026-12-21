@@ -34,6 +34,18 @@ Criado na Tarefa 3 e completado na Tarefa 11.
   relato e a confirmação de conserto sem a precisão do GPS: a assinatura antiga de `relatar` e `confirmar_resolucao`
   saiu (migração `20261218000100`), então o servidor recusa até o app atualizar. Conferir em um aparelho com a versão
   antiga instalada qual mensagem aparece, que a atualização chega e que, depois dela, o relato passa.
+- [ ] **Fluxo com várias contas pela interface (não provado nesta rodada).** O lado do servidor está provado (pgTAP,
+  `teste:mapa`, `teste:fotos`, `teste:presenca`, `teste:emblemas`). Falta conferir pela interface, com contas
+  diferentes: visitante consulta e é barrado ao relatar; relato sem e com foto; possível duplicata com "Eu também vi";
+  validação por outra conta; "Quero avisar a prefeitura" mostra os canais sem enviar nada; resolução e reabertura com
+  histórico; Meus relatos e os números da home se atualizam.
+- [ ] **Estados difíceis (não provados nesta rodada).**
+  - rotas antigas `#/mapa/lista-aberto` e `#/acompanhar` (só há testes de unidade);
+  - mapa com rede lenta (400 kbps): o carregamento aparece sem travar os controles;
+  - offline de verdade: a home mostra o erro dos números com "Tentar novamente";
+  - área segura em 390 com `viewport-fit=cover`: nenhum botão sob `env(safe-area-inset-*)`;
+  - número grande (1.234) sem corte;
+  - apelido longo com acentos sem corte fora da página Eu (na Eu já está provado a 320 px e a 200 %).
 - **Texto novo dos Stories para o dono aprovar:** nenhum; toda a cópia dos Stories (prévia, mensagens, alt, botões e
   as linhas da arte) é a de `conta/story.js` do kit.
 

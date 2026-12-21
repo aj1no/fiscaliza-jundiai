@@ -9,15 +9,15 @@ só automática e precisa de um aparelho de verdade ou de uma conferência à m�
 ## Resumo
 
 - **Telas.** As 18 telas das capturas, em 390 × 844 escuro e 1440 × 960 claro, mais as 3 artes dos Stories,
-  foram comparadas pixel a pixel. 10 das 18 telas ficaram **idênticas** (0,000%) nas duas larguras, e as 3 artes dos
-  Stories também. As outras têm a diferença explicada logo abaixo: dados vivos do banco de teste, um estado de
+  foram comparadas pixel a pixel. 8 das 18 telas ficaram **idênticas** (0,000%) nas duas larguras: 01, 06, 12, 13,
+  14, 15, 16 e 18. As 3 artes dos Stories (PNG 1080 × 1920) também ficaram idênticas. As outras têm a diferença explicada logo abaixo: dados vivos do banco de teste, um estado de
   ponteiro na captura do kit ou um desvio que você já aceitou.
 - **Larguras e temas.** Em 320, 360, 390, 430, 768, 1280 e 1440, nos dois temas, foram conferidas 210 telas: nenhuma
-  tem rolagem horizontal nem controles sobrepostos.
+  tem rolagem horizontal, e os controles principais (botões, links-botão, campos e seletores) não se sobrepõem.
 - **Acessibilidade.** O axe rodou em 60 telas (15 telas × 4 combinações de largura e tema) sem violação séria ou
   crítica. O Tab leva o foco a um controle com contorno visível em todas elas.
 - **Testes.** Os do banco, de unidade, de HTTP e do navegador passaram. Os números estão em "Comandos e resultados".
-- **Decisões abertas.** 7 textos ou comportamentos esperam a sua decisão (seção "Decisões pendentes com o dono").
+- **Decisões abertas.** 8 textos ou comportamentos esperam a sua decisão (seção "Decisões pendentes com o dono").
 - **Conferências manuais.** 5 itens dependem de aparelho real ou de conferência à mão
   ([pendencias.md](v5/final/pendencias.md)).
 
@@ -86,7 +86,7 @@ horizontal nem controles sobrepostos.
 
 | Requisito do §11 | Situação | Prova |
 |---|---|---|
-| Comparar 390 escuro e 1440 claro com as capturas, temas invertidos, larguras 320 a 1280, lado a lado e diferença | **Aprovado** | Os 18 pares e os 3 Stories acima. Temas invertidos e 7 larguras: 210 telas sem rolagem horizontal nem sobreposição |
+| Comparar 390 escuro e 1440 claro com as capturas, temas invertidos, larguras 320 a 1280, lado a lado e diferença | **Aprovado** | Os 18 pares e os 3 Stories acima. Temas invertidos e 7 larguras: 210 telas sem rolagem horizontal nem sobreposição dos controles principais |
 | Home sem duplicações, ícone do perfil, Perto de mim, relato direto, retorno pelo logo | **Aprovado** | Par 01 0,000%; `v5:comparar` (ícone do perfil, rodapé sem "Números"); logo do Sobre para `#inicio-site` |
 | Estatísticas: expandir, recolher, teclado e estados | **Aprovado** | `v5:final` par 02: abre, fecha, Escape devolve o foco, "Ver todos os tipos", rede bloqueada com "Tentar novamente" (agora conferindo o estado real depois da nova tentativa), `#/numeros` e `#/ranking`, 320 px. Vitest do `ligarExpansor` |
 | Sobre completo, licença legível, download íntegro, assinatura única | **Aprovado** | Pares 03 e 04; teclado abre grupo e item; o texto mais longo a 320 px não rola; o TXT baixado tem o mesmo SHA-256 de `dist/licencas.txt`; "Aj1no" só no Sobre |
@@ -94,12 +94,12 @@ horizontal nem controles sobrepostos.
 | Mapa claro e escuro, zoom reversível, transições, 27 pinos, 9 mascotes | **Aprovado** | `v5:comparar-mapa` (camadas por zoom iguais à tabela, troca de tema mantém posição e zoom). `v5:final`: 27 pinos e 9 mascotes respondem 200; PMTiles responde 206 a `Range: bytes=0-15` |
 | Cruzamentos do mapa e dados contra a fonte oficial | **Pendente (manual)** | Precisa comparar à mão com o GeoJundiaí ([pendencias.md](v5/final/pendencias.md)). Ainda não há uma tabela de cruzamentos com capturas em zoom 13, 15 e 17 |
 | GPS concedido, negado, impreciso, expirado, fora da cidade, dentro e fora do raio, suspensão, tentativa remota recusada | **Aprovado** | `v5:final` (presença: concedido, 150 m impreciso, negado, fora da cidade, aba oculta e de volta, relógio +31 s mantendo descrição e foto); `teste:presenca` (o servidor recusa precisão ausente ou ruim e longe do raio; nada é gravado nas recusas) |
-| Visitante e autenticado, sem e com foto, duplicata, outra conta valida, protocolo, resolução e reabertura, Meus relatos e números, nenhum canal real | **Aprovado (automático)** | `teste:criar` monta o fluxo com 6 contas (pendente, aberto, resolvido, expirado, verificação, conserto informado); `teste:fotos`; `npx supabase test db` (1431 testes); o festa ponta a ponta faz um relato real; "Quero avisar a prefeitura" só mostra os canais |
+| Visitante e autenticado, sem e com foto, duplicata, outra conta valida, protocolo, resolução e reabertura, Meus relatos e números, nenhum canal real | **Parcial** | O lado do servidor está provado: pgTAP (`npx supabase test db`, 1431 testes), `teste:mapa`, `teste:fotos`, `teste:presenca` e `teste:emblemas`, e `teste:criar` monta os estados com 6 contas. O fluxo pela interface com várias contas (visitante barrado, duplicata com "Eu também vi", validação por outra conta, resolução e reabertura, atualização de Meus relatos e dos números, "Quero avisar a prefeitura") **não foi provado de novo nesta rodada**. Ficou em [pendencias.md](v5/final/pendencias.md) |
 | Perfil do titular e público, histórico, filtros, 13 especialidades, 37 artes, limites das metas, Primeiro relato único, estados de progresso | **Aprovado** | Pares 07, 08, 09 e 12; provas da Eu e da coleção no `v5:final`; pgTAP das metas e dos níveis; `teste:emblemas` |
 | Comemoração após confirmação, fila, reconexão, deduplicação, isolamento entre contas, nada ao recarregar | **Aprovado** | `v5:final`: festa nas 3 conquistas, Escape, duas abas, app fechado, enviando, pergunta aberta, movimento reduzido, `?celebrar=` ignorado, ponta a ponta. pgTAP da reserva e do isolamento; `teste:emblemas-concorrencia` |
 | Stories com a arte certa, marca acima dos raios, dimensões, compartilhar com suporte, sem suporte e cancelado; bloqueados e visitantes sem ação | **Aprovado (automático)** | PNG 1080 × 1920 a 0,000%; share simulado (ok, sem suporte, cancelado, falha); bloqueado e visitante sem botão; CSP sem violação |
 | Stories em aparelho real | **Pendente (manual)** | [pendencias.md](v5/final/pendencias.md) |
-| Login, apelido, ocorrência, E agora?, admin e MFA sem regressão; zero atalhos | **Aprovado** | Pares 13 a 18 (15, 16 e 18 idênticos, 13 e 14 idênticos, 17 com listas vivas); `teste:admin-mfa` (aal1 pede o código e aal2 abre a administração); busca no `dist/` abaixo |
+| Login, apelido, ocorrência, E agora?, admin e MFA sem regressão; zero atalhos | **Parcial** | Aprovado: pares 13 a 18 (13, 14, 15, 16 e 18 idênticos; o par 17 se apoia no título, nos cartões e nos títulos das seções, porque as listas estão mascaradas); `teste:admin-mfa` (aal1 pede o código e aal2 abre a administração); busca no `dist/` abaixo. **Não provados nesta rodada** (estados difíceis, em [pendencias.md](v5/final/pendencias.md)): rotas antigas `#/mapa/lista-aberto` e `#/acompanhar` (só testes de unidade), mapa a 400 kbps, offline de verdade, área segura, número grande (1.234) e apelido longo com acentos fora da página Eu |
 | Teclado virtual do celular | **Pendente (manual)** | [pendencias.md](v5/final/pendencias.md) |
 | Relatório com arquivos, migrações, comandos, capturas e quadro | **Aprovado** | Este documento |
 
@@ -113,7 +113,7 @@ horizontal nem controles sobrepostos.
 | C4. Na estreia, os níveis já alcançados ficam comemorados | **Aprovado** | Migração `20261218000400`; recarregar não traz festa (`v5:final`) |
 | C5. Fica o texto do app sobre "Sua localização" | **Aprovado** | O bloco "Sua localização" de `index.html` não mudou desde o início desta entrega (diff conferido) |
 | C6. `#/numeros` e `#/ranking` levam à home com os detalhes abertos | **Aprovado** | `v5:final` par 02 |
-| C7. A dependência `leaflet` sai | **Aprovado** | `leaflet` não está em `package.json` nem no lock. No `dist/` o único "leaflet" é o nome de uma função interna da biblioteca `pmtiles` (`leafletRasterLayer`), que o empacotador mantém; não é a biblioteca Leaflet |
+| C7. A dependência `leaflet` sai | **Aprovado** | `leaflet` não está em `package.json` nem no lock. No `dist/`, "leaflet" aparece só dentro do código da `pmtiles` (nome de função e mensagem de erro: `leafletRasterLayer`); não é a biblioteca Leaflet |
 | C8. Sem "Dados de exemplo"; "Jundiaí, SP" fixo no perfil público | **Aprovado** | Busca no `dist/` e prova do perfil público |
 
 ## Build final (busca de texto no `dist/`)
@@ -123,7 +123,7 @@ horizontal nem controles sobrepostos.
 | `celebrar=`, `caso=`, `abrePrevia`, `menuPrevia`, `explorar-mapa`, `Alt+J` | nenhum |
 | `dom-falso`, `NoFalso`, `teste/` (DOM falso e ajudas de teste) | nenhum |
 | `Explorar` | só `aria-label="Explorar o mapa"` do painel do mapa; não existe o menu Explorar |
-| `leaflet` | só `leafletRasterLayer` dentro do código da `pmtiles` (ver C7) |
+| `leaflet` | só dentro do código da `pmtiles` (nome de função e mensagem de erro, `leafletRasterLayer`); ver C7 |
 | `Dados de exemplo` | nenhum |
 | `Aj1no` | uma vez, em `.autor-app` do Sobre; a prova confere que nenhuma outra tela mostra |
 | `sw.js` | requisições com Range e caminhos `auth/`, `rest/`, `storage/` e `functions/` nunca passam pelo cache |
@@ -142,6 +142,8 @@ horizontal nem controles sobrepostos.
    cabeçalho da prévia (68 px a 390 e 84 px a 1440). A prova roda o app nessa mesma área (390 × 776 e 1440 × 876),
    corta o kit no mesmo ponto e mede só o interior do diálogo de cima, com teto de 3%. A página inteira sai só como
    informação.
+4. **Seção "Perguntas (30 dias)" na administração (par 17).** O app mostra essa seção (métricas das perguntas
+   sorteadas) depois de "Denúncias". Ela não existe na captura do kit. Faz parte do app real e fica.
 
 ## Decisões pendentes com o dono
 
@@ -154,6 +156,7 @@ horizontal nem controles sobrepostos.
 | 5 | Coleção, filtro sem resultado | "Nenhum emblema neste filtro." | "Nenhum emblema nesta situação." (paralelo a "Nenhum relato nesta situação.") |
 | 6 | Perfil público sem emblemas | "Nenhum selo ainda." | "Nenhum emblema conquistado ainda." |
 | 7 | Relatar, depois de renovar a localização | "Atualize sua localização para relatar." continua na tela depois de uma leitura nova | "Localização atualizada. Toque em enviar." |
+| 8 | Home, detalhes dos números (só para leitor de tela) | Barra de conserto: "1 de 1 resolvidos" | "1 de 1 resolvido" no singular (o código não foi mudado) |
 
 ## Pendências manuais
 
@@ -203,6 +206,9 @@ ativos do kit copiados byte a byte (36 níveis, mascotes, marca e fontes) e as i
 
 Rodados em 21/12/2026, nesta ordem e no Supabase local. Abaixo, a última linha real de cada comando.
 
+**Nota:** os números deste relatório (as % dos pares e as linhas finais) foram copiados à mão da saída das
+execuções de 21/12/2026 sobre o commit `ababc3e`; o relatório não é gerado pelo script.
+
 | Comando | Resultado |
 |---|---|
 | `npx supabase db reset` | `Finished supabase db reset on branch feat/app-simples.` |
@@ -231,6 +237,6 @@ outro:
 
 - `v5:comparar`: `Todas as verificações passaram` (código 0)
 - `v5:comparar-mapa`: `Todas as verificações passaram` (código 0)
-- `v5:final`: código 0, 266 OK e 0 FALHA. Última linha: `18 18-mfa 1440x960 light: 0.000%  (1440x960 kit, 1440x960 app)`. A tabela de provas visuais acima traz os números desta rodada.
+- `v5:final`: código 0, 266 OK e 0 FALHA. O par 17 se apoia no título, nos cartões e nos títulos das seções: as listas estão mascaradas. Depois da rodada 1 de correção (tetos de 05 a 1440 em 0,8% e de 09 a 1440 no gatilho de 0,5%), `v5:final` rodou de novo: código 0, 266 OK, 0 FALHA, última linha `18 18-mfa 1440x960 light: 0.000%  (1440x960 kit, 1440x960 app)`. Última linha: `18 18-mfa 1440x960 light: 0.000%  (1440x960 kit, 1440x960 app)`. A tabela de provas visuais acima traz os números desta rodada.
 
 Os scripts `teste:limpar` e `fotos:limpar` não foram rodados: eles apagam dados e não testam nada.

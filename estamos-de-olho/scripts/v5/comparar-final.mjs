@@ -1760,9 +1760,10 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
         } else {
           console.log(`${par.id} ${par.captura} ${vp.largura}x${vp.altura} ${vp.tema}: ${r.diferenca.toFixed(3)}%  (${r.medidas.larguraA}x${r.medidas.alturaA} kit, ${r.medidas.larguraB}x${r.medidas.alturaB} app)`)
           // Acima de TETO_SEM_EXPLICACAO, a diferença precisa de explicação e teto em comparar-final-explicacoes.json.
+          // Largura sem teto próprio na explicação: vale TETO_SEM_EXPLICACAO.
           const ex = EXPLICACOES[par.id]
-          if (r.diferenca > TETO_SEM_EXPLICACAO && !ex) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% sem explicação`)
-          else if (ex && r.diferenca > ex.teto[vp.largura]) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% > teto ${ex.teto[vp.largura]}%`)
+          const teto = ex?.teto?.[vp.largura] ?? TETO_SEM_EXPLICACAO
+          if (r.diferenca > teto) excedidos.push(`${par.id} ${vp.largura}: ${r.diferenca.toFixed(3)}% > teto ${teto}%${ex?.teto?.[vp.largura] == null ? ' (sem explicação para esta largura)' : ''}`)
           if (ex) console.log(`   EXPLICAÇÃO (${par.id}): ${ex.explicacao}`)
         }
       }

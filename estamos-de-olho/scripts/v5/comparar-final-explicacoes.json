@@ -4,7 +4,7 @@
     "explicacao": "Detalhes dos números com os dados do banco local (teste:criar), não os dados de exemplo da prévia: outros tipos na ordem de 'O que mais é relatado' e 'O que mais foi consertado' (o app lista 7 tipos consertados, o kit 5), outros bairros. Com mais linhas, a página fica ~107 px mais alta e tudo abaixo das listas se desloca. Valores, barras e nomes dos bairros estão mascarados; ondas, cores, tipografia e mascotes coincidem no lado a lado."
   },
   "05": {
-    "teto": { "390": 1.5, "1440": 1.0 },
+    "teto": { "390": 1.5, "1440": 0.8 },
     "explicacao": "Só os controles do mapa são comparados. O que sobra é o mapa vivo (tiles e pinos) aparecendo nos cantos arredondados do painel e da barra de relatar, que a máscara retangular não cobre."
   },
   "07": {
@@ -12,7 +12,7 @@
     "explicacao": "Desvio aceito: a vitrine mostra os destaques na ordem real das conquistas (rua_limpa, cacador_buracos, olho_no_mato); a captura do kit mostra o caçador primeiro. Os três emblemas são os mesmos, a ordem é forçada pelos dados sintéticos de Rodolfo. Tempos relativos e a faixa do menu Explorar estão mascarados."
   },
   "09": {
-    "teto": { "390": 0.8, "1440": 0.3 },
+    "teto": { "390": 0.8 },
     "explicacao": "A captura do kit foi feita com o cartão 'Olho no mato' sob o ponteiro (estado :hover, borda menta). Na prova do app o ponteiro não está sobre nenhum cartão. Textos, barras e artes são iguais."
   },
   "17": {
