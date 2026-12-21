@@ -4,7 +4,7 @@
 import { no } from './dom.js'
 import { categoria, srcMascote as srcPadrao } from './categorias.js'
 import { linhasConsertadas } from './numeros.js'
-import { plural } from './plural.js'
+import { contagem, plural } from './plural.js'
 
 export const RODAPE = 'Os números contam só problemas confirmados por várias pessoas.'
 export const RESSALVA = 'Bairro pelo ponto marcado no mapa; perto da divisa pode ser o vizinho.'
@@ -47,14 +47,13 @@ export function escalaBairros(bairros) {
 
 export function textoResolvidos(resolvidos, publicados) {
   if (resolvidos == null || !publicados) return null
-  return publicados === 1
-    ? [`${fmt(resolvidos)} de ${fmt(publicados)}`, ' problema publicado no período já foi resolvido.']
-    : [`${fmt(resolvidos)} de ${fmt(publicados)}`, ' problemas publicados no período já foram resolvidos.']
+  return [`${fmt(resolvidos)} de ${fmt(publicados)}`,
+    ` ${plural(publicados, 'problema publicado', 'problemas publicados')} no período já ${plural(publicados, 'foi resolvido', 'foram resolvidos')}.`]
 }
 
-export const textoBarraTipo = (n) => `${fmt(n)} ${n === 1 ? 'problema publicado' : 'problemas publicados'}`
+export const textoBarraTipo = (n) => contagem(n, 'problema publicado', 'problemas publicados')
 export const textoBarraConserto = (r, p) => `${fmt(r)} de ${fmt(p)} ${plural(p, 'resolvido', 'resolvidos')}`
-export const textoBarraBairro = (n) => `${fmt(n)} ${n === 1 ? 'problema aberto' : 'problemas abertos'}`
+export const textoBarraBairro = (n) => contagem(n, 'problema aberto', 'problemas abertos')
 
 function barra(pct) {
   const trilho = no('div', 'numeros-trilho')

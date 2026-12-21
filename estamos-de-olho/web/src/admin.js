@@ -1,4 +1,5 @@
 import { textoHa } from './formato.js'
+import { contagem } from './plural.js'
 
 const DIA_MS = 86400000
 
@@ -18,7 +19,7 @@ export const textoMotivoAnalise = (motivo) =>
 export const textoMotivo = (regra) => (Object.hasOwn(MOTIVOS, regra) ? MOTIVOS[regra] : 'Outro motivo')
 
 export const textoSinal = (sinal, agora = new Date()) =>
-  [textoMotivo(sinal.regra), sinal.vezes > 1 ? `${sinal.vezes} vezes` : null, textoHa(sinal.criado_em, agora)]
+  [textoMotivo(sinal.regra), sinal.vezes > 1 ? contagem(sinal.vezes, 'vez', 'vezes') : null, textoHa(sinal.criado_em, agora)]
     .filter(Boolean).join(' · ')
 
 // Uma linha por regra: a mesma regra pode disparar em vários problemas (um sinal por problema).
@@ -38,7 +39,7 @@ export function agruparSinais(sinais) {
 export function textoConta(criadoEm, agora = new Date()) {
   const n = Math.max(0, Math.floor((agora - new Date(criadoEm)) / DIA_MS))
   if (n === 0) return 'conta criada hoje'
-  return `conta criada há ${n === 1 ? '1 dia' : `${n} dias`}`
+  return `conta criada há ${contagem(n, 'dia', 'dias')}`
 }
 
 const FORMATO_DATA = new Intl.DateTimeFormat('pt-BR', {
@@ -46,4 +47,4 @@ const FORMATO_DATA = new Intl.DateTimeFormat('pt-BR', {
 })
 
 export const textoDenuncia = (item) =>
-  `${item.quantidade} ${item.quantidade === 1 ? 'denúncia' : 'denúncias'} · última em ${FORMATO_DATA.format(new Date(item.ultima))}`
+  `${contagem(item.quantidade, 'denúncia', 'denúncias')} · última em ${FORMATO_DATA.format(new Date(item.ultima))}`

@@ -68,14 +68,14 @@ export function textoTempoRelato(data, agora = new Date()) {
   const ms = agora - new Date(data)
   const min = Math.floor(ms / 60000)
   if (min < 1) return 'Agora'
-  if (min < 60) return min === 1 ? 'Há 1 minuto' : `Há ${min} minutos`
+  if (min < 60) return `Há ${contagem(min, 'minuto', 'minutos')}`
   const h = Math.floor(ms / 3600000)
-  if (h < 24) return h === 1 ? 'Há 1 hora' : `Há ${h} horas`
+  if (h < 24) return `Há ${contagem(h, 'hora', 'horas')}`
   if (h < 48) return 'Ontem'
   const dias = Math.floor(ms / 86400000)
-  if (dias < 30) return `Há ${dias} dias`
+  if (dias < 30) return `Há ${contagem(dias, 'dia', 'dias')}`
   if (dias < 60) return 'Há 1 mês'
-  return `Há ${Math.floor(dias / 30)} meses`
+  return `Há ${contagem(Math.floor(dias / 30), 'mês', 'meses')}`
 }
 
 const posicao = (codigo) => ORDEM.indexOf(codigo)
@@ -128,7 +128,7 @@ export function textoFalta(e) {
   const falta = [a && quantia(a, s.unidade), b && quantia(b, unidadeSegundoCriterio(e.codigo))].filter(Boolean).join(' e ')
   const alvo = e.nivel + 1
   const destino = alvo === 1 ? 'ganhar o emblema' : `chegar ${alvo === 2 ? 'à prata' : 'ao ouro'}`
-  return `Falta${a + b === 1 ? '' : 'm'} ${falta} para ${destino}.`
+  return `${plural(a + b, 'Falta', 'Faltam')} ${falta} para ${destino}.`
 }
 
 // ----- coleção e ficha -----

@@ -1,5 +1,6 @@
 import { CANAIS } from './canais.js'
 import { categoria } from './categorias.js'
+import { contagem } from './plural.js'
 
 const PREFIXO = 'Assunto: '
 const CAMPO_VAZIO = '[escreva aqui]'
@@ -9,7 +10,7 @@ export const TXT_LINK_RESTRITO = 'Enquanto o problema não for confirmado, só q
 
 export const temCampoVazio = (texto) => String(texto ?? '').includes(CAMPO_VAZIO)
 
-const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
+const dias = (n) => contagem(n, 'dia', 'dias')
 
 // DD/MM/AAAA no fuso de São Paulo, igual em qualquer máquina.
 const dataBR = (iso) =>

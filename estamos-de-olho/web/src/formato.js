@@ -1,6 +1,8 @@
+import { contagem } from './plural.js'
+
 const DIA_MS = 86400000
 
-const dias = (n) => (n === 1 ? '1 dia' : `${n} dias`)
+const dias = (n) => contagem(n, 'dia', 'dias')
 
 export function textoDiasAberto(n) {
   return n === 0 ? 'aberto hoje' : `aberto há ${dias(n)}`
@@ -12,7 +14,7 @@ export function textoHa(data, agora = new Date()) {
 }
 
 export function textoVistos(total, ultimo, agora = new Date()) {
-  const pessoas = total === 1 ? '1 pessoa' : `${total} pessoas`
+  const pessoas = contagem(total, 'pessoa', 'pessoas')
   return `visto por ${pessoas} · última vez ${textoHa(ultimo, agora)}`
 }
 
