@@ -50,6 +50,7 @@ import {
 import { sessaoAtual } from '../sessao.js'
 import { abrirCartao } from './cartao.js'
 import { abrirPergunta } from './pergunta.js'
+import { marcarOcupado } from '../comemoracao.js'
 
 export const TITULO = 'Juntos de Olho • Jundiaí, SP'
 
@@ -862,12 +863,14 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
       })
     const visivel = () => document.visibilityState === 'visible'
     function mostrarPergunta(dados, p) {
-      const esta = { dados, pos: p, abertura: null }
+      // A festa de uma conquista espera a pergunta fechar (com um limite, se o mapa sair sem fechá-la).
+      const esta = { dados, pos: p, abertura: null, liberar: marcarOcupado('pergunta', { limiteMs: 60000 }) }
       pergunta = esta
       esta.abertura = abrirPergunta(ficha, dados, {
         devolverFoco: map.getCanvas(),
         aoResponder: () => consultarPinos(true),
         aoFechar() {
+          esta.liberar()
           if (pergunta === esta) pergunta = null
           retomarDepois()
         },

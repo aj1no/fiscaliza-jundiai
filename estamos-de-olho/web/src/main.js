@@ -27,7 +27,7 @@ import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/projeto.js'
 import * as inicio from './telas/inicio.js'
 import * as admin from './telas/admin.js'
-import { minhasConquistasNovas, marcarConquistaExibida } from './api.js'
+import { minhasConquistasNovas, marcarConquistaExibida, renovarConquista } from './api.js'
 import { criarFila, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 import { mostrarFesta } from './telas/festa.js'
 
@@ -76,6 +76,7 @@ const dialogoAberto = () => {
 const fila = criarFila({
   buscar: minhasConquistasNovas,
   marcar: marcarConquistaExibida,
+  renovar: renovarConquista,
   mostrar: (item) => mostrarFesta(item),
   podeAgora: () => podeComemorarAgora({ oculto: document.hidden, dialogoAberto: dialogoAberto(), ocupado: estaOcupado() }),
 })

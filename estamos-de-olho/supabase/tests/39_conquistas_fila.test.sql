@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(36);
+select plan(46);
 
 -- Fila de comemorações (app.conquistas_exibicao): uma linha por (pessoa, código, nível), reservada
 -- por 2 minutos quando o app a pede e marcada como exibida depois que a festa fecha.
@@ -179,6 +179,55 @@ update perfis set banido = true where id = :'d';
 select tests.como(:'d');
 select is((select count(*)::int from public.minhas_conquistas_novas()), 0, 'conta banida: sem níveis, sem festa');
 select tests.como_admin_db();
+
+-- ===== nível que caiu antes de ser exibido não comemora =====
+select tests.em('2026-12-20 12:00-03');
+select tests.criar_usuario('festa_e') as e \gset
+select tests.buracos(:'e', 3, 1);
+select tests.como(:'e');
+select is(tests.novas(), 'cacador_buracos:1/0/3/0 primeiro_relato:1/0/1/0', 'E: caçador I e primeiro relato na fila');
+select tests.como_admin_db();
+select x.id as e_cacador from app.conquistas_exibicao x where x.usuario_id = :'e' and x.codigo = 'cacador_buracos' \gset
+select x.id as e_primeiro from app.conquistas_exibicao x where x.usuario_id = :'e' and x.codigo = 'primeiro_relato' \gset
+delete from pontos_lancamentos
+ where id = (select id from pontos_lancamentos where usuario_id = :'e' order by criado_em limit 1);
+select is((select count(*)::int from app.emblemas_nivel where usuario_id = :'e' and codigo = 'cacador_buracos'), 0,
+          'estorno: E perde o caçador I');
+select tests.em('2026-12-20 12:05-03');
+select tests.como(:'e');
+select public.marcar_conquista_exibida(:'e_primeiro');
+select is((select count(*)::int from public.minhas_conquistas_novas()), 0, 'nível que caiu antes da festa: 0 linhas');
+select tests.como_admin_db();
+
+-- ===== renovar_conquista: a festa aberta segura a reserva =====
+select tests.criar_usuario('festa_f') as f \gset
+select tests.buracos(:'f', 3, 1);
+select tests.em('2026-12-20 13:00-03');
+select tests.como(:'f');
+select is((select count(*)::int from public.minhas_conquistas_novas()), 2, 'F: duas conquistas reservadas');
+select tests.como_admin_db();
+select x.id as f_cacador from app.conquistas_exibicao x where x.usuario_id = :'f' and x.codigo = 'cacador_buracos' \gset
+select x.id as f_primeiro from app.conquistas_exibicao x where x.usuario_id = :'f' and x.codigo = 'primeiro_relato' \gset
+select tests.em('2026-12-20 13:01:30-03');
+select tests.como(:'f');
+select public.renovar_conquista(:'f_cacador');
+select tests.em('2026-12-20 13:02:30-03');
+select is(tests.novas(), 'primeiro_relato:1/0/1/0', 'renovada: o caçador segue reservado; o primeiro relato venceu e volta');
+select tests.em('2026-12-20 13:03:31-03');
+select is(tests.novas(), 'cacador_buracos:1/0/3/0', 'a reserva renovada vence 2 min depois da renovação');
+select tests.como(:'b');
+select throws_ok(format('select public.renovar_conquista(%s)', :'f_cacador'), 'P0001', 'nao_encontrado', 'B não renova a linha de F');
+select tests.como(:'f');
+select public.marcar_conquista_exibida(:'f_cacador');
+select throws_ok(format('select public.renovar_conquista(%s)', :'f_cacador'), 'P0001', 'nao_encontrado', 'linha já exibida não é renovada');
+select tests.como_anon();
+select throws_ok('select public.renovar_conquista(1)', '42501', null, 'anon não executa renovar_conquista');
+select tests.como_admin_db();
+select ok((select prosecdef and proconfig @> array['search_path=public, app, extensions, pg_temp'] from pg_proc
+            where oid = 'public.renovar_conquista(bigint)'::regprocedure)
+          and has_function_privilege('authenticated', 'public.renovar_conquista(bigint)', 'execute')
+          and not has_function_privilege('public', 'public.renovar_conquista(bigint)', 'execute'),
+          'renovar_conquista: security definer, search_path fixo e só authenticated');
 
 select * from finish();
 rollback;

@@ -72,6 +72,29 @@ describe('marcarOcupado', () => {
   })
 })
 
+describe('marcarOcupado com limite', () => {
+  it('libera sozinha depois de limiteMs; liberar antes cancela o limite', () => {
+    vi.useFakeTimers()
+    try {
+      const aviso = vi.fn()
+      const parar = aoLiberarOcupacao(aviso)
+      marcarOcupado('pergunta', { limiteMs: 60000 })
+      vi.advanceTimersByTime(59999)
+      expect(estaOcupado()).toBe(true)
+      vi.advanceTimersByTime(1)
+      expect(estaOcupado()).toBe(false)
+      expect(aviso).toHaveBeenCalledTimes(1)
+      const liberar = marcarOcupado('pergunta', { limiteMs: 60000 })
+      liberar()
+      vi.advanceTimersByTime(60000)
+      expect(aviso).toHaveBeenCalledTimes(2)
+      parar()
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+})
+
 describe('limitarIntervalo', () => {
   it('chama no máximo uma vez a cada intervalo', () => {
     let t = 0
@@ -102,9 +125,18 @@ function montarFila({ itens = [], pode = true, agora = () => 0 } = {}) {
   const estado = { pode, itens }
   const buscar = vi.fn(async () => { const r = estado.itens; estado.itens = []; return r })
   const marcar = vi.fn(async (id) => { ordem.push(`marcar ${id}`) })
+  const renovar = vi.fn(async () => {})
+  const esperar = vi.fn(async () => {})
+  // Relógio falso: o teste dispara o intervalo de renovação à mão.
+  const relogio = {
+    intervalos: new Map(), seq: 0,
+    setInterval(fn, ms) { const id = ++this.seq; this.intervalos.set(id, { fn, ms }); return id },
+    clearInterval(id) { this.intervalos.delete(id) },
+    tique() { for (const { fn } of this.intervalos.values()) fn() },
+  }
   const mostrar = vi.fn((it) => { const f = aberta(); festas.push({ item: it, ...f }); ordem.push(`mostrar ${it.id}`); return f.p })
-  const fila = criarFila({ buscar, marcar, mostrar, podeAgora: () => estado.pode, agora })
-  return { fila, festas, ordem, estado, buscar, marcar, mostrar }
+  const fila = criarFila({ buscar, marcar, renovar, mostrar, podeAgora: () => estado.pode, agora, esperar, relogio })
+  return { fila, festas, ordem, estado, buscar, marcar, renovar, esperar, relogio, mostrar }
 }
 
 describe('criarFila', () => {
@@ -183,13 +215,13 @@ describe('criarFila', () => {
     expect(t.marcar).toHaveBeenCalledWith(7)
   })
 
-  it('cancelar o Story não marca nem fecha a festa', async () => {
+  // TODO(Tarefa 10): o teste real de "cancelar o Story não marca nem fecha a festa" é da Tarefa 10 (prévia do
+  // Story por cima da festa, no navegador). Aqui só se prova o lado da fila.
+  it('enquanto a festa está aberta, verificar e liberar não marcam nem abrem outra', async () => {
     const t = montarFila({ itens: [item(8)] })
     t.fila.aoTrocarConta('A')
     await t.fila.verificar()
-    // a prévia do Story abre e é cancelada por cima da festa: a promessa da festa segue aberta
-    const prevStoryCancelada = Promise.resolve('cancelada')
-    await prevStoryCancelada
+    t.estado.itens = [item(9, 'rua_limpa')]
     await t.fila.verificar()
     await t.fila.liberar()
     await esperar()
@@ -198,6 +230,52 @@ describe('criarFila', () => {
     t.festas[0].fechar()
     await esperar()
     expect(t.marcar).toHaveBeenCalledWith(8)
+    expect(t.mostrar).toHaveBeenCalledTimes(2)
+  })
+
+  it('busca da conta anterior em curso: a nova conta espera por ela e faz a própria busca', async () => {
+    const t = montarFila()
+    let responderA
+    t.buscar.mockImplementationOnce(() => new Promise((r) => { responderA = r }))
+    t.fila.aoTrocarConta('A')
+    const buscaA = t.fila.verificar()
+    t.fila.aoTrocarConta('B')
+    t.estado.itens = [item(5, 'rua_limpa')]
+    const buscaB = t.fila.verificar()
+    await esperar()
+    expect(t.buscar).toHaveBeenCalledTimes(1)
+    responderA([item(1)])
+    await Promise.all([buscaA, buscaB])
+    await esperar()
+    expect(t.buscar).toHaveBeenCalledTimes(2)
+    expect(t.mostrar).toHaveBeenCalledTimes(1)
+    expect(t.mostrar.mock.calls[0][0].id).toBe(5)
+  })
+
+  it('marcar que falha tenta de novo uma vez, depois de uma pausa', async () => {
+    const t = montarFila({ itens: [item(1)] })
+    t.marcar.mockRejectedValueOnce(new Error('rede'))
+    t.fila.aoTrocarConta('A')
+    await t.fila.verificar()
+    t.festas[0].fechar()
+    await esperar()
+    expect(t.esperar).toHaveBeenCalledWith(1500)
+    expect(t.marcar).toHaveBeenCalledTimes(2)
+    expect(t.marcar).toHaveBeenNthCalledWith(2, 1)
+  })
+
+  it('festa aberta por muito tempo renova a reserva; ao fechar, para de renovar', async () => {
+    const t = montarFila({ itens: [item(4)] })
+    t.fila.aoTrocarConta('A')
+    await t.fila.verificar()
+    expect([...t.relogio.intervalos.values()].map((x) => x.ms)).toEqual([90000])
+    t.relogio.tique()
+    t.relogio.tique()
+    expect(t.renovar).toHaveBeenCalledTimes(2)
+    expect(t.renovar).toHaveBeenCalledWith(4)
+    t.festas[0].fechar()
+    await esperar()
+    expect(t.relogio.intervalos.size).toBe(0)
   })
 
   it('o mesmo id não entra duas vezes', async () => {
@@ -228,11 +306,12 @@ describe('criarFila', () => {
 
   it('falha ao buscar ou ao marcar não trava a fila', async () => {
     const t = montarFila({ itens: [item(1), item(2, 'rua_limpa')] })
-    t.marcar.mockRejectedValueOnce(new Error('rede'))
+    t.marcar.mockRejectedValue(new Error('rede'))
     t.fila.aoTrocarConta('A')
     await t.fila.verificar()
     t.festas[0].fechar()
     await esperar()
+    expect(t.marcar).toHaveBeenCalledTimes(2)
     expect(t.mostrar).toHaveBeenCalledTimes(2)
     t.buscar.mockRejectedValueOnce(new Error('rede'))
     await expect(t.fila.verificar()).resolves.toBeUndefined()

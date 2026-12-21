@@ -105,6 +105,9 @@ export const minhasConquistasNovas = () => rpc('minhas_conquistas_novas')
 
 export const marcarConquistaExibida = (id) => rpc('marcar_conquista_exibida', { p_id: id })
 
+// A festa aberta há mais de 90 s renova a reserva da linha (só a da própria conta e ainda não exibida).
+export const renovarConquista = (id) => rpc('renovar_conquista', { p_id: id })
+
 // Só admin (com a segunda etapa): { niveis: [{codigo, nivel, pessoas}], bairros: [{bairro, categorias_elegiveis}] }.
 export const adminDistribuicaoEmblemas = () => rpc('admin_distribuicao_emblemas')
 

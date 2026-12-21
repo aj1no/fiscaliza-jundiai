@@ -34,13 +34,17 @@ const ocupacoes = new Set()
 const aoLiberar = new Set()
 
 // Devolve a função que libera (idempotente). Quando a última ocupação sai, avisa quem pediu.
-export function marcarOcupado(motivo) {
+// limiteMs: rede de segurança para quem pode sumir sem liberar (a pergunta do mapa): libera sozinha.
+export function marcarOcupado(motivo, { limiteMs = 0 } = {}) {
   const marca = { motivo }
   ocupacoes.add(marca)
-  return () => {
+  const liberar = () => {
+    if (marca.timer) clearTimeout(marca.timer)
     if (!ocupacoes.delete(marca) || ocupacoes.size) return
     for (const fn of [...aoLiberar]) fn()
   }
+  if (limiteMs > 0) marca.timer = setTimeout(liberar, limiteMs)
+  return liberar
 }
 export const estaOcupado = () => ocupacoes.size > 0
 export function aoLiberarOcupacao(fn) {
@@ -63,20 +67,37 @@ export function limitarIntervalo(fn, ms, agora = Date.now) {
 // enviando um relato, por exemplo) pode já ter ido para outra aba: é descartado e pedido de novo.
 const VALIDADE_MS = 110000
 
-// buscar(): linhas de minhas_conquistas_novas; marcar(id): marcar_conquista_exibida; mostrar(item): a festa,
-// resolvida quando fecha ("Continuar" ou Escape); podeAgora(): momento seguro; agora(): relógio em ms.
-export function criarFila({ buscar, marcar, mostrar, podeAgora, agora = Date.now }) {
+// A festa aberta renova a reserva antes que ela vença (2 min no servidor).
+const RENOVAR_MS = 90000
+// Uma nova tentativa de marcar como exibida, depois desta pausa.
+const PAUSA_MARCAR_MS = 1500
+
+const pausa = (ms) => new Promise((r) => setTimeout(r, ms))
+
+// buscar(): linhas de minhas_conquistas_novas; marcar(id): marcar_conquista_exibida; renovar(id):
+// renovar_conquista; mostrar(item): a festa, resolvida quando fecha ("Continuar" ou Escape); podeAgora():
+// momento seguro; agora(): relógio em ms; esperar(ms) e relogio ({ setInterval, clearInterval }): para os testes.
+export function criarFila({
+  buscar, marcar, renovar = async () => {}, mostrar, podeAgora, agora = Date.now, esperar = pausa,
+  relogio = globalThis,
+}) {
   let conta = null
   let geracao = 0 // muda a cada troca de conta: respostas e festas da conta anterior não valem mais
   let pendentes = []
   let mostrando = false
-  let buscando = null
+  let buscando = null // { geracao, promessa }
 
   async function verificar() {
     if (!conta) return
-    if (buscando) return buscando
+    // Uma busca da conta atual em curso serve para esta chamada; uma da conta anterior é esperada e
+    // descartada, e então sai uma nova, já da conta atual.
+    while (buscando) {
+      if (buscando.geracao === geracao) return buscando.promessa
+      await buscando.promessa.catch(() => {})
+    }
+    if (!conta) return
     const minha = geracao
-    buscando = (async () => {
+    const promessa = (async () => {
       let itens = []
       try {
         itens = (await buscar()) ?? []
@@ -89,12 +110,23 @@ export function criarFila({ buscar, marcar, mostrar, podeAgora, agora = Date.now
         if (!pendentes.some((p) => p.item.id === it.id)) pendentes.push({ item: it, recebido: t })
       }
     })()
+    const esta = { geracao: minha, promessa }
+    buscando = esta
     try {
-      await buscando
+      await promessa
     } finally {
-      buscando = null
+      if (buscando === esta) buscando = null
     }
-    void drenar()
+    if (minha === geracao) void drenar()
+  }
+
+  async function marcarComNovaTentativa(id) {
+    try {
+      await marcar(id)
+    } catch {
+      await esperar(PAUSA_MARCAR_MS)
+      await marcar(id).catch(() => {})
+    }
   }
 
   // Roda solta: quem verifica não espera a festa fechar.
@@ -109,10 +141,13 @@ export function criarFila({ buscar, marcar, mostrar, podeAgora, agora = Date.now
       pendentes.shift()
       const minha = geracao
       mostrando = true
+      const renovacao = relogio.setInterval(() => { if (minha === geracao) renovar(item.id)?.catch?.(() => {}) }, RENOVAR_MS)
       try {
         await mostrar(item)
-        if (minha === geracao) await marcar(item.id).catch(() => {})
+        relogio.clearInterval(renovacao)
+        if (minha === geracao) await marcarComNovaTentativa(item.id)
       } finally {
+        relogio.clearInterval(renovacao)
         mostrando = false
       }
       if (minha !== geracao) return

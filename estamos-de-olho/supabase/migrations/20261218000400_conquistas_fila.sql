@@ -10,7 +10,7 @@ create table app.conquistas_exibicao (
   usuario_id uuid not null references public.perfis (id) on delete cascade,
   codigo text not null references app.especialidades (codigo),
   nivel smallint not null check (nivel between 1 and 3),
-  concedido_em timestamptz not null default app.agora(),
+  concedido_em timestamptz not null default app.agora(), -- a primeira vez que o servidor viu o nível (detecção preguiçosa)
   reservado_ate timestamptz null,
   exibido_em timestamptz null,
   unique (usuario_id, codigo, nivel)
@@ -70,6 +70,9 @@ begin
     select x.id from app.conquistas_exibicao x
      where x.usuario_id = v_uid and x.exibido_em is null
        and (x.reservado_ate is null or x.reservado_ate <= app.agora())
+       -- nível que caiu (meta alterada, estorno) antes de ser exibido não comemora
+       and exists (select 1 from app.emblemas_nivel n
+                    where n.usuario_id = x.usuario_id and n.codigo = x.codigo and n.nivel >= x.nivel)
      for update skip locked
   ), reservadas as (
     update app.conquistas_exibicao x
@@ -124,3 +127,26 @@ end;
 $$;
 revoke all on function public.marcar_conquista_exibida(bigint) from public, anon;
 grant execute on function public.marcar_conquista_exibida(bigint) to authenticated;
+
+-- Festa aberta por mais de 2 minutos (a pessoa ficou olhando): o app renova a reserva da linha que está
+-- mostrando, para outra aba não receber a mesma. Só a da própria conta e só enquanto não foi exibida.
+create function public.renovar_conquista(p_id bigint) returns void
+language plpgsql volatile security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_uid uuid := auth.uid();
+begin
+  if v_uid is null then
+    raise exception 'nao_autenticado';
+  end if;
+  update app.conquistas_exibicao x
+     set reservado_ate = app.agora() + interval '2 minutes'
+   where x.id = p_id and x.usuario_id = v_uid and x.exibido_em is null;
+  if not found then
+    raise exception 'nao_encontrado';
+  end if;
+end;
+$$;
+revoke all on function public.renovar_conquista(bigint) from public, anon;
+grant execute on function public.renovar_conquista(bigint) to authenticated;

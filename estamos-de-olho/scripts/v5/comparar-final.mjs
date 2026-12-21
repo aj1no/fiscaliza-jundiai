@@ -5,13 +5,13 @@
 // Uso (em web/, depois de `npm run build`): KIT=<pasta do kit> npm run v5:final -- --pares 01,05,14
 // O kit é só leitura. Sem --pares, roda todos os pares definidos.
 // As tarefas seguintes acrescentam seus pares a PARES.
-import { createHash } from 'node:crypto'
+import { createHash, randomBytes } from 'node:crypto'
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, subirPreview, compararImagens, sqlLocal, SEM_FIXTURE_RODOLFO } from './comum.mjs'
-import { ambienteLocal, cliente } from '../teste/comum.mjs'
+import { ambienteLocal, cliente, sql as sqlTeste, lit } from '../teste/comum.mjs'
 import { FESTAS, prepararFesta } from '../teste/rodolfo.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
@@ -195,7 +195,7 @@ export const PARES = [
   ...FESTAS.map((codigo) => ({
     id: `10-${codigo}`, grupo: '10', captura: `10-${codigo}`, rota: '#/eu', sessao: 'rodolfo', fixas: SO_DA_PREVIA.menu,
     contexto: { reducedMotion: 'reduce' },
-    mascaras: ['.conta-v5 .assunto small'],
+    mascaras: ['#tela .conta-v5 .assunto small'],
     desvios: ['movimento reduzido (reducedMotion: reduce) no app: os confetes ficam parados na posição final, como na captura do kit',
       'tempos relativos e faixa do ícone da conta + menu Explorar mascarados nas duas imagens, como no par 07',
       'a festa não traz o botão "Compartilhar nos Stories": ele chega com a Tarefa 10 (aoCompartilhar), então a caixa da festa é mais curta que a da captura',
@@ -1100,6 +1100,97 @@ async function provarFesta(browser, base) {
     await assentar(p)
     checar('?celebrar= e ?caso= não comemoram nada', !(await esperarFesta(p, 3000)))
     await ctx.close()
+  }
+
+  // 8. A pergunta sorteada do mapa aberta: a festa espera a pergunta fechar. A pergunta é uma resposta
+  //    falsa da prova (sortear, marcar exibida e dispensar não chegam ao servidor).
+  {
+    reabrirFesta()
+    const ctx = await contextoComSessao(browser, { ...vp, permissions: ['geolocation'], geolocation: { ...CENTRO, accuracy: 12 } }, 'rodolfo')
+    const p = await ctx.newPage()
+    const falsa = { id: '00000000-0000-4000-8000-000000000009', tipo: 'confirma', categoria: 'buraco' }
+    await p.route(/\/rest\/v1\/rpc\/sortear_pergunta\b/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(falsa) }))
+    await p.route(/\/rest\/v1\/rpc\/(marcar_pergunta_exibida|dispensar_pergunta)\b/, (r) => r.fulfill({ status: 200, contentType: 'application/json', body: 'null' }))
+    const buscas = []
+    p.on('response', (r) => { if (/\/rpc\/minhas_conquistas_novas\b/.test(r.url())) buscas.push(r) })
+    await p.goto(base + '#mapa', { waitUntil: 'load' })
+    const comPergunta = await p.waitForSelector('#pergunta-titulo', { timeout: 20000 }).then(() => true, () => false)
+    await assentar(p)
+    reabrirFesta('cacador_buracos')
+    const n = buscas.length
+    await p.evaluate(() => window.dispatchEvent(new CustomEvent('conquistas-verificar')))
+    await p.waitForTimeout(2500)
+    const durante = await festaAberta(p)
+    checar('Pergunta do mapa aberta: a conquista veio do servidor, mas a festa espera', comPergunta && buscas.length > n && durante === 0,
+      `pergunta ${comPergunta}, busca ${buscas.length > n}, festa ${durante}`)
+    if (comPergunta) await p.click('button[aria-label="Fechar pergunta"]')
+    const depois = await esperarFesta(p, 10000)
+    checar('Pergunta fechada: a festa aparece', depois)
+    if (depois) await fecharComContinuar(p)
+    await ctx.close()
+  }
+
+  // 9. Ponta a ponta: uma conta nova, sem nada comemorado, soma um relato de verdade a um buraco aberto de
+  //    teste:criar e só vê a festa do primeiro relato depois da tela de sucesso. A conta é apagada no fim.
+  {
+    reabrirFesta()
+    const EMAIL = 'festa_ponta_teste@teste.local'
+    const apagar = () => sqlTeste(`
+begin;
+create temp table _c on commit drop as select id from auth.users where lower(email) = ${lit(EMAIL)};
+delete from public.pontos_lancamentos where usuario_id in (select id from _c);
+delete from public.relatos where usuario_id in (select id from _c);
+delete from public.sinais_suspeita where usuario_id in (select id from _c);
+delete from public.vistos where usuario_id in (select id from _c);
+delete from public.sorteios where usuario_id in (select id from _c);
+delete from public.perfis where id in (select id from _c);
+delete from auth.users where id in (select id from _c);
+commit;`)
+    apagar()
+    const env = ambienteLocal()
+    const senha = randomBytes(18).toString('base64url') + 'aA1!'
+    try {
+      const criada = await cliente(env.url, env.service).auth.admin.createUser({ email: EMAIL, password: senha, email_confirm: true })
+      if (criada.error) throw new Error(`criar a conta da prova: ${criada.error.message}`)
+      const c = cliente(env.url, env.anon)
+      const { data, error } = await c.auth.signInWithPassword({ email: EMAIL, password: senha })
+      if (error) throw new Error(`entrar com a conta da prova: ${error.message}`)
+      const ap = await c.rpc('definir_apelido', { p_apelido: 'festa_ponta' })
+      if (ap.error) throw new Error(`definir_apelido: ${ap.error.message}`)
+      const b = buracoAberto()
+      const ctx = await browser.newContext({ ...vp, locale: 'pt-BR', permissions: ['geolocation'], geolocation: { latitude: b.latitude, longitude: b.longitude, accuracy: 12 } })
+      await ctx.addInitScript(({ chave, valor }) => {
+        if (!localStorage.getItem(chave)) localStorage.setItem(chave, valor)
+        // Instrumento da prova: quando a festa entra na página, a tela de sucesso do relato já estava lá?
+        new MutationObserver(() => {
+          if (window.__festa === undefined && document.querySelector('#camada-conta dialog.festa')) {
+            window.__festa = { comSucesso: !!document.querySelector('.relatar-ok'), titulo: document.querySelector('#tituloFesta')?.textContent }
+          }
+        }).observe(document, { childList: true, subtree: true })
+      }, { chave: `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`, valor: JSON.stringify(data.session) })
+      const p = await ctx.newPage()
+      await p.goto(base + '#mapa/relatar', { waitUntil: 'load' })
+      await p.waitForSelector('.relatar-categorias .relatar-categoria')
+      await assentar(p)
+      const antes = await festaAberta(p)
+      await p.click('.relatar-categorias .relatar-categoria:has-text("Buraco")')
+      const sim = p.locator('.relatar-folha button:not([disabled])', { hasText: 'Sim, é esse' })
+      await sim.waitFor({ timeout: 20000 })
+      await sim.click()
+      await p.waitForSelector('button:has-text("Enviar sem foto")', { timeout: 10000 })
+      await p.click('button:has-text("Enviar sem foto")')
+      const veio = await esperarFesta(p, 20000)
+      const registro = await p.evaluate(() => window.__festa ?? null)
+      const credito = Number(sqlTeste(`select count(*) from public.pontos_lancamentos pl join auth.users u on u.id = pl.usuario_id
+ where lower(u.email) = ${lit(EMAIL)} and pl.tipo = 'relato'`))
+      checar('Ponta a ponta: conta nova sem festa antes; o relato real dá o crédito e a festa "Nova conquista!" só aparece depois da tela de sucesso',
+        antes === 0 && veio && credito === 1 && registro?.comSucesso === true && registro?.titulo === 'Nova conquista!',
+        `antes ${antes}, festa ${veio}, crédito ${credito}, ${JSON.stringify(registro)}`)
+      if (veio) await fecharComContinuar(p)
+      await ctx.close()
+    } finally {
+      apagar()
+    }
   }
 
   reabrirFesta()
