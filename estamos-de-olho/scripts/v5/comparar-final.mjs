@@ -457,8 +457,15 @@ async function provarDetalhes(browser, base) {
   await q.waitForSelector('#cidade .metricas-cidade')
   await q.waitForSelector('#ver-numeros:not([disabled])')
   await q.click('#ver-numeros')
-  await q.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo')
-  checar('O clique em "Tentar novamente" recarrega e os detalhes abrem', true)
+  await q.waitForSelector('#detalhes-cidade:not([hidden]) .numeros-corpo', { timeout: 10000 }).catch(() => {})
+  const recarregado = await q.evaluate(() => ({
+    metricas: !!document.querySelector('#cidade .metricas-cidade'),
+    tentar: document.querySelectorAll('#cidade .tentar-cidade').length,
+    aberto: document.querySelector('#ver-numeros')?.getAttribute('aria-expanded'),
+    corpo: !!document.querySelector('#detalhes-cidade:not([hidden]) .numeros-corpo'),
+  }))
+  checar('O clique em "Tentar novamente" recarrega e os detalhes abrem',
+    recarregado.metricas && recarregado.tentar === 0 && recarregado.aberto === 'true' && recarregado.corpo, JSON.stringify(recarregado))
   await q.close()
 
   // #/numeros e #/ranking abrem a home com os detalhes abertos (C6).

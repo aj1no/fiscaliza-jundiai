@@ -1,7 +1,7 @@
 import { describe, it, expect } from 'vitest'
 import {
   escalaTipos, escalaConsertos, escalaBairros, textoResolvidos,
-  textoBarraTipo, textoBarraConserto, textoBarraBairro,
+  textoBarraTipo, textoBarraConserto, textoBarraBairro, ligarExpansor,
 } from './numeros-detalhes.js'
 
 describe('escalaTipos', () => {
@@ -66,5 +66,92 @@ describe('textos', () => {
     expect(textoBarraBairro(1)).toBe('1 problema aberto')
     expect(textoBarraBairro(3)).toBe('3 problemas abertos')
     expect(textoBarraConserto(8, 24)).toBe('8 de 24 resolvidos')
+  })
+})
+
+// ligarExpansor com objetos mínimos (ambiente node, sem DOM): monta uma vez, Escape fecha e devolve o
+// foco ao botão, e a rolagem respeita o movimento reduzido nos dois sentidos.
+describe('ligarExpansor', () => {
+  const alvo = () => {
+    const ouvintes = {}
+    return {
+      ouvintes,
+      addEventListener: (t, f) => { ouvintes[t] = f },
+      removeEventListener: (t, f) => { if (ouvintes[t] === f) delete ouvintes[t] },
+    }
+  }
+  const montarCena = ({ topo = 10, reduzido = () => false } = {}) => {
+    const rotulo = { textContent: 'Ver detalhes' }
+    const botao = {
+      ...alvo(), disabled: true, attrs: {}, focos: [], rolagens: [], topo,
+      querySelector: () => rotulo,
+      setAttribute(k, v) { this.attrs[k] = v },
+      getBoundingClientRect() { return { top: this.topo } },
+      focus(o) { this.focos.push(o) },
+      scrollIntoView(o) { this.rolagens.push(o) },
+    }
+    const area = { ...alvo(), hidden: true }
+    const fim = alvo()
+    let montagens = 0
+    const exp = ligarExpansor({ botao, area, fim, montar: () => { montagens++ }, reduzido, janela: { innerHeight: 800 } })
+    return { botao, area, fim, rotulo, exp, montagens: () => montagens }
+  }
+
+  it('monta uma vez só, mesmo abrindo e fechando várias vezes', () => {
+    const c = montarCena()
+    expect(c.botao.disabled).toBe(false)
+    for (let i = 0; i < 3; i++) { c.botao.ouvintes.click(); c.botao.ouvintes.click() }
+    expect(c.montagens()).toBe(1)
+    expect(c.area.hidden).toBe(true)
+  })
+
+  it('abre com aria-expanded e rótulo "Recolher detalhes"; Escape na área fecha e o foco volta ao botão', () => {
+    const c = montarCena()
+    c.botao.ouvintes.click()
+    expect(c.area.hidden).toBe(false)
+    expect(c.botao.attrs['aria-expanded']).toBe('true')
+    expect(c.rotulo.textContent).toBe('Recolher detalhes')
+    c.area.ouvintes.keydown({ key: 'Tab' })
+    expect(c.area.hidden).toBe(false)
+    c.area.ouvintes.keydown({ key: 'Escape' })
+    expect(c.area.hidden).toBe(true)
+    expect(c.botao.attrs['aria-expanded']).toBe('false')
+    expect(c.rotulo.textContent).toBe('Ver detalhes')
+    expect(c.botao.focos).toEqual([{ preventScroll: true }])
+  })
+
+  it('"Recolher detalhes" do fim fecha e devolve o foco', () => {
+    const c = montarCena()
+    c.exp.abrir()
+    c.fim.ouvintes.click()
+    expect(c.area.hidden).toBe(true)
+    expect(c.botao.focos.length).toBe(1)
+  })
+
+  it('movimento reduzido: rola sem animação ao abrir (botão abaixo do meio) e ao fechar (botão acima da tela)', () => {
+    const c = montarCena({ topo: 600, reduzido: () => true })
+    c.botao.ouvintes.click()
+    c.botao.topo = -50
+    c.botao.ouvintes.click()
+    expect(c.botao.rolagens).toEqual([{ block: 'start', behavior: 'instant' }, { block: 'center', behavior: 'instant' }])
+  })
+
+  it('sem movimento reduzido a rolagem é suave; com o botão visível não rola', () => {
+    const c = montarCena({ topo: 600 })
+    c.botao.ouvintes.click()
+    c.botao.topo = -50
+    c.botao.ouvintes.click()
+    expect(c.botao.rolagens.map((r) => r.behavior)).toEqual(['smooth', 'smooth'])
+    const d = montarCena({ topo: 10 })
+    d.botao.ouvintes.click(); d.botao.ouvintes.click()
+    expect(d.botao.rolagens).toEqual([])
+  })
+
+  it('destruir remove os ouvintes', () => {
+    const c = montarCena()
+    c.exp.destruir()
+    expect(c.botao.ouvintes.click).toBeUndefined()
+    expect(c.fim.ouvintes.click).toBeUndefined()
+    expect(c.area.ouvintes.keydown).toBeUndefined()
   })
 })

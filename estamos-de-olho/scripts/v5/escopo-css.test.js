@@ -80,11 +80,27 @@ describe('escopo-css: modo conta (página Eu)', () => {
     const { readFileSync } = await import('node:fs')
     const { PREFIXO_CONTA } = await import('./escopo-css.mjs')
     const css = readFileSync(new URL('../../web/src/v5/ajustes-conta.css', import.meta.url), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '')
-    // regras no topo (sem recuo) e dentro de @media (com recuo): o seletor é o que vem antes do "{"
-    const fora = css.split('\n').map((l) => l.trim()).filter((l) => l.includes('{') && !l.startsWith('@') && !l.startsWith('}'))
-      .map((l) => l.slice(0, l.indexOf('{')).trim())
-      .filter((sel) => !sel.startsWith(PREFIXO_CONTA) && !sel.startsWith(':root:not(.v5) #tela:has(.conta-v5)'))
+    // regras no topo e dentro de @media: o seletor é o texto antes de cada "{" (até a regra anterior), e cada
+    // item de uma lista separada por vírgulas (fora de parênteses) é conferido, mesmo em várias linhas
+    const listas = [...css.matchAll(/([^{};]+)\{/g)].map((m) => m[1].trim()).filter((sel) => !sel.startsWith('@'))
+    const itens = (lista) => {
+      const r = []
+      let nivel = 0
+      let atual = ''
+      for (const ch of lista) {
+        if (ch === '(') nivel++
+        if (ch === ')') nivel--
+        if (ch === ',' && nivel === 0) { r.push(atual.trim()); atual = '' } else atual += ch
+      }
+      return [...r, atual.trim()]
+    }
+    const seletores = listas.flatMap(itens)
+    expect(seletores.length).toBeGreaterThan(5)
+    const fora = seletores.filter((sel) => !sel.startsWith(PREFIXO_CONTA) && !sel.startsWith(':root:not(.v5) #tela:has(.conta-v5)'))
     expect(fora).toEqual([])
+    // o próprio conferidor pega o segundo item de uma lista sem o prefixo
+    expect(itens(`${PREFIXO_CONTA} .a, .b`).filter((sel) => !sel.startsWith(PREFIXO_CONTA))).toEqual(['.b'])
+    expect(itens(`${PREFIXO_CONTA} :where(h1, h2)`)).toHaveLength(1)
   })
   it('a folha gerada está em dia com a cópia do kit', async () => {
     const { readFileSync } = await import('node:fs')

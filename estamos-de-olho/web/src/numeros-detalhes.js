@@ -168,7 +168,7 @@ export function ligarExpansor({ botao, area, fim, montar, reduzido = () => false
       }
     } else {
       botao.focus({ preventScroll: true })
-      if (botao.getBoundingClientRect().top < 0) botao.scrollIntoView({ block: 'center' })
+      if (botao.getBoundingClientRect().top < 0) botao.scrollIntoView({ block: 'center', behavior: reduzido() ? 'instant' : 'smooth' })
     }
   }
   const aoClicar = () => alternar(area.hidden)

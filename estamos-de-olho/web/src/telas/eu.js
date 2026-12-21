@@ -279,7 +279,6 @@ export function montar(el, { filtro } = {}) {
   let seq = 0
   let uid = null
   let desfazer = null
-  let dados = null
   let resolvido = false // a primeira leitura da sessão já voltou
   const ativo = () => vivo
   const tela = document.getElementById('tela')
@@ -290,7 +289,6 @@ export function montar(el, { filtro } = {}) {
   const limpar = () => {
     desfazer?.()
     desfazer = null
-    dados = null
     tela?.setAttribute('role', 'main') // telaLogada tira o papel; as outras telas o têm
     el.replaceChildren()
   }
@@ -337,8 +335,7 @@ export function montar(el, { filtro } = {}) {
       // Os 13 emblemas são parte da página: resposta vazia ou incompleta é falha (nunca "tudo completo").
       if (!Array.isArray(emblemas) || emblemas.length !== ORDEM.length) throw new ErroApp('desconhecido')
       desfazer?.()
-      dados = { p, relatos: relatos ?? [], emblemas, resumo }
-      ;({ desfazer } = telaLogada(el, { ativo, uid }, dados, estado, tela))
+      ;({ desfazer } = telaLogada(el, { ativo, uid }, { p, relatos: relatos ?? [], emblemas, resumo }, estado, tela))
       const rolagem = history.state?.euRolagem
       if (rolagem > 0) tela.scrollTop = rolagem
       if (estado.colecao) {

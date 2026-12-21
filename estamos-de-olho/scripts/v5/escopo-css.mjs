@@ -266,8 +266,9 @@ export const CABECALHO_CONTA = `/* GERADO por scripts/v5/escopo-css.mjs a partir
    próprio .conta-v5; o tema escuro (.dark do kit) segue o sistema, num bloco prefers-color-scheme. */
 `
 
+// perfil.css (cópia byte a byte do kit) traz uma linha em branco com CRLF; a folha gerada sai só com LF.
 export function gerarConta(original) {
-  return CABECALHO_CONTA + escopar(original, 'conta').replaceAll(/:where\(\.conta-v5(?:\.conta-pagina)?\)/g, (m) => REFORCO_CONTA + m)
+  return CABECALHO_CONTA + escopar(original.replaceAll('\r\n', '\n'), 'conta').replaceAll(/:where\(\.conta-v5(?:\.conta-pagina)?\)/g, (m) => REFORCO_CONTA + m)
 }
 
 // Execução direta: regrava web/src/v5/escopo/*.css.
