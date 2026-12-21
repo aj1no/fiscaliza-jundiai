@@ -17,7 +17,7 @@ revoke all on app.emblemas_nivel from public, anon, authenticated;
 -- Concorrência: duas transações recalculando a mesma pessoa (dois lançamentos ao mesmo tempo, ou
 -- o admin mudando metas) fariam delete + insert cruzados e uma cairia em 23505. A trava por pessoa
 -- (até o fim da transação) põe uma atrás da outra; a segunda, em READ COMMITTED, já lê o que a
--- primeira gravou. Quem recalcula várias pessoas pega as travas em ordem de id (sem deadlock).
+-- primeira gravou. Quem recalcula várias pessoas pega as travas em ordem de id.
 create function app.recalcular_emblemas(p_usuario uuid) returns void
 language plpgsql volatile security definer
 set search_path = public, app, extensions, pg_temp
@@ -34,21 +34,65 @@ end;
 $$;
 revoke all on function app.recalcular_emblemas(uuid) from public, anon, authenticated;
 
--- ===== gatilhos (por comando: um recálculo por pessoa afetada, não por linha) =====
--- Todos recalculam num laço em ordem de id: a ordem das travas é sempre a mesma.
-create function app.gat_emblemas_por_usuario() returns trigger
+-- ===== recálculo na hora do commit =====
+-- Os gatilhos de comando não recalculam na hora: anotam quem foi afetado numa fila da própria
+-- transação, e o recálculo roda uma vez só, no commit, para todas essas pessoas em ordem de id.
+-- Recalcular comando a comando travava as pessoas na ordem dos comandos: duas reaberturas
+-- simultâneas com confirmadores cruzados (A trava X e depois Z; B trava Z e depois X) caíam em
+-- deadlock (40P01). No commit, cada transação pega as travas de uma vez, em ordem de id, e não
+-- espera mais nada enquanto as segura: não há ciclo. A prova com sessões reais é
+-- npm run teste:emblemas-reabertura.
+-- Quem precisa ler o nível novo antes do commit, na mesma transação, usa
+-- "set constraints app.emblemas_drenar immediate" (os testes pgTAP fazem isso em _helpers.psql).
+create table app.emblemas_pendentes (
+  xid xid8 not null default pg_current_xact_id(),
+  usuario_id uuid not null,
+  primary key (xid, usuario_id)
+);
+alter table app.emblemas_pendentes enable row level security;
+revoke all on app.emblemas_pendentes from public, anon, authenticated;
+
+create function app.marcar_emblemas(p_usuarios uuid[]) returns void
+language sql volatile security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+  insert into app.emblemas_pendentes (usuario_id)
+  select distinct u from unnest(p_usuarios) u where u is not null
+  on conflict do nothing;
+$$;
+revoke all on function app.marcar_emblemas(uuid[]) from public, anon, authenticated;
+
+-- Dispara por linha da fila (adiado até o commit); a primeira esvazia a fila da transação inteira
+-- e as outras não acham mais nada.
+create function app.gat_emblemas_drenar() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
 declare
+  v_xid xid8 := pg_current_xact_id();
   v uuid;
+begin
+  for v in select p.usuario_id from app.emblemas_pendentes p where p.xid = v_xid order by 1 loop
+    perform app.recalcular_emblemas(v);
+  end loop;
+  delete from app.emblemas_pendentes p where p.xid = v_xid;
+  return null;
+end;
+$$;
+create constraint trigger emblemas_drenar after insert on app.emblemas_pendentes
+  deferrable initially deferred
+  for each row execute function app.gat_emblemas_drenar();
+
+-- ===== gatilhos (por comando: anotam cada pessoa afetada uma vez, não por linha) =====
+create function app.gat_emblemas_por_usuario() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
 begin
   -- "linhas" é a tabela de transição (nova ou velha, conforme o gatilho)
   -- só os tipos que app.contribuicoes lê mexem no nível (os de sorteio e "continua" não)
-  for v in select distinct usuario_id from linhas
-             where tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao') order by 1 loop
-    perform app.recalcular_emblemas(v);
-  end loop;
+  perform app.marcar_emblemas(array(
+    select usuario_id from linhas where tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao')));
   return null;
 end;
 $$;
@@ -59,22 +103,15 @@ create function app.gat_emblemas_atualizado() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
-declare
-  v uuid;
 begin
-  for v in
+  perform app.marcar_emblemas(array(
     select y.usuario_id
       from novas n join velhas o on o.id = n.id
      cross join lateral (values (n.usuario_id), (o.usuario_id)) y(usuario_id)
      where (n.usuario_id, n.tipo, n.problema_id, n.ciclo, n.criado_em)
            is distinct from (o.usuario_id, o.tipo, o.problema_id, o.ciclo, o.criado_em)
        and (n.tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao')
-            or o.tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao'))
-     group by y.usuario_id
-     order by y.usuario_id
-  loop
-    perform app.recalcular_emblemas(v);
-  end loop;
+            or o.tipo in ('relato', 'pioneiro', 'confirmacao', 'estorno_confirmacao'))));
   return null;
 end;
 $$;
@@ -94,17 +131,11 @@ create function app.gat_emblemas_relato() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
-declare
-  v uuid;
 begin
-  for v in
-    select distinct l.usuario_id from linhas l
+  perform app.marcar_emblemas(array(
+    select l.usuario_id from linhas l
      where exists (select 1 from public.pontos_lancamentos pl
-                    where pl.usuario_id = l.usuario_id and pl.problema_id = l.problema_id)
-     order by 1
-  loop
-    perform app.recalcular_emblemas(v);
-  end loop;
+                    where pl.usuario_id = l.usuario_id and pl.problema_id = l.problema_id)));
   return null;
 end;
 $$;
@@ -113,22 +144,16 @@ create function app.gat_emblemas_relato_upd() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
-declare
-  v uuid;
 begin
-  for v in
-    select distinct y.usuario_id
+  perform app.marcar_emblemas(array(
+    select y.usuario_id
       from (select n.usuario_id, n.problema_id, o.usuario_id as u_velho, o.problema_id as p_velho
               from novas n join velhas o on o.id = n.id
              where (n.criado_em, n.usuario_id, n.problema_id)
                    is distinct from (o.criado_em, o.usuario_id, o.problema_id)) m
      cross join lateral (values (m.usuario_id, m.problema_id), (m.u_velho, m.p_velho)) y(usuario_id, problema_id)
      where exists (select 1 from public.pontos_lancamentos pl
-                    where pl.usuario_id = y.usuario_id and pl.problema_id = y.problema_id)
-     order by 1
-  loop
-    perform app.recalcular_emblemas(v);
-  end loop;
+                    where pl.usuario_id = y.usuario_id and pl.problema_id = y.problema_id)));
   return null;
 end;
 $$;
@@ -145,19 +170,13 @@ create function app.gat_emblemas_problema() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
-declare
-  v uuid;
 begin
-  for v in
-    select distinct pl.usuario_id
+  perform app.marcar_emblemas(array(
+    select pl.usuario_id
       from novas n join velhas o on o.id = n.id
       join public.pontos_lancamentos pl on pl.problema_id = n.id
      where n.categoria is distinct from o.categoria
-        or n.bairro_id is distinct from o.bairro_id
-     order by 1
-  loop
-    perform app.recalcular_emblemas(v);
-  end loop;
+        or n.bairro_id is distinct from o.bairro_id));
   return null;
 end;
 $$;
@@ -170,16 +189,10 @@ create function app.gat_emblemas_perfil() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
-declare
-  v uuid;
 begin
-  for v in
+  perform app.marcar_emblemas(array(
     select n.id from novas n join velhas o on o.id = n.id
-     where n.banido is distinct from o.banido or n.excluido is distinct from o.excluido
-     order by 1
-  loop
-    perform app.recalcular_emblemas(v);
-  end loop;
+     where n.banido is distinct from o.banido or n.excluido is distinct from o.excluido));
   return null;
 end;
 $$;
@@ -189,7 +202,7 @@ create trigger emblemas_perfil_upd after update on public.perfis
 
 -- metas e especialidades: recálculo de quem pode ter emblema. Sem lançamento não há contribuição
 -- nem selo antigo (a regra antiga também vem de pontos_lancamentos); quem já tem linha guardada
--- entra para a linha sair se for o caso.
+-- entra para a linha sair se for o caso. Chamada direta (carga, operação) recalcula na hora.
 create function app.recalcular_emblemas_todos() returns void
 language plpgsql volatile security definer
 set search_path = public, app, extensions, pg_temp
@@ -209,12 +222,16 @@ end;
 $$;
 revoke all on function app.recalcular_emblemas_todos() from public, anon, authenticated;
 
+-- O gatilho anota as mesmas pessoas e o recálculo também fica para o commit.
 create function app.gat_emblemas_todos() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
 begin
-  perform app.recalcular_emblemas_todos();
+  perform app.marcar_emblemas(array(
+    select usuario_id from public.pontos_lancamentos
+    union
+    select usuario_id from app.emblemas_nivel));
   return null;
 end;
 $$;
@@ -225,7 +242,7 @@ create trigger emblemas_especialidades after insert or update or delete or trunc
 
 revoke all on function app.gat_emblemas_por_usuario(), app.gat_emblemas_atualizado(), app.gat_emblemas_relato(), app.gat_emblemas_relato_upd(),
   app.gat_emblemas_problema(),
-  app.gat_emblemas_perfil(), app.gat_emblemas_todos() from public, anon, authenticated;
+  app.gat_emblemas_perfil(), app.gat_emblemas_todos(), app.gat_emblemas_drenar() from public, anon, authenticated;
 
 -- ===== carga inicial =====
 -- Se uma migração futura redefinir app.emblemas_de, app.contribuicoes, app.selos_regra_antiga ou

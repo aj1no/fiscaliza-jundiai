@@ -3,6 +3,11 @@ create schema tests;
 grant usage on schema tests to anon, authenticated;
 alter default privileges in schema tests grant execute on functions to anon, authenticated;
 
+-- Os níveis guardados (app.emblemas_nivel) são recalculados no commit (fila adiada). Os testes rodam
+-- numa transação só e conferem o nível logo depois de cada comando: aqui o recálculo roda no fim de
+-- cada comando. O modo adiado é testado em 37_emblemas_nivel.test.sql.
+set constraints app.emblemas_drenar immediate;
+
 -- Testes antigos seguem a regra antiga (relatos publicam); os do sorteio ligam a chave.
 update config set valor = 0 where chave = 'validacao_sorteio';
 

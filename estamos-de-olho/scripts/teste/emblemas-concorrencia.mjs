@@ -1,7 +1,9 @@
 // teste:emblemas-concorrencia — duas sessões do banco local recalculam a mesma pessoa ao mesmo
-// tempo (app.recalcular_emblemas, chamado pelos gatilhos de pontos_lancamentos). Cada sessão abre
-// uma transação, insere um lançamento da mesma conta sintética e só depois confirma. Nenhuma pode
-// falhar (23505, deadlock) e no fim os níveis guardados têm de ser iguais aos calculados ao vivo.
+// tempo (app.recalcular_emblemas, que roda no commit pela fila app.emblemas_pendentes). Cada sessão
+// abre uma transação e insere um lançamento da mesma conta sintética. A roda o recálculo antes de
+// confirmar ("set constraints all immediate": o passo do commit, agora) e segura a trava; o commit
+// de B espera A. Nenhuma pode falhar (23505, deadlock) e no fim os níveis guardados têm de ser
+// iguais aos calculados ao vivo.
 // Roda 3 rodadas. Usa psql via docker (só o Supabase local) e
 // apaga a conta e os problemas sintéticos no fim.
 import { spawn } from 'node:child_process'
@@ -83,20 +85,22 @@ commit;`)
       sql(`begin;\n${ids.map((id, k) => problemaSql(u, id, 10 * rodada + k)).join('\n')}\ncommit;`)
       const a = sessao('A')
       const b = sessao('B')
-      // A insere e segura a transação aberta; B insere a seguir (o recálculo de B esbarra no de A)
-      // e cada uma confirma.
-      a.envia(`begin;${lancamentoSql(u, ids[0], 10 * rodada)}\\echo A1`)
-      await a.ate('A1')
-      b.envia(`begin;${lancamentoSql(u, ids[1], 10 * rodada + 1)}\\echo B1`)
-      await espera(400)
-      // prova de que houve disputa: B ainda espera o recálculo de A
-      if (b.viu('B1')) throw new ErroCurto(`FALHOU rodada ${rodada}: B não esperou A (sem disputa, a prova não vale)`)
-      a.envia('commit;\\echo A2')
-      await a.ate('A2')
-      await b.ate('B1')
-      b.envia('commit;\\echo B2')
-      await b.ate('B2')
-      await Promise.all([a.fechar(), b.fechar()])
+      try {
+        // A insere, recalcula já e segura a transação aberta; B insere e confirma (o recálculo de B,
+        // no commit, esbarra no de A); depois A confirma.
+        a.envia(`begin;${lancamentoSql(u, ids[0], 10 * rodada)}set constraints all immediate;\\echo A1`)
+        await a.ate('A1')
+        b.envia(`begin;${lancamentoSql(u, ids[1], 10 * rodada + 1)}\\echo B1\ncommit;\\echo B2`)
+        await b.ate('B1')
+        await espera(400)
+        // prova de que houve disputa: o commit de B ainda espera o recálculo de A
+        if (b.viu('B2')) throw new ErroCurto(`FALHOU rodada ${rodada}: B não esperou A (sem disputa, a prova não vale)`)
+        a.envia('commit;\\echo A2')
+        await a.ate('A2')
+        await b.ate('B2')
+      } finally {
+        await Promise.all([a.fechar(), b.fechar()])
+      }
       const falhas = [a.erros(), b.erros()].filter(Boolean)
       n++
       if (falhas.length) throw new ErroCurto(`FALHOU rodada ${rodada}: ${falhas.join(' | ')}`)

@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(39);
+select plan(48);
 
 -- Níveis guardados (app.emblemas_nivel): perfil_publico lê a tabela em vez de calcular
 -- app.emblemas_de por linha. Os gatilhos mantêm a tabela igual ao cálculo ao vivo.
@@ -175,6 +175,41 @@ select ok(pg_temp.recalculos() > :'antes'::bigint, 'mudar a data de um relato re
 select ok((select prosrc from pg_proc where oid = 'app.recalcular_emblemas(uuid)'::regprocedure)
           ~ 'pg_advisory_xact_lock\(hashtextextended\(''emblemas_nivel:''',
           'recalcular_emblemas pega a trava da pessoa antes de apagar e inserir');
+
+-- ===== lançamento que muda de um tipo que conta para um que não conta =====
+select tests.criar_usuario('niv5') as t \gset
+insert into problemas (id, categoria, ponto, status, criado_em, publicado_em, resolvido_em)
+select gen_random_uuid(), 'calcada', ST_SetSRID(ST_MakePoint(tests.lng(), tests.lat(800000 + g)), 4326)::geography,
+       'resolvido', '2026-10-01 12:00-03', '2026-10-01 12:00-03', '2026-10-01 12:00-03'
+  from generate_series(1, 3) g;
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+select :'t', id, 1, 'confirmacao', 5, '2026-10-01 12:00-03' from problemas where ponto in (
+  select ST_SetSRID(ST_MakePoint(tests.lng(), tests.lat(800000 + g)), 4326)::geography from generate_series(1, 3) g);
+select is(tests.guardado(:'t'), 'confirmador:1', '3 confirmações: confirmador guardado');
+update pontos_lancamentos set tipo = 'confirmacao_sorteada'
+ where id = (select id from pontos_lancamentos where usuario_id = :'t' and tipo = 'confirmacao' limit 1);
+select is(tests.guardado(:'t'), '', 'confirmacao virou confirmacao_sorteada: recalcula e o confirmador cai');
+select is(tests.guardado(:'t'), tests.ao_vivo(:'t'), 'confirmacao virou confirmacao_sorteada: guardado = ao vivo');
+
+-- ===== recálculo no commit (o modo normal; _helpers.psql liga o imediato para os outros testes) =====
+select ok((select tgdeferrable and tginitdeferred from pg_trigger
+            where tgrelid = 'app.emblemas_pendentes'::regclass and tgname = 'emblemas_drenar'),
+          'emblemas_drenar é adiável e começa adiado (roda no commit)');
+select ok((select relrowsecurity from pg_class where oid = 'app.emblemas_pendentes'::regclass)
+          and not has_table_privilege('authenticated', 'app.emblemas_pendentes', 'select')
+          and not has_table_privilege('authenticated', 'app.emblemas_pendentes', 'insert')
+          and not has_function_privilege('authenticated', 'app.marcar_emblemas(uuid[])', 'execute'),
+          'app.emblemas_pendentes: RLS ligada e sem grant');
+set constraints app.emblemas_drenar deferred;
+select tests.criar_usuario('niv6') as d \gset
+select tests.contribuir(:'d', 'buraco', '2026-11-02 12:00-03');
+select is(tests.guardado(:'d'), '', 'adiado: antes do commit nada foi recalculado');
+select is((select count(*)::int from app.emblemas_pendentes where usuario_id = :'d'), 1,
+          'adiado: a pessoa está na fila da transação uma vez só');
+set constraints app.emblemas_drenar immediate;
+select ok(tests.guardado(:'d') <> '' and tests.guardado(:'d') = tests.ao_vivo(:'d'),
+          'na hora do commit: recalculado e guardado = ao vivo');
+select is((select count(*)::int from app.emblemas_pendentes), 0, 'depois do recálculo a fila fica vazia');
 
 select * from finish();
 rollback;
