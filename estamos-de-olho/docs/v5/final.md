@@ -102,7 +102,7 @@ horizontal nem controles sobrepostos.
 | Comemoração após confirmação, fila, reconexão, deduplicação, isolamento entre contas, nada ao recarregar | **Aprovado** | `v5:final`: festa nas 3 conquistas, Escape, duas abas, app fechado, enviando, pergunta aberta, movimento reduzido, `?celebrar=` ignorado, ponta a ponta. pgTAP da reserva e do isolamento; `teste:emblemas-concorrencia` e `teste:emblemas-reabertura` |
 | Stories com a arte certa, marca acima dos raios, dimensões, compartilhar com suporte, sem suporte e cancelado; bloqueados e visitantes sem ação | **Aprovado (automático)** | PNG 1080 × 1920 a 0,000%; share simulado (ok, sem suporte, cancelado, falha); bloqueado e visitante sem botão; CSP sem violação |
 | Stories em aparelho real | **Pendente (manual)** | [pendencias.md](v5/final/pendencias.md) |
-| Login, apelido, ocorrência, E agora?, admin e MFA sem regressão; zero atalhos | **Aprovado** | Pares 13 a 18 (14, 15, 16 e 18 idênticos; o 13 só difere por texto aprovado na auditoria de 22/12; o par 17 se apoia no título, nos cartões e nos títulos das seções, porque as listas estão mascaradas); `teste:admin-mfa` (aal1 pede o código e aal2 abre a administração); busca no `dist/` abaixo. Estados difíceis: `npm run v5:estados` (34 OK, 0 FALHA), descrito em "Estados difíceis" |
+| Login, apelido, ocorrência, E agora?, admin e MFA sem regressão; zero atalhos | **Aprovado** | Pares 13 a 18 (14, 15, 16 e 18 idênticos; o 13 só difere por texto aprovado na auditoria de 22/12; o par 17 se apoia no título, nos cartões e nos títulos das seções, porque as listas estão mascaradas); `teste:admin-mfa` (aal1 pede o código e aal2 abre a administração); busca no `dist/` abaixo. Estados difíceis: `npm run v5:estados` (40 OK, 0 FALHA em 22/12; 34 OK na rodada de 21/12), descrito em "Estados difíceis" |
 | Teclado virtual do celular | **Pendente (manual)** | [pendencias.md](v5/final/pendencias.md) |
 | Relatório com arquivos, migrações, comandos, capturas e quadro | **Aprovado** | Este documento |
 
@@ -114,7 +114,7 @@ horizontal nem controles sobrepostos.
 | C2. Os limites valem já | **Aprovado**, com uma pendência | A assinatura antiga de `relatar` saiu. Os clientes antigos em cache são recusados até atualizar ([pendencias.md](v5/final/pendencias.md)) |
 | C3. A semana começa na segunda às 00:00 de São Paulo; `olhar_atento` conta a categoria atual | **Aprovado** | `app.semana_local` e pgTAP das semanas e das metas ajustáveis |
 | C4. Na estreia, os níveis já alcançados ficam comemorados | **Aprovado** | Migração `20261218000400`; recarregar não traz festa (`v5:final`) |
-| C5. Fica o texto do app sobre "Sua localização" | **Aprovado** | O bloco "Sua localização" de `index.html` não mudou desde o início desta entrega (diff conferido) |
+| C5. Fica o texto do app sobre "Sua localização" | **Aprovado** | O texto do bloco "Sua localização" de `index.html` foi mudado em 22/12 por decisão do dono (auditoria): a frase "essa posição não é guardada" ganhou o que fica registrado (F-01) e os números 150 e 100 viraram `<span data-limite>` preenchidos pela configuração (C-17), com as mesmas palavras e os valores de hoje como padrão. Antes disso, o bloco não tinha mudado desde o início da entrega |
 | C6. `#/numeros` e `#/ranking` levam à home com os detalhes abertos | **Aprovado** | `v5:final` par 02 |
 | C7. A dependência `leaflet` sai | **Aprovado** | `leaflet` não está em `package.json` nem no lock. No `dist/`, "leaflet" aparece só dentro do código da `pmtiles` (nome de função e mensagem de erro: `leafletRasterLayer`); não é a biblioteca Leaflet |
 | C8. Sem "Dados de exemplo"; faixa fixa no perfil público | **Aprovado** | Busca no `dist/` e prova do perfil público. A faixa dizia "Jundiaí, SP" e, por decisão do dono em 22/12 (auditoria I-29, o app não sabe onde a pessoa mora), passou a dizer "Juntos de Olho · Jundiaí" |
@@ -180,7 +180,7 @@ verificada (`selo.js`, `.selo-verificado`) não é um emblema e também fica.
 ## Estados difíceis (`npm run v5:estados`)
 
 Provas no navegador contra o build e o Supabase local (`scripts/v5/estados.mjs`). Nada é gravado no banco.
-Resultado: 34 OK, 0 FALHA.
+Resultado: 40 OK, 0 FALHA (rodada de 22/12; na de 21/12 eram 34 OK).
 
 | Estado | O que a prova faz | Resultado |
 |---|---|---|
@@ -323,12 +323,12 @@ execuções; o relatório não é gerado pelo script. As % dos pares não mudara
 | `npm run teste:emblemas` | `OK 8. admin_distribuicao_emblemas: conta comum recebe sem_permissao; admin sem MFA, mfa_necessario` |
 | `npm run teste:emblemas-concorrencia` | `OK 4. níveis guardados no fim: cacador_buracos 1, primeiro_relato 1` |
 | `npm run teste:emblemas-reabertura` | `OK 3. rodada 3: A esperou C, B esperou A; as duas reaberturas confirmaram sem erro; guardado = ao vivo (X, Y, Z)` |
-| `npm test` | `Test Files 59 passed (59)` · `Tests 727 passed (727)` (em 22/12, com a auditoria de textos aplicada: `Test Files 63 passed (63)` · `Tests 761 passed (761)`) |
+| `npm test` | `Test Files 59 passed (59)` · `Tests 727 passed (727)` (em 22/12, com a auditoria de textos aplicada: `Test Files 63 passed (63)` · `Tests 768 passed (768)`) |
 | `npm run build` | `✓ built in 709ms` |
 | `npm run v5:conferir` (com `V5_DIR`) | `17 arquivos conferidos` |
 | `npm run v5:conferir-kit` | `87 arquivos conferidos` |
 | `npm run v5:escopo` | `escopo/conta.css` (sem mudança nos arquivos versionados) |
-| `npm run v5:estados` | `Todas as provas de estados passaram.` (34 OK, 0 FALHA) |
+| `npm run v5:estados` | `Todas as provas de estados passaram.` (34 OK, 0 FALHA; rodada de 21/12) |
 | `npm run v5:fluxo` | `Todas as provas do fluxo passaram.` (26 OK, 0 FALHA) |
 | `npm run v5:comparar` | `Todas as verificações passaram` (código 0) |
 | `npm run v5:comparar-mapa` | `Todas as verificações passaram` (código 0) |
@@ -345,7 +345,7 @@ execuções; o relatório não é gerado pelo script. As % dos pares não mudara
 
 | Comando | Resultado |
 |---|---|
-| `npm test` | `Test Files 63 passed (63)` · `Tests 761 passed (761)` |
+| `npm test` | `Test Files 63 passed (63)` · `Tests 768 passed (768)` |
 | `npm run build` | `✓ built in 759ms` |
 | `npm run v5:conferir` (com `V5_DIR`) | `17 arquivos conferidos` |
 | `npm run v5:conferir-kit` (com `KIT`) | `87 arquivos conferidos` |
@@ -355,6 +355,8 @@ execuções; o relatório não é gerado pelo script. As % dos pares não mudara
 | `npm run v5:comparar` | `Todas as verificações passaram` (código 0) |
 | `npm run v5:comparar-mapa` | `Todas as verificações passaram` (código 0) |
 | `npm run v5:final` | `18 18-mfa 1440x960 light: 0.000%  (1440x960 kit, 1440x960 app)` (código 0, 269 OK, 0 FALHA) |
+
+Uma revisão posterior ainda trocou o par `rodape` do `v5:comparar` por um recorte só do rodapé (teto 1,0%) e ajustou `reabrivel()`, o aviso tardio de `dias_reabrir` no detalhe e o parágrafo vazio do "Expirado"; depois dela: `npm test` com 768 testes e `v5:comparar` e `v5:final` passando (269 OK, 0 FALHA).
 
 A primeira rodada de `v5:final` reprovou 7 larguras por teto excedido (pares 02, 03, 04 e 13, todos por texto aprovado). Os tetos subiram em `scripts/v5/comparar-final-explicacoes.json` e `scripts/v5/comparar-explicacoes.json`, cada um com a explicação ligada ao item da auditoria, e a segunda rodada passou. Só as imagens dos pares que mudaram (02, 03, 04, 12 e 13 em `docs/v5/final/`, e os pares da home, do Sobre e da conta em `docs/v5/depois/` e `docs/v5/diferenca/`) foram mantidas; o resto do que as provas regravam foi restaurado.
 

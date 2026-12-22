@@ -219,7 +219,7 @@ Quem não é admin vê apenas "Esta página é só para administradores." Digita
 
 ### Verificação em duas etapas dos admins
 
-Toda função de administração exige, além da senha, um código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator etc.). Quem roubar só a senha de um admin não consegue fazer nada.
+Toda função de administração exige, além do login, um código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator etc.). Quem roubar só a senha de um admin não consegue fazer nada.
 
 - No primeiro acesso a `#/admin`, a tela mostra um QR code para cadastrar o aplicativo. Nos acessos seguintes, pede só o código.
 - No Supabase de produção, confirme em **Authentication > Multi-Factor** que **TOTP** está ativado.

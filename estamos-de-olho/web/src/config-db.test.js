@@ -47,6 +47,8 @@ describe('lerDiasReabrir', () => {
     expect(await lerDiasReabrir()).toBe(90)
     linhas.set('dias_reabrir', '45')
     expect(await lerDiasReabrir()).toBe(45)
+    linhas.set('dias_reabrir', '0')
+    expect(await lerDiasReabrir()).toBe(0)
     linhas.clear()
     expect(await lerDiasReabrir()).toBeNull()
     linhas.set('dias_reabrir', '90')

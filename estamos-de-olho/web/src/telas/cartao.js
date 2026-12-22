@@ -199,8 +199,8 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
       simbolo.className = 'f-icon ' + estiloDoPino(d.status, d.aproximado).estado
       filhos.push(
         no('span', 'situacao ' + estiloDoPino(d.status, d.aproximado).estado, sit.titulo),
-        no('p', null, sit.detalhe),
       )
+      if (sit.detalhe) filhos.push(no('p', null, sit.detalhe)) // "Expirado" não traz motivo: nada de <p> vazio
       if (sit.aviso) filhos.push(no('p', null, sit.aviso))
       if (d.aproximado) filhos.push(no('p', null, 'Local aproximado até o problema ser confirmado.'))
       if (mensagem) {

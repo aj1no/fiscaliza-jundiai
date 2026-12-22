@@ -22,11 +22,14 @@ const DIA_MS = 86400000
 // O servidor (app.agrupavel) só aceita relato num problema resolvido há até dias_reabrir dias; depois disso
 // "Voltou a acontecer aqui" volta com problema_incompativel. Sem o prazo ou sem a data, não dá para saber:
 // o botão fica (o servidor continua decidindo).
+// O servidor usa make_interval(days => dias_reabrir::int): numeric para int arredonda (90,5 vira 91) e 0 é um
+// valor válido (nada resolvido ainda aceita relato).
+const comoInt = (n) => Math.sign(n) * Math.round(Math.abs(n))
+
 function reabrivel(d, diasReabrir, agora) {
-  const prazo = Number(diasReabrir)
   const em = Date.parse(d.resolvido_em)
-  if (!(prazo > 0) || Number.isNaN(em)) return true
-  return em >= agora - prazo * DIA_MS
+  if (diasReabrir == null || !Number.isFinite(Number(diasReabrir)) || Number.isNaN(em)) return true
+  return em >= agora - comoInt(Number(diasReabrir)) * DIA_MS
 }
 
 function acoesDaSituacao(d, { diasReabrir = null, agora = Date.now() } = {}) {
@@ -53,4 +56,22 @@ export function botoesDoProblema(detalhe, { logado, distanciaM, raioPresencaM = 
     const motivo = motivoDe(acao, detalhe, { logado, distanciaM, raioPresencaM, semLocalizacao })
     return { acao, ativo: motivo === null, motivo }
   })
+}
+
+// O prazo da reabertura chega depois de a tela já estar desenhada. Como ele só pode esconder "Voltou a acontecer
+// aqui" (a única ação de um resolvido), tira só o grupo de ações, sem redesenhar a tela: um "Ver histórico"
+// aberto e o foco continuam onde estavam. Devolve true se tirou.
+export function esconderReabrirVencido(raiz, detalhe, { diasReabrir, agora = Date.now() }) {
+  if (detalhe.status !== 'resolvido') return false
+  if (botoesDoProblema(detalhe, { logado: true, diasReabrir, agora }).length) return false
+  const grupo = raiz.querySelector('.detalhe-acoes')
+  if (!grupo) return false
+  const ativo = globalThis.document?.activeElement
+  const tinhaFoco = !!ativo && grupo.contains(ativo)
+  grupo.remove()
+  if (tinhaFoco) {
+    const msg = raiz.querySelector('.detalhe-msg')
+    if (msg) { msg.setAttribute('tabindex', '-1'); msg.focus() }
+  }
+  return true
 }

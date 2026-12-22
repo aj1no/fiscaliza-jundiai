@@ -1,5 +1,7 @@
 import { describe, it, expect } from 'vitest'
-import { botoesDoProblema, TEXTO_VI_OK, TEXTO_LOGIN } from './acoes.js'
+import { vi as espiao, afterEach } from 'vitest'
+import { botoesDoProblema, TEXTO_VI_OK, TEXTO_LOGIN, esconderReabrirVencido } from './acoes.js'
+import { criarDocumentoFalso } from './teste/dom-falso.js'
 
 const base = (o = {}) => ({
   status: 'aberto', ja_confirmei: false, pode_contestar_hoje: true, confirmacoes_pendentes: 0, ...o,
@@ -129,8 +131,62 @@ describe('botoesDoProblema: reabrir só dentro do prazo (auditoria I-10)', () =>
     expect(acoes(resolvido(null), ctx)).toEqual(['voltou'])
     expect(acoes(resolvido('não é data'), ctx)).toEqual(['voltou'])
   })
+  it('prazo 0 é válido: depois de resolvido nada reabre', () => {
+    expect(acoes(resolvido(resolvidoHa(0, 1)), { ...ctx, diasReabrir: 0 })).toEqual([])
+    expect(acoes(resolvido(resolvidoHa(1)), { ...ctx, diasReabrir: 0 })).toEqual([])
+  })
+  it('prazo fracionado arredonda como o servidor (::int): 90,5 vale 91, 45,4 vale 45', () => {
+    expect(acoes(resolvido(resolvidoHa(90.7)), { ...ctx, diasReabrir: 90.5 })).toEqual(['voltou']) // 91 dias
+    expect(acoes(resolvido(resolvidoHa(91, 1)), { ...ctx, diasReabrir: 90.5 })).toEqual([])
+    expect(acoes(resolvido(resolvidoHa(45.2)), { ...ctx, diasReabrir: 45.4 })).toEqual([]) // 45 dias
+  })
   it('o prazo só vale para "voltou": aberto e pendente seguem iguais', () => {
     expect(acoes(base(), ctx)).toEqual(['vi', 'resolvido'])
     expect(acoes(base({ status: 'pendente' }), ctx)).toEqual(['vi'])
+  })
+})
+
+describe('esconderReabrirVencido: o prazo chega depois do desenho (auditoria I-10)', () => {
+  afterEach(() => { espiao.unstubAllGlobals() })
+  const DIA = 86400000
+  const agora = Date.parse('2026-12-22T12:00:00Z')
+  const cena = () => {
+    const doc = criarDocumentoFalso()
+    espiao.stubGlobal('document', doc)
+    const raiz = doc.createElement('div')
+    const msg = doc.createElement('p'); msg.className = 'detalhe-msg'
+    const grupo = doc.createElement('div'); grupo.className = 'detalhe-acoes'
+    const link = doc.createElement('a'); grupo.append(link)
+    const historico = doc.createElement('details'); historico.className = 'detalhe-hist'; historico.open = true
+    raiz.append(msg, grupo, historico)
+    doc.body.append(raiz)
+    return { doc, raiz, msg, grupo, link, historico }
+  }
+  const vencido = { status: 'resolvido', resolvido_em: new Date(agora - 100 * DIA).toISOString() }
+
+  it('tira só o grupo de ações e deixa o resto da tela (histórico aberto) intacto', () => {
+    const c = cena()
+    expect(esconderReabrirVencido(c.raiz, vencido, { diasReabrir: 90, agora })).toBe(true)
+    expect(c.raiz.querySelector('.detalhe-acoes')).toBeNull()
+    expect(c.raiz.querySelector('.detalhe-hist')).toBe(c.historico)
+    expect(c.historico.open).toBe(true)
+  })
+  it('se o foco estava no botão, leva o foco ao aviso em vez de deixá-lo cair no <body>', () => {
+    const c = cena()
+    c.link.focus()
+    esconderReabrirVencido(c.raiz, vencido, { diasReabrir: 90, agora })
+    expect(c.doc.activeElement).toBe(c.msg)
+  })
+  it('foco em outro lugar não é mexido', () => {
+    const c = cena()
+    c.historico.focus()
+    esconderReabrirVencido(c.raiz, vencido, { diasReabrir: 90, agora })
+    expect(c.doc.activeElement).toBe(c.historico)
+  })
+  it('dentro do prazo, ou problema não resolvido, não tira nada', () => {
+    const c = cena()
+    expect(esconderReabrirVencido(c.raiz, { ...vencido, resolvido_em: new Date(agora - DIA).toISOString() }, { diasReabrir: 90, agora })).toBe(false)
+    expect(esconderReabrirVencido(c.raiz, { status: 'aberto' }, { diasReabrir: 90, agora })).toBe(false)
+    expect(c.raiz.querySelector('.detalhe-acoes')).toBe(c.grupo)
   })
 })

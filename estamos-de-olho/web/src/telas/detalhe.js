@@ -12,7 +12,7 @@ import { textoDoErro } from '../presenca.js'
 import { confirmarPresente } from './cartao.js'
 import { sessaoAtual } from '../sessao.js'
 import { marcarOcupado } from '../comemoracao.js'
-import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
+import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO, esconderReabrirVencido } from '../acoes.js'
 import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
 import { consumirAviso } from '../aviso.js'
@@ -247,7 +247,8 @@ export function montar(el, params = {}) {
     filhos.push(topo)
 
     const bloco = no('div', `detalhe-situacao sit-${sit.cor}`)
-    bloco.append(no('strong', 'detalhe-situacao-titulo', sit.titulo), no('span', null, sit.detalhe))
+    bloco.append(no('strong', 'detalhe-situacao-titulo', sit.titulo))
+    if (sit.detalhe) bloco.append(no('span', null, sit.detalhe))
     filhos.push(bloco)
     if (sit.aviso) filhos.push(no('p', 'aviso', sit.aviso))
 
@@ -360,7 +361,7 @@ export function montar(el, params = {}) {
   lerDiasReabrir().then((n) => {
     if (!ativo || n == null || n === diasReabrir) return
     diasReabrir = n
-    if (ultimoDesenho) desenhar(...ultimoDesenho)
+    if (ultimoDesenho) esconderReabrirVencido(raiz, ultimoDesenho[0], { diasReabrir })
   }).catch(() => {})
   obterPosicao().then((p) => {
     if (!ativo) return

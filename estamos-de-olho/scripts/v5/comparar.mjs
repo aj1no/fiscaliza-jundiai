@@ -42,6 +42,20 @@ for (const arq of ['abertura', 'home-completa', 'home-celular-completa', 'rodape
 }
 const salvar = (arq, buf) => writeFileSync(arq, buf)
 
+// Topo (px, na captura do rodapé) do recorte que se compara: só o rodapé, que fica colado no fim da página.
+// A seção "Números da cidade" acima dele tem texto aprovado mais longo e dados vivos do banco; ela já é
+// comparada inteira nos pares inicio-completa e inicio-celular-completa e não entra neste.
+let rodapeY = 0
+async function recortarAPartirDe(pagina, arquivo, y0, destino) {
+  const b64 = await pagina.evaluate(async ({ a64, y0 }) => {
+    const img = await new Promise((ok, falha) => { const i = new Image(); i.onload = () => ok(i); i.onerror = falha; i.src = 'data:image/png;base64,' + a64 })
+    const c = document.createElement('canvas'); c.width = img.width; c.height = Math.max(1, img.height - y0)
+    c.getContext('2d').drawImage(img, 0, y0, img.width, c.height, 0, 0, img.width, c.height)
+    return c.toDataURL('image/png').split(',')[1]
+  }, { a64: readFileSync(arquivo).toString('base64'), y0 })
+  salvar(destino, Buffer.from(b64, 'base64'))
+}
+
 const resultados = [] // { id, grupo, tela, ref, app, r }
 async function par(pagina, { id, grupo, tela, ref, app }) {
   const r = await comparar(pagina, ref, app, TOLERANCIA)
@@ -236,6 +250,7 @@ try {
   await c.locator('#projeto').scrollIntoViewIfNeeded()
   await c.waitForTimeout(200)
   await c.screenshot({ path: DOCS + 'depois/rodape.png' })
+  rodapeY = Math.max(0, Math.floor((await c.locator('#capa nav.rodape').boundingBox()).y) - 16)
   await c.locator('#projeto').click()
   await c.waitForSelector('#pagina-projeto', { state: 'visible' })
   await esperarEstavel(c)
@@ -297,6 +312,12 @@ try {
     ['rodape', 'rodape', 'Rodapé no celular (390×844)'],
   ]
   for (const [app, ref, tela] of refsHome) {
+    if (app === 'rodape') {
+      await recortarAPartirDe(utilitaria, REF_PREVIA + 'rodape.png', rodapeY, DOCS + 'referencia/rodape-recorte.png')
+      await recortarAPartirDe(utilitaria, DOCS + 'depois/rodape.png', rodapeY, DOCS + 'depois/rodape-recorte.png')
+      await par(utilitaria, { id: app, grupo: 'Referência: prévia das 10:13 aprovada pelo dono (home)', tela: 'Rodapé no celular (390, só o rodapé)', ref: DOCS + 'referencia/rodape-recorte.png', app: DOCS + 'depois/rodape-recorte.png' })
+      continue
+    }
     await par(utilitaria, { id: app, grupo: 'Referência: prévia das 10:13 aprovada pelo dono (home)', tela, ref: REF_PREVIA + `${ref}.png`, app: DOCS + `depois/${app}.png` })
   }
   const refs = [

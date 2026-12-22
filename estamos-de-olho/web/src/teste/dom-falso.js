@@ -35,6 +35,7 @@ export class NoFalso {
     }
   }
   click() { if (!this.disabled) this.disparar('click') }
+  contains(n) { for (; n; n = n.parent) if (n === this) return true; return false }
   focus() { this.doc.activeElement = this }
   casa(seletor) {
     const m = /^([a-z0-9]*)(?:\.([\w-]+))?(?:#([\w-]+))?$/i.exec(seletor)

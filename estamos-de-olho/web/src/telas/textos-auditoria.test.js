@@ -21,4 +21,9 @@ describe('textos das telas (auditoria de veracidade)', () => {
     expect(t).toContain("'Moradores confirmaram que este problema foi resolvido. Não há pedido a fazer.'")
     expect(t).not.toContain("'Este problema já foi consertado.")
   })
+  it('I-33: situação sem detalhe (Expirado) não desenha parágrafo nem span vazio', () => {
+    expect(fonte('./cartao.js')).toContain("if (sit.detalhe) filhos.push(no('p', null, sit.detalhe))")
+    expect(fonte('./cartao.js')).not.toContain("no('p', null, sit.detalhe),")
+    expect(fonte('./detalhe.js')).toContain("if (sit.detalhe) bloco.append(no('span', null, sit.detalhe))")
+  })
 })
