@@ -1,0 +1,64 @@
+/* Cópia literal de referencia/painel/historico.css do Kit Admin V1. */
+#tm-activity{color:#fff;border:1px solid #6b998d;border-radius:30px;padding:9px 13px;font-size:13px}
+.au-controls,.au-controls label,.au-local,.au-item,#au-actor,.au-change>div{display:flex;align-items:center;gap:10px}
+.au-controls{margin:25px 0 20px;flex-wrap:wrap}
+.au-controls label{border:1px solid var(--edge);padding:0 14px;background:var(--card);border-radius:24px;color:var(--line);gap:6px;min-width:0}
+.au-controls select,.au-controls input{padding:0;border:0;border-radius:0;background:transparent;color:var(--ink);max-width:190px;min-width:0}
+.au-controls option{background:var(--card)}.au-controls input{width:100%;cursor:text;max-width:none}
+.au-search{flex:1;min-width:210px!important}
+#au-refresh{min-width:44px;padding:0}
+#au-dates:not([hidden]){display:flex;gap:12px;margin-bottom:20px;align-items:center;flex-wrap:wrap}
+.au-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(330px,1fr);gap:22px;align-items:start}
+#team .au-stream{padding:24px 18px 14px}
+.au-stream>.row{padding:0 6px}
+.au-stream h2{display:flex;align-items:center;gap:10px}
+#au-count{font:800 13px M;padding:5px 10px;background:var(--soft);border-radius:24px;color:var(--line)}
+.au-local{font-size:13px;font-weight:700;color:var(--mute);cursor:pointer;gap:7px}
+#au-local{margin:0;min-height:0;width:17px;height:17px;accent-color:#076457}
+.au-date{font-size:12px;font-weight:800;color:var(--mute);margin:22px 6px 9px}
+.au-item{padding:13px 11px;width:100%;border-radius:16px;text-align:left;justify-content:start;border:1px solid transparent;gap:13px}
+.au-item:hover,.au-item[aria-pressed=true]{background:var(--soft);text-decoration:none}
+.au-item[aria-pressed=true]{border-color:var(--line)}
+.au-item>span:nth-child(2){min-width:0;flex:1;overflow-wrap:anywhere}
+.au-item strong{font-size:15px}
+.au-item time,.au-item>svg{color:var(--mute);font-size:13px;font-weight:650}
+.au-glyph,#au-actor b{display:grid;place-items:center;width:42px;height:42px;border-radius:50%;flex:none}
+.au-glyph.mint,#au-actor b{background:#c3f5d5;color:#05563d}
+.au-glyph.amber{background:#ffe2ac;color:#814608}
+.au-glyph.rose{background:#ffddd6;color:#993625}
+.au-glyph.blue{background:#dceaff;color:#274a87}
+.au-glyph.purple{background:#eae1ff;color:#62448d}
+.au-glyph.gray{background:var(--paper);color:var(--mute)}
+.au-tag{border:1px solid var(--edge);padding:4px 8px;font-size:11px;border-radius:24px;color:var(--mute)}
+#team .au-detail{padding:0;overflow:hidden;position:sticky;top:15px}
+.au-head{padding:24px;background:#093e35;color:white;overflow-wrap:anywhere}
+.au-head .row{color:#c2e4d4;font-size:13px;font-weight:700}
+.au-head .au-tag{color:#ddf7ec;border-color:#5c8c7f}
+#team .au-head h2{color:#82eda6;margin:26px 0 7px;font-size:32px}
+.au-content{padding:22px 24px;overflow-wrap:anywhere}
+#au-actor{justify-content:start;width:100%;text-align:left;padding-bottom:18px;border-bottom:1px solid var(--edge)}
+#au-actor b{font:800 18px S;padding-top:3px}
+#au-actor svg{margin-left:auto;color:var(--mute)}
+.au-change{margin:20px 0}
+.au-change>div{margin-top:10px;display:grid;grid-template-columns:1fr 18px 1fr}
+.au-change>div span{border-radius:14px;background:var(--paper);padding:12px;font-weight:800;align-self:stretch}
+.au-change>div span:last-child{background:var(--soft);color:var(--line)}
+#team .au-change small{margin:0 0 5px}
+.au-content h3{font-size:20px;margin:20px 0 7px}
+.au-content p{line-height:1.65;font-weight:600;white-space:pre-wrap}
+#au-filter{margin-top:24px;width:100%;padding:10px 14px}
+.au-foot,.au-empty{color:var(--mute);line-height:1.6;font-size:13px;padding:20px 0}
+.au-empty{text-align:center;padding:45px 20px}
+.au-empty button{margin-top:18px}
+.au-nav:not(:empty){margin:16px 0 6px}
+@media(max-width:1120px){.au-grid{gap:14px}.au-item{gap:8px}.au-item>.au-tag{font-size:10px}.au-content{padding:18px}}
+@media(max-width:970px){.au-grid{grid-template-columns:1fr}.au-stream>.row,.tm-head{flex-wrap:wrap}.au-item{flex-wrap:wrap}.au-item>.au-tag{display:none}}
+#au-open{width:100%;margin-top:22px;min-height:46px}
+#au-open+#au-filter{margin-top:10px}
+#sheet .au-decision{align-items:flex-start;padding:15px;overflow-wrap:anywhere}
+#sheet .au-decision small{display:block;margin:4px 0;color:var(--mute)}
+#sheet .au-decision p{margin:8px 0 0;font-size:14px;white-space:pre-wrap}
+#sheet .au-decision.au-refused>svg{color:#d36449}
+#sheet .mark[hidden]{display:none}
+body:has(#sheet[open]){overflow:hidden}
+.au-item[aria-haspopup=dialog]>svg{color:var(--line)}

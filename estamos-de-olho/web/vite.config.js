@@ -19,11 +19,33 @@ const csp = (env) => ({
 // para que cada build novo troque o cache e o worker antigo seja descartado, e a lista dos pedaços
 // carregados sob demanda (que o HTML não cita) e dos desenhos dos pinos e mascotes, para o worker guardá-los
 // na instalação.
-export const pedacosSobDemanda = (bundle) =>
-  Object.values(bundle)
-    .filter((s) => s.type === 'chunk' && !s.isEntry && s.isDynamicEntry)
-    .flatMap((s) => [s.fileName, ...(s.imports ?? []), ...(s.viteMetadata?.importedCss ?? [])])
+// O painel administrativo (admin.html, D1) é outra entrada: os pedaços que só ele alcança (e todo arquivo
+// assets/admin-*) ficam fora da lista, para o aparelho do cidadão nunca guardar o painel.
+const ehEntradaDoPainel = (s) => /(^|[\\/])admin\.html$/.test(s.facadeModuleId ?? '') || s.name === 'admin'
+const ehDoPainel = (arquivo) => /(^|\/)admin-/.test(arquivo)
+export const pedacosSobDemanda = (bundle) => {
+  const pedacos = Object.entries(bundle).filter(([, s]) => s.type === 'chunk')
+  const doCidadao = new Set()
+  const visitar = (arquivo) => {
+    if (doCidadao.has(arquivo) || !bundle[arquivo]) return
+    doCidadao.add(arquivo)
+    for (const f of [...(bundle[arquivo].imports ?? []), ...(bundle[arquivo].dynamicImports ?? [])]) visitar(f)
+  }
+  for (const [arquivo, s] of pedacos) if (s.isEntry && !ehEntradaDoPainel(s)) visitar(arquivo)
+  return pedacos
+    .filter(([arquivo, s]) => !s.isEntry && s.isDynamicEntry && doCidadao.has(arquivo))
+    .flatMap(([arquivo, s]) => [arquivo, ...(s.imports ?? []), ...(s.viteMetadata?.importedCss ?? [])])
+    .filter((f) => !ehDoPainel(f))
     .sort()
+}
+// Nome dos pedaços: os do painel (algum módulo de src/admin-app) levam o prefixo admin-, que o service
+// worker barra; os do cidadão nunca começam por admin- (o antigo telas/admin.js, carregado sob demanda
+// pelo #/admin, vira legado-*).
+export const nomeDoPedaco = (pedaco) => {
+  if ((pedaco.moduleIds ?? []).some((id) => /[\\/]src[\\/]admin-app[\\/]/.test(id))) return 'assets/admin-[name]-[hash].js'
+  if (/^admin/.test(pedaco.name ?? '')) return 'assets/legado-[hash].js'
+  return 'assets/[name]-[hash].js'
+}
 // Lista e texto de licenças da página Sobre ("Licenças e créditos"): gerados do lockfile e das pastas de
 // node_modules, emitidos no build e servidos no dev, e guardados pelo service worker na instalação.
 export const ARQUIVOS_LICENCAS = ['licencas.json', 'licencas.txt']
@@ -108,8 +130,15 @@ export const versaoDoPmtiles = (arquivo = resolve(import.meta.dirname, 'public/j
 export default defineConfig(({ mode }) => ({
   plugins: [csp(loadEnv(mode, process.cwd(), 'VITE_')), licencas(), swVersao()],
   define: { __VERSAO_PMTILES__: JSON.stringify(versaoDoPmtiles()) },
-  // Fontes sempre como arquivo: a CSP (default-src 'self', sem font-src) barra fontes em data:.
-  build: { assetsInlineLimit: (arquivo) => (arquivo.endsWith('.woff2') ? false : undefined) },
+  build: {
+    // Fontes sempre como arquivo: a CSP (default-src 'self', sem font-src) barra fontes em data:.
+    assetsInlineLimit: (arquivo) => (arquivo.endsWith('.woff2') ? false : undefined),
+    // Duas páginas: o app cidadão e o painel administrativo (D1). A CSP do plugin vale para as duas.
+    rollupOptions: {
+      input: { main: resolve(import.meta.dirname, 'index.html'), admin: resolve(import.meta.dirname, 'admin.html') },
+      output: { chunkFileNames: nomeDoPedaco },
+    },
+  },
   test: {
     environment: 'node',
     // os testes dos scripts de dados de teste ficam fora de web/

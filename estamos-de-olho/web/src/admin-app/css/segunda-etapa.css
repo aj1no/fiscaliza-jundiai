@@ -1,0 +1,14 @@
+/* Segunda etapa (TOTP) dentro do painel: o mesmo componente do app (telas/segunda-etapa.js), no
+   cartão .box do kit. Equivale a .mfa-* de estilo.css, que não carrega nesta página. */
+.segunda-etapa{max-width:560px;margin-top:26px;display:flex;flex-direction:column;gap:14px}
+.segunda-etapa h1{font-size:28px;letter-spacing:-.7px;margin:0}
+.segunda-etapa p{line-height:1.6;color:var(--mute)}
+.segunda-etapa .mfa-qr{display:block;margin:4px 0;background:#fff;padding:8px;border-radius:12px}
+.segunda-etapa .mfa-chave{font-family:ui-monospace,monospace;font-size:15px;word-break:break-all;user-select:all;color:var(--ink)}
+.segunda-etapa .mfa-form{display:flex;flex-direction:column;gap:10px;max-width:320px}
+.segunda-etapa .mfa-form label{font-weight:750;font-size:13px;color:var(--mute)}
+.segunda-etapa .mfa-form input{min-height:48px;font-size:20px;letter-spacing:.2em;border-radius:14px;padding:0 14px;cursor:text}
+.segunda-etapa .mfa-form button{min-height:48px;border-radius:30px;background:#04594c;color:#fff}
+.dark .segunda-etapa .mfa-form button{background:var(--mint);color:#063e36}
+.segunda-etapa .erro:not(:empty){background:#ffebd6;color:#7b3a17;padding:12px;border-radius:12px}
+.segunda-etapa .erro:empty{display:none}

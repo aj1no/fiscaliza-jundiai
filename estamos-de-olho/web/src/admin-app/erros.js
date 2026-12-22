@@ -1,0 +1,49 @@
+// Códigos curtos do servidor (raise exception 'codigo') para textos do painel.
+const MENSAGENS = {
+  nao_autenticado: 'Entre na sua conta para continuar.',
+  sem_permissao: 'Você não tem permissão para fazer isso.',
+  membro_inativo: 'Seu acesso à administração foi desativado.',
+  mfa_necessario: 'Confirme o código do aplicativo autenticador para continuar.',
+  parametros_invalidos: 'Não foi possível enviar. Tente de novo.',
+  nome_invalido: 'Informe o nome, com até 70 caracteres.',
+  email_invalido: 'Informe um e-mail válido, com até 150 caracteres.',
+  email_em_uso: 'Este e-mail já está cadastrado.',
+  email_vinculado: 'O e-mail de quem já entrou no painel não pode ser trocado.',
+  perfil_invalido: 'Escolha um perfil de acesso da lista.',
+  permissoes_invalidas: 'Permissões inválidas. Revise a matriz.',
+  sem_area: 'Escolha pelo menos uma área de acesso.',
+  dono_protegido: 'O proprietário mantém acesso completo e não pode ser desativado.',
+  dono_unico: 'Transfira a função de proprietário antes de excluir a conta.',
+  versao_conflito: 'A equipe mudou em outra aba. Recarregue para continuar.',
+  estado_mudou: 'Este registro mudou enquanto você olhava. Atualize e tente de novo.',
+  nao_encontrado: 'Não encontramos este registro. Atualize a lista.',
+  operacao_reutilizada: 'Não foi possível concluir. Tente de novo.',
+  operacao_obrigatoria: 'Não foi possível concluir. Tente de novo.',
+  rede: 'Sem conexão. Confira sua internet e tente de novo.',
+  sessao_expirada: 'Sua sessão expirou. Entre de novo para continuar.',
+  desconhecido: 'Algo deu errado. Tente novamente.',
+}
+
+// Os que mudam o que a sessão pode: o painel desmonta tudo e relê admin_sessao.
+export const PERDA_DE_ACESSO = new Set(['sem_permissao', 'membro_inativo', 'mfa_necessario', 'nao_autenticado'])
+
+export const mensagemDe = (codigo) => (Object.hasOwn(MENSAGENS, codigo) ? MENSAGENS[codigo] : MENSAGENS.desconhecido)
+
+export class ErroPainel extends Error {
+  constructor(codigo) {
+    super(mensagemDe(codigo))
+    this.name = 'ErroPainel'
+    this.codigo = codigo
+  }
+}
+
+// Erro do supabase-js (PostgREST ou fetch) para um código conhecido.
+export function codigoDoErro(error) {
+  if (!error) return null
+  if (error.name === 'AbortError') return 'abortado'
+  const msg = String(error.message ?? '')
+  if (Object.hasOwn(MENSAGENS, msg)) return msg
+  if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg)) return 'rede'
+  if (/JWT expired|invalid JWT|PGRST301|PGRST303/i.test(msg + ' ' + (error.code ?? ''))) return 'sessao_expirada'
+  return 'desconhecido'
+}

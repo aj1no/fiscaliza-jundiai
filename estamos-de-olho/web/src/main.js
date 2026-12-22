@@ -26,11 +26,24 @@ import * as eAgora from './telas/e-agora.js'
 import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/projeto.js'
 import * as inicio from './telas/inicio.js'
-import * as admin from './telas/admin.js'
 import { minhasConquistasNovas, marcarConquistaExibida, renovarConquista } from './api.js'
 import { criarFila, fecharDialogosDaConta, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 import { mostrarFesta } from './telas/festa.js'
 import { abrirStoryDoEmblema } from './telas/emblemas-ui.js'
+
+// A administração antiga (#/admin) chega sob demanda: o pacote do cidadão não leva o código do painel.
+// O painel novo é outra página (admin.html, D1); o #/admin passa a levar para lá no lote 05.
+const admin = {
+  montar(el, params) {
+    let ativo = true
+    let desmontar = null
+    import('./telas/admin.js').then((m) => { if (ativo) desmontar = m.montar(el, params) })
+    return () => {
+      ativo = false
+      if (typeof desmontar === 'function') desmontar()
+    }
+  },
+}
 
 // A conta e as listas filtradas compartilham a mesma consulta de relatos.
 const telas = {

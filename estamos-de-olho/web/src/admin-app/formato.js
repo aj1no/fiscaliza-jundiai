@@ -1,0 +1,39 @@
+// Números e datas do painel: 1.234, vírgula decimal, datas e horas em America/Sao_Paulo.
+export { numero, contagem, plural } from '../plural.js'
+
+const FUSO = 'America/Sao_Paulo'
+const fmtData = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', year: 'numeric' })
+const fmtHora = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, hour: '2-digit', minute: '2-digit' })
+const fmtDataHora = new Intl.DateTimeFormat('pt-BR', { timeZone: FUSO, day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+const fmtDia = new Intl.DateTimeFormat('sv-SE', { timeZone: FUSO })
+const fmtCurto = new Intl.DateTimeFormat('pt-BR', { timeZone: 'UTC', day: '2-digit', month: 'short' })
+
+export const data = (t) => fmtData.format(new Date(t))
+export const hora = (t) => fmtHora.format(new Date(t))
+export const dataHora = (t) => fmtDataHora.format(new Date(t))
+// Dia 'AAAA-MM-DD' no fuso de São Paulo.
+export const diaDe = (t) => fmtDia.format(new Date(t))
+
+// 'AAAA-MM-DD' ± n dias (aritmética de calendário, sem fuso).
+export function somarDias(dia, n) {
+  const d = new Date(dia + 'T12:00:00Z')
+  d.setUTCDate(d.getUTCDate() + n)
+  return d.toISOString().slice(0, 10)
+}
+export const dataDoDia = (dia) => dia.split('-').reverse().join('/')
+export const diasEntre = (de, ate) => Math.round((Date.parse(ate + 'T12:00:00Z') - Date.parse(de + 'T12:00:00Z')) / 86400000)
+// '22 dez' (dash.js:41, sem o ' de ' e o ponto).
+export const diaCurto = (dia) => fmtCurto.format(new Date(dia + 'T12:00:00Z')).replace(' de ', ' ').replace('.', '')
+
+// Cabeçalho do dia na lista do histórico: "Hoje · 22/12/2026", "Ontem · 21/12/2026" ou a data.
+export function rotuloDia(dia, hoje) {
+  const d = dataDoDia(dia)
+  if (dia === hoje) return 'Hoje · ' + d
+  if (dia === somarDias(hoje, -1)) return 'Ontem · ' + d
+  return d
+}
+
+export const iniciais = (nome) => String(nome ?? '').trim().split(/\s+/).slice(0, 2).map((s) => s[0] ?? '').join('').toUpperCase()
+
+// Busca sem acento nem caixa.
+export const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()

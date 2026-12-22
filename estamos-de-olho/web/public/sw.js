@@ -17,6 +17,11 @@ const CACHE_LEGADO = 'edo-v1'
 // Tudo relativo à base onde este arquivo está publicado (o worker fica na raiz da base).
 const BASE = new URL('./', self.location).href
 const BARRADOS = ['auth/', 'rest/', 'storage/', 'functions/']
+// Painel administrativo (admin.html e os arquivos assets/admin-*): nada dele passa pelo cache. A navegação
+// para admin.html vai só pela rede, para nunca sair do BASE (o index.html do cidadão) nem ser gravada por cima.
+// Também /admin, sem a extensão: hospedagens como o Cloudflare Pages redirecionam admin.html para lá.
+const DO_PAINEL = /^(admin(?:\.html)?(?:[/?#]|$)|assets\/admin-)/
+const doPainel = (rel) => rel !== null && DO_PAINEL.test(rel)
 
 function guardavel(req) {
   if (req.method !== 'GET') return false
@@ -26,6 +31,7 @@ function guardavel(req) {
   if (/\.pmtiles$/i.test(url.pathname)) return false
   const rel = url.href.startsWith(BASE) ? url.href.slice(BASE.length) : null
   if (rel !== null && BARRADOS.some((p) => rel.startsWith(p))) return false
+  if (doPainel(rel)) return false
   return true
 }
 
@@ -45,6 +51,7 @@ self.addEventListener('install', (event) => {
     const urls = [...new Set([...citados, ...SOB_DEMANDA]
       .map((u) => new URL(u, BASE))
       .filter((u) => u.origin === self.location.origin)
+      .filter((u) => !doPainel(u.href.startsWith(BASE) ? u.href.slice(BASE.length) : null))
       .map((u) => u.href))]
     await Promise.all(urls.map((u) => cache.add(u).catch(() => {})))
     await self.skipWaiting()

@@ -96,6 +96,25 @@
     { "descricao": "X sem R", "matriz": { "relatorios": "X" } },
     { "descricao": "Área desconhecida", "matriz": { "administradores": "R" } }
   ],
+  "normalizar": {
+    "descricao": "A matriz inteira, como chega de admin_equipe_salvar (app.permissoes_normalizar = permissoes.js normalizar). Regra 1 traz o R; área sem letra sai; regra 5 tira moderacao sem lista; regra 6 tira o W de penalidades sem moderacao. As regras 3 e 4 não acrescentam áreas: valem por consequência (tiram em vez de pôr). Transcritos no pgTAP 41, seção \"normalizar\".",
+    "casos": [
+      { "descricao": "regra 1: W ou X sem R ganham o R", "matriz": { "lista": "W", "relatorios": "X" }, "depois": { "lista": "RW", "relatorios": "RX" } },
+      { "descricao": "regra 2: área sem letra sai", "matriz": { "geral": "", "mapa": null }, "depois": {} },
+      { "descricao": "regras 5 e 6: sem lista não há moderacao, e penalidades perde o W", "matriz": { "moderacao": "RW", "penalidades": "RW" }, "depois": { "penalidades": "R" } },
+      { "descricao": "regra 6: sem moderacao, penalidades perde o W e fica com o X", "matriz": { "lista": "R", "penalidades": "RWX" }, "depois": { "lista": "R", "penalidades": "RX" } },
+      { "descricao": "aceita {r,w,x} por área", "matriz": { "lista": { "r": true, "w": true, "x": false }, "geral": { "r": true } }, "depois": { "lista": "RW", "geral": "R" } },
+      { "descricao": "põe as letras em ordem", "matriz": { "lista": "wr" }, "depois": { "lista": "RW" } },
+      { "descricao": "regra 5: moderacao sozinha some (fica sem área: sem_area)", "matriz": { "moderacao": "R" }, "depois": {} }
+    ],
+    "erros": [
+      { "descricao": "W onde não existe", "matriz": { "geral": "RW" } },
+      { "descricao": "X em configuracoes", "matriz": { "configuracoes": "RX" } },
+      { "descricao": "área desconhecida", "matriz": { "administradores": "R" } },
+      { "descricao": "letra desconhecida", "matriz": { "lista": "RZ" } },
+      { "descricao": "não é objeto", "matriz": ["lista"] }
+    ]
+  },
   "contas_teste": {
     "dono_teste": { "perfil": "gestao", "proprietario": true, "ativo": true, "totp": true },
     "moderacao_teste": { "perfil": "moderacao", "ativo": true, "totp": true },

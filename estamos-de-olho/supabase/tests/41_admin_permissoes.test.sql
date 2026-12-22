@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(209);
+select plan(210);
 
 -- Permissões do painel (lote 02): app.exigir_permissao, app.exigir_proprietario, app.membro_tem,
 -- admin_sessao, admin_resumo por pertencimento à equipe, espelho de perfis.admin e a matriz R/W/X.
@@ -149,6 +149,8 @@ select is(app.permissoes_validas(x.matriz), false, 'inválida: ' || x.descricao)
                ('Área desconhecida', '{"administradores":"R"}')) x(descricao, matriz);
 
 -- ===== normalização do servidor (matriz inteira, como chega de admin_equipe_salvar) =====
+-- Os mesmos casos de fixtures/permissoes.json → normalizar (casos e erros), que web/src/admin-app/permissoes.test.js
+-- confere contra normalizar() do painel.
 select is(app.permissoes_normalizar('{"lista":"W","relatorios":"X"}'), '{"lista":"RW","relatorios":"RX"}'::jsonb,
           'normalizar regra 1: W ou X sem R ganham o R');
 select is(app.permissoes_normalizar('{"geral":"","mapa":null}'), '{}'::jsonb, 'normalizar regra 2: área sem letra sai');
@@ -159,6 +161,8 @@ select is(app.permissoes_normalizar('{"lista":"R","penalidades":"RWX"}'), '{"lis
 select is(app.permissoes_normalizar('{"lista":{"r":true,"w":true,"x":false},"geral":{"r":true}}'),
           '{"lista":"RW","geral":"R"}'::jsonb, 'normalizar aceita {r,w,x} por área');
 select is(app.permissoes_normalizar('{"lista":"wr"}'), '{"lista":"RW"}'::jsonb, 'normalizar põe as letras em ordem');
+select is(app.permissoes_normalizar('{"moderacao":"R"}'), '{}'::jsonb,
+          'normalizar regra 5: moderacao sozinha some (a matriz fica sem área)');
 select throws_ok($$ select app.permissoes_normalizar('{"geral":"RW"}') $$, 'P0001', 'permissoes_invalidas',
                  'normalizar recusa W onde não existe');
 select throws_ok($$ select app.permissoes_normalizar('{"configuracoes":"RX"}') $$, 'P0001', 'permissoes_invalidas',
