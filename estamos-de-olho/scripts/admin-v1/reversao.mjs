@@ -16,13 +16,15 @@ export const PRIMEIRA_V1 = '20261222000100'
 
 // Retrato do catálogo de app e public (e dos jobs do pg_cron): funções, colunas, relações com RLS e
 // ACL, constraints, índices, gatilhos e policies. Texto estável, uma linha por objeto.
+// O corpo das funções entra sem \r: com core.autocrlf, migrações antigas saem do checkout com CRLF e o
+// banco guarda o \r; a reversão (LF) devolve o mesmo corpo, só sem o \r.
 export const SQL_RETRATO = `
 with s(n) as (values ('app'), ('public'))
 select linha from (
   select 'func ' || n.nspname || '.' || p.proname || '(' || pg_get_function_identity_arguments(p.oid) || ') -> '
          || coalesce(pg_get_function_result(p.oid), '') || ' secdef=' || p.prosecdef::text || ' vol=' || p.provolatile::text
          || ' cfg=' || coalesce(array_to_string(p.proconfig, ','), '') || ' acl=' || coalesce(p.proacl::text, '')
-         || ' src=' || md5(p.prosrc) as linha
+         || ' src=' || md5(replace(p.prosrc, chr(13), '')) as linha
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname in (select n from s)
   union all
   select 'col ' || c.table_schema || '.' || c.table_name || '.' || c.column_name || ' ' || c.data_type || ' '

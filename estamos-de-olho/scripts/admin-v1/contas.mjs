@@ -5,8 +5,8 @@
 // - Inscreve o TOTP com o totp() de scripts/teste/admin-mfa.mjs e confirma em aal2 (menos o cidadão).
 // - Grava a equipe em app.admin_equipe/admin_permissoes com os perfis de fixtures/permissoes.json.
 // - Senhas e segredos TOTP vão só para scripts/admin-v1/.contas.json (git-ignorado); nunca são impressos.
-// - Tornar dono_teste proprietário depende de app.definir_proprietario, que nasce no lote 02:
-//   o gancho é tornarProprietario(), único lugar a preencher.
+// - dono_teste vira proprietário por app.definir_proprietario (lote 02, D10), o mesmo comando da
+//   implantação: tornarProprietario().
 import { randomBytes } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -35,6 +35,9 @@ export function apagar(nomes = CONTAS) {
   const emails = nomes.map((n) => lit(emailDe(n))).join(', ')
   sqlDescartavel(`
 begin;
+-- o dono de teste também sai: a trava de "ao menos um dono" (app.garantir_proprietario) aceita a
+-- manutenção só nesta conexão direta como postgres
+set local app.manutencao_equipe = '1';
 create temp table _c on commit drop as select id from auth.users where lower(email) in (${emails});
 delete from app.admin_equipe where lower(email::text) in (${emails}) or usuario_id in (select id from _c);
 delete from public.pontos_lancamentos where usuario_id in (select id from _c);
@@ -47,13 +50,14 @@ delete from auth.users where id in (select id from _c);
 commit;`)
 }
 
-// GANCHO DO LOTE 02: tornar a conta proprietária pelo caminho oficial (app.definir_proprietario).
-// Até a função existir, não faz nada e diz o porquê. Quando ela existir e este gancho ainda não tiver
-// sido preenchido, falha: nunca marca proprietário por fora da função.
+// Torna a conta proprietária pelo caminho oficial (app.definir_proprietario, só postgres executa).
+// Nunca marca proprietário por fora da função. Falha com mensagem clara se a função não existe.
 export function tornarProprietario(conta) {
-  const existe = sqlDescartavel("select to_regproc('app.definir_proprietario') is not null")
-  if (existe !== 't') return { feito: false, motivo: 'app.definir_proprietario ainda não existe (lote 02)' }
-  throw new ErroCurto(`app.definir_proprietario já existe: preencha tornarProprietario() em contas.mjs para ${conta.nome}.`)
+  const existe = sqlDescartavel("select to_regprocedure('app.definir_proprietario(extensions.citext)') is not null")
+  if (existe !== 't') throw new ErroCurto('app.definir_proprietario não existe: aplique as migrações do lote 02 (db reset).')
+  const membro = sqlDescartavel(`select app.definir_proprietario(${lit(conta.email)}::extensions.citext);`)
+  if (!/^[0-9a-f-]{36}$/.test(membro)) throw new ErroCurto(`definir_proprietario ${conta.nome}: resposta inesperada.`)
+  return { feito: true, membro }
 }
 
 function gravarEquipe(conta) {

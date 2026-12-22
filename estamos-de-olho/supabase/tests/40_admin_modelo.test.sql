@@ -237,7 +237,11 @@ select count(*)::int as pre from public.perfis pf join auth.users u on u.id = pf
 select tests.criar_usuario('carga_adm') as u_adm \gset
 select tests.criar_usuario('carga_adm2') as u_adm2 \gset
 select tests.criar_usuario('carga_banido') as u_ban \gset
+-- Admins de antes do espelho de perfis.admin (lote 02): a marca de sessão desliga o espelho, que
+-- senão criaria o membro na hora e não sobraria nada para a carga.
+select set_config('app.sincronizando', '1', true);
 update public.perfis set admin = true where id in (:'u_adm', :'u_adm2', :'u_ban');
+select set_config('app.sincronizando', '', true);
 update public.perfis set banido = true where id = :'u_ban';
 update public.perfis set apelido = null where id = :'u_adm2';
 select is(app.carregar_equipe_de_perfis(), :pre + 3, 'carga: um membro por perfis.admin sem membro');

@@ -19,7 +19,7 @@ Itens abertos que um lote seguinte precisa fechar. Cada item diz de onde veio e 
 ### Contas de teste
 
 - `contas.mjs` cria as 8 contas, inscreve o TOTP (aal2 conferido) e grava equipe e permissões pelos perfis de `fixtures/permissoes.json`.
-- **Pendente (lote 02):** tornar `dono_teste` proprietário por `app.definir_proprietario`. O único lugar a preencher é `tornarProprietario()` em `scripts/admin-v1/contas.mjs`. Quando a função existir, o gancho falha de propósito até ser preenchido. Ele nunca marca proprietário por fora da função.
+- **Feito (lote 02):** `tornarProprietario()` em `scripts/admin-v1/contas.mjs` torna `dono_teste` proprietário por `app.definir_proprietario`, o mesmo comando da implantação (D10). Ele nunca marca proprietário por fora da função. Para recriar as contas, `apagar()` liga `app.manutencao_equipe` na própria transação, porque a trava de "ao menos um dono" recusaria apagar o único dono.
 - A equipe e as permissões das contas de teste são gravadas por SQL direto, como dado de prova. Quando as RPCs de equipe existirem (lote 02), vale trocar pelo caminho oficial, para a auditoria registrar a criação.
 
 ### Semente: o que ainda não é gravado
