@@ -42,6 +42,9 @@ export async function lerLimitesPresenca() {
 export const lerRelatosParaPublicar = () => lerNumero('relatos_para_publicar')
 export const lerConfirmacoesParaResolver = () => lerNumero('confirmacoes_para_resolver')
 
+// Prazo (dias) em que um problema resolvido ainda aceita relato e reabre (app.agrupavel); null quando indisponível.
+export const lerDiasReabrir = () => lerNumero('dias_reabrir')
+
 // Validação por sorteio ligada? null quando indisponível.
 export async function lerValidacaoSorteio() {
   const n = await lerValor('validacao_sorteio')

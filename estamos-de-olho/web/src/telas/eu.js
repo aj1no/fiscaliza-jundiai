@@ -6,7 +6,7 @@ import { estadoSessao } from '../sessao.js'
 import { meuPerfil, meusRelatos, meusEmblemas, definirApelido, excluirMinhaConta, adminResumo } from '../api.js'
 import { desenho } from '../v5/simbolos.js'
 import { ErroApp, mensagemDe } from '../erros.js'
-import { seloVerificado } from '../selo.js'
+import { seloVerificado, ROTULO_VERIFICADO } from '../selo.js'
 import { icone } from '../icone-linha.js'
 import { SELOS, ORDEM } from '../selos.js'
 import {
@@ -46,7 +46,7 @@ function telaSemLogin(el, ativo) {
   const convite = no('div', 'eu-convite')
   convite.append(
     no('h1', null, 'Entre para relatar'),
-    no('p', null, 'Qualquer pessoa pode ver o mapa. Para relatar ou confirmar um problema, você precisa de uma conta. Assim cada relato vem de uma pessoa de verdade.'),
+    no('p', null, 'Qualquer pessoa pode ver o mapa. Para relatar ou confirmar um problema, você precisa de uma conta. Assim cada relato fica ligado a uma conta.'),
     google, email, msg, sobre,
   )
   raiz.append(convite, cena)
@@ -70,7 +70,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     const v = seloVerificado(26)
     v.id = 'verificada'
     v.removeAttribute('class')
-    v.setAttribute('aria-label', 'Conta verificada')
+    v.setAttribute('aria-label', ROTULO_VERIFICADO)
     v.removeAttribute('title')
     $('nome').after(v)
   }

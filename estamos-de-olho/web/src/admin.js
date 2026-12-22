@@ -6,7 +6,7 @@ const DIA_MS = 86400000
 const MOTIVOS = {
   rajada: 'Muitas ações em poucos minutos',
   confirmacao_em_massa: 'Muitas confirmações de conserto no mesmo dia',
-  grupinho: 'Sempre age junto com a mesma conta',
+  grupinho: 'Agiu junto com a mesma conta em vários problemas',
   contas_em_sequencia: 'Criada junto com outras contas que agiram no mesmo lugar',
   problema_falso: 'Relatou ou confirmou um problema que era falso',
 }

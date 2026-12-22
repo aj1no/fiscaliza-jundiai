@@ -14,23 +14,23 @@ export function paragrafosComoFunciona({ sorteio, publicar, resolver }) {
   const caminhoSorteio = sorteio
     ? ', ou quando pessoas sorteadas que passam por lá dizem que ele não está mais lá e a equipe confere'
     : ''
-  const resolvido = `Um problema vira resolvido quando ${quantas(resolver, 'confirma', 'confirmam')}, no local, que foi resolvido${caminhoSorteio}. Em alguns casos, a equipe confere antes de marcar como resolvido. Esses números podem mudar com o tempo, e o app sempre mostra o valor atual.`
+  const resolvido = `Um problema vira resolvido quando ${quantas(resolver, 'confirma', 'confirmam')}, no local, que foi resolvido${caminhoSorteio}. Em alguns casos, a equipe confere antes de marcar como resolvido. Esses números podem mudar com o tempo.`
   const inicio = sorteio == null
     ? [
-        `Um problema só aparece no mapa depois de ser confirmado por moradores. Enquanto isso ele fica pendente, com a localização aproximada. ${resolvido}`,
+        `Um problema só é publicado no mapa depois de ser confirmado por moradores. Até lá ele fica pendente: só quem tem conta o vê, como “Em validação”, e quem está longe vê só uma área aproximada. ${resolvido}`,
       ]
     : sorteio
     ? [
-        `Um problema só aparece no mapa depois que pessoas sorteadas confirmam, no local, que ele existe. Enquanto isso ele fica pendente, com a localização aproximada. ${resolvido}`,
-        'Quem confirma é escolhido por sorteio entre as pessoas que passam pelo local, para que ninguém consiga combinar confirmações. Depois de publicado, o app também pergunta, de vez em quando, a quem passa por perto se o problema continua lá.',
+        `Um problema só é publicado no mapa depois que pessoas sorteadas confirmam, no local, que ele existe. Até lá ele fica pendente: só quem tem conta o vê, como “Em validação”, e quem está longe vê só uma área aproximada. ${resolvido}`,
+        'Quem confirma que o problema existe é escolhido por sorteio entre as pessoas que passam pelo local, para dificultar que alguém combine confirmações. Depois de publicado, o app também pergunta, de vez em quando, a quem passa por perto se o problema continua lá.',
       ]
     : [
-        `Um problema só aparece no mapa quando ${quantas(publicar, 'o relata', 'o relatam')}. Enquanto isso ele fica pendente, com a localização aproximada. ${resolvido}`,
+        `Um problema só é publicado no mapa quando ${quantas(publicar, 'o relata', 'o relatam')}. Até lá ele fica pendente: só quem tem conta o vê, como “Em validação”, e quem está longe vê só uma área aproximada. ${resolvido}`,
       ]
   return [
     ...inicio,
     '"Eu também vi" é só um sinal de que o problema continua lá: não valida o problema, não conta para publicar nem para resolver e não dá pontos.',
     'Nos números da cidade, problemas pendentes e expirados não entram, e um conserto só conta no tempo médio depois que o ciclo termina.',
-    'Contestação: se um problema aberto tem confirmações de resolução em andamento e ainda não foi resolvido, quem estiver no local pode tocar em "Não está resolvido". Isso zera as confirmações pendentes daquele ciclo e fica registrado na linha do tempo.',
+    'Contestação: se um problema aberto tem confirmações de resolução em andamento e ainda não foi resolvido, quem estiver no local pode tocar em “Não, continua com problema”. Isso zera as confirmações pendentes daquele ciclo e fica registrado na linha do tempo.',
   ]
 }

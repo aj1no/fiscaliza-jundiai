@@ -28,6 +28,7 @@ import {
   CHAVE_TEMA_ANTIGA,
 } from '../v5/atlas.js'
 import { PRIVACIDADE, ATRIBUICAO, paragrafosComoFunciona } from '../v5/textos-servico.js'
+import { preencherLimites } from '../limites-texto.js'
 import {
   featuresDosPinos,
   areasDosPinos,
@@ -299,6 +300,8 @@ export function montar(el, params = {}, { primeiraTela = telaAnterior() === null
     // do serviço conectado.
     info = document.getElementById('v5-info').content.firstElementChild.cloneNode(true)
     for (const e of info.querySelectorAll('[data-i]')) e.append(icon(e.dataset.i))
+    // "Sua localização" diz o raio e a margem do GPS: os números vêm da configuração (os de hoje valem até lá).
+    lerLimitesPresenca().then((l) => { if (ativo) preencherLimites(info, l) }).catch(() => {})
     const regrasServico = no('div')
     const textoRegras = (opcoes) =>
       regrasServico.replaceChildren(...paragrafosComoFunciona(opcoes).map((t) => no('p', null, t)))

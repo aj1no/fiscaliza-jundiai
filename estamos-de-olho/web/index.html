@@ -167,9 +167,9 @@
                 <span data-i="flag"></span>
                 <h3>Todos acompanham</h3>
                 <p>
-                  Anote o protocolo e a resposta da Prefeitura. Confira o conserto
-                  no local. Se o problema voltar, reabra a ocorrência sem perder o
-                  histórico.
+                  Guarde o número do protocolo que a Prefeitura informar. Confira o
+                  conserto no local. Se o problema voltar pouco depois do conserto,
+                  reabra a ocorrência sem perder o histórico.
                 </p>
               </li>
             </ol>
@@ -179,7 +179,7 @@
           <h2 id="titulo-previa">O que já dá para fazer?</h2>
           <div>
             <p>
-              O Juntos de Olho é uma iniciativa independente do Fiscaliza Jundiaí. Para relatar e confirmar, você entra com sua conta. Os relatos e as fotos ficam no serviço do projeto e aparecem para os outros moradores. Nada é enviado à Prefeitura.
+              O Juntos de Olho é uma iniciativa independente do Fiscaliza Jundiaí. Para relatar e confirmar, você entra com sua conta. Depois que o problema é publicado, os relatos e as fotos aparecem para qualquer pessoa no mapa. Nada é enviado à Prefeitura.
             </p>
             <p>
               O projeto não é um canal oficial da Prefeitura. Para solicitar
@@ -196,7 +196,7 @@
             <summary><h2 id="tit-creditos">Licenças e créditos</h2></summary>
             <p>Conheça as fontes do mapa e os projetos de código aberto que ajudam a construir o Juntos de Olho.</p>
             <details class="lic-grupo"><summary>Dados da cidade e transporte</summary>
-              <p>Ruas, bairros, áreas verdes e equipamentos públicos vêm do <a href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/" target="_blank" rel="noopener">GeoJundiaí</a>, da Prefeitura de Jundiaí. As linhas por terminal foram consultadas no <a href="https://situ.jundiai.sp.gov.br/" target="_blank" rel="noopener">SITU</a>.</p>
+              <p>Ruas, bairros, áreas verdes e equipamentos públicos vêm do <a href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/" target="_blank" rel="noopener">GeoJundiaí</a>, da Prefeitura de Jundiaí. As linhas por terminal foram consultadas no <a href="https://situ.jundiai.sp.gov.br/" target="_blank" rel="noopener">SITU</a>. Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.</p>
               <p>Paradas de ônibus © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, sob a <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Extração via <a href="https://download.geofabrik.de/south-america/brazil.html" target="_blank" rel="noopener">Geofabrik</a>.</p>
             </details>
             <div id="lista-creditos"></div>
@@ -404,15 +404,17 @@
         <h3>Sua localização</h3>
         <p>
           Ao abrir o mapa, o navegador pede acesso à sua localização para mostrar
-          onde você está. Para relatar, você precisa estar a até 150 m do
-          problema, com margem de erro do GPS de até 100 m. A localização é
+          onde você está. Para relatar, você precisa estar a até
+          <span data-limite="raio">150</span> m do problema, com margem de erro do
+          GPS de até <span data-limite="precisao">100</span> m. A localização é
           conferida novamente ao salvar. O ponto do relato pode coincidir com sua
           posição e fica público. Sua localização não é guardada com o relato, e
           enquanto o problema está pendente quem está longe vê só uma área
           aproximada. Com a localização ligada, o mapa envia sua posição ao
           servidor enquanto você navega, para mostrar o ponto exato dos
-          problemas pendentes perto de você e sortear perguntas; essa posição
-          não é guardada. Desative a localização em Camadas do mapa.
+          problemas pendentes perto de você e sortear perguntas. Essa posição
+          não fica guardada. Fica registrado perto de quais problemas você
+          passou, com data e hora, e, quando há pergunta, a sua resposta. Desative a localização em Camadas do mapa.
         </p>
       </dialog>
     </template>
@@ -469,7 +471,7 @@
 <button id="sair" type="button">Sair</button>
 <p class="sr" role="status" id="avisoConta"></p>
 <button id="excluir" type="button">Excluir minha conta</button>
-<form id="formExcluir" hidden><small id="avisoExcluir">Isso apaga seu perfil e seus dados pessoais. Seus relatos continuam no mapa, sem identificação. Não dá para desfazer.</small><label for="confirmaExcluir" id="rotuloExcluir"></label><input id="confirmaExcluir" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="avisoExcluir"><button type="submit" id="excluirSim" disabled>Excluir definitivamente</button><button type="button" id="cancelarExcluir">Cancelar</button><small class="erro" id="erroExcluir" role="alert"></small></form>
+<form id="formExcluir" hidden><small id="avisoExcluir">Isso apaga seu e-mail, seu apelido e seus emblemas. Seus relatos e descrições continuam no mapa, sem identificação, e suas fotos deixam de aparecer. Não dá para desfazer.</small><label for="confirmaExcluir" id="rotuloExcluir"></label><input id="confirmaExcluir" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="avisoExcluir"><button type="submit" id="excluirSim" disabled>Excluir definitivamente</button><button type="button" id="cancelarExcluir">Cancelar</button><small class="erro" id="erroExcluir" role="alert"></small></form>
 </div>
 </details>
 </div>

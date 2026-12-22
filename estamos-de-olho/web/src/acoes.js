@@ -17,9 +17,21 @@ const M_JA_RESPONDI = 'Você já respondeu hoje. Volte amanhã.'
 
 const ACOES_DE_PRESENCA = new Set(['resolvido', 'sim_consertado', 'nao_consertado', 'voltou'])
 
-function acoesDaSituacao(d) {
+const DIA_MS = 86400000
+
+// O servidor (app.agrupavel) só aceita relato num problema resolvido há até dias_reabrir dias; depois disso
+// "Voltou a acontecer aqui" volta com problema_incompativel. Sem o prazo ou sem a data, não dá para saber:
+// o botão fica (o servidor continua decidindo).
+function reabrivel(d, diasReabrir, agora) {
+  const prazo = Number(diasReabrir)
+  const em = Date.parse(d.resolvido_em)
+  if (!(prazo > 0) || Number.isNaN(em)) return true
+  return em >= agora - prazo * DIA_MS
+}
+
+function acoesDaSituacao(d, { diasReabrir = null, agora = Date.now() } = {}) {
   if (d.status === 'pendente') return ['vi']
-  if (d.status === 'resolvido') return ['voltou']
+  if (d.status === 'resolvido') return reabrivel(d, diasReabrir, agora) ? ['voltou'] : []
   if (d.status === 'aberto') {
     return (d.confirmacoes_pendentes ?? 0) >= 1 ? ['sim_consertado', 'nao_consertado'] : ['vi', 'resolvido']
   }
@@ -36,8 +48,8 @@ function motivoDe(acao, d, { logado, distanciaM, raioPresencaM, semLocalizacao }
 }
 
 // Botões que fazem sentido para a situação do problema; cada um já diz se está ativo e, se não, por quê.
-export function botoesDoProblema(detalhe, { logado, distanciaM, raioPresencaM = 150, semLocalizacao = false }) {
-  return acoesDaSituacao(detalhe).map((acao) => {
+export function botoesDoProblema(detalhe, { logado, distanciaM, raioPresencaM = 150, semLocalizacao = false, diasReabrir = null, agora = Date.now() }) {
+  return acoesDaSituacao(detalhe, { diasReabrir, agora }).map((acao) => {
     const motivo = motivoDe(acao, detalhe, { logado, distanciaM, raioPresencaM, semLocalizacao })
     return { acao, ativo: motivo === null, motivo }
   })

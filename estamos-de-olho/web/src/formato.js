@@ -5,7 +5,7 @@ const DIA_MS = 86400000
 const dias = (n) => contagem(n, 'dia', 'dias')
 
 export function textoDiasAberto(n) {
-  return n === 0 ? 'aberto hoje' : `aberto há ${dias(n)}`
+  return n === 0 ? 'menos de 1 dia sem conserto' : `${dias(n)} sem conserto`
 }
 
 export function textoHa(data, agora = new Date()) {

@@ -1,7 +1,7 @@
 import { Phone, Eye, Wrench, Check, X, Share2 } from 'lucide'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
-import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
+import { lerLimitesPresenca, lerDiasReabrir, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
 import {
   detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao, denunciar,
 } from '../api.js'
@@ -48,6 +48,8 @@ export function montar(el, params = {}) {
   let posicao = null
   let semLocalizacao = false
   let raioPresencaM = RAIO_PADRAO
+  let diasReabrir = null // prazo da reabertura (config); null até a leitura chegar
+  let ultimoDesenho = null
   let limites = { raioM: RAIO_PADRAO, precisaoMaxM: PRECISAO_PADRAO, idadeMaxMs: IDADE_PADRAO_S * 1000 }
   const avisoInicial = consumirAviso()
   let msgAtual = avisoInicial ? { texto: avisoInicial, tipo: 'ok' } : null
@@ -219,6 +221,7 @@ export function montar(el, params = {}) {
   }
 
   function desenhar(d, urls = new Map()) {
+    ultimoDesenho = [d, urls]
     const fotosVisiveis = (d.fotos ?? []).filter((f) => urls.has(f.path))
     const cat = categoria(d.categoria)
     const dist = posicao && !d.aproximado ? distanciaMetros(posicao, { lat: d.lat, lng: d.lng }) : null
@@ -263,7 +266,7 @@ export function montar(el, params = {}) {
     const msg = no('p', 'detalhe-msg')
     msg.setAttribute('aria-live', 'polite')
 
-    const botoes = botoesDoProblema(d, { logado: sessaoLogada, distanciaM: dist, raioPresencaM, semLocalizacao: semLocalizacao && !posicao })
+    const botoes = botoesDoProblema(d, { logado: sessaoLogada, distanciaM: dist, raioPresencaM, semLocalizacao: semLocalizacao && !posicao, diasReabrir })
     if (botoes.length) {
       const grupo = no('div', 'detalhe-acoes')
       if (botoes.some((b) => b.acao === 'sim_consertado')) {
@@ -292,7 +295,7 @@ export function montar(el, params = {}) {
     if (d.aproximado) filhos.push(no('p', 'dica', 'Local aproximado até o problema ser confirmado.'))
 
     const hist = no('details', 'detalhe-historico')
-    hist.append(no('summary', null, 'Ver histórico e comentários'))
+    hist.append(no('summary', null, 'Ver histórico e descrições'))
     let temHistorico = false
     if (d.descricoes?.length) {
       temHistorico = true
@@ -354,6 +357,11 @@ export function montar(el, params = {}) {
   raiz.append(no('p', 'dica', 'Carregando...'))
   carregar()
   lerLimitesPresenca().then((l) => { limites = l; raioPresencaM = l.raioM })
+  lerDiasReabrir().then((n) => {
+    if (!ativo || n == null || n === diasReabrir) return
+    diasReabrir = n
+    if (ultimoDesenho) desenhar(...ultimoDesenho)
+  }).catch(() => {})
   obterPosicao().then((p) => {
     if (!ativo) return
     posicao = p

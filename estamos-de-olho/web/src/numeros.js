@@ -21,5 +21,5 @@ export const textoTempo = (d) => (d == null ? '—' : `${num(d)} ${plural(d, 'di
 
 export function textoMoradores(n) {
   if (!n || n < 1) return null
-  return `${contagem(n, 'morador', 'moradores')} ${plural(n, 'ajudou', 'ajudaram')} nos últimos 30 dias`
+  return `${contagem(n, 'morador', 'moradores')} ${plural(n, 'teve', 'tiveram')} relatos ou confirmações validados nos últimos 30 dias`
 }

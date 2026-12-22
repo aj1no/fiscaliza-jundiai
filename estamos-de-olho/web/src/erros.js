@@ -27,7 +27,7 @@ const MENSAGENS = {
   sem_confirmacoes_pendentes: 'Não há confirmações de resolução para contestar.',
   ja_contestou_hoje: 'Você já contestou este problema hoje.',
   ja_viu_hoje: 'Você já marcou este problema hoje.',
-  apelido_invalido: 'Apelido inválido. Use de 3 a 20 letras, números ou _.',
+  apelido_invalido: 'Apelido inválido. Use de 3 a 20 letras, números, ponto, traço ou _.',
   apelido_em_uso: 'Este apelido já está em uso. Escolha outro.',
   foto_invalida: 'A foto enviada não é válida.',
   foto_nao_enviada: 'Não foi possível enviar a foto. Tente de novo ou remova a foto e envie sem ela.',

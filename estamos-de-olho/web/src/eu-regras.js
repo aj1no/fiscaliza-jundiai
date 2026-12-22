@@ -180,7 +180,7 @@ const AJUDA_PUBLICA = {
 }
 export function textoPublico(codigo) {
   const s = SELOS[codigo]
-  if (s?.unica) return 'Primeiro relato publicado na cidade.'
+  if (s?.unica) return 'Teve o primeiro relato publicado.'
   return AJUDA_PUBLICA[codigo] ?? (s?.categoria ? rotuloRelato(s.categoria) : null)
 }
 

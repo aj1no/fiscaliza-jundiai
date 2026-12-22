@@ -32,7 +32,7 @@ import { mensagemDeSucesso } from './telas/relatar.js'
 
 describe('mensagemDeSucesso', () => {
   const SORTEIO = 'Relato recebido. Quem passar pelo local poderá ser convidado a confirmar.'
-  const CLASSICO = 'Relato recebido. Ele precisa ser relatado por outras pessoas para aparecer no mapa.'
+  const CLASSICO = 'Relato recebido. Ele precisa ser relatado por outras pessoas para ser publicado no mapa.'
   it('relato novo pendente com sorteio', () => {
     expect(mensagemDeSucesso({ status: 'pendente', limiar_sorteado: 2 })).toBe(SORTEIO)
   })
@@ -154,5 +154,13 @@ describe('caminhoParaEnvio', () => {
     expect(caminhoParaEnvio(null, f1)).toBe('subir')
     expect(caminhoParaEnvio(null, null)).toBe('nenhum')
     expect(caminhoParaEnvio({ path: 'a.jpg', foto: f1 }, null)).toBe('nenhum')
+  })
+})
+
+describe('mensagemDeSucesso não diz que o relato pendente "só aparece no mapa" (auditoria F-02)', () => {
+  it('quem tem conta já o vê como "Em validação": o texto fala de publicar', () => {
+    const t = mensagemDeSucesso({ status: 'pendente', limiar_publicacao: 3 })
+    expect(t).toBe('Relato recebido. Ele precisa ser relatado por outras pessoas para ser publicado no mapa.')
+    expect(t).not.toContain('aparecer no mapa')
   })
 })

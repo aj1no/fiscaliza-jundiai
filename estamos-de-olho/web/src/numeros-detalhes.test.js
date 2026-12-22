@@ -1,7 +1,8 @@
-import { describe, it, expect } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
+import { criarDocumentoFalso } from './teste/dom-falso.js'
 import {
   escalaTipos, escalaConsertos, escalaBairros, textoResolvidos,
-  textoBarraTipo, textoBarraConserto, textoBarraBairro, ligarExpansor,
+  textoBarraTipo, textoBarraConserto, textoBarraBairro, ligarExpansor, montarDetalhes, RESSALVA,
 } from './numeros-detalhes.js'
 
 describe('escalaTipos', () => {
@@ -158,5 +159,28 @@ describe('ligarExpansor', () => {
     expect(c.botao.ouvintes.click).toBeUndefined()
     expect(c.fim.ouvintes.click).toBeUndefined()
     expect(c.area.ouvintes.keydown).toBeUndefined()
+  })
+})
+
+// Textos que a tela afirma (auditoria F-12, I-13, I-26).
+describe('montarDetalhes: textos verdadeiros', () => {
+  afterEach(() => { vi.unstubAllGlobals() })
+  const montar = (est) => {
+    vi.stubGlobal('document', criarDocumentoFalso())
+    const destino = document.createElement('div')
+    montarDetalhes(destino, est, { srcMascote: () => 'x.svg' })
+    return destino.textContent
+  }
+  it('sem problema publicado no período, não diz que não há conserto', () => {
+    const t = montar({ por_categoria: [], bairros: [] })
+    expect(t).toContain('Nenhum problema publicado neste período.')
+    expect(t).not.toContain('Ainda não há conserto')
+  })
+  it('a lista de bairros diz "agora" e a ressalva admite que o bairro é estimado', () => {
+    const t = montar({ por_categoria: [], bairros: [{ bairro: 'Centro', abertos: 2 }] })
+    expect(t).toContain('Bairros com mais problemas abertos agora')
+    expect(RESSALVA).toBe('Bairro estimado pelo centro de bairro mais próximo do ponto marcado; pode não coincidir com o bairro oficial.')
+    expect(t).toContain(RESSALVA)
+    expect(t).not.toContain('perto da divisa')
   })
 })

@@ -48,7 +48,7 @@ function passos() {
 }
 
 const AVISO_FIXO = 'O Juntos de Olho não envia nada à prefeitura. O pedido só existe quando você enviar e receber o número do protocolo.'
-const TXT_RESOLVIDO = 'Este problema já foi consertado. Não há pedido a fazer.'
+const TXT_RESOLVIDO = 'Moradores confirmaram que este problema foi resolvido. Não há pedido a fazer.'
 const notaEmail = () => no('p', 'eagora-nota', `Se o e-mail não abrir, copie a mensagem e envie para ${CANAIS.ouvidoria.email}.`)
 const TXT_CAMPO_VAZIO = 'A mensagem ainda tem campos [escreva aqui]. Preencha ou apague antes de enviar.'
 const TXT_NAO_TROCADA = 'Você editou a mensagem, então ela não foi trocada.'

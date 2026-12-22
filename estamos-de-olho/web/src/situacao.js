@@ -46,7 +46,7 @@ export function contagemAberto(d) {
   const r = n0(d.relatores_ciclo)
   const base = contagem(r, 'relato', 'relatos')
   const v = n0(d.vistos_ciclo)
-  return v > 0 ? `${base} · visto de novo por ${pessoas(v)}` : base
+  return v > 0 ? `${base} · marcado como visto por ${pessoas(v)}` : base
 }
 
 export function textoLugar(d) {
@@ -55,8 +55,8 @@ export function textoLugar(d) {
 
 function tituloAberto(diasAberto) {
   const n = n0(diasAberto)
-  if (n === 0) return 'Aberto desde hoje'
-  return `Aberto há ${contagem(n, 'dia', 'dias')}`
+  if (n === 0) return 'Menos de 1 dia sem conserto'
+  return `${contagem(n, 'dia', 'dias')} sem conserto`
 }
 
 // Arredondamento único, para baixo: 0 vira "menos de 1 dia".
@@ -82,10 +82,10 @@ function blocoResolvido(d) {
     return {
       cor: 'resolvido',
       titulo: '✓ Resolvido',
-      detalhe: `Último ciclo: ${textoDias(diasEntre(inicio, resolvido))} · ${textoDias(total)} aberto ao todo · consertado em ${data}`,
+      detalhe: `Último ciclo: ${textoDias(diasEntre(inicio, resolvido))} · ${textoDias(total)} sem conserto ao todo · consertado em ${data}`,
     }
   }
-  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${textoDias(total)} aberto · consertado em ${data}` }
+  return { cor: 'resolvido', titulo: '✓ Resolvido', detalhe: `Ficou ${textoDias(total)} sem conserto, desde o primeiro relato · consertado em ${data}` }
 }
 
 export function blocoSituacao(d) {
@@ -94,7 +94,7 @@ export function blocoSituacao(d) {
     return { cor: 'aguardando', titulo: r.titulo, detalhe: r.texto }
   }
   if (d.status === 'expirado') {
-    return { cor: 'aguardando', titulo: 'Expirado', detalhe: 'Não teve confirmações suficientes' }
+    return { cor: 'aguardando', titulo: 'Expirado', detalhe: '' }
   }
   if (d.status === 'resolvido') {
     return blocoResolvido(d)

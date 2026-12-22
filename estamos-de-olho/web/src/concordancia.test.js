@@ -24,9 +24,9 @@ describe('numero', () => {
 
 describe('formato.js', () => {
   it('dias aberto e "há N dias"', () => {
-    expect(textoDiasAberto(1)).toBe('aberto há 1 dia')
-    expect(textoDiasAberto(3)).toBe('aberto há 3 dias')
-    expect(textoDiasAberto(1234)).toBe('aberto há 1.234 dias')
+    expect(textoDiasAberto(1)).toBe('1 dia sem conserto')
+    expect(textoDiasAberto(3)).toBe('3 dias sem conserto')
+    expect(textoDiasAberto(1234)).toBe('1.234 dias sem conserto')
     expect(textoHa(antes(DIA), agora)).toBe('há 1 dia')
     expect(textoHa(antes(1234 * DIA), agora)).toBe('há 1.234 dias')
   })
@@ -40,10 +40,10 @@ describe('formato.js', () => {
 describe('mensagem.js', () => {
   const base = { categoria: 'buraco', bairro: 'Centro', lat: -23.18, lng: -46.88, relatores_ciclo: 3, vistos_total: 2, status: 'aberto' }
   const corpo = (dias) => montarMensagem({ ...base, dias_aberto: dias }, { urlProblema: 'https://x.test/p' }).corpo
-  it('aberto há N dias', () => {
-    expect(corpo(1)).toContain('aberto há 1 dia e')
-    expect(corpo(12)).toContain('aberto há 12 dias e')
-    expect(corpo(1234)).toContain('aberto há 1.234 dias e')
+  it('relatado há N dias', () => {
+    expect(corpo(1)).toContain('relatado há 1 dia e')
+    expect(corpo(12)).toContain('relatado há 12 dias e')
+    expect(corpo(1234)).toContain('relatado há 1.234 dias e')
   })
 })
 
@@ -117,10 +117,10 @@ describe('numeros-detalhes.js', () => {
 })
 
 describe('numeros.js', () => {
-  it('moradores que ajudaram', () => {
-    expect(textoMoradores(1)).toBe('1 morador ajudou nos últimos 30 dias')
-    expect(textoMoradores(2)).toBe('2 moradores ajudaram nos últimos 30 dias')
-    expect(textoMoradores(1234)).toBe('1.234 moradores ajudaram nos últimos 30 dias')
+  it('moradores com relatos ou confirmações validados', () => {
+    expect(textoMoradores(1)).toBe('1 morador teve relatos ou confirmações validados nos últimos 30 dias')
+    expect(textoMoradores(2)).toBe('2 moradores tiveram relatos ou confirmações validados nos últimos 30 dias')
+    expect(textoMoradores(1234)).toBe('1.234 moradores tiveram relatos ou confirmações validados nos últimos 30 dias')
   })
 })
 

@@ -269,7 +269,7 @@ async function provarMilhar(browser, base) {
       }
     })
     checar(`1234 vira "1.234" nos números da home (${largura} px), sem corte e sem rolagem lateral`,
-      JSON.stringify(m.valores) === JSON.stringify(['1.234', '1.234', '1.234', '1.234 dias']) && m.nota === '1.234 moradores ajudaram nos últimos 30 dias.' && m.cortados === 0 && !m.lateral, JSON.stringify(m))
+      JSON.stringify(m.valores) === JSON.stringify(['1.234', '1.234', '1.234', '1.234 dias']) && m.nota === '1.234 moradores tiveram relatos ou confirmações validados nos últimos 30 dias.' && m.cortados === 0 && !m.lateral, JSON.stringify(m))
     await ctx.close()
   }
 }

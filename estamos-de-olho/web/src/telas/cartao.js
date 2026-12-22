@@ -5,7 +5,7 @@
 import { no } from '../dom.js'
 import { detalheProblema, euTambemVi, confirmarResolucao, contestarResolucao } from '../api.js'
 import { botoesDoProblema, TEXTO_VI_OK, ROTULOS_ACAO } from '../acoes.js'
-import { lerLimitesPresenca, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
+import { lerLimitesPresenca, lerDiasReabrir, RAIO_PADRAO, PRECISAO_PADRAO, IDADE_PADRAO_S } from '../config-db.js'
 import { obterPosicao, distanciaMetros } from '../geo.js'
 import { categoria } from '../categorias.js'
 import { blocoSituacao, textoLugar } from '../situacao.js'
@@ -54,6 +54,7 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
   let mensagem = null
   let posicao = pos
   let raioPresencaM = RAIO_PADRAO
+  let diasReabrir = null // prazo da reabertura (config); null até a leitura chegar
   let limites = { raioM: RAIO_PADRAO, precisaoMaxM: PRECISAO_PADRAO, idadeMaxMs: IDADE_PADRAO_S * 1000 }
   let emVoo = false
 
@@ -164,7 +165,7 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
   function acoesDoCartao(d) {
     const logado = !!sessaoAtual().usuario
     const distanciaM = posicao && !d.aproximado ? distanciaMetros(posicao, { lat: d.lat, lng: d.lng }) : null
-    const botoes = botoesDoProblema(d, { logado, distanciaM, raioPresencaM, semLocalizacao: !posicao })
+    const botoes = botoesDoProblema(d, { logado, distanciaM, raioPresencaM, semLocalizacao: !posicao, diasReabrir })
     if (!botoes.length) return []
     const usados = botoes[0].acao === 'sim_consertado' ? botoes : [botoes[0]]
     const fileira = no('div', 'actions')
@@ -246,6 +247,11 @@ export function abrirCartao(caixa, p, { pos = null, aoFechar = () => {}, devolve
     const r = l.raioM
     if (r === raioPresencaM) return
     raioPresencaM = r
+    if (aberto && estado.detalhe && !emVoo) desenhar()
+  }).catch(() => {})
+  lerDiasReabrir().then((n) => {
+    if (n == null || n === diasReabrir) return
+    diasReabrir = n
     if (aberto && estado.detalhe && !emVoo) desenhar()
   }).catch(() => {})
   caixa.focus({ preventScroll: true })

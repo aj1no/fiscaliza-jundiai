@@ -255,7 +255,7 @@ describe('coleção de emblemas', () => {
     expect(textoPublico('fiscal_do_bairro')).toBe('Problemas publicados no mesmo bairro')
     expect(textoPublico('rua_limpa')).toBe('Lixo ou entulho')
     expect(textoPublico('luz_na_rua')).toBe('Iluminação pública')
-    expect(textoPublico('primeiro_relato')).toBe('Primeiro relato publicado na cidade.')
+    expect(textoPublico('primeiro_relato')).toBe('Teve o primeiro relato publicado.')
   })
 })
 

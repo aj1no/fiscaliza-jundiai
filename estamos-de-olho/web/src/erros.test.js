@@ -63,3 +63,9 @@ describe('mensagens do relatar com escolha', () => {
     expect(mensagemDe('parametros_invalidos')).toBe('Não foi possível enviar. Tente de novo.')
   })
 })
+
+describe('textos conferidos com o servidor (auditoria I-27)', () => {
+  it('apelido inválido lista tudo o que o servidor aceita: letras, números, ponto, traço e _', () => {
+    expect(mensagemDe('apelido_invalido')).toBe('Apelido inválido. Use de 3 a 20 letras, números, ponto, traço ou _.')
+  })
+})

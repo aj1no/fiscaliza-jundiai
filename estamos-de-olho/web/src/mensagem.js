@@ -37,9 +37,9 @@ export function montarMensagem(d, { urlProblema, modo = 'primeiro' }) {
     situacao = [`O problema voltou a ser relatado em ${dataBR(d.reaberto_em)} no Juntos de Olho.`, `Ver detalhes: ${urlProblema}`]
   } else {
     const t = d.dias_aberto === 0
-      ? 'O problema foi confirmado hoje pela comunidade no Juntos de Olho.'
+      ? 'O problema foi relatado há menos de 1 dia e já foi confirmado pela comunidade no Juntos de Olho.'
       : d.dias_aberto != null
-      ? `O problema está aberto há ${dias(d.dias_aberto)} e foi confirmado pela comunidade no Juntos de Olho.`
+      ? `O problema foi relatado há ${dias(d.dias_aberto)} e confirmado pela comunidade no Juntos de Olho.`
       : 'O problema foi confirmado pela comunidade no Juntos de Olho.'
     situacao = [t, `Ver detalhes: ${urlProblema}`]
   }

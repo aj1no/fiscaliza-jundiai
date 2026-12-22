@@ -49,7 +49,7 @@ export const SELOS = {
   },
   confirmador: {
     nome: 'Confirmador', descricao: 'Confirmou a resolução de vários problemas.',
-    acao: 'Confirme que um problema foi resolvido. Só valem confirmações distintas que continuam válidas.',
+    acao: 'Confirme que um problema foi resolvido. A confirmação conta quando o problema é marcado como resolvido e deixa de contar se ele for reaberto logo depois.',
     unidade: ['confirmação', 'confirmações'], categoria: null, unica: false, bairro: false,
   },
   pioneiro: {
@@ -63,8 +63,8 @@ export const SELOS = {
     unidade: ['caso', 'casos'], categoria: 'sinalizacao', unica: false, bairro: false,
   },
   olhar_atento: {
-    nome: 'Olhar atento', descricao: 'Relate problemas que não se encaixam nas demais categorias. Só contam os que permanecerem em “Outro problema” após a revisão.',
-    acao: 'Relate problemas que não se encaixam nas demais categorias. Só contam os que permanecerem em “Outro problema” após a revisão.',
+    nome: 'Olhar atento', descricao: 'Relate problemas que não se encaixam nas demais categorias. Só contam os casos publicados em “Outro problema”.',
+    acao: 'Relate problemas que não se encaixam nas demais categorias. Só contam os casos publicados em “Outro problema”.',
     unidade: ['caso', 'casos'], categoria: 'outros', unica: false, bairro: false,
   },
 }

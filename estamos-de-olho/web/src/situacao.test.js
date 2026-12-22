@@ -73,26 +73,26 @@ describe('situacao', () => {
       titulo: 'Alguém disse que foi consertado',
       detalhe: '2 de 3 confirmações',
     })
-    expect(blocoSituacao(caso({ status: 'aberto', confirmacoes_pendentes: null, limiar_resolucao: null, dias_aberto: 0 }), agora).titulo).toBe('Aberto desde hoje')
+    expect(blocoSituacao(caso({ status: 'aberto', confirmacoes_pendentes: null, limiar_resolucao: null, dias_aberto: 0 }), agora).titulo).toBe('Menos de 1 dia sem conserto')
   })
 
   it('aberto, com singular e plural', () => {
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 0, relatores_ciclo: 0, vistos_total: 0 }), agora)).toEqual({
       cor: 'aberto',
-      titulo: 'Aberto desde hoje',
+      titulo: 'Menos de 1 dia sem conserto',
       detalhe: '0 relatos',
     })
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 1, relatores_ciclo: 1, vistos_total: 0 }), agora)).toEqual({
       cor: 'aberto',
-      titulo: 'Aberto há 1 dia',
+      titulo: '1 dia sem conserto',
       detalhe: '1 relato',
     })
     expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 12, relatores_ciclo: 2, vistos_total: 5 }), agora)).toEqual({
       cor: 'aberto',
-      titulo: 'Aberto há 12 dias',
+      titulo: '12 dias sem conserto',
       detalhe: '2 relatos',
     })
-    expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: null, relatores_ciclo: null, vistos_total: null }), agora).titulo).toBe('Aberto desde hoje')
+    expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: null, relatores_ciclo: null, vistos_total: null }), agora).titulo).toBe('Menos de 1 dia sem conserto')
   })
 
   it('resolvido com datas, servidor antigo: arredonda para baixo', () => {
@@ -102,7 +102,7 @@ describe('situacao', () => {
     expect(blocoSituacao(caso({ status: 'resolvido', dias_aberto: null, publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() }), agora)).toEqual({
       cor: 'resolvido',
       titulo: '✓ Resolvido',
-      detalhe: `Ficou 3 dias aberto · consertado em ${data}`,
+      detalhe: `Ficou 3 dias sem conserto, desde o primeiro relato · consertado em ${data}`,
     })
   })
 
@@ -111,7 +111,7 @@ describe('situacao', () => {
     const resolvido = new Date(publicado.getTime() + 0.5 * DIA)
     const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
     const d = caso({ status: 'resolvido', ciclo_atual: 1, dias_aberto: 0, publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() })
-    expect(blocoSituacao(d).detalhe).toBe(`Ficou menos de 1 dia aberto · consertado em ${data}`)
+    expect(blocoSituacao(d).detalhe).toBe(`Ficou menos de 1 dia sem conserto, desde o primeiro relato · consertado em ${data}`)
   })
 
   it('resolvido com 1 dia usa o singular', () => {
@@ -119,7 +119,7 @@ describe('situacao', () => {
     const resolvido = new Date(publicado.getTime() + 1.5 * DIA)
     const data = resolvido.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
     const d = caso({ status: 'resolvido', ciclo_atual: 1, dias_aberto: 1, publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString() })
-    expect(blocoSituacao(d).detalhe).toBe(`Ficou 1 dia aberto · consertado em ${data}`)
+    expect(blocoSituacao(d).detalhe).toBe(`Ficou 1 dia sem conserto, desde o primeiro relato · consertado em ${data}`)
   })
 
   it('resolvido com vários ciclos separa o último ciclo do total', () => {
@@ -131,7 +131,7 @@ describe('situacao', () => {
       status: 'resolvido', ciclo_atual: 2, dias_aberto: 10, ciclo_inicio: inicio.toISOString(),
       publicado_em: publicado.toISOString(), resolvido_em: resolvido.toISOString(),
     })
-    expect(blocoSituacao(d).detalhe).toBe(`Último ciclo: 3 dias · 10 dias aberto ao todo · consertado em ${data}`)
+    expect(blocoSituacao(d).detalhe).toBe(`Último ciclo: 3 dias · 10 dias sem conserto ao todo · consertado em ${data}`)
   })
 
   it('textoDias arredonda para baixo', () => {
@@ -144,9 +144,9 @@ describe('situacao', () => {
     const publicado = new Date(agora.getTime() - 10 * DIA)
     const data = publicado.toLocaleDateString('pt-BR', { day: 'numeric', month: 'short' })
     const iso = publicado.toISOString()
-    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: iso })).detalhe).toBe(`Ficou menos de 1 dia aberto · consertado em ${data}`)
+    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: iso })).detalhe).toBe(`Ficou menos de 1 dia sem conserto, desde o primeiro relato · consertado em ${data}`)
     const antes = new Date(publicado.getTime() - 60000).toISOString()
-    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: antes })).detalhe).toMatch(/^Ficou menos de 1 dia aberto/)
+    expect(blocoSituacao(caso({ status: 'resolvido', publicado_em: iso, resolvido_em: antes })).detalhe).toMatch(/^Ficou menos de 1 dia sem conserto, desde o primeiro relato/)
   })
 
   it('resolvido sem datas mostra Consertado em vez de NaN', () => {
@@ -160,7 +160,7 @@ describe('situacao', () => {
     expect(blocoSituacao(caso({ status: 'expirado' }), agora)).toEqual({
       cor: 'aguardando',
       titulo: 'Expirado',
-      detalhe: 'Não teve confirmações suficientes',
+      detalhe: '',
     })
   })
 })
@@ -214,8 +214,8 @@ describe('contagemAberto', () => {
   it('relatos e vistos separados, sem soma', () => {
     expect(contagemAberto({ relatores_ciclo: 1 })).toBe('1 relato')
     expect(contagemAberto({ relatores_ciclo: 3, vistos_ciclo: 0 })).toBe('3 relatos')
-    expect(contagemAberto({ relatores_ciclo: 1, vistos_ciclo: 1, vistos_total: 9 })).toBe('1 relato · visto de novo por 1 pessoa')
-    expect(contagemAberto({ relatores_ciclo: 2, vistos_ciclo: 3 })).toBe('2 relatos · visto de novo por 3 pessoas')
+    expect(contagemAberto({ relatores_ciclo: 1, vistos_ciclo: 1, vistos_total: 9 })).toBe('1 relato · marcado como visto por 1 pessoa')
+    expect(contagemAberto({ relatores_ciclo: 2, vistos_ciclo: 3 })).toBe('2 relatos · marcado como visto por 3 pessoas')
   })
   it('servidor antigo sem vistos_ciclo não soma vistos_total', () => {
     expect(contagemAberto({ relatores_ciclo: 2, vistos_total: 5 })).toBe('2 relatos')
@@ -235,7 +235,7 @@ describe('blocoSituacao com a regra única', () => {
   })
   it('aberto: autor com relato e visto nunca vira 2', () => {
     const b = blocoSituacao(caso({ status: 'aberto', relatores_ciclo: 1, vistos_ciclo: 1, vistos_total: 1, dias_aberto: 2 }))
-    expect(b.detalhe).toBe('1 relato · visto de novo por 1 pessoa')
+    expect(b.detalhe).toBe('1 relato · marcado como visto por 1 pessoa')
   })
 })
 
@@ -247,5 +247,23 @@ describe('concordância das metas (singular)', () => {
   it('resolução com meta de 1: "1 de 1 confirmação"', () => {
     const b = blocoSituacao({ status: 'aberto', confirmacoes_pendentes: 1, limiar_resolucao: 1, dias_aberto: 3 })
     expect(b.detalhe).toBe('1 de 1 confirmação')
+  })
+})
+
+describe('textos sem frase falsa (auditoria I-06, I-24, I-33)', () => {
+  it('a contagem de dias não diz "aberto": ela começa no primeiro relato', () => {
+    for (const dias_aberto of [0, 1, 40]) {
+      expect(blocoSituacao(caso({ status: 'aberto', dias_aberto }), agora).titulo).not.toMatch(/Aberto/)
+    }
+    expect(blocoSituacao(caso({ status: 'aberto', dias_aberto: 40 }), agora).titulo).toBe('40 dias sem conserto')
+  })
+  it('"Eu também vi" aparece como "marcado como visto", não "visto de novo"', () => {
+    expect(contagemAberto({ relatores_ciclo: 2, vistos_ciclo: 1 })).toBe('2 relatos · marcado como visto por 1 pessoa')
+    expect(contagemAberto({ relatores_ciclo: 2, vistos_ciclo: 1 })).not.toContain('visto de novo')
+  })
+  it('expirado não afirma o motivo', () => {
+    const b = blocoSituacao(caso({ status: 'expirado' }), agora)
+    expect(b.titulo).toBe('Expirado')
+    expect(b.detalhe).toBe('')
   })
 })

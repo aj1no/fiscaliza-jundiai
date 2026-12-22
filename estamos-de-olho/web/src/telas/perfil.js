@@ -1,10 +1,10 @@
 // Perfil público de outra pessoa (#/u/<id>), no layout da referência (conta/perfil.js, modo "Perfil público"):
-// faixa com o apelido e "Jundiaí, SP", e só os emblemas conquistados. Nenhum relato, contador ou meta.
+// faixa com o apelido e "Juntos de Olho · Jundiaí", e só os emblemas conquistados. Nenhum relato, contador ou meta.
 // O perfil de quem está logado fica em eu.js.
 import { no } from '../dom.js'
 import { perfilPublico } from '../api.js'
 import { ErroApp, mensagemDe } from '../erros.js'
-import { seloVerificado } from '../selo.js'
+import { seloVerificado, ROTULO_VERIFICADO } from '../selo.js'
 import { filtrarColecao, TXT_PERFIL_VAZIO, textoAvisoColecao } from '../eu-regras.js'
 import { SELOS } from '../selos.js'
 import { cartao, fichaPublica, abrirFicha, ligarFicha } from './emblemas-ui.js'
@@ -39,11 +39,11 @@ export function montar(el, params = {}) {
         const v = seloVerificado(26)
         v.id = 'verificada'
         v.removeAttribute('class')
-        v.setAttribute('aria-label', 'Conta verificada')
+        v.setAttribute('aria-label', ROTULO_VERIFICADO)
         v.removeAttribute('title')
         $('nome').after(v)
       }
-      $('impacto').textContent = 'Jundiaí, SP'
+      $('impacto').textContent = 'Juntos de Olho · Jundiaí'
       // Só o que a conta conquistou (nível >= 1), na ordem do catálogo; códigos desconhecidos ficam de fora.
       const emblemas = filtrarColecao((p.emblemas ?? []).filter((e) => Object.hasOwn(SELOS, e.codigo)), 'conquistados')
       const abrir = (e, origem) => abrirFicha($('ficha'), fichaPublica(e), origem)

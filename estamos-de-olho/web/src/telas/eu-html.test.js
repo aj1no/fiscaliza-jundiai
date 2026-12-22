@@ -39,6 +39,13 @@ describe('telas/eu.js', () => {
   })
 })
 
+describe('exclusão de conta (auditoria I-05)', () => {
+  it('o aviso diz o que é apagado e o que continua', () => {
+    expect(html).toContain('<small id="avisoExcluir">Isso apaga seu e-mail, seu apelido e seus emblemas. Seus relatos e descrições continuam no mapa, sem identificação, e suas fotos deixam de aparecer. Não dá para desfazer.</small>')
+    expect(html).not.toContain('seus dados pessoais')
+  })
+})
+
 describe('perfil público e coleção', () => {
   const j = html.indexOf('<template id="conta-publico">')
   const publico = html.slice(j, html.indexOf('</template>', j))
@@ -52,10 +59,11 @@ describe('perfil público e coleção', () => {
       expect(publico, proibido).not.toContain(proibido)
     }
   })
-  it('perfil.js só usa ids do template público e o texto fixo "Jundiaí, SP"', () => {
+  it('perfil.js só usa ids do template público e o texto fixo "Juntos de Olho · Jundiaí" (I-29: o app não sabe onde a pessoa mora)', () => {
     const ids = new Set([...publico.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]))
     for (const id of new Set([...perfil.matchAll(/\$\('([^']+)'\)/g)].map((m) => m[1]))) expect(ids.has(id), id).toBe(true)
-    expect(perfil).toContain("'Jundiaí, SP'")
+    expect(perfil).toContain("'Juntos de Olho · Jundiaí'")
+    expect(perfil).not.toContain("'Jundiaí, SP'")
     expect(perfil).not.toContain('Dados de exemplo')
   })
   it('perfil.js e emblemas-ui.js não usam innerHTML nem chamam meus_emblemas', () => {

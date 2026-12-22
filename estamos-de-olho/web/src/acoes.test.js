@@ -97,3 +97,40 @@ describe('textos compartilhados pelo cartão e pelo detalhe', () => {
   it('sucesso do Eu também vi', () => expect(TEXTO_VI_OK).toBe('Obrigado! Registramos que você viu.'))
   it('convite para entrar termina com ponto', () => expect(TEXTO_LOGIN).toBe(LOGIN))
 })
+
+// "Voltou a acontecer aqui": o servidor (app.agrupavel) só aceita relato num problema resolvido há até
+// dias_reabrir dias (resolvido_em >= agora - dias_reabrir); depois disso ele recusa com problema_incompativel.
+describe('botoesDoProblema: reabrir só dentro do prazo (auditoria I-10)', () => {
+  const DIA = 86400000
+  const agora = Date.parse('2026-12-22T12:00:00Z')
+  const resolvidoHa = (dias, extra = 0) => new Date(agora - dias * DIA - extra).toISOString()
+  const ctx = { ...perto, diasReabrir: 90, agora }
+  const resolvido = (resolvido_em) => base({ status: 'resolvido', resolvido_em })
+
+  it('dentro do prazo: mostra o botão', () => {
+    expect(acoes(resolvido(resolvidoHa(0)), ctx)).toEqual(['voltou'])
+    expect(acoes(resolvido(resolvidoHa(89)), ctx)).toEqual(['voltou'])
+  })
+  it('no limite exato (resolvido há exatamente 90 dias) o servidor ainda aceita: mostra', () => {
+    expect(acoes(resolvido(resolvidoHa(90)), ctx)).toEqual(['voltou'])
+  })
+  it('um instante depois do prazo o servidor recusa: esconde o botão', () => {
+    expect(acoes(resolvido(resolvidoHa(90, 1)), ctx)).toEqual([])
+    expect(acoes(resolvido(resolvidoHa(400)), ctx)).toEqual([])
+  })
+  it('usa o prazo da configuração, não um número fixo', () => {
+    const d = resolvido(resolvidoHa(40))
+    expect(acoes(d, { ...ctx, diasReabrir: 30 })).toEqual([])
+    expect(acoes(d, { ...ctx, diasReabrir: 60 })).toEqual(['voltou'])
+  })
+  it('sem o prazo (configuração indisponível) ou sem a data, não inventa: mantém o botão', () => {
+    expect(acoes(resolvido(resolvidoHa(400)), { ...perto, agora })).toEqual(['voltou'])
+    expect(acoes(resolvido(resolvidoHa(400)), { ...ctx, diasReabrir: null })).toEqual(['voltou'])
+    expect(acoes(resolvido(null), ctx)).toEqual(['voltou'])
+    expect(acoes(resolvido('não é data'), ctx)).toEqual(['voltou'])
+  })
+  it('o prazo só vale para "voltou": aberto e pendente seguem iguais', () => {
+    expect(acoes(base(), ctx)).toEqual(['vi', 'resolvido'])
+    expect(acoes(base({ status: 'pendente' }), ctx)).toEqual(['vi'])
+  })
+})

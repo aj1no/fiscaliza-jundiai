@@ -214,7 +214,7 @@ export const PARES = [
     id: '12', captura: '12-publico', rota: () => `#/u/${idDeRodolfo()}`, fixas: SO_DA_PREVIA.menu, mascaras: [],
     desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 07',
       'visitante anônimo, sem sessão (como pede a prova do perfil público)'],
-    nota: 'Perfil público de Rodolfo visto por quem não entrou: faixa com "Jundiaí, SP" e os 8 emblemas conquistados.',
+    nota: 'Perfil público de Rodolfo visto por quem não entrou: faixa com "Juntos de Olho · Jundiaí" e os 8 emblemas conquistados.',
     preparar: async (p) => {
       await p.waitForSelector('.conta-v5 #lista .selo')
       await p.waitForFunction(() => [...document.querySelectorAll('.conta-v5 img')].every((i) => i.complete), null, { timeout: 15000 })
@@ -1054,9 +1054,9 @@ async function provarColecao(browser, base) {
   const corpo = await r.pg.evaluate(() => document.querySelector('#tela').innerText)
   checar('Público (anônimo): 8 emblemas, na ordem do catálogo, só os conquistados',
     JSON.stringify(nomes) === JSON.stringify(['Caçador de buracos', 'Olho no mato', 'Primeiro relato', 'Rua limpa', 'Fiscal do bairro', 'De olho na água', 'Confirmador', 'Pioneiro']), nomes.join(', '))
-  checar('Público: "Rodolfo" verificada, "Jundiaí, SP", "Emblemas conquistados", sem "Dados de exemplo"',
-    (await r.pg.locator('#nome').innerText()) === 'Rodolfo' && (await r.pg.locator('#verificada[aria-label="Conta verificada"]').count()) === 1
-    && (await r.pg.locator('#impacto').innerText()) === 'Jundiaí, SP' && (await r.pg.locator('#titulo').innerText()) === 'Emblemas conquistados' && !/Dados de exemplo/.test(corpo))
+  checar('Público: "Rodolfo" verificada, "Juntos de Olho · Jundiaí", "Emblemas conquistados", sem "Dados de exemplo"',
+    (await r.pg.locator('#nome').innerText()) === 'Rodolfo' && (await r.pg.locator('#verificada[aria-label="Conta com muitos relatos publicados"]').count()) === 1
+    && (await r.pg.locator('#impacto').innerText()) === 'Juntos de Olho · Jundiaí' && (await r.pg.locator('#titulo').innerText()) === 'Emblemas conquistados' && !/Dados de exemplo/.test(corpo))
   checar('Público: nenhum "Faltam", "meta", "Compartilhar" nem "relatos enviados"; sem barras, filtros, retorno nem relatos',
     !/Faltam|\bmeta\b|Compartilhar|relatos enviados/i.test(corpo) && (await r.pg.locator('.trilho, .progresso, #filtros, #retorno, #historico, .relato').count()) === 0)
   checar('Público: a rede chama perfil_publico e nunca meus_emblemas', r.rpcs.includes('perfil_publico') && !r.rpcs.some((u) => /meus_emblemas|meus_relatos/.test(u)), [...new Set(r.rpcs)].join(', '))

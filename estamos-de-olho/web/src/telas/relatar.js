@@ -99,7 +99,7 @@ export function mensagemDeSucesso(d, somou = false) {
   if (d && d.status === 'pendente') {
     const { modo } = regraDePublicacao(d)
     if (modo === 'sorteio') return 'Relato recebido. Quem passar pelo local poderá ser convidado a confirmar.'
-    if (modo === 'classico') return 'Relato recebido. Ele precisa ser relatado por outras pessoas para aparecer no mapa.'
+    if (modo === 'classico') return 'Relato recebido. Ele precisa ser relatado por outras pessoas para ser publicado no mapa.'
   }
   return 'Relato recebido.'
 }

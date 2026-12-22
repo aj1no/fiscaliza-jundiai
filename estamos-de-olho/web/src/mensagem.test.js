@@ -14,7 +14,7 @@ describe('montarMensagem', () => {
 `Olá. Gostaria de pedir o conserto de um buraco no bairro Centro.
 Localização no mapa: ${MAPS}
 
-O problema está aberto há 12 dias e foi confirmado pela comunidade no Juntos de Olho.
+O problema foi relatado há 12 dias e confirmado pela comunidade no Juntos de Olho.
 Ver detalhes: https://app.test/#/p/abc
 
 Obrigado(a).`)
@@ -23,12 +23,13 @@ Obrigado(a).`)
   it('aberto sem dias_aberto', () => {
     const { corpo } = montarMensagem({ ...base, dias_aberto: null }, { urlProblema: url })
     expect(corpo).toContain('O problema foi confirmado pela comunidade no Juntos de Olho.')
-    expect(corpo).not.toContain('aberto há')
+    expect(corpo).not.toContain('relatado há')
   })
-  it('confirmado hoje quando dias_aberto é 0', () => {
+  it('menos de 1 dia quando dias_aberto é 0 (não diz "hoje")', () => {
     const { corpo } = montarMensagem({ ...base, dias_aberto: 0 }, { urlProblema: url })
-    expect(corpo).toContain('O problema foi confirmado hoje pela comunidade no Juntos de Olho.')
+    expect(corpo).toContain('O problema foi relatado há menos de 1 dia e já foi confirmado pela comunidade no Juntos de Olho.')
     expect(corpo).not.toContain('0 dias')
+    expect(corpo).not.toContain('confirmado hoje')
   })
   it('pendente: sem link do app, sem fotos, sem protocolo, com o que estou vendo', () => {
     const { corpo } = montarMensagem({ ...base, status: 'pendente' }, { urlProblema: url })
@@ -61,7 +62,7 @@ Obrigado(a).`)
     const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: '2026-12-10T15:00:00Z' }, { urlProblema: url })
     expect(corpo).toContain('O problema voltou a ser relatado em 10/12/2026 no Juntos de Olho.')
     expect(corpo).toContain('Ver detalhes: https://app.test/#/p/abc')
-    expect(corpo).not.toContain('aberto há')
+    expect(corpo).not.toContain('relatado há')
   })
   it('data usa America/Sao_Paulo: 02:00Z do dia 11 ainda é dia 10', () => {
     const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: '2026-12-11T02:00:00Z' }, { urlProblema: url })
@@ -69,11 +70,11 @@ Obrigado(a).`)
   })
   it('ciclo 2 sem reaberto_em (servidor antigo) cai no aberto', () => {
     const { corpo } = montarMensagem({ ...base, ciclo_atual: 2, reaberto_em: null }, { urlProblema: url })
-    expect(corpo).toContain('foi confirmado pela comunidade')
+    expect(corpo).toContain('confirmado pela comunidade')
   })
   it('ciclo 1 com reaberto_em não é reaberto', () => {
     const { corpo } = montarMensagem({ ...base, ciclo_atual: 1, reaberto_em: '2026-12-10T15:00:00Z' }, { urlProblema: url })
-    expect(corpo).toContain('foi confirmado pela comunidade')
+    expect(corpo).toContain('confirmado pela comunidade')
   })
   it('servidor antigo sem os campos novos não quebra', () => {
     const { corpo } = montarMensagem(base, { urlProblema: url })

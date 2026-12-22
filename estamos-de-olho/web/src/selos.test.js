@@ -72,3 +72,16 @@ describe('selos', () => {
     for (const c of ORDEM) expect(existsSync(publico(mascoteDe(c))), c).toBe(true)
   })
 })
+
+describe('textos dos emblemas sem regra inventada (auditoria I-21, I-22)', () => {
+  it('Olhar atento: só contam casos publicados em "Outro problema" (não há revisão no app)', () => {
+    for (const k of ['descricao', 'acao']) {
+      expect(SELOS.olhar_atento[k]).toBe('Relate problemas que não se encaixam nas demais categorias. Só contam os casos publicados em “Outro problema”.')
+      expect(SELOS.olhar_atento[k]).not.toContain('revisão')
+    }
+  })
+  it('Confirmador: a confirmação conta ao resolver e deixa de contar se o problema reabrir logo depois', () => {
+    expect(SELOS.confirmador.acao).toBe('Confirme que um problema foi resolvido. A confirmação conta quando o problema é marcado como resolvido e deixa de contar se ele for reaberto logo depois.')
+    expect(SELOS.confirmador.acao).not.toContain('continuam válidas')
+  })
+})

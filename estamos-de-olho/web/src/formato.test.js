@@ -6,9 +6,9 @@ const diasAtras = (n) => new Date(agora.getTime() - n * 86400000)
 
 describe('formato', () => {
   it('textoDiasAberto', () => {
-    expect(textoDiasAberto(0)).toBe('aberto hoje')
-    expect(textoDiasAberto(1)).toBe('aberto há 1 dia')
-    expect(textoDiasAberto(147)).toBe('aberto há 147 dias')
+    expect(textoDiasAberto(0)).toBe('menos de 1 dia sem conserto')
+    expect(textoDiasAberto(1)).toBe('1 dia sem conserto')
+    expect(textoDiasAberto(147)).toBe('147 dias sem conserto')
   })
   it('textoHa', () => {
     expect(textoHa(diasAtras(0), agora)).toBe('hoje')

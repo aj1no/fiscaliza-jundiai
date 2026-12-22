@@ -24,11 +24,11 @@ export function metricasDaCidade(est) {
     ['Problemas publicados', inteiro(est.publicados ?? est.relatados)],
     ['Consertos confirmados', inteiro(est.consertos ?? est.consertados)],
     ['Em aberto agora', inteiro(est.abertos)],
-    ['Tempo médio de conserto', textoTempo(est.tempo_medio_dias)],
+    ['Tempo médio do relato ao conserto', textoTempo(est.tempo_medio_dias)],
   ]
 }
 
-// Linha dos moradores que ajudaram no período, ou null quando ninguém ajudou.
+// Linha dos moradores com relatos ou confirmações validados no período, ou null quando não há nenhum.
 export function notaMoradores(est) {
   const t = textoMoradores(est.moradores)
   return t ? t + '.' : null

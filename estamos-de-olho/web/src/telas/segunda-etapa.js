@@ -34,7 +34,7 @@ export async function montarSegundaEtapa(raiz, { estaAtivo, aoConcluir, cliente 
     qr.width = 200
     qr.height = 200
     partes.push(
-      no('p', null, 'Para proteger a administração, ela pede um código do celular além da senha. '
+      no('p', null, 'Para proteger a administração, ela pede um código do celular além do login. '
         + 'Instale um aplicativo autenticador (por exemplo Google Authenticator ou Microsoft Authenticator) '
         + 'e leia este QR code com ele.'),
       qr,

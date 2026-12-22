@@ -7,7 +7,7 @@ import { linhasConsertadas } from './numeros.js'
 import { contagem, plural } from './plural.js'
 
 export const RODAPE = 'Os números contam só problemas confirmados por várias pessoas.'
-export const RESSALVA = 'Bairro pelo ponto marcado no mapa; perto da divisa pode ser o vizinho.'
+export const RESSALVA = 'Bairro estimado pelo centro de bairro mais próximo do ponto marcado; pode não coincidir com o bairro oficial.'
 const TXT_ABRIR = 'Ver detalhes'
 const TXT_FECHAR = 'Recolher detalhes'
 const TXT_TODOS = 'Ver todos os tipos'
@@ -134,13 +134,13 @@ export function montarDetalhes(destino, est, { srcMascote = srcPadrao } = {}) {
   for (const c of cons) {
     ulC.append(item(nomeDe(c.categoria), textoBarraConserto(c.resolvidos, c.publicados), c.pct, categoria(c.categoria), srcMascote))
   }
-  filhos.push(secao('O que mais foi consertado', cons.length ? ulC : no('p', 'dica', 'Ainda não há conserto neste período.')))
+  filhos.push(secao('O que mais foi consertado', cons.length ? ulC : no('p', 'dica', 'Nenhum problema publicado neste período.')))
 
   // Bairros com mais problemas abertos.
   const bairros = escalaBairros(e.bairros)
   const ulB = no('ul', 'numeros-lista')
   for (const b of bairros) ulB.append(item(b.bairro, textoBarraBairro(b.abertos), b.pct, null, srcMascote))
-  const sBairros = secao('Bairros com mais problemas abertos', bairros.length ? ulB : no('p', 'dica', 'Nenhum bairro com problema aberto.'))
+  const sBairros = secao('Bairros com mais problemas abertos agora', bairros.length ? ulB : no('p', 'dica', 'Nenhum bairro com problema aberto.'))
   sBairros.append(no('p', 'numeros-sub', RESSALVA))
   filhos.push(sBairros)
 
