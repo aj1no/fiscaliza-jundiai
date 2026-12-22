@@ -23,6 +23,9 @@ env/
 *.sqlite3
 *.sqlite
 *.db
+*.db-wal
+*.db-shm
+backend/data/
 
 node_modules/
 dist/
