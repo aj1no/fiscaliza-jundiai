@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(102);
+select plan(113);
 
 -- Funções administrativas antigas no portão novo (lote 02, migração 230, Apêndice D do levantamento):
 -- cada uma nega visitante e Consulta, aceita só a área e a letra mapeadas, mantém o comportamento
@@ -253,6 +253,47 @@ select is((select count(*)::int from app.admin_auditoria where id > :a1), 0, 'le
 select is((select count(*)::int from app.admin_auditoria where id > :a0 and contexto->>'origem' = 'funcao_antiga'
              and ator = :'u_adm' and ator_nome is not null), 7,
           'sete escritas, sete linhas com ator e nome');
+
+-- ===== foto_legivel no portão novo (migração 240): o ramo do painel pede lista R =====
+update config set valor = 0 where chave = 'validacao_sorteio';
+select tests.criar_usuario('l44_fotoautor') as u_fa \gset
+select tests.relatar_em(:'u_fa', 'mato_alto', 3000) as p_foto \gset
+select gen_random_uuid()::text || '.jpg' as f_pend \gset
+insert into storage.objects (bucket_id, name, owner_id, metadata)
+values ('fotos', :'f_pend', :'u_fa', jsonb_build_object('size', 1000));
+update relatos set foto_path = :'f_pend' where problema_id = :'p_foto' and usuario_id = :'u_fa';
+select is((select status::text from problemas where id = :'p_foto'), 'pendente', 'foto: cenário com problema pendente');
+select tests.criar_usuario('l44_semlista') as u_sl \gset
+select tests.membro(:'u_sl', 'personalizado', '{"geral":"R","moderacao":"RW"}');
+-- como o vínculo faz (admin_equipe_vincular), o perfil fica com admin = true; sem passar pelo espelho
+select set_config('app.sincronizando', '1', true);
+update perfis set admin = true where id = :'u_sl';
+select set_config('app.sincronizando', '', true);
+select tests.criar_usuario('l44_inativo') as u_in \gset
+select tests.membro(:'u_in', 'consulta', '{"geral":"R","mapa":"R","lista":"R","estatisticas":"R"}') as m_in \gset
+update app.admin_equipe set ativo = false where id = :'m_in';
+select tests.como_anon();
+select is(public.foto_legivel(:'f_pend'), false, 'foto: visitante não lê a foto do pendente');
+select tests.como(:'u_sl');
+select is(public.foto_legivel(:'f_pend'), false, 'foto: membro sem lista R (aal2) não lê a foto do pendente');
+select is((select count(*)::int from storage.objects where name = :'f_pend'), 0, 'foto: a política não entrega ao membro sem lista R');
+select tests.como(:'u_in');
+select is(public.foto_legivel(:'f_pend'), false, 'foto: membro inativo com lista R não lê');
+select tests.como(:'u_con');
+select is(public.foto_legivel(:'f_pend'), true, 'foto: membro com lista R em aal2 lê a foto do pendente');
+select is((select count(*)::int from storage.objects where name = :'f_pend'), 1, 'foto: a política entrega ao membro com lista R');
+select tests.como_aal1(:'u_con');
+select is(public.foto_legivel(:'f_pend'), false, 'foto: membro com lista R em aal1 não lê');
+select tests.como(:'u_adm');
+select is(public.foto_legivel(:'f_pend'), true, 'foto: admin antigo (espelhado como Gestão) em aal2 lê');
+select tests.como_admin_db();
+update config set valor = 0 where chave = 'admin_exige_mfa';
+select tests.como_aal1(:'u_con');
+select is(public.foto_legivel(:'f_pend'), true, 'foto: sem exigência de MFA, lista R em aal1 lê');
+select tests.como_aal1(:'u_sl');
+select is(public.foto_legivel(:'f_pend'), false, 'foto: sem exigência de MFA, sem lista R continua sem ler');
+select tests.como_admin_db();
+update config set valor = 1 where chave = 'admin_exige_mfa';
 
 select * from finish();
 rollback;

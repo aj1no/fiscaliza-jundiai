@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(94);
+select plan(102);
 
 -- Equipe do painel (lote 02, D10 e D19): app.definir_proprietario, o dono protegido,
 -- admin_equipe_listar/salvar/ativar/vincular e excluir_minha_conta com dono_unico.
@@ -266,6 +266,27 @@ update app.admin_equipe set proprietario = true where id = :'m_dono2';
 update app.admin_equipe set ativo = true where id = :'m_dono2';
 select tests.como(:'u_dono');
 select lives_ok($$ select excluir_minha_conta() $$, 'com outro dono ativo, o dono exclui a conta');
+select tests.como_admin_db();
+select is((select (usuario_id is null, proprietario, ativo)::text from app.admin_equipe where id = :'m_dono'),
+          '(t,f,t)', 'exclusão em dois passos: a linha do dono que saiu fica sem conta e deixa de ser dono');
+select is((select array_agg(id) from app.admin_equipe where proprietario and ativo), array[:'m_dono2'::uuid],
+          'exclusão em dois passos: sobra um único dono ativo, o que tem conta');
+select tests.como(:'u_ges');
+select throws_ok($$ select excluir_minha_conta() $$, 'P0001', 'dono_unico',
+                 'exclusão em dois passos: o dono que sobrou é o único e não exclui a conta');
+select tests.como_admin_db();
+select is((select excluido from perfis where id = :'u_ges'), false, 'exclusão em dois passos: nada muda para o segundo dono');
+select throws_ok(format('update app.admin_equipe set proprietario = false where id = %L', :'m_dono2'), 'P0001', 'dono_protegido',
+                 'gatilho: o dono que sobrou continua protegido');
+-- uma linha órfã marcada como dona direto no banco (estado antigo) também não conta
+update app.admin_equipe set proprietario = true where id = :'m_dono';
+select throws_ok(format('update app.admin_equipe set proprietario = false where id = %L', :'m_dono2'), 'P0001', 'dono_protegido',
+                 'gatilho: dono órfão (sem conta) não libera tirar o dono ligado');
+select throws_ok(format('delete from app.admin_equipe where id = %L', :'m_dono2'), 'P0001', 'dono_protegido',
+                 'gatilho: dono órfão (sem conta) não libera apagar o dono ligado');
+select tests.como(:'u_ges');
+select throws_ok($$ select excluir_minha_conta() $$, 'P0001', 'dono_unico',
+                 'excluir_minha_conta: dono órfão (sem conta) não conta como outro dono');
 select tests.como_admin_db();
 
 -- ===== grants =====

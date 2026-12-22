@@ -21,7 +21,7 @@ begin
        and session_user in ('postgres', 'supabase_admin') then
       return old;
     end if;
-    if not exists (select 1 from app.admin_equipe e where e.id <> old.id and e.proprietario and e.ativo) then
+    if not exists (select 1 from app.admin_equipe e where e.id <> old.id and e.usuario_id is not null and e.proprietario and e.ativo) then
       raise exception 'dono_protegido';
     end if;
     return old;
@@ -30,7 +30,7 @@ begin
     raise exception 'dono_protegido';
   end if;
   if not new.proprietario
-     and not exists (select 1 from app.admin_equipe e where e.id <> old.id and e.proprietario and e.ativo) then
+     and not exists (select 1 from app.admin_equipe e where e.id <> old.id and e.usuario_id is not null and e.proprietario and e.ativo) then
     raise exception 'dono_protegido';
   end if;
   return new;
@@ -335,12 +335,17 @@ begin
   if v_uid is null then
     raise exception 'nao_autenticado';
   end if;
-  -- D10: "Transfira a função de proprietário antes de excluir a conta."
+  -- D10: "Transfira a função de proprietário antes de excluir a conta." Só conta dono com conta
+  -- ligada: a linha de quem já excluiu a conta fica sem usuario_id e não é mais dono de ninguém.
   if exists (select 1 from app.admin_equipe e where e.usuario_id = v_uid and e.proprietario and e.ativo)
      and not exists (select 1 from app.admin_equipe e
-                      where e.usuario_id is distinct from v_uid and e.proprietario and e.ativo) then
+                      where e.usuario_id is not null and e.usuario_id <> v_uid
+                        and e.proprietario and e.ativo) then
     raise exception 'dono_unico';
   end if;
+  -- Dono que não é o único: deixa de ser dono na mesma transação, para a linha órfã (usuario_id
+  -- vira null ao apagar auth.users) não contar como "outro dono ativo".
+  update app.admin_equipe set proprietario = false where usuario_id = v_uid and proprietario;
   update public.perfis set excluido = true, apelido = null where id = v_uid;
   if not found then
     raise exception 'nao_autenticado';
