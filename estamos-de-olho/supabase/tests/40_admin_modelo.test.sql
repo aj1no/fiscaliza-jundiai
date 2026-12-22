@@ -229,13 +229,18 @@ select is((select (contexto->>'membros')::int from app.admin_auditoria where aca
              and usuario_id in (select id from public.perfis where admin)),
           'a migração criou um membro por perfis.admin');
 
+-- Admins que já existem sem membro (ex.: a conta admin do teste:criar, criada depois das migrações)
+-- também entram na carga; o teste conta a partir deles para não depender do estado do banco.
+select count(*)::int as pre from public.perfis pf join auth.users u on u.id = pf.id
+ where pf.admin and u.email is not null and char_length(u.email) <= 150
+   and not exists (select 1 from app.admin_equipe e where e.usuario_id = pf.id or e.email = u.email::extensions.citext) \gset
 select tests.criar_usuario('carga_adm') as u_adm \gset
 select tests.criar_usuario('carga_adm2') as u_adm2 \gset
 select tests.criar_usuario('carga_banido') as u_ban \gset
 update public.perfis set admin = true where id in (:'u_adm', :'u_adm2', :'u_ban');
 update public.perfis set banido = true where id = :'u_ban';
 update public.perfis set apelido = null where id = :'u_adm2';
-select is(app.carregar_equipe_de_perfis(), 3, 'carga: um membro por perfis.admin');
+select is(app.carregar_equipe_de_perfis(), :pre + 3, 'carga: um membro por perfis.admin sem membro');
 select is((select (email::text, nome, perfil, convite, ativo, proprietario, versao)::text from app.admin_equipe where usuario_id = :'u_adm'),
           '(carga_adm@teste.local,carga_adm,gestao,vinculado,t,f,1)', 'carga: gestao, vinculado, ativo, e-mail de auth.users');
 select is((select nome from app.admin_equipe where usuario_id = :'u_adm2'), 'carga_adm2',
@@ -248,7 +253,7 @@ select is((select string_agg(area || ':' || case when ler then 'R' else '' end |
           'geral:RX mapa:RX lista:RWX moderacao:RWX penalidades:RWX comunidade:RX estatisticas:RX relatorios:RX configuracoes:RW',
           'carga: permissões do perfil Gestão (Apêndice D)');
 select is((select count(*)::int from app.admin_auditoria where acao = 'migracao_equipe'), 2, 'carga: grava migracao_equipe');
-select is((select (contexto->>'membros')::int from app.admin_auditoria where acao = 'migracao_equipe' order by id desc limit 1), 3,
+select is((select (contexto->>'membros')::int from app.admin_auditoria where acao = 'migracao_equipe' order by id desc limit 1), :pre + 3,
           'carga: a auditoria conta os membros criados');
 select is(app.carregar_equipe_de_perfis(), 0, 'carga repetida não duplica');
 
