@@ -9,6 +9,7 @@ import json
 from datetime import datetime, date
 from typing import Dict, Any, List, Optional, Tuple
 from sqlalchemy.orm import Session
+from app.ingestion import conteudo_bruto
 from app.models import models
 
 logger = logging.getLogger(__name__)
@@ -209,16 +210,10 @@ def salvar_raw_receitas_csv(
     # Calculate hash of normalized content
     hash_conteudo = hashlib.sha256(normalized_csv_text.encode("utf-8")).hexdigest()
     
-    # Write to local file to match scraper architecture
-    storage_path = "storage/raw/portal_transparencia"
-    raw_dir = os.path.join(storage_path, "raw_responses", "receita_classificacao")
-    os.makedirs(raw_dir, exist_ok=True)
-    filename = f"{hash_conteudo}.csv"
-    file_path = os.path.join(raw_dir, filename)
-    
-    with open(file_path, "w", encoding="utf-8") as f:
-        f.write(normalized_csv_text)
-        
+    file_path = conteudo_bruto.guardar(
+        db, hash_conteudo, normalized_csv_text.encode("utf-8"), "csv"
+    )
+
     # Check if raw response with same hash and period exists to avoid duplicates.
     # (hash isolado pode se repetir em outro ano/periodo e nao deve herdar metadados)
     existing = db.query(models.RawPortalResponse).filter(
@@ -231,7 +226,6 @@ def salvar_raw_receitas_csv(
     ).first()
     if existing:
         existing.caminho_arquivo = file_path
-        existing.conteudo_texto = normalized_csv_text
         existing.content_type = "text/csv"
         existing.passou_validacao = True
         existing.status_validacao = "valido"
@@ -275,7 +269,6 @@ def salvar_raw_receitas_csv(
         tamanho_bytes=len(normalized_csv_text.encode("utf-8")),
         hash_conteudo=hash_conteudo,
         caminho_arquivo=file_path,
-        conteudo_texto=normalized_csv_text,
         passou_validacao=True,
         status_validacao="valido",
         tem_dados_tabulares=True,

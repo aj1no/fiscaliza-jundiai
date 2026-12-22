@@ -1,12 +1,12 @@
 import json
 import csv
+import io
 import re
 import unicodedata
 from datetime import datetime
 from decimal import Decimal, InvalidOperation
 
-from sqlalchemy import or_
-
+from app.ingestion import conteudo_bruto
 from app.models import models
 
 
@@ -98,7 +98,7 @@ def seed_reference_data(db):
         if not secretaria:
             db.add(models.Secretaria(nome=item["nome"], nome_normalizado=normalized))
 
-    db.commit()
+    db.flush()
 
 
 def _context(original_text, needle, size=180):
@@ -128,48 +128,27 @@ def _extract_dates(text):
     return list(dict.fromkeys(re.findall(r"\b\d{1,2}/\d{1,2}/\d{2,4}\b", text)))
 
 
-def _load_json(path):
-    if not path:
+def _load_json(doc):
+    conteudo = conteudo_bruto.ler_de(doc)
+    if not conteudo:
         return None
     try:
-        with open(path, "r", encoding="utf-8", errors="ignore") as file:
-            return json.load(file)
-    except Exception:
+        return json.loads(conteudo.decode("utf-8", errors="ignore"))
+    except ValueError:
         return None
 
 
-def _load_csv_row(path):
-    if not path:
-        return None
-    try:
-        with open(path, "r", encoding="utf-8-sig", errors="ignore", newline="") as file:
-            sample = file.read(4096)
-            file.seek(0)
-            try:
-                dialect = csv.Sniffer().sniff(sample, delimiters=";,")
-                reader = csv.DictReader(file, dialect=dialect)
-            except csv.Error:
-                reader = csv.DictReader(file, delimiter=";")
-            return next(reader, None)
-    except Exception:
-        return None
-
-
-def _load_csv_rows(path):
-    if not path:
+def _load_csv_rows(doc):
+    conteudo = conteudo_bruto.ler_de(doc)
+    if not conteudo:
         return []
+    texto = conteudo.decode("utf-8-sig", errors="ignore")
     try:
-        with open(path, "r", encoding="utf-8-sig", errors="ignore", newline="") as file:
-            sample = file.read(4096)
-            file.seek(0)
-            try:
-                dialect = csv.Sniffer().sniff(sample, delimiters=";,")
-                reader = csv.DictReader(file, dialect=dialect)
-            except csv.Error:
-                reader = csv.DictReader(file, delimiter=";")
-            return list(reader)
-    except Exception:
-        return []
+        dialect = csv.Sniffer().sniff(texto[:4096], delimiters=";,")
+        reader = csv.DictReader(io.StringIO(texto), dialect=dialect)
+    except csv.Error:
+        reader = csv.DictReader(io.StringIO(texto), delimiter=";")
+    return list(reader)
 
 
 def _read_nested(data, *keys):
@@ -266,11 +245,8 @@ def _add_entity(db, processed_id, tipo, valor, contexto, confianca):
     ))
 
 
-def extract_entities_for_document(db, processed_doc):
-    seed_reference_data(db)
-
+def extract_entities_for_document(db, processed_doc, text):
     doc = processed_doc.documento_bruto
-    text = processed_doc.texto_limpo or processed_doc.texto_extraido or ""
     normalized = normalize_text(text)
 
     db.query(models.EntidadeExtraida).filter(
@@ -345,7 +321,7 @@ def extract_entities_for_document(db, processed_doc):
 
     if doc and doc.fonte == "portal_transparencia":
         if (doc.formato or "").lower() == "csv":
-            registro = _load_csv_row(doc.caminho_arquivo) or {}
+            registro = next(iter(_load_csv_rows(doc)), {})
             raw_json = {}
             normalizado = {
                 "ano": _parse_year(doc, {}),
@@ -357,7 +333,7 @@ def extract_entities_for_document(db, processed_doc):
                 "valor_pago": registro.get("pago"),
             }
         else:
-            raw_json = _load_json(doc.caminho_arquivo)
+            raw_json = _load_json(doc)
             normalizado = raw_json.get("normalizado", {}) if isinstance(raw_json, dict) else {}
             registro = raw_json.get("registro_bruto", {}) if isinstance(raw_json, dict) else {}
         tipo_documento = doc.tipo_documento or normalizado.get("tipo_documento")
@@ -403,7 +379,7 @@ def extract_entities_for_document(db, processed_doc):
                 url_origem=doc.url_origem,
             ))
         elif tipo_documento == "remuneracao_servidores":
-            rows = _load_csv_rows(doc.caminho_arquivo)
+            rows = _load_csv_rows(doc)
             ano = _parse_year(doc, raw_json)
             mes_match = re.search(r"\bmes=(\d{1,2})\b", doc.url_origem or "")
             mes = _parse_int(mes_match.group(1)) if mes_match else None
@@ -423,19 +399,6 @@ def extract_entities_for_document(db, processed_doc):
                     valor_total_mes=_parse_money(row.get("valor_total_mes")),
                     valor_salario_base=_parse_money(row.get("valor_salario_base")),
                     data_atualizacao=_parse_datetime(row.get("data_atualizacao")),
-                    url_origem=doc.url_origem,
                 ))
 
-    db.commit()
-    return True
-
-
-def extract_entities_for_all(db, limit=None):
-    query = db.query(models.DocumentoProcessado).join(models.DocumentoBruto)
-    if limit:
-        query = query.limit(limit)
-    count = 0
-    for processed_doc in query.all():
-        extract_entities_for_document(db, processed_doc)
-        count += 1
-    return count
+    db.flush()

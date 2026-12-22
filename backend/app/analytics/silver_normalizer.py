@@ -10,9 +10,11 @@ from datetime import datetime
 from decimal import Decimal, InvalidOperation
 from typing import Any, Dict, List, Optional, Tuple
 
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.database.database import SessionLocal
+from app.ingestion import conteudo_bruto
 from app.models import models
 
 logger = logging.getLogger(__name__)
@@ -190,9 +192,9 @@ def _raw_logical_signature(raw: Optional[models.RawPortalResponse]) -> str:
 
 
 def _read_raw_bytes(raw: models.RawPortalResponse) -> bytes:
-    if raw.caminho_arquivo and os.path.exists(raw.caminho_arquivo):
-        with open(raw.caminho_arquivo, "rb") as file:
-            return file.read()
+    conteudo = conteudo_bruto.ler_de(raw)
+    if conteudo is not None:
+        return conteudo
     if raw.conteudo_texto:
         return str(raw.conteudo_texto).encode("utf-8", errors="replace")
     return b""
@@ -868,6 +870,28 @@ def normalizar_receitas_do_raw(db: Session, raw: models.RawPortalResponse, recor
     return created, ignored
 
 
+def descartar_raws_superados(db: Session) -> set:
+    """
+    Quando a mesma consulta e refeita em outro dia, so a resposta valida mais recente vale.
+    Remove da Silver as linhas das respostas antigas (que continuam guardadas na Bronze) e
+    devolve os ids das respostas atuais.
+    """
+    raw = models.RawPortalResponse
+    atuais = {
+        row[0] for row in db.query(func.max(raw.id))
+        .filter(raw.modulo.in_(SUPPORTED_MODULES), raw.passou_validacao.is_(True))
+        .group_by(raw.modulo, raw.url_real, raw.parametros_json)
+    }
+    superados = {
+        row[0] for row in db.query(raw.id).filter(raw.modulo.in_(SUPPORTED_MODULES))
+    } - atuais
+    for raw_id in superados:
+        for model in (models.DespesaNormalizada, models.ReceitaNormalizada):
+            db.query(model).filter(model.raw_response_id == raw_id).delete(synchronize_session=False)
+    db.commit()
+    return atuais
+
+
 def normalizar_silver_pendentes(
     db: Session,
     raw_limit: Optional[int] = None,
@@ -888,6 +912,7 @@ def normalizar_silver_pendentes(
     query = db.query(models.RawPortalResponse).filter(
         models.RawPortalResponse.fonte == "portal_transparencia",
         models.RawPortalResponse.modulo.in_(SUPPORTED_MODULES),
+        models.RawPortalResponse.id.in_(descartar_raws_superados(db)),
     )
     if target_year is not None:
         query = query.filter(models.RawPortalResponse.ano == target_year)

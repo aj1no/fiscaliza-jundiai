@@ -10,13 +10,15 @@ from calendar import monthrange
 from datetime import date, datetime
 from urllib.parse import urlencode
 
-import requests
 from bs4 import BeautifulSoup
 
 from app.collectors.portal_source_catalog import PORTAL_SOURCE_CATALOG
 from app.collectors.portal_source_validation import validate_portal_response
 from app.database.database import SessionLocal
+from app.ingestion import conteudo_bruto
 from app.ingestion.downloader import Downloader
+from app.ingestion.http import FonteBloqueada, SessaoEducada
+from app.ingestion.resultado import ResultadoColeta
 from app.models import models
 
 logger = logging.getLogger(__name__)
@@ -34,13 +36,13 @@ class PortalTransparenciaCollector:
     RECEITAS_CLASSIFICACAO_PAGE_URL = "https://web21.cijun.sp.gov.br/PMJ/YC/Receitas/ClassificacaoOrcamentaria"
     RECEITAS_CLASSIFICACAO_API_URL = "https://web21.cijun.sp.gov.br/PMJ/YC/Receitas/GetReceitasPorClassificacao"
     REMUNERACAO_PAGE_URL = "https://web21.cijun.sp.gov.br/PMJ/YC/Funcionalismo/Remuneracao"
-    STORAGE_PATH = "storage/raw/portal_transparencia"
-    DEFAULT_LIMIT = 100
+    FONTE = "portal_transparencia"
+    DEFAULT_LIMIT = 10000
     DEFAULT_PAGE_SIZE = 100
     MAX_PAGE_SIZE = 100
-    MAX_LIMIT = 1000
-    DEFAULT_FINANCIAL_LIMIT = 150
-    MAX_FINANCIAL_LIMIT = 500
+    MAX_LIMIT = 20000
+    DEFAULT_FINANCIAL_LIMIT = 10000
+    MAX_FINANCIAL_LIMIT = 20000
     DEFAULT_REMUNERACAO_LIMIT = 10000
     MAX_REMUNERACAO_LIMIT = 20000
     DEFAULT_MAX_ANOS_COLETA = 10
@@ -65,15 +67,10 @@ class PortalTransparenciaCollector:
     }
 
     def __init__(self):
-        os.makedirs(self.STORAGE_PATH, exist_ok=True)
-        self.session = requests.Session()
-        self.session.headers.update({
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-            ),
-            "Accept": "application/json, text/html;q=0.9, */*;q=0.8",
-        })
+        self.session = SessaoEducada()
+        self.session.headers.update({"Accept": "application/json, text/html;q=0.9, */*;q=0.8"})
+        self.resultado = ResultadoColeta(self.FONTE)
+        self._ano_em_coleta = None
 
     def _json_dump(self, payload):
         return json.dumps(payload, ensure_ascii=False, sort_keys=True, separators=(",", ":"))
@@ -160,14 +157,6 @@ class PortalTransparenciaCollector:
             hash_conteudo = hashlib.sha256(payload_bytes).hexdigest() if payload_bytes else None
 
             extension = Downloader.infer_extension(response.url if response is not None else url_real, content_type)
-            raw_dir = os.path.join(self.STORAGE_PATH, "raw_responses", modulo)
-            os.makedirs(raw_dir, exist_ok=True)
-            filename = f"{hash_conteudo or 'sem_hash'}.{extension}"
-            file_path = os.path.join(raw_dir, filename)
-            if payload_bytes and not os.path.exists(file_path):
-                with open(file_path, "wb") as raw_file:
-                    raw_file.write(payload_bytes)
-
             validation = validate_portal_response(
                 modulo=modulo,
                 url_real=url_real,
@@ -180,13 +169,32 @@ class PortalTransparenciaCollector:
             if observacoes:
                 validation_observacoes.extend(str(obs).strip() for obs in observacoes if str(obs).strip())
 
+            parametros_json = self._json_dump(params or {})
+            anterior = db.query(models.RawPortalResponse).filter_by(
+                modulo=modulo, url_real=url_real, parametros_json=parametros_json,
+            ).order_by(models.RawPortalResponse.id.desc()).first()
+            if (
+                anterior is not None
+                and hash_conteudo
+                and anterior.hash_conteudo == hash_conteudo
+                and anterior.passou_validacao == bool(validation.get("fonte_valida"))
+            ):
+                # A fonte devolveu exatamente o mesmo conteudo: so registra que foi vista de novo.
+                anterior.data_coleta = datetime.utcnow()
+                db.commit()
+                return anterior, validation
+
+            referencia = (
+                conteudo_bruto.guardar(db, hash_conteudo, payload_bytes, extension)
+                if payload_bytes else None
+            )
             raw_entry = models.RawPortalResponse(
                 fonte="portal_transparencia",
                 modulo=modulo,
                 url_visual=url_visual,
                 url_real=url_real,
                 metodo=(metodo or "GET").upper(),
-                parametros_json=self._json_dump(params or {}),
+                parametros_json=parametros_json,
                 ano=ano,
                 mes=mes,
                 data_inicio=data_inicio,
@@ -196,8 +204,7 @@ class PortalTransparenciaCollector:
                 content_type=content_type,
                 tamanho_bytes=len(payload_bytes or b""),
                 hash_conteudo=hash_conteudo,
-                caminho_arquivo=file_path if payload_bytes else None,
-                conteudo_texto=payload_bytes[:12000].decode("utf-8", errors="replace") if payload_bytes else None,
+                caminho_arquivo=referencia,
                 data_coleta=datetime.utcnow(),
                 passou_validacao=bool(validation.get("fonte_valida")),
                 status_validacao=validation.get("status"),
@@ -289,9 +296,6 @@ class PortalTransparenciaCollector:
             ).all()
         ]
         if processed_ids:
-            db.query(models.DocumentoChunk).filter(
-                models.DocumentoChunk.documento_processado_id.in_(processed_ids)
-            ).delete(synchronize_session=False)
             db.query(models.EntidadeExtraida).filter(
                 models.EntidadeExtraida.documento_processado_id.in_(processed_ids)
             ).delete(synchronize_session=False)
@@ -302,6 +306,9 @@ class PortalTransparenciaCollector:
                 models.DocumentoProcessado.documento_bruto_id == document_id
             ).delete(synchronize_session=False)
 
+        db.query(models.DocumentoPagina).filter(
+            models.DocumentoPagina.documento_id == document_id
+        ).delete(synchronize_session=False)
         db.query(models.Despesa).filter(
             models.Despesa.fonte_documento_id == document_id
         ).delete(synchronize_session=False)
@@ -329,7 +336,7 @@ class PortalTransparenciaCollector:
 
     def _fetch(self, url, **kwargs):
         logger.info("Portal Transparencia acessando URL: %s", url)
-        response = self.session.get(url, timeout=30, **kwargs)
+        response = self.session.get(url, **kwargs)
         logger.info("Portal Transparencia status_code=%s URL=%s", response.status_code, url)
         response.raise_for_status()
         return response
@@ -436,6 +443,8 @@ class PortalTransparenciaCollector:
         ano_base = self._env_int("PORTAL_TRANSPARENCIA_ANO", datetime.utcnow().year, 2000, 2100)
         ano_inicial = self._env_int("PORTAL_TRANSPARENCIA_ANO_INICIAL", ano_base, 2000, 2100)
         ano_final = self._env_int("PORTAL_TRANSPARENCIA_ANO_FINAL", ano_base, 2000, 2100)
+        if getattr(self, "_janela", (None, None))[0]:
+            ano_inicial, ano_final = self._janela
         if ano_inicial > ano_final:
             ano_inicial, ano_final = ano_final, ano_inicial
 
@@ -598,13 +607,6 @@ class PortalTransparenciaCollector:
         }
         return json.dumps(payload, ensure_ascii=False, sort_keys=True, indent=2).encode("utf-8")
 
-    def _save_raw_file(self, content_hash, raw_bytes, extension="json"):
-        file_path = os.path.join(self.STORAGE_PATH, f"{content_hash}.{extension}")
-        if not os.path.exists(file_path):
-            with open(file_path, "wb") as file:
-                file.write(raw_bytes)
-        return file_path
-
     def _stable_publication_key(self, publication_date):
         if publication_date is None:
             return None
@@ -740,12 +742,15 @@ class PortalTransparenciaCollector:
         existing.data_publicacao = publication_date
         existing.data_coleta = datetime.utcnow()
         existing.formato = formato
+        referencia_antiga = existing.caminho_arquivo
         existing.caminho_arquivo = file_path
         existing.hash_arquivo = content_hash
         existing.hash_texto = None
         existing.status_processamento = "coletado"
         existing.erro_processamento = None
         existing.atualizado_em = datetime.utcnow()
+        if referencia_antiga != file_path:
+            conteudo_bruto.remover_se_orfao(db, referencia_antiga)
         db.commit()
         logger.info(
             "[ATUALIZADO] Portal Transparencia %s: %s | endpoint=%s | params=%s | status_code=%s | hash=%s",
@@ -922,7 +927,7 @@ class PortalTransparenciaCollector:
             normalized_for_hash,
         )
         content_hash = hashlib.sha256(raw_bytes).hexdigest()
-        file_path = self._save_raw_file(content_hash, raw_bytes)
+        file_path = conteudo_bruto.guardar(db, content_hash, raw_bytes, "json")
 
         if self._is_dynamic_financial(tipo_documento):
             upsert_result = self._upsert_dynamic_document(
@@ -964,6 +969,7 @@ class PortalTransparenciaCollector:
         normalized["hash_arquivo"] = content_hash
         db.add(models.DocumentoBruto(
             fonte="portal_transparencia",
+            ano_referencia=self._ano_em_coleta,
             tipo_documento=tipo_documento,
             titulo=title[:255],
             url_origem=public_url,
@@ -1014,7 +1020,7 @@ class PortalTransparenciaCollector:
                 params=params,
                 payload_bytes=raw_bytes,
             )
-        file_path = self._save_raw_file(content_hash, raw_bytes, extension="csv")
+        file_path = conteudo_bruto.guardar(db, content_hash, raw_bytes, "csv")
 
         if self._is_dynamic_financial(tipo_documento):
             upsert_result = self._upsert_dynamic_document(
@@ -1055,6 +1061,7 @@ class PortalTransparenciaCollector:
 
         db.add(models.DocumentoBruto(
             fonte="portal_transparencia",
+            ano_referencia=self._ano_em_coleta,
             tipo_documento=tipo_documento,
             titulo=title[:255],
             url_origem=public_url,
@@ -1103,7 +1110,7 @@ class PortalTransparenciaCollector:
                 params=params,
                 payload_bytes=raw_bytes,
             )
-        file_path = self._save_raw_file(content_hash, raw_bytes, extension="csv")
+        file_path = conteudo_bruto.guardar(db, content_hash, raw_bytes, "csv")
 
         if self._is_dynamic_financial(tipo_documento):
             upsert_result = self._upsert_dynamic_document(
@@ -1160,6 +1167,7 @@ class PortalTransparenciaCollector:
 
         db.add(models.DocumentoBruto(
             fonte="portal_transparencia",
+            ano_referencia=self._ano_em_coleta,
             tipo_documento=tipo_documento,
             titulo=title[:255],
             url_origem=public_url,
@@ -1206,6 +1214,24 @@ class PortalTransparenciaCollector:
             "data_coleta": None,
             "status_processamento": "coletado",
         }
+
+    CAMPOS_TERMO = ("descricao_termo", "data_termo", "valor_aditado_contrato", "valor_fim_contrato")
+
+    def _agrupar_termos(self, records):
+        """
+        O Portal repete o contrato inteiro para cada termo aditivo. Junta as linhas em um
+        registro por contrato, com todos os termos, para nao perder termos nem somar valores
+        em dobro.
+        """
+        contratos = {}
+        for record in records:
+            chave = tuple(str(record.get(campo)) for campo in (
+                "numero_contrato", "ano_contrato", "codigo_Secretaria", "tipo_contrato", "numero_empenho",
+            ))
+            contrato = contratos.setdefault(chave, {**record, "termos": []})
+            if record.get("descricao_termo"):
+                contrato["termos"].append({campo: record.get(campo) for campo in self.CAMPOS_TERMO})
+        return list(contratos.values())
 
     def _normalize_contract(self, record, year, title, public_url):
         return {
@@ -1430,7 +1456,7 @@ class PortalTransparenciaCollector:
             records = data.get("contratos", []) if isinstance(data, dict) else []
             self._validate_records_shape("contrato", records)
             stats["encontrado"] = len(records)
-            for record in records[:config["contratos_limit"]]:
+            for record in self._agrupar_termos(records[:config["contratos_limit"]]):
                 number = record.get("numero_contrato") or "sem-numero"
                 year = record.get("ano_contrato") or config["ano"]
                 fornecedor = (record.get("nome_fornecedor") or "Fornecedor nao informado").strip()
@@ -1519,10 +1545,14 @@ class PortalTransparenciaCollector:
                 rubric = record.get("rubrica_receita") or "sem-rubrica"
                 descricao = (record.get("descricao") or "Receita sem descricao").strip()
                 title = f"Receita {period_label} - {descricao}"[:255]
-                public_url = (
-                    f"{self.RECEITAS_CLASSIFICACAO_PAGE_URL}?"
-                    f"{urlencode({'ano': period['ano'], 'mes_inicial': start_month, 'mes_final': end_month, 'rubrica': rubric, 'granularidade': period['granularidade']})}"
-                )
+                chave_url = {
+                    "ano": period["ano"], "mes_inicial": start_month, "mes_final": end_month,
+                    "rubrica": rubric, "granularidade": period["granularidade"],
+                }
+                if not record.get("rubrica_receita"):
+                    # Receitas extraorcamentarias nao tem codigo: so a descricao as diferencia.
+                    chave_url["descricao"] = descricao
+                public_url = f"{self.RECEITAS_CLASSIFICACAO_PAGE_URL}?{urlencode(chave_url)}"[:500]
                 normalized = self._normalize_revenue(record, period["ano"], title, public_url)
                 normalized["mes"] = period["mes"]
                 normalized["data_inicio"] = period["data_inicio"].isoformat() if period.get("data_inicio") else None
@@ -1695,7 +1725,12 @@ class PortalTransparenciaCollector:
         db.commit()
 
         try:
-            details.extend(self._investigate_sources())
+            try:
+                details.extend(self._investigate_sources())
+            except Exception as error:
+                # Etapa so informativa: os dados vem de outros enderecos.
+                logger.warning("Investigacao das paginas do Portal falhou: %s", error)
+                details.append(f"investigacao_falhou={error}")
 
             config = self._collect_config()
             years = self._iter_years(config)
@@ -1710,15 +1745,27 @@ class PortalTransparenciaCollector:
             for year in years:
                 year_config = dict(config)
                 year_config["ano"] = year
+                self._ano_em_coleta = year
                 year_period_annual = self._resolve_period_metadata(year_config, int(year), supports_month=False)
                 year_period_financial = self._resolve_period_metadata(year_config, int(year), supports_month=True)
-                fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(db, year_config)
+                licit_errors = 0
+                try:
+                    fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(db, year_config)
+                except FonteBloqueada:
+                    raise
+                except Exception as licit_error:
+                    # Uma falha em licitacoes nao pode impedir receitas e despesas.
+                    db.rollback()
+                    logger.error("Falha ao consultar licitacoes de %s: %s", year, licit_error)
+                    self.resultado.falhou(f"licitacao {year}: {licit_error}")
+                    fetched_records, total_items, requests_info = [], None, []
+                    licit_errors = 1
+                    error_count += 1
                 total_licitacoes_found += len(fetched_records)
                 any_record_found = any_record_found or bool(fetched_records)
                 licit_saved = 0
                 licit_hash_dup = 0
                 licit_composite_dup = 0
-                licit_errors = 0
 
                 details.append(
                     f"categoria=licitacao; ano_consultado={year}; "
@@ -1777,9 +1824,10 @@ class PortalTransparenciaCollector:
                             )
                             continue
 
-                        file_path = self._save_raw_file(content_hash, raw_bytes)
+                        file_path = conteudo_bruto.guardar(db, content_hash, raw_bytes, "json")
                         db.add(models.DocumentoBruto(
                             fonte="portal_transparencia",
+                            ano_referencia=self._ano_em_coleta,
                             tipo_documento="licitacao",
                             titulo=title,
                             url_origem=public_url,
@@ -1886,6 +1934,8 @@ class PortalTransparenciaCollector:
                     duplicate_hash_count += stats.get("hash", 0)
                     duplicate_composite_count += stats.get("chave_composta", 0)
                     error_count += stats.get("erro", 0)
+                    if stats.get("erro", 0):
+                        self.resultado.falhou(f"{category} {year}: {stats['erro']} erro(s) na coleta")
                     details.append(
                         f"categoria={category}; ano_consultado={year}; registros_encontrados={found}; "
                         f"registros_salvos={stats.get('salvo', 0)}; registros_atualizados={stats.get('atualizado', 0)}; "
@@ -1894,7 +1944,8 @@ class PortalTransparenciaCollector:
                     limit_aplicado = stats.get("limite_aplicado")
                     limit_hit_category = bool(limit_aplicado) and int(found or 0) >= int(limit_aplicado)
                     if category == "remuneracao_servidores":
-                        limit_hit_category = limit_hit_category or int(stats.get("meses_com_limite", 0)) > 0
+                        # O limite vale por mes; o total encontrado soma o ano inteiro.
+                        limit_hit_category = int(stats.get("meses_com_limite", 0)) > 0
                     
                     # Regra conservadora de consolidado
                     category_complete = False
@@ -1980,7 +2031,13 @@ class PortalTransparenciaCollector:
                 error_count,
                 elapsed_seconds,
             )
-            return new_count + updated_count
+            self.resultado.novos = new_count
+            self.resultado.atualizados = updated_count
+            if not any_record_found:
+                self.resultado.falhou("nenhum registro encontrado no periodo", status="erro")
+            elif error_count and not self.resultado.erros:
+                self.resultado.falhou(f"{error_count} erro(s) ao salvar registros")
+            return self.resultado
         except Exception as error:
             db.rollback()
             full_error = traceback.format_exc()
@@ -1991,181 +2048,13 @@ class PortalTransparenciaCollector:
                 f"Detalhes anteriores: {' | '.join(details)}. Traceback: {full_error}"
             )
             db.commit()
-            return 0
+            self.resultado.falhou(
+                error, status="bloqueado" if isinstance(error, FonteBloqueada) else "erro"
+            )
+            return self.resultado
         finally:
             db.close()
 
-    def collect(self):
+    def collect(self, ano_inicial=None, ano_final=None) -> ResultadoColeta:
+        self._janela = (ano_inicial, ano_final or ano_inicial)
         return self._collect_year_window()
-
-    def _collect_legacy(self):
-        logger.info("Iniciando coleta real do Portal da Transparência...")
-        started_at = time.monotonic()
-        db = SessionLocal()
-        new_count = 0
-        duplicate_hash_count = 0
-        duplicate_composite_count = 0
-        ignored_count = 0
-        error_count = 0
-        details = []
-
-        log_entry = models.LogColeta(
-            fonte="Portal Transparência",
-            status="iniciado",
-            mensagem="Coleta real iniciada: investigando HTML, links e endpoints públicos.",
-        )
-        db.add(log_entry)
-        db.commit()
-
-        try:
-            details.extend(self._investigate_sources())
-
-            config = self._collect_config()
-            fetched_records, total_items, requests_info = self._fetch_licitacoes_pages(db, config)
-
-            details.append(
-                f"categoria_coletada=licitacao; ano_consultado={config['ano']}; "
-                f"limite_configurado={config['limit']}; tamanho_pagina={config['page_size']}; "
-                f"paginas_consultadas={len(requests_info)}; total_itens_informado={total_items}; "
-                f"registros_encontrados={len(fetched_records)}"
-            )
-            logger.info(
-                "Portal Transparencia categoria=licitacao ano=%s limite=%s paginas=%s registros_encontrados=%s total_itens=%s",
-                config["ano"],
-                config["limit"],
-                len(requests_info),
-                len(fetched_records),
-                total_items,
-            )
-
-            if not fetched_records:
-                message = "Coleta finalizada sem registros reais encontrados. " + " | ".join(details)
-                logger.warning(message)
-                log_entry.status = "sucesso"
-                log_entry.mensagem = message
-                db.commit()
-                return 0
-
-            for item in fetched_records:
-                try:
-                    record = item["record"]
-                    params = item["params"]
-                    title = self._build_title(record)
-                    public_url = self._build_public_url(record)
-                    publication_date = None
-                    normalized = self._normalize_record(record, title, public_url)
-                    raw_bytes = self._raw_payload(
-                        record,
-                        params,
-                        item["response_url"],
-                        item["status_code"],
-                        normalized,
-                    )
-                    content_hash = hashlib.sha256(raw_bytes).hexdigest()
-
-                    duplicate_reason = self._duplicate_reason(
-                        db,
-                        content_hash,
-                        public_url,
-                        title,
-                        publication_date,
-                        tipo_documento="licitacao",
-                    )
-                    if duplicate_reason:
-                        if duplicate_reason == "hash":
-                            duplicate_hash_count += 1
-                        else:
-                            duplicate_composite_count += 1
-                        logger.info(
-                            "[DUPLICADO] Licitação já cadastrada por %s: %s | endpoint=%s | params=%s | hash=%s",
-                            duplicate_reason,
-                            title,
-                            self.LICITACOES_API_URL,
-                            params,
-                            content_hash,
-                        )
-                        continue
-
-                    file_path = self._save_raw_file(content_hash, raw_bytes)
-                    doc_bruto = models.DocumentoBruto(
-                        fonte="portal_transparencia",
-                        tipo_documento="licitacao",
-                        titulo=title,
-                        url_origem=public_url,
-                        data_publicacao=publication_date,
-                        data_coleta=datetime.utcnow(),
-                        formato="json",
-                        caminho_arquivo=file_path,
-                        hash_arquivo=content_hash,
-                        hash_texto=None,
-                        status_processamento="coletado",
-                        erro_processamento=None,
-                    )
-                    db.add(doc_bruto)
-                    db.commit()
-                    new_count += 1
-                    logger.info(
-                        "[SALVO] Licitação salva: %s | endpoint=%s | params=%s | status_code=%s | hash=%s | arquivo=%s",
-                        title,
-                        self.LICITACOES_API_URL,
-                        params,
-                        item["status_code"],
-                        content_hash,
-                        file_path,
-                    )
-                except Exception as record_error:
-                    error_count += 1
-                    db.rollback()
-                    logger.error(
-                        "Erro ao salvar registro do Portal da Transparência: %s\n%s",
-                        record_error,
-                        traceback.format_exc(),
-                    )
-
-            financial_stats = self._collect_financial_categories(db, config)
-            for category, stats in financial_stats.items():
-                new_count += stats.get("salvo", 0)
-                duplicate_hash_count += stats.get("hash", 0)
-                duplicate_composite_count += stats.get("chave_composta", 0)
-                error_count += stats.get("erro", 0)
-                details.append(
-                    f"categoria={category}; registros_encontrados={stats.get('encontrado', 0)}; "
-                    f"registros_salvos={stats.get('salvo', 0)}; duplicados_por_hash={stats.get('hash', 0)}; "
-                    f"duplicados_por_chave_composta={stats.get('chave_composta', 0)}; erros={stats.get('erro', 0)}"
-                )
-
-            elapsed_seconds = time.monotonic() - started_at
-            details.append(
-                f"registros_salvos={new_count}; duplicados_por_hash={duplicate_hash_count}; "
-                f"duplicados_por_chave_composta={duplicate_composite_count}; ignorados={ignored_count}; "
-                f"erros={error_count}; tempo_total_segundos={elapsed_seconds:.2f}"
-            )
-            log_entry.status = "sucesso" if error_count == 0 else "parcial"
-            log_entry.mensagem = "Coleta do Portal da Transparência finalizada. " + " | ".join(details)
-            db.commit()
-            logger.info(
-                "Coleta Portal da Transparência finalizada: ano consultado=%s; registros encontrados=%s; "
-                "registros novos salvos=%s; duplicados por hash=%s; duplicados por chave composta=%s; "
-                "erros=%s; tempo total=%.2fs",
-                config["ano"],
-                len(fetched_records),
-                new_count,
-                duplicate_hash_count,
-                duplicate_composite_count,
-                error_count,
-                elapsed_seconds,
-            )
-            return new_count
-        except Exception as error:
-            db.rollback()
-            full_error = traceback.format_exc()
-            logger.error("Erro na coleta do Portal da Transparência: %s\n%s", error, full_error)
-            log_entry.status = "erro"
-            log_entry.mensagem = (
-                f"Erro na coleta do Portal da Transparência: {error}. "
-                f"Detalhes anteriores: {' | '.join(details)}. Traceback: {full_error}"
-            )
-            db.commit()
-            return 0
-        finally:
-            db.close()

@@ -1,3 +1,4 @@
+from datetime import date
 from collections import defaultdict, deque
 from threading import Lock
 from time import monotonic
@@ -5,210 +6,19 @@ from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request, Upl
 from sqlalchemy.orm import Session
 from typing import List, Optional
 import os
-import redis
 from sqlalchemy import text, or_
-from app.database.database import engine, SessionLocal, get_db
+from app.database.database import get_db
 from app.models import models
+from app.processors.documentos import buscar
+from app.setup_db import init_db
 from app.schemas import schemas
-from app.tasks import worker
 from app.analytics import service as analytics_service
-from app.analytics.entity_extractor import seed_reference_data
 from app.analytics import silver_normalizer
 from app.analytics import gold_indicators
 from app.analytics import reconciliation as reconciliation_service
 from fastapi.middleware.cors import CORSMiddleware
 
-# Garantir que as tabelas sejam criadas ao iniciar (se o banco estiver pronto)
-# Nota: Em producao, recomenda-se usar migracoes (Alembic)
-models.Base.metadata.create_all(bind=engine)
-
-
-def apply_runtime_schema_fixes() -> None:
-    """
-    Ajustes idempotentes para ambientes MVP sem Alembic:
-    - remove deduplicacao forcada por URL (inadequada para dados financeiros vivos)
-    - converte colunas monetarias para NUMERIC com precisao de centavos
-    """
-    try:
-        with engine.begin() as conn:
-            if conn.dialect.name != "postgresql":
-                return
-
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS documentos_brutos
-                    DROP CONSTRAINT IF EXISTS documentos_brutos_url_origem_key
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    CREATE INDEX IF NOT EXISTS ix_documentos_brutos_url_origem
-                    ON documentos_brutos (url_origem)
-                    """
-                )
-            )
-
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS registros_novos INTEGER DEFAULT 0
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS registros_atualizados INTEGER DEFAULT 0
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS mes INTEGER
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS data_inicio DATE
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS data_fim DATE
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS granularidade VARCHAR(20) DEFAULT 'anual'
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS coleta_snapshots
-                    ADD COLUMN IF NOT EXISTS motivo_incompletude TEXT
-                    """
-                )
-            )
-            conn.execute(
-                text(
-                    """
-                    ALTER TABLE IF EXISTS indicadores_financeiros_mensais
-                    ADD COLUMN IF NOT EXISTS valor_previsto_coletado numeric(18,2)
-                    """
-                )
-            )
-
-            # Novas colunas de periodo
-            conn.execute(text("ALTER TABLE IF EXISTS raw_portal_responses ADD COLUMN IF NOT EXISTS mes_inicial INTEGER"))
-            conn.execute(text("ALTER TABLE IF EXISTS raw_portal_responses ADD COLUMN IF NOT EXISTS mes_final INTEGER"))
-
-            for tbl in ["despesas_normalizadas", "receitas_normalizadas", "indicadores_financeiros_mensais", "reconciliacao_financeira"]:
-                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS mes_inicial INTEGER"))
-                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS mes_final INTEGER"))
-                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS data_inicio DATE"))
-                conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS data_fim DATE"))
-                if tbl == "reconciliacao_financeira":
-                    conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS granularidade VARCHAR(20) DEFAULT 'anual'"))
-                else:
-                    conn.execute(text(f"ALTER TABLE IF EXISTS {tbl} ADD COLUMN IF NOT EXISTS granularidade VARCHAR(20) DEFAULT 'mensal'"))
-
-            # Criacao de indices compostos
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_raw_portal_responses_ano_mes ON raw_portal_responses (ano, mes)"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_despesas_normalizadas_ano_mes ON despesas_normalizadas (ano, mes)"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_receitas_normalizadas_ano_mes ON receitas_normalizadas (ano, mes)"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_indicadores_financeiros_mensais_ano_mes_modulo ON indicadores_financeiros_mensais (ano, mes, modulo)"))
-            conn.execute(text("CREATE INDEX IF NOT EXISTS ix_reconciliacao_financeira_ano_mes_modulo ON reconciliacao_financeira (ano, mes, modulo)"))
-
-            numeric_alters = [
-                (
-                    "despesas",
-                    "valor_empenhado",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_empenhado IS NULL THEN NULL ELSE round(valor_empenhado::numeric, 2) END",
-                ),
-                (
-                    "despesas",
-                    "valor_liquidado",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_liquidado IS NULL THEN NULL ELSE round(valor_liquidado::numeric, 2) END",
-                ),
-                (
-                    "despesas",
-                    "valor_pago",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_pago IS NULL THEN NULL ELSE round(valor_pago::numeric, 2) END",
-                ),
-                (
-                    "receitas",
-                    "valor_orcado",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_orcado IS NULL THEN NULL ELSE round(valor_orcado::numeric, 2) END",
-                ),
-                (
-                    "receitas",
-                    "valor_arrecadado",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_arrecadado IS NULL THEN NULL ELSE round(valor_arrecadado::numeric, 2) END",
-                ),
-                (
-                    "receitas",
-                    "percentual",
-                    "numeric(12,6)",
-                    "CASE WHEN percentual IS NULL THEN NULL ELSE percentual::numeric(12,6) END",
-                ),
-                (
-                    "servidores_remuneracao",
-                    "valor_total_venc",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_total_venc IS NULL THEN NULL ELSE round(valor_total_venc::numeric, 2) END",
-                ),
-                (
-                    "servidores_remuneracao",
-                    "valor_total_mes",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_total_mes IS NULL THEN NULL ELSE round(valor_total_mes::numeric, 2) END",
-                ),
-                (
-                    "servidores_remuneracao",
-                    "valor_salario_base",
-                    "numeric(18,2)",
-                    "CASE WHEN valor_salario_base IS NULL THEN NULL ELSE round(valor_salario_base::numeric, 2) END",
-                ),
-            ]
-
-            for table_name, column_name, target_type, using_expression in numeric_alters:
-                conn.execute(
-                    text(
-                        f"""
-                        ALTER TABLE IF EXISTS {table_name}
-                        ALTER COLUMN {column_name} TYPE {target_type}
-                        USING {using_expression}
-                        """
-                    )
-                )
-    except Exception as exc:
-        print(f"[WARN] Falha ao aplicar ajustes de schema em runtime: {exc}")
-
-
-apply_runtime_schema_fixes()
+init_db()
 
 app = FastAPI(title="Fiscaliza Jundiai - API", version="2.1.0")
 
@@ -226,9 +36,7 @@ app.add_middleware(
 
 ADMIN_TOKEN = os.getenv("ADMIN_TOKEN")
 ADMIN_RATE_WINDOW_SECONDS = int(os.getenv("ADMIN_RATE_WINDOW_SECONDS", "60"))
-ADMIN_RATE_LIMIT_COLLECT = int(os.getenv("ADMIN_RATE_LIMIT_COLLECT", "2"))
 ADMIN_RATE_LIMIT_ANALYTICS = int(os.getenv("ADMIN_RATE_LIMIT_ANALYTICS", "1"))
-ADMIN_RATE_LIMIT_RAG = int(os.getenv("ADMIN_RATE_LIMIT_RAG", "1"))
 
 _admin_rate_hits = defaultdict(deque)
 _admin_rate_lock = Lock()
@@ -269,16 +77,8 @@ def _admin_guard(request: Request, scope: str, max_calls: int) -> None:
     _enforce_rate_limit(rate_key, max_calls=max_calls, window_seconds=ADMIN_RATE_WINDOW_SECONDS)
 
 
-def admin_collect_guard(request: Request, _: None = Depends(require_admin)) -> None:
-    _admin_guard(request, "collect_manual", ADMIN_RATE_LIMIT_COLLECT)
-
-
 def admin_analytics_guard(request: Request, _: None = Depends(require_admin)) -> None:
     _admin_guard(request, "analytics_process", ADMIN_RATE_LIMIT_ANALYTICS)
-
-
-def admin_rag_guard(request: Request, _: None = Depends(require_admin)) -> None:
-    _admin_guard(request, "rag_index", ADMIN_RATE_LIMIT_RAG)
 
 
 @app.get("/")
@@ -292,7 +92,7 @@ def read_root():
 
 @app.get("/health", response_model=schemas.HealthResponse)
 def health_check(db: Session = Depends(get_db)):
-    health = {"status": "ok", "database": "ok", "redis": "ok"}
+    health = {"status": "ok", "database": "ok"}
 
     try:
         db.execute(text("SELECT 1"))
@@ -300,38 +100,7 @@ def health_check(db: Session = Depends(get_db)):
         health["database"] = f"error: {str(e)}"
         health["status"] = "error"
 
-    try:
-        r = redis.from_url(os.getenv("REDIS_URL", "redis://redis:6379/0"))
-        r.ping()
-    except Exception as e:
-        health["redis"] = f"error: {str(e)}"
-        health["status"] = "error"
-
     return health
-
-
-@app.post("/collect/manual")
-def trigger_manual_collect(_: None = Depends(admin_collect_guard)):
-    task = worker.run_all_collectors.delay()
-    return {"message": "Coleta manual iniciada", "task_id": task.id}
-
-
-@app.get("/tasks/{task_id}")
-def get_task_status(task_id: str, _: None = Depends(require_admin)):
-    task_result = worker.celery_app.AsyncResult(task_id)
-    payload = {
-        "task_id": task_id,
-        "status": task_result.state,
-        "ready": task_result.ready(),
-    }
-
-    if task_result.state == "FAILURE":
-        payload["error"] = str(task_result.result)
-        payload["traceback"] = task_result.traceback
-    elif task_result.ready():
-        payload["result"] = task_result.result
-
-    return payload
 
 
 @app.get("/documents", response_model=List[schemas.DocumentoBruto])
@@ -365,30 +134,31 @@ def search_documents(
     limit: int = Query(50, ge=1, le=200),
     db: Session = Depends(get_db),
 ):
-    results = db.query(models.DocumentoBruto).join(
-        models.DocumentoProcessado,
-        models.DocumentoBruto.id == models.DocumentoProcessado.documento_bruto_id,
-        isouter=True,
-    ).filter(
-        or_(
-            models.DocumentoBruto.titulo.ilike(f"%{q}%"),
-            models.DocumentoBruto.fonte.ilike(f"%{q}%"),
-            models.DocumentoBruto.tipo_documento.ilike(f"%{q}%"),
-            models.DocumentoProcessado.texto_extraido.ilike(f"%{q}%"),
-            models.DocumentoProcessado.texto_limpo.ilike(f"%{q}%"),
-        )
-    ).limit(limit).all()
-
-    return results
+    por_titulo = db.query(models.DocumentoBruto).filter(or_(
+        models.DocumentoBruto.titulo.ilike(f"%{q}%"),
+        models.DocumentoBruto.fonte.ilike(f"%{q}%"),
+        models.DocumentoBruto.tipo_documento.ilike(f"%{q}%"),
+    )).limit(limit).all()
+    encontrados = {doc.id: doc for doc in por_titulo}
+    for item in buscar(db, q, limite=limit * 5):
+        if len(encontrados) >= limit:
+            break
+        if item["documento_id"] not in encontrados:
+            encontrados[item["documento_id"]] = db.get(models.DocumentoBruto, item["documento_id"])
+    return list(encontrados.values())
 
 
-@app.post("/analytics/process")
-def trigger_analytics_processing(
-    limit: Optional[int] = Query(default=None, ge=1, le=5000),
-    _: None = Depends(admin_analytics_guard),
+@app.get("/search/trechos")
+def search_snippets(
+    q: str = Query(..., min_length=1),
+    fonte: Optional[str] = None,
+    desde: Optional[date] = None,
+    ate: Optional[date] = None,
+    limit: int = Query(20, ge=1, le=200),
+    db: Session = Depends(get_db),
 ):
-    task = worker.process_all_entities.delay(limit)
-    return {"message": "Processamento analitico iniciado", "task_id": task.id}
+    """Busca no texto dos documentos, devolvendo a pagina e o trecho destacado."""
+    return buscar(db, q, limite=limit, fonte=fonte, desde=desde, ate=ate)
 
 
 @app.post("/admin/normalizar/silver")
@@ -531,7 +301,6 @@ def trigger_reconciliation_generation(
 
 @app.get("/analytics/vereadores/{nome}")
 def analytics_vereador(nome: str, db: Session = Depends(get_db)):
-    seed_reference_data(db)
     return analytics_service.vereador_analytics(db, nome)
 
 
@@ -541,7 +310,6 @@ def analytics_gastos_secretaria(
     ano: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
-    seed_reference_data(db)
     return analytics_service.gastos_secretaria(db, nome, ano)
 
 
@@ -645,48 +413,6 @@ def analytics_secretarias(
     db: Session = Depends(get_db),
 ):
     return analytics_service.secretarias_frequentes(db, tipo_documento=tipo_documento, limit=limit)
-
-
-@app.get("/ask")
-def ask(q: str = Query(..., min_length=1), db: Session = Depends(get_db)):
-    seed_reference_data(db)
-    return analytics_service.interpret_question(db, q)
-
-
-@app.get("/rag")
-def rag(q: str = Query(..., min_length=1), db: Session = Depends(get_db)):
-    return analytics_service.rag_answer(db, q)
-
-
-@app.get("/rag/search")
-def rag_search(
-    q: str = Query(..., min_length=1),
-    limit: int = Query(8, ge=1, le=30),
-    db: Session = Depends(get_db),
-):
-    return analytics_service.retrieve_chunks(db, q, limit=limit)
-
-
-@app.post("/rag/index")
-def trigger_rag_index(
-    limit: Optional[int] = Query(default=None, ge=1, le=10000),
-    force: bool = False,
-    _: None = Depends(admin_rag_guard),
-):
-    task = worker.process_all_document_chunks.delay(limit, force)
-    return {"message": "Indexacao RAG iniciada", "task_id": task.id}
-
-
-@app.get("/rag/status")
-def rag_status(db: Session = Depends(get_db)):
-    from app.analytics.vector_rag import qdrant_status
-
-    return {
-        "documentos_processados": db.query(models.DocumentoProcessado).count(),
-        "chunks": db.query(models.DocumentoChunk).count(),
-        "embedding_model": "local-hash-v1",
-        "qdrant": qdrant_status(),
-    }
 
 
 @app.post("/admin/importar/receita-classificacao-csv")
