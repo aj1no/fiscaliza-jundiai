@@ -93,3 +93,53 @@ As 52 verdadeiras e as provas de cada uma estão no relatório completo da audit
 - Fotos de contas excluídas ainda aparecem na lista do detalhe, mas a imagem não carrega.
 - "Voltou a acontecer aqui" aparece depois do prazo de reabertura, e o servidor recusa. Isso entra junto com a I-10.
 - A festa diz "Você fez 10 confirmações em 3 semanas diferentes de consertos no mapa." É um erro de concordância, não de verdade.
+
+## 9. Aplicado em 22/12
+
+O dono aprovou **todas** as sugestões. Cada texto abaixo foi trocado pela coluna "Sugestão", palavra por palavra, com um teste que confere a frase exata e outro que confere que a frase antiga sumiu. Caminhos a partir de `web/`.
+
+| # | Onde mudou |
+|---|---|
+| F-01 | `src/v5/textos-servico.js` (Privacidade, 3º parágrafo). A mesma frase falsa também estava no diálogo "Dados do mapa" (`index.html`, `#v5-info`, "Sua localização"), e foi trocada lá |
+| F-02 | `src/como-funciona.js`, nos três ramos (sorteio ligado: texto aprovado; sem sorteio e sem leitura: mesma frase, trocando só a regra); `src/telas/relatar.js` (aviso depois de relatar). "só aparece no mapa" não existe mais em nenhum ramo |
+| F-03 | `src/como-funciona.js` (contestação) |
+| F-07 | `src/mensagem.js` (decisão do dono: "O problema foi relatado há menos de 1 dia e já foi confirmado pela comunidade no Juntos de Olho.") |
+| F-12 | `src/numeros-detalhes.js` |
+| I-04 | `src/v5/textos-servico.js`, com a decisão do dono sobre I-08: "a marca de conta com muitos relatos publicados (quando houver)" |
+| I-05 | `index.html` (`#avisoExcluir`) |
+| I-06 | `src/situacao.js` (título do cartão e do detalhe: "N dias sem conserto", "Menos de 1 dia sem conserto"; resolvido: "Ficou N dias sem conserto, desde o primeiro relato · consertado em …"); `src/mensagem.js` ("O problema foi relatado há N dias e confirmado pela comunidade no Juntos de Olho."); `src/formato.js` (função sem uso, trocada só para não deixar a frase antiga). Não estava na lista, mas é a mesma conta: o "N dias aberto ao todo" dos problemas reabertos virou "N dias sem conserto ao todo". Sem dias (0): "Menos de 1 dia sem conserto", porque "desde hoje" teria o mesmo defeito de F-07 |
+| I-08 | `src/selo.js` (`aria-label` e `title`), `src/telas/eu.js` e `src/telas/perfil.js` (mesmo rótulo): "Conta com muitos relatos publicados". Nenhum texto visível dizia "Verificado" |
+| I-09 | `src/como-funciona.js` |
+| I-10 | `index.html` (Sobre › Todos acompanham). O botão "Voltou a acontecer aqui" some quando o servidor recusaria: `src/acoes.js` compara `resolvido_em` com `dias_reabrir` (regra de `app.agrupavel`, última definição em `20261210000600_reabertura.sql`: aceita `resolvido_em >= agora - dias_reabrir`). O prazo vem de `lerDiasReabrir()` (`src/config-db.js`) em `src/telas/cartao.js` e `src/telas/detalhe.js`. Sem o prazo ou sem a data, o botão fica e o servidor decide. Conta em observação continua vendo o botão: o app não sabe disso |
+| I-11 | `src/v5/inicio.js` |
+| I-13 | `src/numeros-detalhes.js` (`RESSALVA`) |
+| I-14 | `index.html` (Sobre › Licenças), frase acrescentada ao parágrafo existente |
+| I-15 | `src/telas/eu.js` |
+| I-16, I-19 | `src/v5/textos-servico.js` |
+| I-18 | `src/como-funciona.js` |
+| I-20 | `src/eu-regras.js` |
+| I-21, I-22 | `src/selos.js` |
+| I-23 | `src/telas/e-agora.js` |
+| I-24 | `src/situacao.js` ("marcado como visto por N pessoas") |
+| I-25 | `src/numeros.js` (a linha dos moradores na home e a nota de `src/v5/inicio.js`) |
+| I-26 | `src/numeros-detalhes.js` ("Bairros com mais problemas abertos agora"). O título "Últimos 30 dias" da home não mudou: ele vale para os quatro números |
+| I-27 | `src/erros.js` |
+| I-29 | `src/telas/perfil.js` ("Juntos de Olho · Jundiaí") |
+| I-30 | `src/admin.js` |
+| I-31 | `src/v5/textos-servico.js` e `index.html` (Sobre) |
+| I-32 | `src/telas/detalhe.js` |
+| I-33 | `src/situacao.js`: "Expirado", sem motivo (o detalhe ficou vazio) |
+| C-17 | `index.html` (`#v5-info`): os números viraram `<span data-limite="raio|precisao">150 / 100</span>`; `src/limites-texto.js` os preenche com `lerLimitesPresenca()` (formato pt-BR) quando o diálogo abre, em `src/telas/mapa.js`. Enquanto carrega, e se a leitura falhar, ficam 150 e 100. Nenhum arquivo do kit foi mexido |
+| C-28 | `src/telas/segunda-etapa.js` |
+
+**Não aplicado ou aplicado só em parte:**
+
+- **I-24, passo 2 do "Sobre"** ("toque em “Eu também vi”. Isso indica que o problema continua."): a sugestão aprovada só trata do cartão ("marcado como visto por N pessoas"; feito). O texto do passo 2 do Sobre ficou como está; mudar essa frase pede uma sugestão nova.
+- **Seção 8 (achados que não são texto):** as fotos de contas excluídas na lista do detalhe e a concordância da festa ("10 confirmações em 3 semanas diferentes de consertos") não estavam na lista aprovada e não foram mexidas. A nota "semanas com atividade" do emblema Confirmador (I-22) também não.
+- **README.md:** a linha 222 diz que o administrador precisa de código "além da senha" (mesmo defeito de C-28, mas em documento, não no app). Não foi mexida.
+- **Textos do kit que o app nunca mostra** (`src/v5/fiscalizacao.js`, `src/v5/presenca.js`) continuam byte a byte iguais ao kit.
+
+**Kit byte a byte.** Nenhum item exigiu editar um arquivo conferido por `v5:conferir` ou `v5:conferir-kit`. Os textos do kit que mudaram (I-04, I-10, I-14, I-31, C-17) vivem em `index.html` e em `src/v5/textos-servico.js`, que não são conferidos (`v5:conferir`: 17 arquivos; `v5:conferir-kit`: 87 arquivos, os dois sem divergência). `src/v5/inicio.js` (I-11) também não é conferido.
+
+**Provas visuais.** As trocas de texto mudaram pixels de pares que antes davam diferença pequena. Os tetos de `scripts/v5/comparar-explicacoes.json` subiram só nos pares abaixo, cada um com a explicação ligada ao item da auditoria: `inicio-completa` (2,3 → 3,7), `inicio-celular-completa` (19,5 → 21,0), `rodape` (2,7 → 23,0), `projeto-completa` (1,0 → 1,4), `projeto-celular` (3,0 → 9,7), `eu-desktop` e `apos-inicio-eu-desktop` (1,2 → 1,3). Em todos o desenho é o mesmo, deslocado pelas linhas a mais (home, Sobre) ou pela frase mais curta (Eu). Os pares que não mudaram de texto ficaram com a mesma % de antes. As verificações de texto de `comparar.mjs`, `comparar-final.mjs` e `estados.mjs` passaram a esperar os novos textos.
+

@@ -9,8 +9,8 @@ só automática e precisa de um aparelho de verdade ou de uma conferência à m�
 ## Resumo
 
 - **Telas.** As 18 telas das capturas, em 390 × 844 escuro e 1440 × 960 claro, mais as 3 artes dos Stories,
-  foram comparadas pixel a pixel. 8 das 18 telas ficaram **idênticas** (0,000%) nas duas larguras: 01, 06, 12, 13,
-  14, 15, 16 e 18. As 3 artes dos Stories (PNG 1080 × 1920) também ficaram idênticas. As outras têm a diferença explicada logo abaixo: dados vivos do banco de teste, um estado de
+  foram comparadas pixel a pixel. 6 das 18 telas ficaram **idênticas** (0,000%) nas duas larguras: 01, 06, 14, 15, 16
+  e 18. Antes da auditoria de veracidade (22/12) eram 8: o 12 e o 13 mudaram por texto aprovado (ver abaixo). As 3 artes dos Stories (PNG 1080 × 1920) também ficaram idênticas. As outras têm a diferença explicada logo abaixo: dados vivos do banco de teste, um estado de
   ponteiro na captura do kit ou um desvio que você já aceitou.
 - **Larguras e temas.** Em 320, 360, 390, 430, 768, 1280 e 1440, nos dois temas, foram conferidas 210 telas: nenhuma
   tem rolagem horizontal, e os controles principais (botões, links-botão, campos e seletores) não se sobrepõem.
@@ -42,9 +42,9 @@ geometria dos diálogos descrito em "Desvios aceitos".
 | Par | Tela | 390 escuro | 1440 claro | Leitura |
 |---|---|---|---|---|
 | 01 | Home | 0,000% | 0,000% | idêntico (os Números da cidade ficam de fora: dados do banco) |
-| 02 | Home com os detalhes dos números | 8,828% | 6,544% | dados do banco local: outros tipos, 7 consertados em vez de 5 e outros bairros. A página fica ~107 px mais alta e desloca o resto. Ondas, cores, letras e mascotes coincidem |
-| 03 | Sobre o projeto | 0,136% | 0,044% | idêntico a olho; a diferença é antisserrilhado de texto |
-| 04 | Sobre com Licenças e créditos | 0,145% | 0,070% | idêntico a olho; antisserrilhado |
+| 02 | Home com os detalhes dos números | 15,541% | 11,150% | dados do banco local (outros tipos, 7 consertados em vez de 5, outros bairros) e, desde 22/12, o texto aprovado da auditoria: "Tempo médio do relato ao conserto" (I-11), a linha dos moradores (I-25), "Bairros com mais problemas abertos agora" (I-26) e a ressalva dos bairros (I-13). A página fica mais alta e desloca o resto. Ondas, cores, letras e mascotes coincidem |
+| 03 | Sobre o projeto | 9,374% | 0,741% | texto aprovado em 22/12: "Todos acompanham" (I-10) e o parágrafo de "O que já dá para fazer?" (I-31). No celular o primeiro ganha uma linha e desloca tudo abaixo (mesmo desenho, deslocado); a 1440 sobram só as letras desses parágrafos |
+| 04 | Sobre com Licenças e créditos | 11,243% | 0,599% | os mesmos textos do par 03 (I-10, I-31) e a frase de OpenStreetMap acrescentada às licenças (I-14). Mesmo desenho; no celular, deslocado |
 | 05 | Mapa (controles) | 1,280% | 0,676% | o mapa vivo aparece nos cantos arredondados dos painéis, que a máscara retangular não cobre |
 | 06 | Relatar: escolha do problema | 0,000% | 0,000% | idêntico |
 | 07 | Eu (Rodolfo) | 3,088% | 0,831% | desvio aceito: a ordem dos destaques segue os dados (rua limpa, caçador, olho no mato) |
@@ -56,8 +56,8 @@ geometria dos diálogos descrito em "Desvios aceitos".
 | 11 | Prévia do Story: primeiro relato | 0,033% | 1,220% | diálogo dentro do teto |
 | 11 | Prévia do Story: caçador de buracos | 0,033% | 1,220% | diálogo dentro do teto |
 | 11 | Prévia do Story: rua limpa | 0,033% | 1,220% | diálogo dentro do teto |
-| 12 | Perfil público | 0,000% | 0,000% | idêntico |
-| 13 | Ocorrência | 0,000% | 0,000% | idêntico (situação, bairro e histórico mascarados: dados do banco) |
+| 12 | Perfil público | 0,218% | 0,078% | só a faixa embaixo do apelido: "Juntos de Olho · Jundiaí" no lugar de "Jundiaí, SP" (I-29) |
+| 13 | Ocorrência | 14,090% | 0,000% | a 1440, idêntico. A 390, o título da situação ("N dias sem conserto", I-06) e "marcado como visto por N pessoas" (I-24) ganham uma linha no bloco mascarado e os botões descem 25 px (mesmo desenho, deslocado) |
 | 14 | E agora? | 0,000% | 0,000% | idêntico |
 | 15 | Entrar | 0,000% | 0,000% | idêntico |
 | 16 | Escolha do apelido | 0,000% | 0,000% | idêntico |
@@ -102,7 +102,7 @@ horizontal nem controles sobrepostos.
 | Comemoração após confirmação, fila, reconexão, deduplicação, isolamento entre contas, nada ao recarregar | **Aprovado** | `v5:final`: festa nas 3 conquistas, Escape, duas abas, app fechado, enviando, pergunta aberta, movimento reduzido, `?celebrar=` ignorado, ponta a ponta. pgTAP da reserva e do isolamento; `teste:emblemas-concorrencia` e `teste:emblemas-reabertura` |
 | Stories com a arte certa, marca acima dos raios, dimensões, compartilhar com suporte, sem suporte e cancelado; bloqueados e visitantes sem ação | **Aprovado (automático)** | PNG 1080 × 1920 a 0,000%; share simulado (ok, sem suporte, cancelado, falha); bloqueado e visitante sem botão; CSP sem violação |
 | Stories em aparelho real | **Pendente (manual)** | [pendencias.md](v5/final/pendencias.md) |
-| Login, apelido, ocorrência, E agora?, admin e MFA sem regressão; zero atalhos | **Aprovado** | Pares 13 a 18 (13, 14, 15, 16 e 18 idênticos; o par 17 se apoia no título, nos cartões e nos títulos das seções, porque as listas estão mascaradas); `teste:admin-mfa` (aal1 pede o código e aal2 abre a administração); busca no `dist/` abaixo. Estados difíceis: `npm run v5:estados` (34 OK, 0 FALHA), descrito em "Estados difíceis" |
+| Login, apelido, ocorrência, E agora?, admin e MFA sem regressão; zero atalhos | **Aprovado** | Pares 13 a 18 (14, 15, 16 e 18 idênticos; o 13 só difere por texto aprovado na auditoria de 22/12; o par 17 se apoia no título, nos cartões e nos títulos das seções, porque as listas estão mascaradas); `teste:admin-mfa` (aal1 pede o código e aal2 abre a administração); busca no `dist/` abaixo. Estados difíceis: `npm run v5:estados` (34 OK, 0 FALHA), descrito em "Estados difíceis" |
 | Teclado virtual do celular | **Pendente (manual)** | [pendencias.md](v5/final/pendencias.md) |
 | Relatório com arquivos, migrações, comandos, capturas e quadro | **Aprovado** | Este documento |
 
@@ -117,7 +117,7 @@ horizontal nem controles sobrepostos.
 | C5. Fica o texto do app sobre "Sua localização" | **Aprovado** | O bloco "Sua localização" de `index.html` não mudou desde o início desta entrega (diff conferido) |
 | C6. `#/numeros` e `#/ranking` levam à home com os detalhes abertos | **Aprovado** | `v5:final` par 02 |
 | C7. A dependência `leaflet` sai | **Aprovado** | `leaflet` não está em `package.json` nem no lock. No `dist/`, "leaflet" aparece só dentro do código da `pmtiles` (nome de função e mensagem de erro: `leafletRasterLayer`); não é a biblioteca Leaflet |
-| C8. Sem "Dados de exemplo"; "Jundiaí, SP" fixo no perfil público | **Aprovado** | Busca no `dist/` e prova do perfil público |
+| C8. Sem "Dados de exemplo"; faixa fixa no perfil público | **Aprovado** | Busca no `dist/` e prova do perfil público. A faixa dizia "Jundiaí, SP" e, por decisão do dono em 22/12 (auditoria I-29, o app não sabe onde a pessoa mora), passou a dizer "Juntos de Olho · Jundiaí" |
 
 ## Build final (busca de texto no `dist/`)
 
@@ -188,7 +188,7 @@ Resultado: 34 OK, 0 FALHA.
 | Offline | `context.setOffline` | Home: "Não foi possível carregar os números." com "Tentar novamente"; sem rede, a nova tentativa volta ao aviso; com a rede de volta, os números carregam. Mapa: abre e mostra "Não foi possível atualizar os problemas do mapa…" (com E agora? e o fechar); com a rede de volta, a próxima consulta responde 200 e o aviso sai sozinho; nenhuma exceção sem tratamento |
 | Rotas antigas | navegação direta | `#/mapa/lista-aberto` com conta: Meus relatos, filtro "aberto", aba Eu; visitante: `#/entrar`. `#/acompanhar` não é rota do app (só `#/mapa/lista-*` abre a tela "acompanhar"): cai no mapa, como qualquer endereço desconhecido |
 | Área segura | `Emulation.setSafeAreaInsetsOverride` (47 px em cima, 34 px embaixo) a 390 px, em home, mapa, Eu, relatar, ocorrência e Sobre | Toda regra com `env(safe-area-inset-*)` que vale para um elemento visível muda o valor calculado (8 no mapa, 2 no relatar, 1 na Eu e na ocorrência); nenhum controle fixo fica sob a área |
-| Formatação | resposta de `rpc/estatisticas` trocada na rede da página | 1234 aparece como "1.234" nos quatro números e em "1.234 moradores ajudaram nos últimos 30 dias.", sem corte a 320 e 390 px |
+| Formatação | resposta de `rpc/estatisticas` trocada na rede da página | 1234 aparece como "1.234" nos quatro números e em "1.234 moradores tiveram relatos ou confirmações validados nos últimos 30 dias.", sem corte a 320 e 390 px |
 | Apelido longo | resposta de `perfil_publico` e de `rpc/detalhe_problema` trocada na rede da página | "Ação Comunitária São João da Conceição" (38 caracteres) e um apelido de 40 caracteres acentuados, inteiros e sem rolagem lateral no perfil público e na descrição da ocorrência, a 320 e 390 px |
 
 O apelido longo entra pela rede da página porque `definir_apelido` só aceita de 3 a 20 letras, números, `_`, `.` e
@@ -323,7 +323,7 @@ execuções; o relatório não é gerado pelo script. As % dos pares não mudara
 | `npm run teste:emblemas` | `OK 8. admin_distribuicao_emblemas: conta comum recebe sem_permissao; admin sem MFA, mfa_necessario` |
 | `npm run teste:emblemas-concorrencia` | `OK 4. níveis guardados no fim: cacador_buracos 1, primeiro_relato 1` |
 | `npm run teste:emblemas-reabertura` | `OK 3. rodada 3: A esperou C, B esperou A; as duas reaberturas confirmaram sem erro; guardado = ao vivo (X, Y, Z)` |
-| `npm test` | `Test Files 59 passed (59)` · `Tests 727 passed (727)` |
+| `npm test` | `Test Files 59 passed (59)` · `Tests 727 passed (727)` (em 22/12, com a auditoria de textos aplicada: `Test Files 63 passed (63)` · `Tests 761 passed (761)`) |
 | `npm run build` | `✓ built in 709ms` |
 | `npm run v5:conferir` (com `V5_DIR`) | `17 arquivos conferidos` |
 | `npm run v5:conferir-kit` | `87 arquivos conferidos` |
@@ -340,5 +340,22 @@ execuções; o relatório não é gerado pelo script. As % dos pares não mudara
 
 `v5:comparar`, `v5:comparar-mapa` e `v5:final` rodaram um atrás do outro. As imagens que essas provas regravam em
 `docs/v5/` foram restauradas antes do commit; as % desta rodada são as mesmas da tabela.
+
+**Rodada de 22/12 (auditoria de textos aplicada, [auditoria-textos.md](v5/final/auditoria-textos.md) seção 9).** Rodada no Supabase local, depois do `teste:criar` e do `teste:rodolfo`. Abaixo, a última linha real de cada comando:
+
+| Comando | Resultado |
+|---|---|
+| `npm test` | `Test Files 63 passed (63)` · `Tests 761 passed (761)` |
+| `npm run build` | `✓ built in 759ms` |
+| `npm run v5:conferir` (com `V5_DIR`) | `17 arquivos conferidos` |
+| `npm run v5:conferir-kit` (com `KIT`) | `87 arquivos conferidos` |
+| `npm run v5:escopo` | `escopo/conta.css` (código 0, sem mudança nos arquivos versionados) |
+| `npm run v5:estados` | `Todas as provas de estados passaram.` (40 OK, 0 FALHA) |
+| `npm run v5:fluxo` | `Todas as provas do fluxo passaram.` (27 OK, 0 FALHA) |
+| `npm run v5:comparar` | `Todas as verificações passaram` (código 0) |
+| `npm run v5:comparar-mapa` | `Todas as verificações passaram` (código 0) |
+| `npm run v5:final` | `18 18-mfa 1440x960 light: 0.000%  (1440x960 kit, 1440x960 app)` (código 0, 269 OK, 0 FALHA) |
+
+A primeira rodada de `v5:final` reprovou 7 larguras por teto excedido (pares 02, 03, 04 e 13, todos por texto aprovado). Os tetos subiram em `scripts/v5/comparar-final-explicacoes.json` e `scripts/v5/comparar-explicacoes.json`, cada um com a explicação ligada ao item da auditoria, e a segunda rodada passou. Só as imagens dos pares que mudaram (02, 03, 04, 12 e 13 em `docs/v5/final/`, e os pares da home, do Sobre e da conta em `docs/v5/depois/` e `docs/v5/diferenca/`) foram mantidas; o resto do que as provas regravam foi restaurado.
 
 Os scripts `teste:limpar` e `fotos:limpar` não foram rodados: eles apagam dados e não testam nada.
