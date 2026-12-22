@@ -14,6 +14,9 @@
 // Durante a prova (e só nela) as regras de observação ficam desligadas e a chance do sorteio vai a 100%, como
 // em `teste:criar`; os valores originais voltam no fim, e o problema da prova é apagado (em cascata).
 // A comemoração automática é respondida com uma lista vazia na rede da página (a festa tem prova própria).
+// Atenção: uma execução interrompida (queda, kill) deixa a configuração local alterada (`sorteio_chance_pct` em 100
+// e as regras de observação desligadas) até a próxima `npm run v5:fluxo`, que a restaura a partir da cópia
+// guardada na pasta temporária. Ctrl+C (SIGINT) já restaura sozinho.
 // Uso (em web/, depois de `npm run build` e `npm run teste:criar`): npm run v5:fluxo
 import { existsSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
@@ -63,6 +66,11 @@ async function main() {
   if (existsSync(COPIA)) { definirConfig(JSON.parse(readFileSync(COPIA, 'utf8'))); unlinkSync(COPIA) }
   const original = lerConfig()
   writeFileSync(COPIA, JSON.stringify(original))
+  // Ctrl+C no meio da prova: devolve a configuração original antes de sair.
+  process.once('SIGINT', () => {
+    try { definirConfig(original); unlinkSync(COPIA) } catch (e) { console.error(`Não consegui restaurar a configuração: ${e.message}`) }
+    process.exit(130)
+  })
   const P = pontoLivre()
   let problema = null
   const { base, parar } = await subirPreview()
@@ -71,6 +79,10 @@ async function main() {
     definirConfig(DURANTE)
     browser = await chromium.launch({ channel: 'chrome', args: ARGS })
     const externos = []
+    // Gravações: qualquer pedido que não seja GET ou HEAD ao PostgREST, inclusive rpc, de todas as páginas.
+    // Exceção: as rpc só de leitura (STABLE), que o PostgREST recebe por POST.
+    const LEITURAS_POST = ['/rest/v1/rpc/detalhe_problema']
+    const escritas = []
     // Página de uma conta (null: visitante), com GPS no ponto da prova e sem festa.
     const abrir = async (quem, { largura = 390, altura = 844, geo = true } = {}) => {
       const ctx = await contexto(browser, {
@@ -79,6 +91,10 @@ async function main() {
       }, quem)
       await ctx.route('**/rest/v1/rpc/minhas_conquistas_novas*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
       const p = await ctx.newPage()
+      p.on('request', (r) => {
+        const u = new URL(r.url())
+        if (u.pathname.startsWith('/rest/v1') && !['GET', 'HEAD'].includes(r.method()) && !LEITURAS_POST.includes(u.pathname)) escritas.push(`${r.method()} ${u.pathname}`)
+      })
       p.on('request', (r) => { const h = new URL(r.url()).hostname; if (!['127.0.0.1', 'localhost'].includes(h) && !r.url().startsWith('data:')) externos.push(r.url()) })
       return { ctx, p }
     }
@@ -217,6 +233,7 @@ async function main() {
     {
       const { ctx, p } = await detalhe('caio_teste')
       const antes = externos.length
+      const escritasAntes = escritas.length
       let popups = 0
       ctx.on('page', () => popups++)
       await p.click('a.detalhe-prefeitura')
@@ -229,6 +246,8 @@ async function main() {
         && (await p.evaluate(() => location.hash)) === `#/e-agora/${encodeURIComponent(problema)}`,
         await p.evaluate(() => location.hash))
       checar('"Quero avisar a prefeitura": nenhum pedido a outro servidor e nenhuma janela aberta', externos.length === antes && popups === 0, JSON.stringify(externos.slice(antes)))
+      checar('"Quero avisar a prefeitura": nenhuma gravação no servidor (nenhum pedido que não seja GET a /rest/v1, rpc incluído)',
+        escritas.length === escritasAntes, JSON.stringify(escritas.slice(escritasAntes)))
       await ctx.close()
     }
 

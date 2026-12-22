@@ -1,5 +1,7 @@
 // `mascote`: o emblema da categoria (public/juntos/emblemas/<mascote>.svg, original do dono, sem
 // estrelas), mostrado na escolha do problema.
+import { numero } from './plural.js'
+
 export const CATEGORIAS = [
   { id: 'buraco', curto: 'Buraco', comArtigo: 'um buraco', rotulo: 'Buraco na via', genero: 'm', mascote: 'cacador_buracos' },
   { id: 'mato_alto', curto: 'Mato alto', comArtigo: 'mato alto', rotulo: 'Mato alto', genero: 'm', mascote: 'olho_no_mato' },
@@ -21,7 +23,7 @@ export function categoria(id) {
 
 export function textoParecido(cat, distanciaM) {
   const c = categoria(cat)
-  return `Já tem ${c.comArtigo} ${c.genero === 'f' ? 'relatada' : 'relatado'} a ${Math.round(distanciaM)} m. É o mesmo?`
+  return `Já tem ${c.comArtigo} ${c.genero === 'f' ? 'relatada' : 'relatado'} a ${numero(Math.round(distanciaM))} m. É o mesmo?`
 }
 
 export function passoOnde({ pos }) {

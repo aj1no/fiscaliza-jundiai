@@ -89,6 +89,8 @@ describe('quantos mostrar', () => {
   it('rotuloMais', () => {
     expect(rotuloMais(0, 71, 4)).toBe('Ver histórico (71)')
     expect(rotuloMais(12, 71, 12)).toBe('Mostrar mais (59)')
+    expect(rotuloMais(0, 1234, 4)).toBe('Ver histórico (1.234)')
+    expect(rotuloMais(12, 2234, 1000)).toBe('Mostrar mais (1.234)')
   })
 })
 
@@ -147,6 +149,8 @@ describe('emblemas', () => {
     expect(passos.map((p) => p.cumprido)).toEqual([false, false])
     const acima = passosProgresso(L('luz_na_rua', 1, 12, 4, 10, 3, 'x'))
     expect(acima.map((p) => p.texto)).toEqual(['12 casos · meta de 10', '4 semanas · meta de 3'])
+    expect(passosProgresso(L('luz_na_rua', 1, 1234, 4, 2000, 3, 'x'))[0].texto).toBe('1.234 de 2.000 casos')
+    expect(passosProgresso(L('luz_na_rua', 1, 2500, 4, 1234, 3, 'x'))[0].texto).toBe('2.500 casos · meta de 1.234')
     expect(acima[0].pct).toBe(100)
     expect(acima[0].cumprido).toBe(true)
   })

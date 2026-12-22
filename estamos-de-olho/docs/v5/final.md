@@ -226,7 +226,10 @@ terceira conta. Com a migração anterior, a primeira rodada falhou com `FALHOU 
   transação.
 - Um constraint trigger `DEFERRABLE INITIALLY DEFERRED` (`emblemas_drenar`) esvazia a fila no commit. Ele recalcula
   todas as pessoas de uma vez, em ordem de id.
-- No commit, cada transação pega as travas em ordem e não espera mais nada enquanto as segura, então não há ciclo.
+- No commit, cada transação pega as travas em ordem e, no uso normal, não espera mais nada enquanto as segura, então
+  não há ciclo. Resta uma exceção rara: os inserts em `emblemas_nivel` tomam `FOR KEY SHARE` em `perfis` e
+  `especialidades`, de modo que um `DELETE` físico de perfil ainda pode formar um ciclo. As contas costumam ser
+  apagadas de forma lógica (soft delete), e por isso isso quase não acontece.
 - No commit, os níveis guardados são iguais aos ao vivo, e `perfil_publico` continua lendo a tabela.
 
 **Depois da correção.**

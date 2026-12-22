@@ -6,7 +6,8 @@
 //   3. rotas antigas: #/mapa/lista-aberto (Meus relatos, filtro "Em aberto"; visitante vai a #/entrar) e
 //      #/acompanhar (não é rota: cai no mapa, como qualquer endereço desconhecido);
 //   4. área segura a 390 px (CDP Emulation.setSafeAreaInsetsOverride, 47 px em cima e 34 px embaixo):
-//      toda regra com env(safe-area-inset-*) que vale para um elemento visível muda o valor calculado, e
+//      toda regra com env(safe-area-inset-*) que vale para um elemento visível muda o valor calculado (nas
+//      telas que a declaram, ao menos uma precisa valer; nas demais, o resultado é "não se aplica"), e
 //      nenhum controle fixo fica sob a área;
 //   5. formatação: 1234 aparece como "1.234" nos números da home (resposta de rpc/estatisticas trocada
 //      na rede da página de prova; o banco não muda);
@@ -160,10 +161,10 @@ async function provarAreaSegura(browser, base) {
   const BASE = 34
   const telas = [
     { nome: 'home', rota: '', quem: null, pronto: '#cidade .metricas-cidade' },
-    { nome: 'mapa', rota: '#mapa', quem: null, pronto: 'canvas.maplibregl-canvas' },
-    { nome: 'Eu', rota: '#/eu', quem: 'ana_teste', pronto: '.conta-v5 #situacao' },
-    { nome: 'relatar', rota: '#mapa/relatar', quem: 'ana_teste', pronto: '.relatar-categorias .relatar-categoria', geo: true },
-    { nome: 'ocorrência', rota: null, quem: 'ana_teste', pronto: '.detalhe-acoes' },
+    { nome: 'mapa', areaSegura: true, rota: '#mapa', quem: null, pronto: 'canvas.maplibregl-canvas' },
+    { nome: 'Eu', areaSegura: true, rota: '#/eu', quem: 'ana_teste', pronto: '.conta-v5 #situacao' },
+    { nome: 'relatar', areaSegura: true, rota: '#mapa/relatar', quem: 'ana_teste', pronto: '.relatar-categorias .relatar-categoria', geo: true },
+    { nome: 'ocorrência', areaSegura: true, rota: null, quem: 'ana_teste', pronto: '.detalhe-acoes' },
     { nome: 'Sobre', rota: '#/sobre', quem: null, pronto: '#pagina-projeto' },
   ]
   const idOcorrencia = sqlLocal("select id from problemas where status = 'aberto' and " + SEM_FIXTURE_RODOLFO + ' order by id limit 1')
@@ -225,6 +226,16 @@ async function provarAreaSegura(browser, base) {
     const antes = new Map(sem.valores.map((v) => [v.chave, v.valor]))
     const aplicadas = com.valores.filter((v) => antes.has(v.chave) && antes.get(v.chave) !== v.valor)
     const paradas = com.valores.filter((v) => antes.has(v.chave) && antes.get(v.chave) === v.valor)
+    // `areaSegura`: a tela declara env(safe-area-inset-*) no CSS para elementos visíveis (conferido com a
+    // folha de estilos do build). Nessas, ao menos uma regra precisa valer e mudar o valor; nas outras, o
+    // resultado é "não se aplica", dito às claras, e uma regra nova nelas faz a prova avisar.
+    if (t.areaSegura) {
+      checar(`Área segura (${t.nome}, 390 px): ao menos uma regra com env(safe-area-inset-*) vale para um elemento visível e muda o valor calculado`,
+        aplicadas.length >= 1, `${com.valores.length} regra(s) visível(is), ${aplicadas.length} aplicada(s)`)
+    } else {
+      checar(`Área segura (${t.nome}, 390 px): não se aplica (a tela não declara env(safe-area-inset-*) para elemento visível)`,
+        com.valores.length === 0, `${com.valores.length} regra(s) visível(is); se passou a haver, marque a tela com areaSegura: true`)
+    }
     checar(`Área segura (${t.nome}, 390 px): toda regra com env(safe-area-inset-*) num elemento visível muda o valor calculado`,
       paradas.length === 0, `${aplicadas.length} aplicada(s): ${aplicadas.map((v) => v.chave.split(' | ').slice(1).join(' ')).join(', ') || 'nenhuma'}; sem efeito: ${paradas.map((v) => v.chave).join(', ') || 'nenhuma'}`)
     const sob = com.fixos.filter((f) => f.topo < TOPO || f.base > com.altura - BASE)

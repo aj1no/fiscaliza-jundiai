@@ -1,7 +1,7 @@
 // Regras puras da página Eu: relatos, destaques, próxima conquista, textos de progresso e estado da rota.
 // Os níveis e os totais vêm do servidor (meus_emblemas); aqui só se decide o que mostrar e como escrever.
 import { SELOS, ORDEM } from './selos.js'
-import { plural, contagem } from './plural.js'
+import { plural, contagem, numero } from './plural.js'
 
 const SITUACOES = ['todos', 'pendente', 'aberto', 'resolvido']
 const VER = ['todos', 'conquistados', 'a_conquistar']
@@ -62,7 +62,7 @@ export const quantosMostrar = ({ compacto, limite }) => limite || (compacto ? 3 
 
 export const proximoLimite = (mostrados) => mostrados + 8
 
-export const rotuloMais = (limite, total, mostrados) => (limite ? `Mostrar mais (${total - mostrados})` : `Ver histórico (${total})`)
+export const rotuloMais = (limite, total, mostrados) => (limite ? `Mostrar mais (${numero(total - mostrados)})` : `Ver histórico (${numero(total)})`)
 
 export function textoTempoRelato(data, agora = new Date()) {
   const ms = agora - new Date(data)
@@ -111,7 +111,7 @@ export function passosProgresso(e) {
   if (!s || s.unica || !(e.prox_quantidade > 0)) return []
   const criterios = [[e.total, e.prox_quantidade, s.unidade], [e.variedade, e.prox_variedade, unidadeSegundoCriterio(e.codigo)]]
   return criterios.filter(([, alvo]) => alvo > 0).map(([n, alvo, un]) => ({
-    texto: n > alvo ? `${quantia(n, un)} · meta de ${alvo}` : `${n} de ${quantia(alvo, un)}`,
+    texto: n > alvo ? `${quantia(n, un)} · meta de ${numero(alvo)}` : `${numero(n)} de ${quantia(alvo, un)}`,
     pct: Math.min(100, (n / alvo) * 100),
     cumprido: n >= alvo,
   }))

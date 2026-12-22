@@ -1,3 +1,4 @@
+import { numero } from '../plural.js'
 import { no } from '../dom.js'
 import { supabase } from '../supabase.js'
 import {
@@ -193,7 +194,7 @@ export function montar(el) {
         ['Geradas', 'geradas'], ['Exibidas', 'exibidas'], ['Respondidas', 'respondidas'],
         ['Dispensadas', 'dispensadas'], ['Vencidas', 'vencidas'],
       ]) {
-        ul.append(no('li', 'admin-item', `${rotulo}: ${Number(m?.[chave] ?? 0)}`))
+        ul.append(no('li', 'admin-item', `${rotulo}: ${numero(m?.[chave] ?? 0)}`))
       }
       bloco.append(ul, no('p', 'dica', 'Exibidas: contadas a partir desta versão do app.'))
     } catch (err) {

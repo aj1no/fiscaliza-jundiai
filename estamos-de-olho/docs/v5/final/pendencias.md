@@ -15,6 +15,9 @@ resolvido saiu desta lista e está registrado em [final.md](../final.md): o flux
     - iOS (Safari): o mesmo, e "Salvar imagem" grava o arquivo para escolher na galeria;
     - desktop (Chrome, Firefox e Safari): "Salvar imagem" baixa `juntos-de-olho-<emblema>-<nível>.png`; onde o
       navegador não aceita arquivos no Web Share, o botão "Compartilhar" fica oculto e a mensagem manda usar a galeria.
+  - Pergunta sorteada: responder uma pergunta sorteada de verdade no celular. No navegador emulado, o
+    `getCurrentPosition` com `maximumAge: 0` nunca recebeu uma leitura nova enquanto o `watchPosition` do mapa
+    rodava, e o `v5:fluxo` repete a última leitura por um atalho só de teste.
   - Teclado virtual: Relatar (descrição), Entrar, apelido e o código da verificação em duas etapas com o teclado
     aberto: o botão de enviar continua visível e nada fica sob a área segura. O CSS da área segura
     (`env(safe-area-inset-*)`) já está provado no navegador (`npm run v5:estados`); o teclado de verdade, não.
@@ -42,3 +45,7 @@ resolvido saiu desta lista e está registrado em [final.md](../final.md): o flux
   marca todas as contas com lançamento (ou com nível guardado) para recálculo, e o recálculo roda no commit dessa
   mesma transação, em ordem de id. Enquanto ele dura, o commit de qualquer outra gravação de pontuação dessas contas espera. Faça isso
   fora do horário de pico e, antes de a base crescer, passe o recálculo para lotes (várias transações curtas).
+  Uma mudança de metas, o `recalcular_emblemas_todos` e a carga seguram, cada um, uma trava consultiva por conta até
+  o commit. Passando de alguns milhares de contas, isso falha com "out of shared memory"
+  (`max_locks_per_transaction` × `max_connections`). Por isso passar para lotes antes de a base crescer é
+  obrigatório, não opcional.

@@ -11,6 +11,7 @@ describe('numeros', () => {
     expect(textoDeTotal(0, 0)).toBe('Sem dados')
     expect(textoDeTotal(0, 1)).toBe('0 de 1')
     expect(textoDeTotal(3, 7)).toBe('3 de 7')
+    expect(textoDeTotal(1234, 5678)).toBe('1.234 de 5.678')
   })
   it('linhasConsertadas ordena por resolvidos e depois por publicados, sem os vazios', () => {
     const cats = [

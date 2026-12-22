@@ -1,4 +1,4 @@
-import { contagem, plural } from './plural.js'
+import { contagem, numero, plural } from './plural.js'
 
 const num = (n) => Number(n).toLocaleString('pt-BR', { maximumFractionDigits: 1 })
 
@@ -8,7 +8,7 @@ export function textoPeriodo(p) {
   return 'nos últimos 30 dias'
 }
 
-export const textoDeTotal = (x, y) => (!y ? 'Sem dados' : `${x} de ${y}`)
+export const textoDeTotal = (x, y) => (!y ? 'Sem dados' : `${numero(x)} de ${numero(y)}`)
 
 // Tipos com publicados no período, pelos resolvidos hoje e depois pelos publicados (sem percentual).
 export function linhasConsertadas(cats) {

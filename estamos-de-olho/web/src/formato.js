@@ -1,4 +1,4 @@
-import { contagem } from './plural.js'
+import { contagem, numero } from './plural.js'
 
 const DIA_MS = 86400000
 
@@ -19,7 +19,7 @@ export function textoVistos(total, ultimo, agora = new Date()) {
 }
 
 export function textoAguardando(relatores, limiar) {
-  return `aguardando confirmação (${relatores}/${limiar})`
+  return `aguardando confirmação (${numero(relatores)}/${numero(limiar)})`
 }
 
 export const ROTULOS_STATUS = { pendente: 'Aguardando confirmação', aberto: 'Aberto', resolvido: 'Resolvido', expirado: 'Expirado' }

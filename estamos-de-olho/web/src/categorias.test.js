@@ -59,6 +59,7 @@ describe('mascotes das categorias', () => {
 describe('textoParecido', () => {
   it('arredonda a distância', () => {
     expect(textoParecido('buraco', 19.6)).toBe('Já tem um buraco relatado a 20 m. É o mesmo?')
+    expect(textoParecido('buraco', 1234.4)).toBe('Já tem um buraco relatado a 1.234 m. É o mesmo?')
   })
   it('concorda com o gênero da categoria', () => {
     expect(textoParecido('iluminacao', 20)).toBe('Já tem uma luz apagada relatada a 20 m. É o mesmo?')

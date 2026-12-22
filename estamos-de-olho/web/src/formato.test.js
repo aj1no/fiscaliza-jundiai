@@ -22,5 +22,6 @@ describe('formato', () => {
   })
   it('textoAguardando', () => {
     expect(textoAguardando(2, 5)).toBe('aguardando confirmação (2/5)')
+    expect(textoAguardando(1234, 2000)).toBe('aguardando confirmação (1.234/2.000)')
   })
 })

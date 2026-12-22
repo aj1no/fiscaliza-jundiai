@@ -1,4 +1,5 @@
 import { Mail } from 'lucide'
+import { numero as formatarNumero } from '../plural.js'
 import { no } from '../dom.js'
 import { supabase } from '../supabase.js'
 import { estadoSessao } from '../sessao.js'
@@ -75,7 +76,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
   }
   const numero = (n, texto) => {
     const s = no('span')
-    s.append(no('b', null, String(n)), ` ${texto}`)
+    s.append(no('b', null, formatarNumero(n)), ` ${texto}`)
     return s
   }
   $('impacto').append(
@@ -141,7 +142,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
 
   // ----- meus emblemas: a vitrine do perfil e a coleção (#/eu?emblemas) abrem a mesma ficha -----
   const conquistados = emblemas.filter((e) => e.nivel >= 1).length
-  $('qtd').textContent = `${conquistados} de ${ORDEM.length}`
+  $('qtd').textContent = `${formatarNumero(conquistados)} de ${formatarNumero(ORDEM.length)}`
   const abrir = (e, origem) => abrirFicha($('ficha'), fichaPessoal(e, acoesFicha), origem)
   for (const e of destaques(emblemas)) {
     const b = no('button')
@@ -228,7 +229,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
   })
   if (resumo) {
     const pendentes = resumo.observacao + resumo.em_analise
-    $('admin').textContent = resumo.precisa_mfa ? 'Administração' : `Administração (${pendentes})`
+    $('admin').textContent = resumo.precisa_mfa ? 'Administração' : `Administração (${formatarNumero(pendentes)})`
     $('admin').hidden = false
   }
   $('sair').addEventListener('click', async () => {
