@@ -7,7 +7,14 @@ const quantas = (n, singular, plurais) =>
 // Parágrafos de "Como funciona" (tela Sobre). sorteio: validacao_sorteio ligada (true), desligada
 // (false) ou desconhecida (null, usa o texto da regra antiga, que vale com a chave em 0).
 export function paragrafosComoFunciona({ sorteio, publicar, resolver }) {
-  const resolvido = `Só vira resolvido quando ${quantas(resolver, 'confirma', 'confirmam')}, no local, que foi resolvido. Esses números podem subir com o tempo, e o app sempre mostra o valor atual.`
+  // Confirmar no local não é o único caminho: com o sorteio ligado, os "Não" seguidos das perguntas
+  // levam o problema à equipe, que pode marcar resolvido (admin_decidir_verificacao); e confirmações
+  // só de contas novas vão para a análise da equipe antes (tentar_resolver). A equipe ajusta os
+  // limites para cima ou para baixo (admin_definir_limiar, 2 a 50).
+  const caminhoSorteio = sorteio
+    ? ', ou quando pessoas sorteadas que passam por lá dizem que ele não está mais lá e a equipe confere'
+    : ''
+  const resolvido = `Um problema vira resolvido quando ${quantas(resolver, 'confirma', 'confirmam')}, no local, que foi resolvido${caminhoSorteio}. Em alguns casos, a equipe confere antes de marcar como resolvido. Esses números podem mudar com o tempo, e o app sempre mostra o valor atual.`
   const inicio = sorteio == null
     ? [
         `Um problema só aparece no mapa depois de ser confirmado por moradores. Enquanto isso ele fica pendente, com a localização aproximada. ${resolvido}`,
