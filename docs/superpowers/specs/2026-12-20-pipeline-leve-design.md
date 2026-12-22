@@ -180,3 +180,21 @@ sem refazer nada.
 - Formato exato do relatório.
 - Como dividir `service.py` e `portal_transparencia.py` (só se ajudar nesta
   fase; não é objetivo).
+
+## O que a implementação descobriu (2026-12-22)
+
+- **Imprensa Oficial**: o site tem a API pública do WordPress, que permite
+  consultar qualquer período (testado até março de 2017). A restrição de "10
+  edições mais recentes" deixou de existir.
+- **Câmara (SAPL)**: respondeu com um desafio anti-robô (HTTP 403). O coletor
+  está pronto, mas a fonte aparece como `bloqueado`. A proteção não é
+  contornada; o caminho é pedir acesso ou exportação à Câmara.
+- **Limites antigos cortavam dados**: em 2025 há 1.656 licitações e 1.370
+  linhas de contratos; o coletor antigo parava em 100 e 150. O limite agora é
+  10.000 e o relatório avisa se cortar.
+- **Contratos e receitas se sobrescreviam**: o Portal repete o contrato a cada
+  termo aditivo, e receitas extraorçamentárias não têm código. Agora há um
+  documento por contrato, com todos os termos, e uma receita por descrição.
+- **Alerta de falha**: um bloqueio alerta só na primeira vez em que aparece.
+- `collectors/camara_sapl.py` foi removido por não ser usado.
+- O teste de acesso a partir do GitHub ainda não foi feito: depende do push.
