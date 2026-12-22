@@ -164,7 +164,7 @@ try {
   const doBanco = numerosDoBanco()
   checar('#cidade: 4 métricas com os rótulos da prévia', JSON.stringify(cidade.rotulos) === JSON.stringify(['Problemas publicados', 'Consertos confirmados', 'Em aberto agora', 'Tempo médio do relato ao conserto']), cidade.rotulos.join(' | '))
   checar('#cidade: os 4 números são os do banco local (estatisticas 30d)', JSON.stringify(cidade.valores) === JSON.stringify(doBanco), `app: ${cidade.valores.join(' | ')}; banco: ${doBanco.join(' | ')}`)
-  checar('#cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" (botão que expande #detalhes-cidade, fechado e habilitado depois de carregar)', cidade.periodo === 'Últimos 30 dias' && /moradores? (teve|tiveram) relatos ou confirmações validados nos últimos 30 dias/.test(cidade.moradores ?? '') && cidade.detalhes === 'detalhes-cidade|false|false', `${cidade.periodo} · ${cidade.moradores} · ${cidade.detalhes}`)
+  checar('#cidade: período "Últimos 30 dias", linha dos moradores e "Ver detalhes" (botão que expande #detalhes-cidade, fechado e habilitado depois de carregar)', cidade.periodo === 'Últimos 30 dias' && /moradores? (teve|tiveram) relatos, confirmações ou respostas validados nos últimos 30 dias/.test(cidade.moradores ?? '') && cidade.detalhes === 'detalhes-cidade|false|false', `${cidade.periodo} · ${cidade.moradores} · ${cidade.detalhes}`)
   const regiao = await p.evaluate(() => {
     const vivos = [...document.querySelectorAll('#cidade [role="status"], #cidade [aria-live]')]
     const a = document.querySelector('#aviso-cidade')

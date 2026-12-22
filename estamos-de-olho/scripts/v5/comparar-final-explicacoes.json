@@ -20,12 +20,12 @@
     "explicacao": "As listas da administração são dados vivos (teste:criar): no banco local há mais problemas em análise e nenhuma denúncia, e o app tem a seção 'Perguntas (30 dias)'. O conteúdo das listas é mascarado, mas a altura dos cartões muda e desloca 'Denúncias'. Título, cartões, títulos das seções e 'Nada para revisar agora.' coincidem."
   },
   "03": {
-    "teto": { "390": 9.5, "1440": 0.8 },
-    "explicacao": "Texto aprovado na auditoria de veracidade (22/12): \"Todos acompanham\" (I-10) e o parágrafo de \"O que já dá para fazer?\" (I-31) mudaram de palavras. No celular o primeiro ganha uma linha e tudo abaixo da seção verde se desloca (mesmo desenho, deslocado); no computador a diferença são só as letras dos dois parágrafos."
+    "teto": { "390": 13.4, "1440": 5.3 },
+    "explicacao": "Texto aprovado na auditoria de veracidade (22/12): \"Todos acompanham\" (I-10) e o parágrafo de \"O que já dá para fazer?\" (I-31) mudaram de palavras. No celular o primeiro ganha uma linha e tudo abaixo da seção verde se desloca (mesmo desenho, deslocado); no computador a diferença são só as letras dos dois parágrafos. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho."
   },
   "04": {
-    "teto": { "390": 11.4, "1440": 0.7 },
-    "explicacao": "Mesmo motivo de 03 (I-10 e I-31), mais a frase acrescentada em \"Licenças e créditos\" (I-14): \"Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.\" No celular o deslocamento é o da seção verde, como em 03."
+    "teto": { "390": 14.2, "1440": 5.7 },
+    "explicacao": "Mesmo motivo de 03 (I-10 e I-31), mais a frase acrescentada em \"Licenças e créditos\" (I-14): \"Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.\" No celular o deslocamento é o da seção verde, como em 03. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho."
   },
   "13": {
     "teto": { "390": 14.3 },

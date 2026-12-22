@@ -117,10 +117,10 @@ describe('numeros-detalhes.js', () => {
 })
 
 describe('numeros.js', () => {
-  it('moradores com relatos ou confirmações validados', () => {
-    expect(textoMoradores(1)).toBe('1 morador teve relatos ou confirmações validados nos últimos 30 dias')
-    expect(textoMoradores(2)).toBe('2 moradores tiveram relatos ou confirmações validados nos últimos 30 dias')
-    expect(textoMoradores(1234)).toBe('1.234 moradores tiveram relatos ou confirmações validados nos últimos 30 dias')
+  it('moradores com relatos, confirmações ou respostas validados', () => {
+    expect(textoMoradores(1)).toBe('1 morador teve relatos, confirmações ou respostas validados nos últimos 30 dias')
+    expect(textoMoradores(2)).toBe('2 moradores tiveram relatos, confirmações ou respostas validados nos últimos 30 dias')
+    expect(textoMoradores(1234)).toBe('1.234 moradores tiveram relatos, confirmações ou respostas validados nos últimos 30 dias')
   })
 })
 

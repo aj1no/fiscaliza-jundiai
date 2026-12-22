@@ -31,9 +31,9 @@ describe('numeros', () => {
   })
 
   it('textoMoradores', () => {
-    expect(textoMoradores(12)).toBe('12 moradores tiveram relatos ou confirmações validados nos últimos 30 dias')
-    expect(textoMoradores(1)).toBe('1 morador teve relatos ou confirmações validados nos últimos 30 dias')
-    expect(textoMoradores(1234)).toBe('1.234 moradores tiveram relatos ou confirmações validados nos últimos 30 dias')
+    expect(textoMoradores(12)).toBe('12 moradores tiveram relatos, confirmações ou respostas validados nos últimos 30 dias')
+    expect(textoMoradores(1)).toBe('1 morador teve relatos, confirmações ou respostas validados nos últimos 30 dias')
+    expect(textoMoradores(1234)).toBe('1.234 moradores tiveram relatos, confirmações ou respostas validados nos últimos 30 dias')
     expect(textoMoradores(0)).toBeNull()
     expect(textoMoradores(undefined)).toBeNull()
     expect(textoMoradores(null)).toBeNull()

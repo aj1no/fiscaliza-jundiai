@@ -134,7 +134,8 @@ O dono aprovou **todas** as sugestões. Cada texto abaixo foi trocado pela colun
 
 **Não aplicado ou aplicado só em parte:**
 
-- **I-24, passo 2 do "Sobre"** ("toque em “Eu também vi”. Isso indica que o problema continua."): a sugestão aprovada só trata do cartão ("marcado como visto por N pessoas"; feito). O texto do passo 2 do Sobre ficou como está; mudar essa frase pede uma sugestão nova.
+- **I-24, passo 2 do "Sobre"**: aplicado depois, com texto aprovado pelo dono em 22/12: "toque em “Eu também vi”. Isso registra que você viu o problema; não conta para publicar nem para resolver."
+- **I-25, ajuste aprovado em 22/12:** a contagem também inclui quem só respondeu às perguntas sorteadas ("continua lá?"); o texto passou a "N moradores tiveram relatos, confirmações ou respostas validados nos últimos 30 dias".
 - **Seção 8 (achados que não são texto):** as fotos de contas excluídas na lista do detalhe e a concordância da festa ("10 confirmações em 3 semanas diferentes de consertos") não estavam na lista aprovada e não foram mexidas. A nota "semanas com atividade" do emblema Confirmador (I-22) também não.
 - **README.md:** a linha 222 diz que o administrador precisa de código "além da senha" (mesmo defeito de C-28, mas em documento, não no app). Não foi mexida.
 - **Textos do kit que o app nunca mostra** (`src/v5/fiscalizacao.js`, `src/v5/presenca.js`) continuam byte a byte iguais ao kit.

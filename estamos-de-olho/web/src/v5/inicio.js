@@ -28,7 +28,7 @@ export function metricasDaCidade(est) {
   ]
 }
 
-// Linha dos moradores com relatos ou confirmações validados no período, ou null quando não há nenhum.
+// Linha dos moradores com relatos, confirmações ou respostas validados no período, ou null quando não há nenhum.
 export function notaMoradores(est) {
   const t = textoMoradores(est.moradores)
   return t ? t + '.' : null

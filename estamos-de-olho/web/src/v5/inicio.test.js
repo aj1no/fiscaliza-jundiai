@@ -24,8 +24,8 @@ describe('home da v5: números da cidade', () => {
   it('linha dos moradores só quando alguém ajudou', () => {
     expect(notaMoradores({ moradores: 0 })).toBeNull()
     expect(notaMoradores({})).toBeNull()
-    expect(notaMoradores({ moradores: 1 })).toBe('1 morador teve relatos ou confirmações validados nos últimos 30 dias.')
-    expect(notaMoradores({ moradores: 5 })).toBe('5 moradores tiveram relatos ou confirmações validados nos últimos 30 dias.')
+    expect(notaMoradores({ moradores: 1 })).toBe('1 morador teve relatos, confirmações ou respostas validados nos últimos 30 dias.')
+    expect(notaMoradores({ moradores: 5 })).toBe('5 moradores tiveram relatos, confirmações ou respostas validados nos últimos 30 dias.')
   })
 })
 
