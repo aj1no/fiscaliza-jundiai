@@ -29,7 +29,11 @@
     "v5:comparar-mapa": "node ../scripts/v5/comparar-mapa.mjs",
     "v5:referencia-previa": "node ../scripts/v5/referencia-previa.mjs",
     "v5:estados": "node ../scripts/v5/estados.mjs",
-    "v5:fluxo": "node ../scripts/v5/fluxo.mjs"
+    "v5:fluxo": "node ../scripts/v5/fluxo.mjs",
+    "admin-v1:ambiente": "node ../scripts/admin-v1/ambiente.mjs",
+    "admin-v1:semear": "node ../scripts/admin-v1/semear.mjs",
+    "admin-v1:reversao": "node ../scripts/admin-v1/reversao.mjs",
+    "admin-v1:conferir-kit": "node ../scripts/admin-v1/conferir-kit.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",

@@ -1,0 +1,109 @@
+{
+  "fonte": "docs/admin-v1/levantamento.md, Apêndice D; protótipo referencia/painel/administradores.js:8-16 (perfis) e 116-136 (regras de dependência). Compartilhado pelo pgTAP 41 e por web/src/admin-app/permissoes.js (lote 02).",
+  "notacao": "Cada área leva um texto com as letras que tem, em ordem R, W, X: R = ler, W = alterar, X = exportar. Área ausente = sem acesso.",
+  "areas": ["geral", "mapa", "lista", "moderacao", "penalidades", "comunidade", "estatisticas", "relatorios", "configuracoes"],
+  "letras": { "R": "ler", "W": "alterar", "X": "exportar" },
+  "alterar_so_em": ["lista", "moderacao", "penalidades", "configuracoes"],
+  "exportar_exceto": ["configuracoes"],
+  "perfis": {
+    "moderacao": { "geral": "R", "mapa": "R", "lista": "RW", "moderacao": "RW", "penalidades": "R", "comunidade": "R" },
+    "analise": { "geral": "RX", "mapa": "RX", "lista": "R", "estatisticas": "RX", "relatorios": "RX" },
+    "consulta": { "geral": "R", "mapa": "R", "lista": "R", "estatisticas": "R" },
+    "gestao": { "geral": "RX", "mapa": "RX", "lista": "RWX", "moderacao": "RWX", "penalidades": "RWX", "comunidade": "RX", "estatisticas": "RX", "relatorios": "RX", "configuracoes": "RW" },
+    "personalizado": {}
+  },
+  "regras": [
+    { "n": 1, "texto": "W ou X implica R." },
+    { "n": 2, "texto": "Tirar R limpa a área." },
+    { "n": 3, "texto": "Penalidades W garante moderacao R e lista R." },
+    { "n": 4, "texto": "Qualquer moderacao garante lista R." },
+    { "n": 5, "texto": "Sem lista, sem moderacao." },
+    { "n": 6, "texto": "Sem moderacao, penalidades perde W." },
+    { "n": 7, "texto": "Mudança manual vira \"Personalizado\"." }
+  ],
+  "casos": [
+    {
+      "regra": 1, "descricao": "Marcar W em lista sem R traz o R junto",
+      "antes": { "perfil": "personalizado", "matriz": {} },
+      "mudanca": { "area": "lista", "letra": "W", "marcado": true },
+      "depois": { "perfil": "personalizado", "matriz": { "lista": "RW" } }
+    },
+    {
+      "regra": 1, "descricao": "Marcar X em estatisticas sem R traz o R junto",
+      "antes": { "perfil": "consulta", "matriz": { "geral": "R", "mapa": "R", "lista": "R", "estatisticas": "R" } },
+      "mudanca": { "area": "relatorios", "letra": "X", "marcado": true },
+      "depois": { "perfil": "personalizado", "matriz": { "geral": "R", "mapa": "R", "lista": "R", "estatisticas": "R", "relatorios": "RX" } }
+    },
+    {
+      "regra": 2, "descricao": "Tirar R de geral limpa o X junto",
+      "antes": { "perfil": "analise", "matriz": { "geral": "RX", "mapa": "RX", "lista": "R", "estatisticas": "RX", "relatorios": "RX" } },
+      "mudanca": { "area": "geral", "letra": "R", "marcado": false },
+      "depois": { "perfil": "personalizado", "matriz": { "mapa": "RX", "lista": "R", "estatisticas": "RX", "relatorios": "RX" } }
+    },
+    {
+      "regra": 2, "descricao": "Tirar só o W mantém o R",
+      "antes": { "perfil": "gestao", "matriz": { "geral": "RX", "mapa": "RX", "lista": "RWX", "moderacao": "RWX", "penalidades": "RWX", "comunidade": "RX", "estatisticas": "RX", "relatorios": "RX", "configuracoes": "RW" } },
+      "mudanca": { "area": "configuracoes", "letra": "W", "marcado": false },
+      "depois": { "perfil": "personalizado", "matriz": { "geral": "RX", "mapa": "RX", "lista": "RWX", "moderacao": "RWX", "penalidades": "RWX", "comunidade": "RX", "estatisticas": "RX", "relatorios": "RX", "configuracoes": "R" } }
+    },
+    {
+      "regra": 3, "descricao": "Penalidades W traz moderacao R e lista R",
+      "antes": { "perfil": "personalizado", "matriz": {} },
+      "mudanca": { "area": "penalidades", "letra": "W", "marcado": true },
+      "depois": { "perfil": "personalizado", "matriz": { "lista": "R", "moderacao": "R", "penalidades": "RW" } }
+    },
+    {
+      "regra": 3, "descricao": "Penalidades W não rebaixa moderacao e lista que já têm mais letras",
+      "antes": { "perfil": "moderacao", "matriz": { "geral": "R", "mapa": "R", "lista": "RW", "moderacao": "RW", "penalidades": "R", "comunidade": "R" } },
+      "mudanca": { "area": "penalidades", "letra": "W", "marcado": true },
+      "depois": { "perfil": "personalizado", "matriz": { "geral": "R", "mapa": "R", "lista": "RW", "moderacao": "RW", "penalidades": "RW", "comunidade": "R" } }
+    },
+    {
+      "regra": 4, "descricao": "Moderacao R traz lista R",
+      "antes": { "perfil": "personalizado", "matriz": {} },
+      "mudanca": { "area": "moderacao", "letra": "R", "marcado": true },
+      "depois": { "perfil": "personalizado", "matriz": { "lista": "R", "moderacao": "R" } }
+    },
+    {
+      "regra": 5, "descricao": "Tirar lista tira moderacao; penalidades fica só com R",
+      "antes": { "perfil": "moderacao", "matriz": { "geral": "R", "mapa": "R", "lista": "RW", "moderacao": "RW", "penalidades": "R", "comunidade": "R" } },
+      "mudanca": { "area": "lista", "letra": "R", "marcado": false },
+      "depois": { "perfil": "personalizado", "matriz": { "geral": "R", "mapa": "R", "penalidades": "R", "comunidade": "R" } }
+    },
+    {
+      "regra": 6, "descricao": "Sem lista e sem moderacao, penalidades perde W e X fica",
+      "antes": { "perfil": "gestao", "matriz": { "geral": "RX", "mapa": "RX", "lista": "RWX", "moderacao": "RWX", "penalidades": "RWX", "comunidade": "RX", "estatisticas": "RX", "relatorios": "RX", "configuracoes": "RW" } },
+      "mudanca": { "area": "lista", "letra": "R", "marcado": false },
+      "depois": { "perfil": "personalizado", "matriz": { "geral": "RX", "mapa": "RX", "penalidades": "RX", "comunidade": "RX", "estatisticas": "RX", "relatorios": "RX", "configuracoes": "RW" } }
+    },
+    {
+      "regra": 6, "descricao": "Tirar moderacao tira o W de penalidades",
+      "antes": { "perfil": "personalizado", "matriz": { "lista": "R", "moderacao": "R", "penalidades": "RW" } },
+      "mudanca": { "area": "moderacao", "letra": "R", "marcado": false },
+      "depois": { "perfil": "personalizado", "matriz": { "lista": "R", "penalidades": "R" } }
+    },
+    {
+      "regra": 7, "descricao": "Marcar uma letra num perfil pronto vira Personalizado",
+      "antes": { "perfil": "consulta", "matriz": { "geral": "R", "mapa": "R", "lista": "R", "estatisticas": "R" } },
+      "mudanca": { "area": "comunidade", "letra": "R", "marcado": true },
+      "depois": { "perfil": "personalizado", "matriz": { "geral": "R", "mapa": "R", "lista": "R", "comunidade": "R", "estatisticas": "R" } }
+    }
+  ],
+  "invalidas": [
+    { "descricao": "W fora das áreas que alteram", "matriz": { "geral": "RW" } },
+    { "descricao": "X em configuracoes", "matriz": { "configuracoes": "RX" } },
+    { "descricao": "W sem R", "matriz": { "lista": "W" } },
+    { "descricao": "X sem R", "matriz": { "relatorios": "X" } },
+    { "descricao": "Área desconhecida", "matriz": { "administradores": "R" } }
+  ],
+  "contas_teste": {
+    "dono_teste": { "perfil": "gestao", "proprietario": true, "ativo": true, "totp": true },
+    "moderacao_teste": { "perfil": "moderacao", "ativo": true, "totp": true },
+    "analise_teste": { "perfil": "analise", "ativo": true, "totp": true },
+    "consulta_teste": { "perfil": "consulta", "ativo": true, "totp": true },
+    "gestao_teste": { "perfil": "gestao", "ativo": true, "totp": true },
+    "personalizado_teste": { "perfil": "personalizado", "matriz": { "geral": "R", "lista": "R", "moderacao": "R", "relatorios": "RX" }, "ativo": true, "totp": true },
+    "desativado_teste": { "perfil": "moderacao", "ativo": false, "totp": true },
+    "cidadao_teste": { "membro": false, "totp": false }
+  }
+}

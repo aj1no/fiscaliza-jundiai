@@ -1,3 +1,9 @@
 # Senha das contas de teste locais (gerada por npm run teste:criar)
 scripts/teste/.contas.json
 scripts/teste/.config-original.json
+
+# Provas do painel (Kit V1): contas, ambiente e semente da pilha descartável (scripts/admin-v1)
+scripts/admin-v1/.contas.json
+scripts/admin-v1/.ambiente.json
+scripts/admin-v1/semente.sql
+scripts/admin-v1/semente.sql.sha256
