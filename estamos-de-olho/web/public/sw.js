@@ -20,8 +20,11 @@ const BARRADOS = ['auth/', 'rest/', 'storage/', 'functions/']
 // Painel administrativo (admin.html e os arquivos assets/admin-*): nada dele passa pelo cache. A navegação
 // para admin.html vai só pela rede, para nunca sair do BASE (o index.html do cidadão) nem ser gravada por cima.
 // Também /admin, sem a extensão: hospedagens como o Cloudflare Pages redirecionam admin.html para lá.
+// E os arquivos que só a entrada do painel alcança, tenham o nome que tiverem (vendor, CSS e fontes só dele):
+// a lista entra no build (plugin `swVersao`, arquivosDoPainel); fora dele fica vazia.
 const DO_PAINEL = /^(admin(?:\.html)?(?:[/?#]|$)|assets\/admin-)/
-const doPainel = (rel) => rel !== null && DO_PAINEL.test(rel)
+const SO_DO_PAINEL = new Set([/* __SO_DO_PAINEL__ */])
+const doPainel = (rel) => rel !== null && (DO_PAINEL.test(rel) || SO_DO_PAINEL.has(rel.split(/[?#]/)[0]))
 
 function guardavel(req) {
   if (req.method !== 'GET') return false

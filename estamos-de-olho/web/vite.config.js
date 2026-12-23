@@ -32,11 +32,51 @@ export const pedacosSobDemanda = (bundle) => {
     for (const f of [...(bundle[arquivo].imports ?? []), ...(bundle[arquivo].dynamicImports ?? [])]) visitar(f)
   }
   for (const [arquivo, s] of pedacos) if (s.isEntry && !ehEntradaDoPainel(s)) visitar(arquivo)
+  const soDoPainel = new Set(arquivosDoPainel(bundle))
   return pedacos
     .filter(([arquivo, s]) => !s.isEntry && s.isDynamicEntry && doCidadao.has(arquivo))
     .flatMap(([arquivo, s]) => [arquivo, ...(s.imports ?? []), ...(s.viteMetadata?.importedCss ?? [])])
-    .filter((f) => !ehDoPainel(f))
+    .filter((f) => !ehDoPainel(f) && !soDoPainel.has(f))
     .sort()
+}
+// Arquivos que só o painel alcança, pelo grafo e não pelo nome: os pedaços (e o vendor de node_modules) que
+// só a entrada admin.html importa, o CSS que eles emitem e os arquivos (fontes, imagens) que esse CSS, o HTML
+// ou os pedaços citam. É o que a entrada do painel alcança menos o que as entradas do cidadão alcançam; um
+// arquivo que nenhuma das duas alcança (licencas.json, por exemplo) fica de fora. A lista vai para o sw.js
+// (marcador __SO_DO_PAINEL__), que não guarda nada dela, tenha o nome que tiver.
+const textoDe = (s) => (typeof s?.source === 'string' ? s.source : s?.source instanceof Uint8Array ? Buffer.from(s.source).toString('utf8') : '')
+const ehHtml = (arquivo) => /\.html$/.test(arquivo)
+const ehHtmlDoPainel = (arquivo) => /(^|\/)admin\.html$/.test(arquivo)
+export const arquivosDoPainel = (bundle) => {
+  const nomes = Object.keys(bundle)
+  // Também pelo texto (JS, CSS e HTML): fontes citadas no CSS e workers (new URL) não vêm nos metadados do
+  // pedaço. Páginas nunca contam como citadas: um link do app para admin.html não põe o painel no cidadão.
+  const citadosPor = (arquivo) => {
+    const s = bundle[arquivo]
+    const texto = s.type === 'chunk' ? s.code ?? '' : /\.(css|html|m?js)$/.test(arquivo) ? textoDe(s) : ''
+    return [
+      ...(s.imports ?? []), ...(s.dynamicImports ?? []),
+      ...(s.viteMetadata?.importedCss ?? []), ...(s.viteMetadata?.importedAssets ?? []),
+      ...(texto ? nomes.filter((n) => n !== arquivo && texto.includes(n.split('/').pop())) : []),
+    ].filter((n) => !ehHtml(n))
+  }
+  const alcance = (raizes) => {
+    const vistos = new Set()
+    const pilha = [...raizes]
+    while (pilha.length) {
+      const a = pilha.pop()
+      if (vistos.has(a) || !bundle[a]) continue
+      vistos.add(a)
+      pilha.push(...citadosPor(a))
+    }
+    return vistos
+  }
+  const ehRaiz = (painel) => ([a, s]) => (s.type === 'chunk'
+    ? s.isEntry && ehEntradaDoPainel(s) === painel
+    : ehHtml(a) && ehHtmlDoPainel(a) === painel)
+  const raizesDe = (painel) => Object.entries(bundle).filter(ehRaiz(painel)).map(([a]) => a)
+  const doCidadao = alcance(raizesDe(false))
+  return [...alcance(raizesDe(true))].filter((a) => !doCidadao.has(a)).sort()
 }
 // Nome dos pedaços: os do painel (algum módulo de src/admin-app) levam o prefixo admin-, que o service
 // worker barra; os do cidadão nunca começam por admin- (o antigo telas/admin.js, carregado sob demanda
@@ -109,7 +149,9 @@ const swVersao = () => ({
     const lista = [...pedacosSobDemanda(bundle), ...ARQUIVOS_LICENCAS, ...desenhos]
       .map((f) => JSON.stringify(f))
       .join(', ')
-    writeFileSync(arquivo, fonte.replace('__VERSAO__', versao).replace('/* __SOB_DEMANDA__ */', lista))
+    if (!fonte.includes('/* __SO_DO_PAINEL__ */')) throw new Error('sw.js sem o marcador __SO_DO_PAINEL__')
+    const painel = arquivosDoPainel(bundle).map((f) => JSON.stringify(f)).join(', ')
+    writeFileSync(arquivo, fonte.replace('__VERSAO__', versao).replace('/* __SOB_DEMANDA__ */', lista).replace('/* __SO_DO_PAINEL__ */', painel))
   },
 })
 

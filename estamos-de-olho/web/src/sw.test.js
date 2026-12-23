@@ -2,7 +2,7 @@ import { describe, it, expect, vi } from 'vitest'
 import { readFileSync } from 'node:fs'
 import vm from 'node:vm'
 import { desenhosPublicos } from '../vite.config.js'
-import { pedacosSobDemanda, nomeDoPedaco } from '../vite.config.js'
+import { pedacosSobDemanda, nomeDoPedaco, arquivosDoPainel } from '../vite.config.js'
 
 // Carrega public/sw.js num contexto isolado e devolve o ouvinte de `fetch`.
 function carregar(cache) {
@@ -185,5 +185,85 @@ describe('vite: o precache do cidadão não leva o painel', () => {
     expect(nomeDoPedaco({ name: 'admin', moduleIds: ['/w/src/telas/admin.js'] })).toBe('assets/legado-[hash].js')
     expect(nomeDoPedaco({ name: 'mapa', moduleIds: ['/w/src/telas/mapa.js'] })).toBe('assets/[name]-[hash].js')
     expect(nomeDoPedaco({ name: 'administra', moduleIds: [] })).toBe('assets/legado-[hash].js')
+  })
+})
+
+// Barreira pelo grafo, não pelo nome: um vendor de node_modules, o CSS de um pedaço sob demanda e uma fonte
+// que só o painel alcança não levam o prefixo admin-, e mesmo assim ficam fora do cache do cidadão.
+describe('vite + sw: o que só o painel alcança fica fora do cache, tenha o nome que tiver', () => {
+  const pacote = () => ({
+    'index.html': { type: 'asset', source: '<script src="/assets/index-a.js"></script><link href="/assets/index-a.css">' },
+    'admin.html': { type: 'asset', source: '<script src="/assets/admin-e.js"></script><link href="/assets/supabase-s.js"><link href="/assets/admin-e.css">' },
+    'assets/index-a.js': { type: 'chunk', isEntry: true, facadeModuleId: '/w/index.html', imports: ['assets/supabase-s.js'], dynamicImports: ['assets/mapa-m.js'], viteMetadata: { importedCss: new Set(['assets/index-a.css']) } , code: 'location.href="admin.html"' },
+    'assets/index-a.css': { type: 'asset', source: '@font-face{src:url(/assets/manrope-f.woff2)}' },
+    'assets/mapa-m.js': { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: ['assets/supabase-s.js'], dynamicImports: [], viteMetadata: { importedCss: new Set(['assets/mapa-m.css']) } },
+    'assets/mapa-m.css': { type: 'asset', source: '.m{}' },
+    'assets/supabase-s.js': { type: 'chunk', isEntry: false, isDynamicEntry: false, imports: [], dynamicImports: [] },
+    'assets/manrope-f.woff2': { type: 'asset', source: new Uint8Array([1, 2]) },
+    'assets/admin-e.js': { type: 'chunk', isEntry: true, facadeModuleId: '/w/admin.html', imports: ['assets/supabase-s.js'], dynamicImports: ['assets/pdf-p.js'], viteMetadata: { importedCss: new Set(['assets/admin-e.css']) } },
+    'assets/admin-e.css': { type: 'asset', source: '@font-face{src:url(/assets/manrope-f.woff2)}' },
+    // Pedaço sob demanda do painel (exportar PDF), com vendor de node_modules, CSS, fonte e imagem só dele.
+    'assets/pdf-p.js': { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: ['assets/pdf-lib-v.js'], dynamicImports: [], viteMetadata: { importedCss: new Set(['assets/pdf-c.css']), importedAssets: new Set(['assets/selo-i.png']) } },
+    'assets/pdf-lib-v.js': { type: 'chunk', isEntry: false, isDynamicEntry: false, imports: [], dynamicImports: [], code: 'new Worker(new URL("pdf.worker-w.mjs", import.meta.url))' },
+    'assets/pdf.worker-w.mjs': { type: 'asset', source: 'self.x=1' },
+    'assets/pdf-c.css': { type: 'asset', source: '@font-face{src:url(/assets/mono-o.woff2)}' },
+    'assets/mono-o.woff2': { type: 'asset', source: new Uint8Array([3]) },
+    'assets/selo-i.png': { type: 'asset', source: new Uint8Array([4]) },
+    'licencas.json': { type: 'asset', source: '[]' },
+  })
+  const SO_DO_PAINEL = ['admin.html', 'assets/admin-e.css', 'assets/admin-e.js', 'assets/mono-o.woff2', 'assets/pdf-c.css', 'assets/pdf-lib-v.js', 'assets/pdf-p.js', 'assets/pdf.worker-w.mjs', 'assets/selo-i.png']
+
+  it('arquivosDoPainel: o alcance do painel menos o do cidadão (o compartilhado e o avulso ficam)', () => {
+    expect(arquivosDoPainel(pacote())).toEqual(SO_DO_PAINEL)
+  })
+
+  it('o precache do cidadão não muda com o painel', () => {
+    expect(pedacosSobDemanda(pacote())).toEqual(['assets/mapa-m.css', 'assets/mapa-m.js', 'assets/supabase-s.js'])
+  })
+
+  const lista = SO_DO_PAINEL.map((f) => JSON.stringify(f)).join(', ')
+  const carregarComPainel = (cache, fetch = vi.fn()) => {
+    const ouvintes = {}
+    const self = { location: new URL('https://x.test/app/sw.js'), addEventListener: (n, f) => { ouvintes[n] = f }, skipWaiting: async () => {} }
+    const ctx = { self, URL, caches: { open: async () => cache }, fetch }
+    vm.runInNewContext(readFileSync(new URL('../public/sw.js', import.meta.url), 'utf8').replace('/* __SO_DO_PAINEL__ */', lista), ctx)
+    return { ouvintes, ctx }
+  }
+
+  it.each(['assets/pdf-lib-v.js', 'assets/pdf-c.css', 'assets/mono-o.woff2', 'assets/selo-i.png', 'assets/pdf-p.js?v=1'])('%s (só do painel) não passa pelo cache', (rel) => {
+    const cache = { match: vi.fn(async () => null), put: vi.fn(async () => {}) }
+    const { ouvintes, ctx } = carregarComPainel(cache)
+    const ev = { request: { method: 'GET', url: 'https://x.test/app/' + rel, headers: new Headers(), mode: 'cors' }, respondWith: vi.fn(), waitUntil: vi.fn() }
+    ouvintes.fetch(ev)
+    expect(ev.respondWith).not.toHaveBeenCalled()
+    expect(cache.put).not.toHaveBeenCalled()
+    expect(ctx.fetch).not.toHaveBeenCalled()
+  })
+
+  it('os arquivos do cidadão (e os compartilhados) continuam no cache', async () => {
+    for (const rel of ['assets/mapa-m.js', 'assets/supabase-s.js', 'assets/manrope-f.woff2']) {
+      const cache = { match: vi.fn(async () => null), put: vi.fn(async () => {}) }
+      const fetch = vi.fn(async () => ({ status: 200, type: 'basic', clone() { return {} } }))
+      const { ouvintes } = carregarComPainel(cache, fetch)
+      const esperas = []
+      const ev = { request: { method: 'GET', url: 'https://x.test/app/' + rel, headers: new Headers(), mode: 'cors' }, respondWith: vi.fn(), waitUntil: (p) => esperas.push(p) }
+      ouvintes.fetch(ev)
+      expect(ev.respondWith).toHaveBeenCalledTimes(1)
+      await ev.respondWith.mock.calls[0][0]
+      await Promise.all(esperas)
+      expect(cache.put).toHaveBeenCalledTimes(1)
+    }
+  })
+
+  it('a instalação pula o que é só do painel, mesmo citado, e guarda o resto igual', async () => {
+    const adicionados = []
+    const cache = { put: vi.fn(async () => {}), add: vi.fn(async (u) => { adicionados.push(u) }) }
+    const html = '<script type="module" src="./assets/index-a.js"></script><link href="./assets/pdf-c.css" rel="stylesheet">'
+    const fetch = vi.fn(async () => ({ ok: true, clone: () => ({}), text: async () => html }))
+    const { ouvintes } = carregarComPainel(cache, fetch)
+    let espera
+    ouvintes.install({ waitUntil: (p) => { espera = p } })
+    await espera
+    expect(adicionados.sort()).toEqual(['https://x.test/app/assets/index-a.js'])
   })
 })
