@@ -22,7 +22,12 @@ const iconeDaArea = (a) => MENU.find((m) => m.tela === a).icone
 const doServidor = (m) => ({
   id: m.id, nome: m.nome ?? '', email: m.email ?? '', perfil: m.perfil, proprietario: m.proprietario === true,
   ativo: m.ativo === true, convite: m.convite, versao: m.versao, matriz: deServidor(m.permissoes),
+  criadoEm: m.criado_em,
 })
+
+// Ordem do kit: o dono e depois a ordem de cadastro. Quem é novo entra no fim, e a cor do avatar (pela
+// posição) não muda para os outros. O servidor manda por nome.
+export const ordenarEquipe = (membros) => [...membros].sort((a, b) => (b.proprietario - a.proprietario) || (Date.parse(a.criadoEm) - Date.parse(b.criadoEm)))
 
 const botao = (classe, id, nomeIcone, texto) => {
   const b = no('button', classe)
@@ -293,7 +298,7 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
   async function carregar() {
     try {
       const r = await dados.rpc('admin_equipe_listar', {}, { sinal })
-      membros = (r?.membros ?? []).map(doServidor)
+      membros = ordenarEquipe((r?.membros ?? []).map(doServidor))
       const inicial = achar(selecionado) ?? membros.find((m) => !m.proprietario) ?? membros[0]
       if (!inicial) { lista.replaceChildren(no('p', 'tm-empty', 'Nenhuma pessoa encontrada.')); return }
       selecionado = inicial.id

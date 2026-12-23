@@ -7,6 +7,10 @@
 .estado a.primary{background:#04594c;color:#fff;border-color:transparent;padding-inline:21px}
 .dark .estado a.primary{background:var(--mint);color:#063e36}
 .tm-editor>.estado,.au-detail>.estado,#tm-list>.estado,#au-events>.estado{border:0;margin:0;max-width:none;padding:30px 24px}
+/* No kit esta linha tem uma etiqueta que o produto não leva; a altura dela fica, para o título não subir. */
+.eyebrow{min-height:25px}
+/* O mesmo no cabeçalho do detalhe do histórico: a etiqueta só aparece quando a atividade tem fase. */
+.au-head .row{min-height:25px}
 .person .person-nome{display:block;overflow-wrap:anywhere}
 #tm-save[aria-busy=true],#tm-confirm[aria-busy=true]{opacity:.6}
 .au-indisponivel{color:var(--mute)}

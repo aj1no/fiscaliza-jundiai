@@ -31,12 +31,14 @@ function fecharTela() {
 }
 
 configurarDesmontagem({
-  esvaziar: () => { fecharTela(); ultimaArea = null; work.replaceChildren() },
+  // O estado deixa de ser "pronto": o hashchange não repinta nada do membro anterior durante a releitura.
+  esvaziar: () => { fecharTela(); ultimaArea = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
+  esvaziarShell: () => shell.vazio(),
   fecharDialogos: fecharTodos,
 })
 
 const shell = iniciarShell()
-const dados = criarDados({ cliente: supabase, aoPerderAcesso: () => sessao?.perdeuAcesso() })
+const dados = criarDados({ cliente: supabase, aoPerderAcesso: (codigo) => sessao?.perdeuAcesso(codigo) })
 
 // D22: a abertura de cada área fica registrada uma vez por visita (o próprio histórico, não).
 function registrarVisita(chave) {
@@ -86,9 +88,11 @@ function aoMudar(e) {
       if (antes !== 'pronto') { shell.vazio(); work.replaceChildren(montarEstado('carregando')) }
       return
     case 'visitante':
+    case 'sessao_expirada':
     case 'cidadao':
+    case 'desativado':
       fecharTela()
-      shell.vazio({ comSair: e.tipo === 'cidadao' })
+      shell.vazio({ comSair: e.tipo === 'cidadao' || e.tipo === 'desativado' })
       work.replaceChildren(montarEstado(e.tipo))
       return
     case 'segunda_etapa': {
@@ -107,7 +111,7 @@ function aoMudar(e) {
     case 'erro': {
       fecharTela()
       shell.vazio({ comSair: true })
-      const tipo = e.codigo === 'rede' ? 'offline' : e.codigo === 'sessao_expirada' ? 'sessao_expirada' : 'erro'
+      const tipo = e.codigo === 'rede' ? 'offline' : 'erro'
       work.replaceChildren(montarEstado(tipo, { aoTentar: () => sessao?.recarregar() }))
       return
     }

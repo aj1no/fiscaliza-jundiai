@@ -156,3 +156,103 @@ describe('desmontarTudo', () => {
     expect(ultimo.tipo).toBe('cidadao')
   })
 })
+
+// Menu, nome e título do membro anterior somem na hora, sem esperar a releitura de admin_sessao.
+describe('troca de conta ou perda de acesso: o shell é esvaziado antes de qualquer resposta', () => {
+  const comShell = async (respostas) => {
+    const ordem = []
+    configurarDesmontagem({ ...limpeza, esvaziarShell: () => ordem.push('shell') })
+    const c = clienteFalso({ respostas })
+    const s = await iniciarSessao({ cliente: c, aoMudar: (e) => ordem.push(e.tipo) })
+    ordem.length = 0
+    return { c, s, ordem }
+  }
+  afterEach(() => configurarDesmontagem({ esvaziarShell: () => {} }))
+
+  it('SIGNED_IN de outra conta: shell esvaziado com admin_sessao ainda pendente', async () => {
+    const { c, ordem } = await comShell({ admin_sessao: [PRONTO] })
+    c.rpc = vi.fn(() => new Promise(() => {}))
+    c.usuario = { id: 'u2' }
+    c.emitir('SIGNED_IN', { user: { id: 'u2' } })
+    await esperar(); await esperar()
+    expect(ordem).toEqual(['shell', 'carregando'])
+  })
+
+  it('perdeuAcesso: shell esvaziado antes da releitura', async () => {
+    const { s, ordem } = await comShell({ admin_sessao: [PRONTO, null], admin_equipe_vincular: [{ vinculado: true }] })
+    const p = s.perdeuAcesso('sem_permissao')
+    expect(ordem[0]).toBe('shell')
+    await p
+    expect(ordem.at(-1)).toBe('cidadao')
+  })
+})
+
+describe('membro desativado', () => {
+  // admin_sessao devolve null para o desativado e para quem não é da equipe; só exigir_proprietario
+  // (admin_equipe_listar) responde membro_inativo ou sem_permissao.
+  it('membro_inativo na sondagem: estado desativado', async () => {
+    const c = clienteFalso({ respostas: { admin_sessao: [null], admin_equipe_vincular: [{ vinculado: true }], admin_equipe_listar: [new Error('membro_inativo')] } })
+    let ultimo
+    await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    expect(ultimo.tipo).toBe('desativado')
+  })
+  it('sem_permissao na sondagem: cidadão', async () => {
+    const c = clienteFalso({ respostas: { admin_sessao: [null], admin_equipe_vincular: [{ vinculado: false }], admin_equipe_listar: [new Error('sem_permissao')] } })
+    let ultimo
+    await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    expect(ultimo.tipo).toBe('cidadao')
+  })
+  it('sem rede na sondagem: erro, sem afirmar que a pessoa não é da equipe', async () => {
+    const c = clienteFalso({ respostas: { admin_sessao: [null], admin_equipe_vincular: [{ vinculado: false }], admin_equipe_listar: [new Error('Failed to fetch')] } })
+    let ultimo
+    await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    expect(ultimo).toMatchObject({ tipo: 'erro', codigo: 'rede' })
+  })
+  it('membro ativo não é sondado', async () => {
+    const c = clienteFalso({ respostas: { admin_sessao: [PRONTO] } })
+    await iniciarSessao({ cliente: c, aoMudar: () => {} })
+    expect(c.chamadas).toEqual(['admin_sessao'])
+  })
+})
+
+describe('sessão expirada', () => {
+  // Sem apagar a sessão guardada, o app mandaria #/entrar de volta para #/eu (rotas.js): a pessoa não
+  // chegaria ao login.
+  const comSaida = (respostas) => {
+    const c = clienteFalso({ respostas })
+    c.auth.signOut = vi.fn(async () => { c.usuario = null; c.emitir('SIGNED_OUT', null); return { error: null } })
+    return c
+  }
+  it('ao abrir: apaga só a sessão deste navegador e fica em sessao_expirada', async () => {
+    const c = comSaida({ admin_sessao: [new Error('JWT expired')] })
+    let ultimo
+    await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    await esperar(); await esperar()
+    expect(c.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(ultimo.tipo).toBe('sessao_expirada')
+  })
+  it('numa chamada com a tela aberta: desmonta tudo e leva ao login', async () => {
+    const c = comSaida({ admin_sessao: [PRONTO] })
+    let ultimo
+    const s = await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    await s.perdeuAcesso('sessao_expirada')
+    await esperar(); await esperar()
+    expect(limpeza.esvaziar).toHaveBeenCalled()
+    expect(c.auth.signOut).toHaveBeenCalledWith({ scope: 'local' })
+    expect(ultimo.tipo).toBe('sessao_expirada')
+  })
+  it('sair por vontade própria continua sendo visitante, e entrar de novo limpa o aviso', async () => {
+    const c = comSaida({ admin_sessao: [new Error('JWT expired'), PRONTO] })
+    let ultimo
+    await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    await esperar(); await esperar()
+    c.usuario = { id: 'u1' }
+    c.emitir('SIGNED_IN', { user: { id: 'u1' } })
+    await esperar(); await esperar()
+    expect(ultimo.tipo).toBe('pronto')
+    c.usuario = null
+    c.emitir('SIGNED_OUT', null)
+    await esperar(); await esperar()
+    expect(ultimo.tipo).toBe('visitante')
+  })
+})

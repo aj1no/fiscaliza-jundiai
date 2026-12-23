@@ -3,6 +3,7 @@
 // (admin_auditoria_listar e admin_auditoria_item). A ficha da ocorrência a partir de uma decisão chega
 // com as fichas (lote 04). A própria leitura do histórico não é registrada.
 import { no } from '../../dom.js'
+import { ESTADOS } from '../../v5/pinos.js'
 import { icone } from '../icones.js'
 import { modelo } from '../shell.js'
 import { montarEstado } from '../estados.js'
@@ -43,9 +44,10 @@ export function alvoDe(e) {
   return e.objeto_id || '—'
 }
 
-const CAMPOS = { nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso' }
+const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso' }
 const valor = (k, v) => {
   if (v == null) return '—'
+  if (k === 'status') return ESTADOS[v] ?? String(v)
   if (k === 'perfil') return NOMES_PERFIS[v] ?? String(v)
   if (k === 'ativo') return v ? 'Ativo' : 'Desativado'
   if (k === 'convite') return v === 'vinculado' ? 'Feito' : v === 'pendente' ? 'Aguardando' : String(v)

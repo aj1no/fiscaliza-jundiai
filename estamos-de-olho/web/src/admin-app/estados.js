@@ -12,6 +12,7 @@ const ESTADOS = {
   offline: { titulo: 'Sem conexão', texto: 'Confira sua internet e tente de novo.', acao: 'Tentar novamente', papel: 'alert' },
   indisponivel: { titulo: 'Área em preparação', texto: 'Esta área ainda não está disponível nesta versão do painel.', acao: null, papel: 'status' },
   visitante: { titulo: 'Administração', texto: 'Entre na sua conta para abrir o painel.', acao: null, papel: 'status', link: { rotulo: 'Entrar', href: './#/entrar' } },
+  desativado: { titulo: 'Acesso desativado', texto: 'Seu acesso à administração foi desativado.', acao: null, papel: 'status', link: { rotulo: 'Abrir aplicativo', href: './' } },
   cidadao: { titulo: 'Administração', texto: 'Esta página é só para administradores.', acao: null, papel: 'status', link: { rotulo: 'Abrir aplicativo', href: './' } },
 }
 export const TIPOS_ESTADO = Object.keys(ESTADOS)

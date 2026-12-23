@@ -25,7 +25,7 @@ const MENSAGENS = {
 }
 
 // Os que mudam o que a sessão pode: o painel desmonta tudo e relê admin_sessao.
-export const PERDA_DE_ACESSO = new Set(['sem_permissao', 'membro_inativo', 'mfa_necessario', 'nao_autenticado'])
+export const PERDA_DE_ACESSO = new Set(['sem_permissao', 'membro_inativo', 'mfa_necessario', 'nao_autenticado', 'sessao_expirada'])
 
 export const mensagemDe = (codigo) => (Object.hasOwn(MENSAGENS, codigo) ? MENSAGENS[codigo] : MENSAGENS.desconhecido)
 
