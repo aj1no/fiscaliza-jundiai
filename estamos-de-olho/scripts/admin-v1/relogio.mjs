@@ -6,8 +6,9 @@
 // ("permission denied to set parameter"): o script tenta postgres e, se for negado, supabase_admin.
 // Só na pilha descartável. Quem fixa solta no finally (comRelogioFixo).
 import { execFileSync } from 'node:child_process'
+import { entrar, lerContas } from './previa.mjs'
 import {
-  CONTAINER_REST, ehPrincipal, ErroCurto, exigirContainerDescartavel, lerAmbiente, lit, rodar, sqlDescartavel,
+  cliente, CONTAINER_REST, ehPrincipal, ErroCurto, exigirContainerDescartavel, lerAmbiente, lit, rodar, sqlDescartavel,
 } from './comum.mjs'
 
 // 22/12/2026 15h30 em America/Sao_Paulo, a mesma hora das capturas do kit.
@@ -60,8 +61,19 @@ export async function soltar() {
 // Hora vista por uma sessão nova de psql (ISO em UTC).
 export const agoraSql = () => sqlDescartavel("select to_char(app.agora() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')")
 
-// Hora vista por uma sessão do PostgREST, como a do painel. Até o lote 02 trazer admin_sessao(), a
-// prova usa uma função de sonda criada só durante a prova, só na pilha descartável, e apagada no fim.
+// A hora que o painel recebe: admin_sessao().agora, com a sessão aal2 do dono de teste.
+export async function agoraDaSessao(sessao) {
+  const a = lerAmbiente()
+  const c = cliente(a.api_url, a.anon_key)
+  const posta = await c.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token })
+  if (posta.error) throw new ErroCurto(`sessão do dono de teste: ${posta.error.message}`)
+  const { data, error } = await c.rpc('admin_sessao')
+  if (error || !data?.agora) throw new ErroCurto(`admin_sessao: ${error?.message ?? 'sem agora'}`)
+  return new Date(data.agora).toISOString().replace('.000Z', 'Z')
+}
+
+// Hora vista por uma sessão do PostgREST sem conta (comando `estado`, que não depende das contas de teste):
+// função de sonda criada só durante a prova, só na pilha descartável, e apagada no fim.
 export async function agoraHttp() {
   const a = lerAmbiente()
   sqlDescartavel(`
@@ -95,16 +107,19 @@ export async function comRelogioFixo(fn, agora = AGORA_FIXA) {
   }
 }
 
-// Prova: com o relógio fixo, psql e PostgREST veem 18:30Z; depois de soltar, os dois voltam à hora real.
+// Prova: com o relógio fixo, psql, PostgREST e admin_sessao() veem 18:30Z; depois de soltar, os três voltam
+// à hora real. Precisa das contas de teste (admin-v1:contas).
 export async function provar() {
   const esperado = new Date(AGORA_FIXA_ISO).toISOString().replace('.000Z', 'Z')
+  const dono = await entrar(lerContas().dono_teste)
   let papel
   const fixo = await comRelogioFixo(async () => {
     papel = sqlDescartavel("select coalesce(nullif(current_setting('app.agora_teste', true), ''), '')")
-    return { sql: agoraSql(), http: await agoraHttp() }
+    return { sql: agoraSql(), http: await agoraHttp(), sessao: await agoraDaSessao(dono) }
   })
-  const solto = { sql: agoraSql(), http: await agoraHttp() }
-  const ok = fixo.sql === esperado && fixo.http === esperado && solto.sql !== esperado && solto.http !== esperado
+  const solto = { sql: agoraSql(), http: await agoraHttp(), sessao: await agoraDaSessao(dono) }
+  const vias = ['sql', 'http', 'sessao']
+  const ok = vias.every((v) => fixo[v] === esperado) && vias.every((v) => solto[v] !== esperado)
   return { ok, esperado, parametro: papel, fixo, solto }
 }
 

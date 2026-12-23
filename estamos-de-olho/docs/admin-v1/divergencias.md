@@ -63,3 +63,33 @@ Está em `pendencias.md`, com o lote responsável:
 - versões de configuração;
 - fotos (o kit marca ~75% dos registros com foto);
 - "Recusado", que o gerador do kit não produz no estado inicial.
+
+## Telas: o que muda na imagem (lote 02)
+
+`npm run admin-v1:comparar` compara cada captura do produto com a do kit, com tolerância zero fora das regiões de `divergencias.json`. As regras estão em `scripts/admin-v1/regioes.mjs`:
+
+- **Região livre:** o conteúdo tem de ser outro. Ocupa no máximo 1,5% da tela, e a soma delas no máximo 6%.
+- **Região deslocada:** o mesmo desenho em outro lugar, conferido pixel a pixel com o lugar de origem no kit.
+- **Região sem diferença nenhuma:** reprova, para sair da lista.
+- **Oscilação do navegador:** o Edge muda alguns pixels de curva de uma abertura para outra, também no kit. Cada lado é capturado 5 vezes. Um pixel só vale como igual se a cor exata apareceu nos dois lados.
+- **Curva deslocada:** só no fim do cartão da equipe, até 12 pixels podem ficar a 1/255 por canal. O kit com um texto de três linhas no mesmo cartão dá exatamente os pixels do produto (0 de 7.602 diferentes, nas quatro imagens).
+
+| Captura | Fora das regiões | Total diferente | Oscilam | Curva | Regiões livres |
+|---|---|---|---|---|---|
+| 29 clara | 0% | 1,2068% | 1 px | 2 px | 2,15% da tela |
+| 30 clara | 0% | 1,2818% | 2 px | 2 px | 2,32% |
+| 32 clara | 0% | 3,6642% | 0 | 0 | 4,14% |
+| 38 escura | 0% | 3,6971% | 0 | 0 | 4,14% |
+| 29 inversa | 0% | 1,2098% | 4 px | 10 px | 2,15% |
+| 30 inversa | 0% | 1,2843% | 3 px | 10 px | 2,32% |
+
+O kit não traz 29 e 30 no tema escuro. A referência delas é o próprio kit, capturado com o botão de tema.
+
+Diferenças explicadas:
+
+- **Rótulos de simulação retirados:** "Dados simulados", "Exemplo", "Só ações locais", "Cadastro de demonstração" e os trechos do rodapé e da nota que falavam de dados locais.
+- **Identidade real:** nome, papel e iniciais vêm da sessão, e os e-mails das provas são `@teste.local`.
+- **Botão "Sair":** o kit não tem. Ele sobe "Abrir aplicativo" e o tema em 50 px.
+- **Ainda não existem:** contagem da Moderação no menu (lote 05), "Abrir ficha da ocorrência" e setas verdes (lote 04), "Ver como" ativo (lote 10).
+
+O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 34 telas que ainda não existem.

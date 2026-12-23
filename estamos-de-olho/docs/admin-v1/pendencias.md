@@ -4,7 +4,7 @@ Itens abertos que um lote seguinte precisa fechar. Cada item diz de onde veio e 
 
 ## Lote 01 (ambiente de prova)
 
-### Relógio do banco: plano A funciona, prova final no lote 02
+### Relógio do banco: fechado no lote 02
 
 - **O que foi provado em 22/12/2026, na pilha descartável:**
   - `alter database postgres set app.agora_teste = '2026-12-22 15:30:00-03'` é negado ao papel `postgres` ("permission denied to set parameter"). Com `supabase_admin` funciona. `relogio.mjs` tenta os dois, nessa ordem.
@@ -13,7 +13,7 @@ Itens abertos que um lote seguinte precisa fechar. Cada item diz de onde veio e 
     - uma chamada pelo PostgREST com a chave anônima também vê `18:30:00Z`.
   - Depois de `soltar`, as duas voltam à hora real.
   - A chamada usa uma função de sonda criada só durante a prova e apagada no fim.
-- **Pendente (lote 02):** refazer a prova com `admin_sessao()`, quando ela existir, conferindo que `agora` é igual ao fixado. Até lá, o plano B (datas absolutas) não é necessário. Mesmo assim, a semente já grava só instantes absolutos.
+- **Feito (lote 02):** `npm run admin-v1:relogio -- provar` confere também `admin_sessao().agora`, com a sessão em aal2 de `dono_teste`. Com o relógio fixo, psql, PostgREST e `admin_sessao()` dão `2026-12-22T18:30:00Z`; depois de `soltar`, os três voltam à hora real. O plano B (datas absolutas) não foi necessário.
 - **Atenção:** o `pg_cron` da pilha descartável também lê `app.agora()`. Com o relógio fixo, a varredura de suspeitas (a cada 15 min) e a expiração (06h20) trabalham na hora fixa. A semente é determinística, mas o banco depois de algumas horas de pé pode ganhar sinais da varredura.
 
 ### Contas de teste
@@ -33,8 +33,15 @@ O kit tem estes dados, mas o banco ainda não tem onde guardá-los. Cada lote ac
 | Deslocamentos atípicos | 6 | alerta de deslocamento | 05 |
 | Histórico de decisões e "Recusado" | 0 no estado inicial | decisões motivadas | 05 |
 | Notas e "Acompanhar" | 0 no estado inicial | notas e acompanhamento | 04 |
-| Equipe e histórico de auditoria do kit | 4 membros fictícios | trocados pelas 8 contas de teste; o histórico vem das RPCs | 02 e 10 |
+| Equipe e histórico de auditoria do kit | 4 membros e 17 atividades | feito só para as capturas, por `equipe-kit.mjs`; no uso normal valem as 8 contas de teste | 02 |
 | Versões de configuração | as do kit | versionamento de config | 09 |
 | Fotos | ~75% dos registros (`número mod 4 ≠ 0`) | envio ao bucket privado na pilha descartável | 04 |
 
 As diferenças que já existem estão em `divergencias.md`.
+
+## Lote 02 (acesso, equipe e histórico)
+
+- **E1, parte 1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
+- **Capturas:** existem 29, 30, 32 e 38. As outras 34 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
+- **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10), contagem da Moderação no menu (lote 05), setas verdes e "Abrir ficha da ocorrência" (lote 04). Quando a diferença some, a comparação reprova a região que ficou sem uso.
+- **Fase das atividades:** a tela do histórico conhece `pedida`, e o banco grava `solicitada`. Nenhuma função grava fase ainda; acertar antes da primeira que gravar.

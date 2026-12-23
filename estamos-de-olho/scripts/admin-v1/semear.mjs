@@ -73,7 +73,7 @@ export function versaoPlaywright() {
 // Servidor do próprio kit (servir.mjs importado escuta numa porta escolhida pelo sistema). Cada
 // chamada importa uma instância nova; uma porta da lista proibida é descartada e trocada.
 let instancias = 0
-async function servirKit(kit) {
+export async function servirKit(kit) {
   for (let i = 0; i < 10; i++) {
     const s = await import(`${pathToFileURL(join(kit, 'servir.mjs')).href}?instancia=${++instancias}`)
     if (!portaProibida(new URL(s.url).port)) return s

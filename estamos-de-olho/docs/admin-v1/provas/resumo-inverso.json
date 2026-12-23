@@ -1,0 +1,177 @@
+[
+  {
+    "id": "29-equipe-inverso",
+    "ok": true,
+    "erros": [],
+    "total": 19878,
+    "fora": 0,
+    "oscilam": 4,
+    "curva": 10,
+    "pct_total": 1.2098305579900672,
+    "pct_fora": 0,
+    "pct_livre": 2.1476653033401503,
+    "regioes": [
+      {
+        "id": "dados-simulados",
+        "tipo": "livre",
+        "pixels": 2650
+      },
+      {
+        "id": "selo-moderacao",
+        "tipo": "livre",
+        "pixels": 438
+      },
+      {
+        "id": "menu-de-baixo",
+        "tipo": "deslocada",
+        "pixels": 1878
+      },
+      {
+        "id": "sair",
+        "tipo": "livre",
+        "pixels": 742
+      },
+      {
+        "id": "pessoa-nome",
+        "tipo": "livre",
+        "pixels": 1216
+      },
+      {
+        "id": "pessoa-inicial",
+        "tipo": "livre",
+        "pixels": 107
+      },
+      {
+        "id": "nome-do-dono",
+        "tipo": "livre",
+        "pixels": 988
+      },
+      {
+        "id": "inicial-do-dono",
+        "tipo": "livre",
+        "pixels": 227
+      },
+      {
+        "id": "nota-acesso",
+        "tipo": "livre",
+        "pixels": 2396
+      },
+      {
+        "id": "nota-borda-esquerda",
+        "tipo": "deslocada",
+        "pixels": 2
+      },
+      {
+        "id": "nota-borda-direita",
+        "tipo": "deslocada",
+        "pixels": 2
+      },
+      {
+        "id": "nota-fim-do-cartao",
+        "tipo": "deslocada",
+        "pixels": 6970
+      },
+      {
+        "id": "email-cabecalho",
+        "tipo": "livre",
+        "pixels": 662
+      },
+      {
+        "id": "email-campo",
+        "tipo": "livre",
+        "pixels": 679
+      },
+      {
+        "id": "ver-como",
+        "tipo": "livre",
+        "pixels": 917
+      }
+    ],
+    "falta": null
+  },
+  {
+    "id": "30-cadastrar-inverso",
+    "ok": true,
+    "erros": [],
+    "total": 21101,
+    "fora": 0,
+    "oscilam": 3,
+    "curva": 10,
+    "pct_total": 1.284265751290291,
+    "pct_fora": 0,
+    "pct_livre": 2.324897750511248,
+    "regioes": [
+      {
+        "id": "dados-simulados",
+        "tipo": "livre",
+        "pixels": 2650
+      },
+      {
+        "id": "selo-moderacao",
+        "tipo": "livre",
+        "pixels": 438
+      },
+      {
+        "id": "menu-de-baixo",
+        "tipo": "deslocada",
+        "pixels": 1878
+      },
+      {
+        "id": "sair",
+        "tipo": "livre",
+        "pixels": 742
+      },
+      {
+        "id": "pessoa-nome",
+        "tipo": "livre",
+        "pixels": 1216
+      },
+      {
+        "id": "pessoa-inicial",
+        "tipo": "livre",
+        "pixels": 107
+      },
+      {
+        "id": "nome-do-dono",
+        "tipo": "livre",
+        "pixels": 988
+      },
+      {
+        "id": "inicial-do-dono",
+        "tipo": "livre",
+        "pixels": 227
+      },
+      {
+        "id": "nota-acesso",
+        "tipo": "livre",
+        "pixels": 2396
+      },
+      {
+        "id": "nota-borda-esquerda",
+        "tipo": "deslocada",
+        "pixels": 2
+      },
+      {
+        "id": "nota-borda-direita",
+        "tipo": "deslocada",
+        "pixels": 2
+      },
+      {
+        "id": "nota-fim-do-cartao",
+        "tipo": "deslocada",
+        "pixels": 6970
+      },
+      {
+        "id": "subtitulo",
+        "tipo": "livre",
+        "pixels": 2559
+      },
+      {
+        "id": "ver-como",
+        "tipo": "livre",
+        "pixels": 923
+      }
+    ],
+    "falta": null
+  }
+]
