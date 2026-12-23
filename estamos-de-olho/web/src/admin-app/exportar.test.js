@@ -149,7 +149,8 @@ describe('exportar: as três fases', () => {
     expect(ok.entregar).toHaveBeenCalledTimes(1)
     const t = servidor({ total: 1, falhar: (n, a) => (a.p_fase === 'concluida' ? 'rede' : null) })
     const ruim = rodar(t)
-    await expect(ruim.p).rejects.toMatchObject({ codigo: 'rede' })
+    // o servidor pode ter gravado a conclusão: a mensagem não diz que falhou nem que deu certo
+    await expect(ruim.p).rejects.toMatchObject({ codigo: 'conclusao_incerta', message: expect.stringMatching(/não foi baixado.*pode aparecer como concluída/) })
     expect(ruim.entregar).not.toHaveBeenCalled()
     expect(t.fases().at(-1)).toBe('falhou')
   })
@@ -158,6 +159,32 @@ describe('exportar: as três fases', () => {
     const { entregar, p } = rodar(s)
     await expect(p).rejects.toMatchObject({ codigo: 'abortado' })
     expect(s.fases()).toEqual(['solicitada'])
+    expect(entregar).not.toHaveBeenCalled()
+  })
+  it.each([1, 2])('fechar o diálogo durante a conclusão (tentativa %i) não cancela mais: conclui e entrega', async (vez) => {
+    const c = new AbortController()
+    let n = 0
+    const s = servidor({ total: 1, falhar: (_, a, o) => {
+      if (a.p_fase !== 'concluida') return null
+      if (++n === vez) c.abort()
+      if (o.sinal.aborted) return 'abortado'
+      return n < vez ? 'rede' : null
+    } })
+    const { entregar, p } = rodar(s, undefined, { sinal: c.signal })
+    expect(await p).toEqual({ linhas: 1 })
+    expect(s.fases()).not.toContain('falhou')
+    expect(entregar).toHaveBeenCalledTimes(1)
+  })
+  it('fechou na conclusão e ela falhou: o erro é o verdadeiro, não "cancelada"', async () => {
+    const c = new AbortController()
+    const s = servidor({ total: 1, falhar: (_, a) => { if (a.p_fase !== 'concluida') return null; c.abort(); return 'rede' } })
+    await expect(rodar(s, undefined, { sinal: c.signal }).p).rejects.toMatchObject({ codigo: 'conclusao_incerta' })
+  })
+  it('troca de conta durante a conclusão: não entrega nem registra mais nada', async () => {
+    const s = servidor({ total: 1, falhar: (_, a) => { if (a.p_fase === 'concluida') desmontarTudo(); return null } })
+    const { entregar, p } = rodar(s)
+    await expect(p).rejects.toMatchObject({ codigo: 'abortado' })
+    expect(s.fases()).toEqual(['solicitada', 'concluida'])
     expect(entregar).not.toHaveBeenCalled()
   })
   it('quem fecha o diálogo cancela: registra falhou e não entrega', async () => {

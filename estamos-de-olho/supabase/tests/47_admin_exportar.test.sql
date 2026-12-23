@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(91);
+select plan(94);
 
 -- Exportações do painel (lote 03) e a prova de que toda RPC lê o mesmo recorte.
 select tests.em('2026-12-22 15:30-03');
@@ -277,6 +277,15 @@ select tests.prob('2026-12-01 09:00-03', 'buraco', 'aberto', 1);
 select is(tests.pag(:'e4', 'all', 2)->'total', :'i1'::jsonb->'total', 'impressão: uma saiu e outra entrou, o total é igual');
 select isnt(tests.pag(:'e4', 'all', 2)->'linhas'->0, :'i2'::jsonb->'linhas'->0, 'impressão: as páginas andaram');
 select isnt(tests.pag(:'e4', 'all', 2)->>'impressao', :'i1'::jsonb->>'impressao', 'impressão: mudou, quem exporta recomeça');
+-- só um valor muda, com os mesmos protocolos e o mesmo total
+select tests.pag(:'e4', 'all', 1) as v1 \gset
+update problemas set status = 'resolvido', resolvido_em = app.agora() where protocolo = (select min(protocolo) from problemas where status = 'aberto' and analise_recusada_em is null and publicado_em is not null and criado_em > '2026-12-01');
+select tests.pag(:'e4', 'all', 1) as v2 \gset
+select is((select jsonb_agg(x->'protocolo') from jsonb_array_elements(:'v2'::jsonb->'linhas') x) || (:'v2'::jsonb->'total'),
+  (select jsonb_agg(x->'protocolo') from jsonb_array_elements(:'v1'::jsonb->'linhas') x) || (:'v1'::jsonb->'total'), 'impressão: mudou uma situação, os protocolos são os mesmos');
+select isnt(:'v2'::jsonb->>'impressao', :'v1'::jsonb->>'impressao', 'impressão: mudar só uma situação muda a impressão');
+update problemas set em_analise = not em_analise where protocolo = (select max(protocolo) from problemas);
+select isnt(tests.pag(:'e4', 'all', 1)->>'impressao', :'v2'::jsonb->>'impressao', 'impressão: mudar só "em análise" muda a impressão');
 create temp table ag as select t, tests.exp('geral', t, '{}', 1)->>'impressao' as antes from unnest(array['matrix', 'd', 'c', 'b']) t;
 update problemas set categoria = case when categoria = 'buraco' then 'arvore'::categoria else 'buraco' end, criado_em = criado_em - interval '1 day', bairro_id = 9
  where protocolo = (select max(protocolo) from problemas);

@@ -105,14 +105,13 @@ O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar
 
 Visão geral, Mapa e exportações, ao lado das capturas 01 a 06, 35 e 36. Os números dos cartões, da série, dos rankings, da matriz e das escalas são os do kit.
 
-- **Intervalo parcial:** no agrupamento semanal ou de 30 dias, o servidor conta de trás para a frente, e o intervalo incompleto é o mais antigo. No kit é o mais novo. A tela o marca com "Intervalo parcial: 6 de 7 dias" na dica do gráfico e na tabela.
+- **Intervalo parcial:** no agrupamento semanal ou de 30 dias, o servidor conta de trás para a frente, e o intervalo incompleto é o mais antigo. No kit é o mais novo. Quando existe, uma linha sob o gráfico diz as datas dele e "Intervalo parcial: 2 de 7 dias", o que aumenta a altura do cartão. O mesmo aviso está na dica do gráfico e na tabela.
 - **"Ver em tabela":** o gráfico ganhou um botão, na linha da legenda, que abre os mesmos números em tabela. Fechado, o cartão tem a altura do kit.
-- **Ocorrência, não relato (D24):** "Ocorrências recebidas" e "Evolução das ocorrências" no lugar de "Relatos recebidos" e "Evolução dos relatos".
+- **Ocorrência, não relato (D24):** "Ocorrências recebidas" e "Evolução das ocorrências" no lugar de "Relatos recebidos" e "Evolução dos relatos". No Mapa, com bairro e categoria escolhidos, "Situação das ocorrências" no lugar de "Situação dos relatos".
 - **Nota do rodapé:** sem "Base simulada". Diz os consertos do período, as expiradas (quando há), que as recusadas não entram e que a comparação usa a situação de hoje. Por isso ocupa duas linhas na Visão geral. No Mapa, sai o tempo médio, que é dado da Visão geral.
 - **Categorias:** nomes e ordem do app cidadão ("Lixo/entulho", "Calçada danificada", "Árvore (queda/risco/poda)"…). O cabeçalho da matriz passa a duas linhas.
 - **Bairros:** o cadastro real tem 447, e só os que têm contorno são desenhados; o kit pinta de cinza os outros 62 do GeoJundiaí. Os que têm ocorrências e não têm contorno ficam na caixa "Sem contorno no mapa", com os números. Com contornos à mostra, o crédito inclui "Bairros: © OpenStreetMap (ODbL)".
 - **Sem bairro:** linha própria nos rankings, na matriz e na caixa "Sem contorno no mapa", sem filtro ao clicar. O minimapa diz quantas ocorrências ficaram fora dele.
 - **Expiradas:** não existe pino para elas. O mapa usa o emblema da categoria, sem pino, e a legenda explica quando há alguma.
 - **Posição das bolhas e enquadramento:** as bolhas do minimapa ficam no centro do cadastro. O mapa grande é enquadrado pelos centros dos bairros, e os grupos dependem do enquadramento.
-- **Pino solto:** a ponta marca o ponto, como no app cidadão. No kit, o ponto fica no centro do desenho.
 - **Total da matriz:** com separador de milhar (1.336).

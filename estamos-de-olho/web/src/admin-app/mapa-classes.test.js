@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { CORES_TAXA, CORES_VOLUME, SEM_DADOS, bairroDoPonto, criarEscala, pontosParaMapa, resumoDosPontos, separarContornos, tamanhoDoGrupo } from './mapa-classes.js'
+import { CORES_TAXA, CORES_VOLUME, SEM_DADOS, criarEscala, pontosParaMapa, resumoDosPontos, separarContornos, tamanhoDoGrupo } from './mapa-classes.js'
 
 const b = (bairro_id, nome, total, resolvidos, tem_contorno = true, centro = { lat: -23, lng: -46 }) => ({ bairro_id, nome, total, resolvidos, tem_contorno, centro })
 
@@ -61,11 +61,6 @@ describe('pontos', () => {
     expect(r.categorias).toEqual([{ categoria: 'buraco', total: 2, resolvidos: 1 }, { categoria: 'arvore', total: 1, resolvidos: 0 }])
     expect(r.situacoes).toEqual({ aberto: 1, resolvido: 1, expirado: 1 })
     expect(Object.values(r.situacoes).reduce((a, x) => a + x, 0)).toBe(r.total)
-  })
-  it('o bairro do ponto: pelo nome e, com nomes repetidos, o de ocorrências e centro mais perto', () => {
-    const lista = [b(1, 'Centro', 0, 0), b(2, 'Centro', 4, 0, true, { lat: -23.5, lng: -46 }), b(3, 'Centro', 2, 0, true, { lat: -23.1, lng: -46.9 })]
-    expect(bairroDoPonto(p(1, 'buraco', 'aberto', 'Centro'), lista)).toBe(3)
-    expect(bairroDoPonto(p(1, 'buraco', 'aberto', null), lista)).toBeNull()
   })
   it('tamanho do grupo tem teto', () => {
     expect(tamanhoDoGrupo(4, 1.38, 60)).toBeCloseTo(33.76)

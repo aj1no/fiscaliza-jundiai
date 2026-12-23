@@ -73,7 +73,9 @@ export function montarGeral({ raiz, dados, can, recorte, navegar, mudar, avisar,
   const tabela = no('div', 'scroll serie-tabela')
   tabela.id = 'serie-tabela'
   tabela.hidden = true
-  evolucao.append(legenda, grafico, tabela)
+  const parcial = no('p', 'info parcial')
+  parcial.hidden = true
+  evolucao.append(legenda, grafico, parcial, tabela)
 
   const verEstatisticas = (t) => can('estatisticas', 'r') && botaoLink(t, () => navegar('estatisticas'))
   const porCategoria = caixa('Por categoria', verEstatisticas('Ver todas'))
@@ -200,7 +202,7 @@ export function montarGeral({ raiz, dados, can, recorte, navegar, mudar, avisar,
     ver.setAttribute('aria-controls', tabela.id)
     ver.addEventListener('click', () => { emTabela = !emTabela; pintarSerie(); legenda.querySelector('.ver-tabela').focus() })
     legenda.replaceChildren(...itens, ver)
-    const o = { caixas, ligadas, passo, aoEscolher: abrirCaixa }
+    const o = { caixas, ligadas, passo, aoEscolher: abrirCaixa, nota: parcial }
     desenharGrafico(grafico, o)
     tabela.hidden = !emTabela
     tabela.replaceChildren(...(emTabela ? [tabelaDaSerie(veLista ? o : { ...o, aoEscolher: null })] : []))
@@ -229,7 +231,7 @@ export function montarGeral({ raiz, dados, can, recorte, navegar, mudar, avisar,
     },
   })
   agrupar.addEventListener('change', () => { recorte.mudar({ agrupamento: agrupar.value }); blocoSerie.carregar() })
-  const observador = new ResizeObserver(() => { if (caixas) desenharGrafico(grafico, { caixas, ligadas, passo, aoEscolher: abrirCaixa }) })
+  const observador = new ResizeObserver(() => { if (caixas) desenharGrafico(grafico, { caixas, ligadas, passo, aoEscolher: abrirCaixa, nota: parcial }) })
   observador.observe(grafico)
 
   // ===== últimas =====
@@ -259,7 +261,7 @@ export function montarGeral({ raiz, dados, can, recorte, navegar, mudar, avisar,
       const tr = no('tr')
       const abrir = botao('', x.protocolo_texto, icone('arrow-up-right'))
       abrir.dataset.detail = String(x.protocolo)
-      abrir.addEventListener('click', () => abrirDetalhe(x, { can, navegar, avisar, bairroId: x.bairro_id }))
+      abrir.addEventListener('click', () => abrirDetalhe(x, { can, navegar, avisar }))
       const nome = no('span', 'name')
       nome.append(arte(x.categoria), rotuloCategoria(x.categoria))
       for (const v of [abrir, data(x.criado_em), nome, x.bairro ?? SEM_BAIRRO, etiqueta(x.situacao), dias(x.dias_conserto)]) {

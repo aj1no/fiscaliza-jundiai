@@ -23,6 +23,7 @@ const MENSAGENS = {
   tipo_invalido: 'Esta área não exporta este conteúdo.',
   exportacao_nao_registrada: 'Esta exportação não está mais aberta. Comece de novo.',
   recorte_mudou: 'Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo.',
+  conclusao_incerta: 'A conexão caiu na hora de concluir. O arquivo não foi baixado, mas a exportação pode aparecer como concluída no histórico. Tente de novo.',
   rede: 'Sem conexão. Confira sua internet e tente de novo.',
   sessao_expirada: 'Sua sessão expirou. Entre de novo para continuar.',
   desconhecido: 'Algo deu errado. Tente novamente.',

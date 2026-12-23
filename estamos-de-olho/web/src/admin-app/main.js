@@ -13,7 +13,7 @@ import { iniciarSessao, configurarDesmontagem, desmontarTudo, registrarCache } f
 import { criarDados } from './dados.js'
 import { fecharTodos } from './dialogo.js'
 import { iniciarShell } from './shell.js'
-import { comCamada, lerRota, decidirRota } from './rotas.js'
+import { comCamada, lerRota, decidirRota, semParametros } from './rotas.js'
 import { AREAS } from './permissoes.js'
 import { montarEstado } from './estados.js'
 import { criarRecorte, doLink, paraLink } from './filtros.js'
@@ -41,7 +41,10 @@ function fecharTela() {
 
 configurarDesmontagem({
   // O estado deixa de ser "pronto": o hashchange não repinta nada do membro anterior durante a releitura.
-  esvaziar: () => { fecharTela(); ultimaArea = null; telaAtual = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
+  // Havia uma conta aqui: os filtros dela saem também do endereço, senão a próxima os receberia.
+  esvaziar: () => {
+    if (tela || !['carregando', 'visitante'].includes(estado.tipo)) history.replaceState(null, '', location.pathname + location.search + semParametros(location.hash))
+    fecharTela(); ultimaArea = null; telaAtual = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
   esvaziarShell: () => shell.vazio(),
   fecharDialogos: fecharTodos,
 })

@@ -53,6 +53,9 @@ export function decidirRota(rota, can) {
   return { tela: primeira, historico: false, destino: primeira ? '#' + primeira : null, aviso: AVISO_AREA }
 }
 
+// O endereço da mesma tela sem o que vinha depois do ? (filtros, ficha): é de quem estava na conta.
+export const semParametros = (hash) => hash.split('?', 1)[0]
+
 // Consulta antes do # com o modo do mapa trocado (?camada=calor|bairros; pontos = sem o parâmetro).
 export function comCamada(search, camada) {
   const p = new URLSearchParams(search)

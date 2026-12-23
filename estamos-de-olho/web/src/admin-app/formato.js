@@ -52,7 +52,7 @@ export const parte = (v, total) => (total ? numero(Math.round((1000 * v) / total
 
 // Rótulos do catálogo do app cidadão, pelos códigos do servidor (validacao é o "pendente" do banco).
 // Um código novo aparece como veio, nunca como outra coisa.
-const SITUACAO = { aberto: ESTADOS.aberto, validacao: ESTADOS.pendente, resolvido: ESTADOS.resolvido, expirado: ROTULOS_STATUS.expirado }
+const SITUACAO = { aberto: ESTADOS.aberto, validacao: ESTADOS.pendente, resolvido: ESTADOS.resolvido, expirado: ROTULOS_STATUS.expirado, recusado: 'Recusado' }
 export const rotuloSituacao = (s) => (Object.hasOwn(SITUACAO, s) ? SITUACAO[s] : String(s))
 export const rotuloCategoria = (id) => categoria(id)?.rotulo ?? String(id)
 export const SEM_BAIRRO = 'Sem bairro'

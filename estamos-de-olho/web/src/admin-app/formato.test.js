@@ -45,3 +45,7 @@ describe('rótulos do catálogo do app', () => {
     expect(rotuloCategoria('nova')).toBe('nova')
   })
 })
+
+describe('situação só da lista', () => {
+  it('recusado tem rótulo', () => expect(rotuloSituacao('recusado')).toBe('Recusado'))
+})

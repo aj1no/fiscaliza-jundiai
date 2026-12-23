@@ -76,8 +76,12 @@ const svg = (tag, atributos = {}, texto) => {
   return e
 }
 
-// Desenha em `alvo` (.graph). aoEscolher(caixa): clique num ponto do gráfico.
-export function desenharGrafico(alvo, { caixas, ligadas, passo, aoEscolher }) {
+// Desenha em `alvo` (.graph). aoEscolher(caixa): clique num ponto do gráfico. `nota`: a linha sob o gráfico que
+// diz, sem depender da dica, que o primeiro intervalo é parcial.
+export function desenharGrafico(alvo, { caixas, ligadas, passo, aoEscolher, nota }) {
+  const primeira = rotuloDaCaixa(caixas[0], passo)
+  nota.textContent = primeira.parcial && `${primeira.datas} · ${primeira.parcial}`
+  nota.hidden = !primeira.parcial
   const mostrar = mostradas(ligadas, caixas)
   alvo.onpointermove = alvo.onpointerleave = alvo.onclick = null
   alvo.style.cursor = ''

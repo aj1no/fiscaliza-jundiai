@@ -47,10 +47,10 @@ export const imagemDoPonto = (p) => (Object.hasOwn(PINO, p.situacao) ? nomeImage
 
 export const pontosParaMapa = (pontos) => ({
   type: 'FeatureCollection',
-  features: pontos.map((p, i) => ({
+  features: pontos.map((p) => ({
     type: 'Feature',
     geometry: { type: 'Point', coordinates: [p.lng, p.lat] },
-    properties: { i, img: imagemDoPonto(p) },
+    properties: { protocolo: p.protocolo, img: imagemDoPonto(p) },
   })),
 })
 
@@ -67,14 +67,8 @@ export function resumoDosPontos(pontos) {
   return { total: pontos.length, situacoes, categorias: [...cat.values()].sort((a, b) => b.total - a.total) }
 }
 
-// admin_mapa_pontos traz o nome do bairro, não o id. Com nomes repetidos vale o que tem ocorrências no
-// recorte e, entre eles, o de centro mais perto.
-export function bairroDoPonto(p, lista) {
-  if (p.bairro == null) return null
-  const longe = (b) => (b.centro ? Math.hypot(b.centro.lng - p.lng, b.centro.lat - p.lat) : Infinity)
-  const iguais = lista.filter((b) => b.nome === p.bairro && b.bairro_id != null && b.total > 0).sort((a, b) => longe(a) - longe(b))
-  return iguais[0]?.bairro_id ?? null
-}
-
 // Diâmetro da bolha (kit: min(teto, 31 + √n × fator)).
 export const tamanhoDoGrupo = (n, fator, teto) => Math.min(teto, 31 + Math.sqrt(n) * fator)
+
+// O maior total entre os bairros do cadastro: o teto da escala de quantidade.
+export const maiorTotal = (bairros) => Math.max(0, ...bairros.filter((b) => b.bairro_id != null).map((b) => b.total))

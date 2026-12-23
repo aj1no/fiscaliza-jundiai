@@ -109,25 +109,29 @@ export async function exportar({ dados, area, tipo, formato, recorte, nomeBairro
   const registrar = (fase, linhas, s) => dados.rpc('admin_exportacao_registrar', {
     p_operacao: operacao, p_area: area, p_tipo: tipo, p_formato: formato, p_filtros: paraServidor(recorte), p_fase: fase, p_linhas: linhas,
   }, { sinal: s })
+  let vale = todos // o que ainda cancela
   try {
     await registrar('solicitada', null, todos)
     conferirSinal(todos)
     const { colunas, linhas } = await juntarPaginas({ dados, operacao, area, tipo, sinal: todos, aoAvancar })
     const arquivo = montarArquivo({ area, tipo, formato, recorte, nomeBairro, colunas, linhas })
-    // Repetir a mesma fase com a mesma operação não duplica: uma queda de rede aqui ganha outra chance.
-    try {
-      await registrar('concluida', linhas.length, todos)
-    } catch (e) {
-      conferirSinal(todos)
-      if (e.codigo !== 'rede') throw e
-      await registrar('concluida', linhas.length, todos)
-    }
     conferirSinal(todos)
+    // Daqui em diante o servidor pode já ter gravado a conclusão: fechar o diálogo não cancela mais, só a troca
+    // de conta. Repetir a mesma fase com a mesma operação não duplica: uma queda de rede ganha outra chance.
+    vale = daSessao
+    try {
+      await registrar('concluida', linhas.length, vale)
+    } catch (e) {
+      conferirSinal(vale)
+      if (e.codigo !== 'rede') throw e
+      await registrar('concluida', linhas.length, vale).catch((e2) => { throw e2.codigo === 'rede' ? new ErroPainel('conclusao_incerta') : e2 })
+    }
+    conferirSinal(vale)
     entregar(arquivo)
     return { linhas: linhas.length }
   } catch (e) {
     if (!daSessao.aborted) await registrar('falhou', null, daSessao).catch(() => {})
-    conferirSinal(PERDA_DE_ACESSO.has(e.codigo) ? null : todos)
+    conferirSinal(PERDA_DE_ACESSO.has(e.codigo) ? null : vale)
     throw e
   }
 }
@@ -182,7 +186,8 @@ export function abrirExportacao({ area, tipo, dados, can, recorte, nomeBairro, t
     } catch (e) {
       // O diálogo fechou no meio: a pessoa desistiu, ou o acesso acabou (e aí a recusa precisa ser dita).
       if (PERDA_DE_ACESSO.has(e.codigo)) avisar(e.message)
-      else if (controle.signal.aborted) avisar('Exportação cancelada')
+      else if (e.codigo === 'abortado') avisar('Exportação cancelada')
+      else if (controle.signal.aborted) avisar(e.message)
       else erro.textContent = e.message
     } finally {
       gerando = false

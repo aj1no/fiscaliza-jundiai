@@ -28,6 +28,20 @@ export function modelo(id) {
 // Letra do data-filter do kit para a chave do recorte.
 const CAMPOS = { b: 'bairro', c: 'categoria', s: 'situacao' }
 
+// Escolhe `v` no <select>. Um valor fora do catálogo (o bairro do endereço antes de a lista chegar, ou uma
+// situação que só a lista de ocorrências mostra) ganha uma opção que existe só enquanto está escolhida.
+export function escolherOpcao(s, v, rotulo) {
+  const valor = v == null ? '' : String(v)
+  for (const o of [...s.options]) if (o.dataset.avulsa && o.value !== valor) o.remove()
+  if (![...s.options].some((o) => o.value === valor)) {
+    const o = no('option', null, rotulo)
+    o.value = valor
+    o.dataset.avulsa = '1'
+    s.append(o)
+  }
+  s.value = valor
+}
+
 // recorte: criarRecorte() de filtros.js. aoMudarRecorte: a pessoa trocou período ou filtro. aoMudarTema: as
 // telas com mapa trocam a cartografia.
 export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema = () => {} }) {
@@ -125,11 +139,7 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
     pintarData()
     for (const s of filtros.querySelectorAll('[data-filter]')) {
       const v = r[CAMPOS[s.dataset.filter]]
-      // Vindo do endereço, antes de a lista chegar (ou um valor que só outra tela oferece).
-      if (v != null && ![...s.options].some((o) => o.value === String(v))) {
-        s.append(opcao(String(v), s.dataset.filter === 'b' ? 'Bairro selecionado' : rotuloSituacao(v)))
-      }
-      s.value = v == null ? '' : String(v)
+      escolherOpcao(s, v, s.dataset.filter === 'b' ? 'Bairro selecionado' : rotuloSituacao(v))
       s.parentElement.className = 'filter' + (v == null ? '' : ' on')
     }
     $('#reset', filtros).hidden = recorte.padrao()

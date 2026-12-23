@@ -3,22 +3,20 @@
 // grupos visíveis são elementos da página. Bairro sem contorno no cadastro nunca ganha um desenho: vai para a
 // lista "Sem contorno no mapa" com os números (D4).
 import { no } from '../../dom.js'
-import { DESLOCAMENTO_PINO, CENTRO_DO_PINO, PINO, pinoMaisPerto } from '../../v5/pinos.js'
 import { criarBloco, criarConsulta } from '../bloco.js'
 import { abrirDetalhe, arte, etiqueta } from '../detalhe.js'
 import { paraServidor } from '../filtros.js'
-import { SEM_BAIRRO, contagem, dias, numero, parte, plural, rotuloCategoria, rotuloSituacao } from '../formato.js'
+import { SEM_BAIRRO, contagem, dias, numero, parte, plural, rotuloCategoria } from '../formato.js'
 import { icone } from '../icones.js'
-import { SEM_DADOS, bairroDoPonto, criarEscala, pontosParaMapa, resumoDosPontos, separarContornos, tamanhoDoGrupo } from '../mapa-classes.js'
+import { SEM_DADOS, criarEscala, maiorTotal, resumoDosPontos, separarContornos } from '../mapa-classes.js'
+import { criarControleDoMapa } from '../mapa-controle.js'
 import { botao, caixa, carregando, estadoDoErro, itemDeRanking, linhaInfo, posicao, vazio } from '../pecas.js'
 import { registrarCache } from '../sessao.js'
 
 const MODOS = [['points', 'Ocorrências', 'map-pin'], ['heat', 'Mapa de calor', 'flame'], ['areas', 'Bairros', 'layers']]
 const CAMADA_DO_MODO = { points: null, heat: 'calor', areas: 'bairros' }
-export const modoDaCamada = (camada) => ({ calor: 'heat', bairros: 'areas' }[camada] ?? 'points')
-const CENTRO = [-46.88, -23.187]
-const ESCALA_DO_PINO = 40 / 58 // o pino do kit tem 40 px de largura; o desenho tem 58
-const TOLERANCIA = 36
+const MODO_DA_CAMADA = { calor: 'heat', bairros: 'areas' }
+export const modoDaCamada = (camada) => (Object.hasOwn(MODO_DA_CAMADA, camada) ? MODO_DA_CAMADA[camada] : 'points')
 
 // Os contornos não mudam com o filtro: uma leitura por sessão.
 const contornos = registrarCache(new Map())
@@ -26,12 +24,24 @@ const contornos = registrarCache(new Map())
 export function textoDoModo({ modo, taxa, contagemBairros }) {
   if (modo !== 'areas') return 'No mapa de calor, clique em uma mancha para selecionar o bairro do ponto mais próximo. A intensidade depende dos filtros e do zoom.'
   const { bairros, comContorno, semContorno } = contagemBairros
+  const semBairro = semContorno.some((b) => b.bairro_id == null)
   return [
     `${contagem(comContorno, 'bairro tem', 'bairros têm')} contorno no cadastro, de ${numero(bairros)}.`,
-    semContorno.length ? 'Os demais com ocorrências estão em “Sem contorno no mapa”.' : 'Os demais não têm ocorrências neste recorte.',
+    semContorno.some((b) => b.bairro_id != null)
+      ? `Os demais com ocorrências estão em “Sem contorno no mapa”${semBairro ? ', junto das ocorrências sem bairro' : ''}.`
+      : 'Os demais não têm ocorrências neste recorte.' + (semBairro ? ' As ocorrências sem bairro estão em “Sem contorno no mapa”.' : ''),
     taxa ? 'Taxa = resolvidos ÷ total registrado no período e na categoria, incluindo todas as situações.' : 'A escala acompanha o maior total filtrado.',
     'Passe o mouse para consultar e clique para filtrar.',
   ].join(' ')
+}
+// A explicação da caixa "Sem contorno no mapa". A linha "Sem bairro" não é um bairro à espera de contorno.
+export function textoSemContorno({ semContorno, vazios }) {
+  const n = semContorno.filter((b) => b.bairro_id != null).length
+  const frases = []
+  if (n) frases.push(n === 1 ? 'Este bairro tem ocorrências, mas o cadastro ainda não tem o contorno dele.' : 'Estes bairros têm ocorrências, mas o cadastro ainda não tem o contorno deles.')
+  if (n && vazios) frases.push(vazios === 1 ? 'Outro sem contorno não tem ocorrências neste recorte.' : `Outros ${numero(vazios)} sem contorno não têm ocorrências neste recorte.`)
+  if (n < semContorno.length) frases.push('“Sem bairro” reúne as ocorrências fora dos bairros cadastrados.')
+  return frases.join(' ')
 }
 export function notaDoMapa(situacoes) {
   const e = situacoes.expirado ?? 0
@@ -119,7 +129,7 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
     )
     conta.append(quanto)
     if (veLista) {
-      const ver = botao('', 'Ver lista')
+      const ver = botao('', 'Ver lista', no('i')) // o ícone vazio guarda o espaço dele, como no kit
       ver.addEventListener('click', () => navegar('lista'))
       conta.append(ver)
     }
@@ -202,7 +212,7 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
     const ordenados = naTaxa() ? porTaxa(itens) : itens
     lista.append(...ordenados.map((x, i) => itemDoGrupo(x, i, { chave: 'bairro', dim: 'b', total, maior: itens[0].total, atual })))
     corpoSemContorno.replaceChildren(
-      no('p', 'info', `Estes bairros têm ocorrências, mas o cadastro ainda não tem o contorno deles.${s.vazios ? ` Outros ${numero(s.vazios)} sem contorno não têm ocorrências neste recorte.` : ''}`),
+      no('p', 'info', textoSemContorno(s)),
       lista,
     )
     semContorno.hidden = false
@@ -253,274 +263,16 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
   }
 
   // ===== mapa =====
-  const mapa = (() => {
-    let ativo = true
-    let base = null
-    let m = null
-    let creditar = () => {}
-    let pronto = false // camadas no lugar
-    let camera = null
-    let marcas = new Map()
-    let imagens = null
-    let geoNoMapa = null
-    let falhou = false
-
-    const limparMarcas = () => { for (const x of marcas.values()) x.remove(); marcas = new Map() }
-
-    function limites() {
-      const r = recorte.atual()
-      const b = new base.maplibregl.LngLatBounds()
-      const comGeo = modo === 'areas' ? (contornos.get('geo')?.features ?? []) : []
-      const incluir = (c) => { if (typeof c[0] === 'number') b.extend(c); else for (const x of c) incluir(x) }
-      if (r.bairro != null) {
-        const f = comGeo.find((x) => x.properties.bairro_id === r.bairro)
-        if (f) incluir(f.geometry.coordinates)
-        else for (const p of d.pontos) b.extend([p.lng, p.lat])
-        const c = d.bairros.find((x) => x.bairro_id === r.bairro)?.centro
-        if (b.isEmpty() && c) b.extend([c.lng, c.lat])
-        return b
-      }
-      const comDados = new Set(d.bairros.filter((x) => x.total).map((x) => x.bairro_id))
-      for (const f of comGeo) if (comDados.has(f.properties.bairro_id)) incluir(f.geometry.coordinates)
-      for (const x of d.bairros) if (x.total && x.centro) b.extend([x.centro.lng, x.centro.lat])
-      return b
-    }
-    function enquadrar(animado = false) {
-      if (!m || !d) return
-      const b = limites()
-      if (b.isEmpty()) return m.jumpTo({ center: CENTRO, zoom: 12.45 })
-      const [[o, s], [l, n]] = b.toArray()
-      if (o === l && s === n) return m.jumpTo({ center: [o, s], zoom: 14.3 })
-      m.fitBounds(b, {
-        maxZoom: 15, duration: animado ? 400 : 0,
-        padding: modo === 'areas' ? { left: 24, right: 30, top: 120, bottom: 90 } : { left: 69, right: 69, top: 119, bottom: 99 },
-      })
-    }
-
-    // Um elemento por grupo visível; os pinos soltos são uma camada.
-    function sincronizar() {
-      if (!m || !pronto) return
-      const visiveis = new Set()
-      if (modo === 'points') {
-        for (const f of m.querySourceFeatures('events', { filter: ['has', 'point_count'] })) {
-          const { cluster_id: id, point_count: n } = f.properties
-          const pt = f.geometry.coordinates
-          const chave = `${id}:${n}`
-          visiveis.add(chave)
-          if (marcas.has(chave)) continue
-          const el = botao('bubble', numero(n))
-          el.title = `Ampliar grupo · ${contagem(n, 'ocorrência', 'ocorrências')}`
-          el.setAttribute('aria-label', el.title)
-          el.style.width = el.style.height = tamanhoDoGrupo(n, 1.38, 60) + 'px'
-          const deste = m
-          el.addEventListener('click', async () => {
-            const zoom = await deste.getSource('events').getClusterExpansionZoom(id).catch(() => null)
-            if (zoom != null && m === deste) m.easeTo({ center: pt, zoom: Math.min(19, zoom + 0.3) })
-          })
-          marcas.set(chave, base.marcador(el, pt, m))
-        }
-      }
-      for (const [k, x] of marcas) if (!visiveis.has(k)) { x.remove(); marcas.delete(k) }
-    }
-
-    const pontoDe = (f) => d?.pontos[f.properties.i]
-    function abrirPonto(p) {
-      if (p) abrirDetalhe(p, { can, navegar, avisar, bairroId: bairroDoPonto(p, d.bairros) })
-    }
-    function escolherNoCalor(e) {
-      let melhor = TOLERANCIA
-      let achado = null
-      for (const p of d.pontos) {
-        const q = m.project([p.lng, p.lat])
-        const dist = Math.hypot(q.x - e.point.x, q.y - e.point.y)
-        if (dist < melhor) { melhor = dist; achado = p }
-      }
-      const id = achado && bairroDoPonto(achado, d.bairros)
-      if (id == null) return
-      if (recorte.atual().bairro === id) { if (veLista) navegar('lista') } else filtrar('bairro', id)
-    }
-
-    const visivel = (v) => (v ? 'visible' : 'none')
-    function montarCamadas() {
-      base.porImagens(m, imagens)
-      const nada = { type: 'FeatureCollection', features: [] }
-      m.addSource('events', { type: 'geojson', data: nada, cluster: true, clusterRadius: 36, clusterMaxZoom: 16 })
-      m.addLayer({ id: 'anchor', source: 'events', type: 'circle', paint: { 'circle-radius': 1, 'circle-opacity': 0 } })
-      const emblema = ['==', ['slice', ['get', 'img'], 0, 7], 'emblema']
-      m.addLayer({
-        id: 'pinos', source: 'events', type: 'symbol', filter: ['!', ['has', 'point_count']],
-        layout: {
-          'icon-image': ['get', 'img'], 'icon-allow-overlap': true, 'icon-ignore-placement': true,
-          'icon-size': ['case', emblema, 1, ESCALA_DO_PINO],
-          'icon-anchor': ['case', emblema, 'center', 'bottom'],
-          'icon-offset': ['case', emblema, ['literal', [0, 0]], ['literal', [0, DESLOCAMENTO_PINO]]],
-        },
-      })
-      m.addSource('density', { type: 'geojson', data: nada })
-      m.addLayer({
-        id: 'heat', type: 'heatmap', source: 'density',
-        paint: {
-          'heatmap-radius': ['interpolate', ['linear'], ['zoom'], 10, 19, 12, 34, 14, 43, 17, 65],
-          'heatmap-opacity': 0.84,
-          'heatmap-color': ['interpolate', ['linear'], ['heatmap-density'], 0, 'rgba(36,172,185,0)', 0.05, 'rgba(24,170,183,0.4)', 0.17, '#13bdac', 0.32, '#8fe379', 0.48, '#ffe665', 0.66, '#ff9d38', 0.83, '#fa5240', 1, '#c91f51'],
-        },
-      }, 'bairro')
-      m.addSource('limits', { type: 'geojson', data: nada })
-      m.addLayer({ id: 'district-fill', source: 'limits', type: 'fill', paint: { 'fill-opacity': 0.79, 'fill-color': SEM_DADOS } }, 'bairro')
-      m.addLayer({ id: 'district-stroke', source: 'limits', type: 'line', paint: { 'line-color': '#ffffff', 'line-width': 1.65 } }, 'bairro')
-      m.addSource('area-centers', { type: 'geojson', data: nada })
-      m.addLayer({
-        id: 'area-label', type: 'symbol', source: 'area-centers',
-        layout: { 'symbol-sort-key': ['get', 'rank'], 'text-field': ['get', 'name'], 'text-font': ['Arial'], 'text-size': ['interpolate', ['linear'], ['zoom'], 10, 10, 13, 13, 16, 17], 'text-max-width': 8, 'text-padding': 2 },
-        paint: { 'text-color': '#073b33', 'text-halo-color': '#ffffff', 'text-halo-width': 1.8 },
-      })
-      pronto = true
-    }
-
-    function ouvir() {
-      const tela = m.getCanvas()
-      m.on('render', () => { if (pronto && m.isSourceLoaded('events')) sincronizar() })
-      m.on('moveend', () => { camera = { center: m.getCenter(), zoom: m.getZoom(), bairro: recorte.atual().bairro } })
-      m.on('mousemove', 'pinos', (e) => {
-        const p = pontoDe(e.features[0])
-        tela.style.cursor = 'pointer'
-        if (p) tela.title = `${rotuloCategoria(p.categoria)} · ${p.bairro ?? SEM_BAIRRO} · ${rotuloSituacao(p.situacao)}`
-      })
-      m.on('mouseleave', 'pinos', () => { tela.style.cursor = ''; tela.title = '' })
-      m.on('click', 'pinos', (e) => abrirPonto(pontoDe(e.features[0])))
-      // Teclado: Enter abre o pino mais perto do centro (como no app).
-      tela.addEventListener('keydown', (e) => {
-        if (e.key !== 'Enter' || modo !== 'points' || !pronto || !d) return
-        const cx = tela.clientWidth / 2
-        const cy = tela.clientHeight / 2
-        const perto = m.queryRenderedFeatures([[cx - 40, cy - 40], [cx + 40, cy + 40 + PINO.altura]], { layers: ['pinos'] })
-        const itens = perto.map((f) => { const q = m.project(f.geometry.coordinates); return { xy: [q.x, q.y - CENTRO_DO_PINO], valor: f } })
-        const f = pinoMaisPerto(itens, [cx, cy])
-        if (!f) return
-        e.preventDefault() // senão o mesmo Enter aperta o botão de fechar do diálogo, que recebe o foco
-        abrirPonto(pontoDe(f))
-      })
-      m.on('click', (e) => { if (modo === 'heat' && d) escolherNoCalor(e) })
-
-      const dica = new base.maplibregl.Popup({ closeButton: false, closeOnClick: false, offset: 14, className: 'area-tip' })
-      const ler = (e) => {
-        const { bairro_id: id, nome } = e.features[0].properties
-        return { id, nome, ...(d.bairros.find((b) => b.bairro_id === id) ?? { total: 0, resolvidos: 0 }) }
-      }
-      m.on('mousemove', 'district-fill', (e) => {
-        if (!d) return // trocando de recorte: o total antigo não vale
-        const x = ler(e)
-        tela.style.cursor = x.total ? 'pointer' : ''
-        const texto = no('div')
-        texto.append(no('strong', null, x.nome), no('br'))
-        if (x.total) texto.append(contagem(x.total, 'ocorrência', 'ocorrências'), no('br'), `${contagem(x.resolvidos, 'resolvida', 'resolvidas')} · ${parte(x.resolvidos, x.total)}`)
-        else texto.append('Sem dados neste recorte')
-        dica.setLngLat(e.lngLat).setDOMContent(texto).addTo(m)
-        m.setPaintProperty('district-stroke', 'line-width', ['case', ['==', ['get', 'bairro_id'], x.id], 3, 1.65])
-      })
-      m.on('mouseleave', 'district-fill', () => { tela.style.cursor = ''; dica.remove(); m.setPaintProperty('district-stroke', 'line-width', 1.65) })
-      m.on('click', 'district-fill', (e) => {
-        const x = d ? ler(e) : { total: 0 }
-        if (x.total) filtrar('bairro', recorte.atual().bairro === x.id ? null : x.id)
-      })
-      m.on('remove', () => dica.remove())
-      let avisou = false
-      m.on('error', (e) => {
-        console.error(e.error)
-        if (!avisou) { avisou = true; avisar('Falha ao carregar parte do mapa. Confira a conexão.') }
-      })
-    }
-
-    function pintarModo() {
-      if (!pronto) return
-      const areas = modo === 'areas'
-      m.setLayoutProperty('bairro', 'visibility', visivel(!areas))
-      for (const id of ['area-label', 'district-fill', 'district-stroke']) m.setLayoutProperty(id, 'visibility', visivel(areas))
-      m.setLayoutProperty('heat', 'visibility', visivel(modo === 'heat'))
-      m.setLayoutProperty('pinos', 'visibility', visivel(modo === 'points'))
-      creditar(areas)
-      if (areas && d) {
-        const escala = criarEscala({ taxa, maior: maiorBairro() })
-        const cores = d.bairros.filter((b) => b.tem_contorno).flatMap((b) => [b.bairro_id, escala.cor(b.total, b.resolvidos)])
-        m.setPaintProperty('district-fill', 'fill-color', cores.length ? ['match', ['get', 'bairro_id'], ...cores, SEM_DADOS] : SEM_DADOS)
-        const geo = contornos.get('geo')
-        if (geo && geoNoMapa !== geo) { m.getSource('limits').setData(geo); geoNoMapa = geo }
-      }
-      sincronizar()
-    }
-
-    function pintarDados() {
-      if (!pronto || !d) return
-      const dadosDosPontos = pontosParaMapa(d.pontos)
-      limparMarcas()
-      m.getSource('events').setData(dadosDosPontos)
-      m.getSource('density').setData(dadosDosPontos)
-      const forca = Math.min(2.8, Math.max(0.018, 1.16 / Math.sqrt(Math.max(1, d.pontos.length))))
-      m.setPaintProperty('heat', 'heatmap-intensity', ['interpolate', ['exponential', 1.7], ['zoom'], 10, forca * 0.28, 12, forca, 14, forca * 2.8, 17, 1.9, 19, 2.4])
-      m.getSource('area-centers').setData({
-        type: 'FeatureCollection',
-        features: d.bairros.filter((b) => b.tem_contorno && b.centro).map((b, i) => ({
-          type: 'Feature', geometry: { type: 'Point', coordinates: [b.centro.lng, b.centro.lat] }, properties: { name: b.nome, rank: i },
-        })),
-      })
-      pintarModo()
-    }
-
-    function criar() {
-      m?.remove()
-      limparMarcas()
-      pronto = false
-      geoNoMapa = null
-      aviso.hidden = false
-      caixaMapa.replaceChildren()
-      const novo = base.criarMapaDoPainel(caixaMapa, { center: CENTRO, zoom: 12.45 })
-      m = novo.mapa
-      creditar = novo.creditarBairros
-      const deste = m
-      ouvir()
-      if (camera && camera.bairro === recorte.atual().bairro) m.jumpTo(camera)
-      else enquadrar()
-      m.on('load', () => {
-        if (m !== deste) return
-        montarCamadas()
-        pintarDados()
-        m.once('idle', () => { aviso.hidden = true })
-      })
-    }
-
-    return {
-      esquecerCamera() { camera = null },
-      enquadrar,
-      pintarModo,
-      // Dados novos: recorta a câmera só quando o bairro mudou (kit: camera.b).
-      async mostrar() {
-        if (falhou) return
-        try {
-          if (!base) {
-            const mod = await import('../mapa-base.js')
-            imagens = await mod.carregarImagens()
-            if (!ativo) return
-            base = mod
-          }
-          if (!m) return criar()
-          if (!camera || camera.bairro !== recorte.atual().bairro) enquadrar()
-          pintarDados()
-        } catch (e) {
-          console.error(e)
-          if (!ativo) return
-          falhou = true
-          aviso.hidden = false
-          aviso.setAttribute('role', 'alert')
-          aviso.textContent = 'Não foi possível abrir o mapa. Confira a conexão e recarregue a página.'
-        }
-      },
-      vazio() { limparMarcas(); if (pronto) for (const f of ['events', 'density']) m.getSource(f).setData({ type: 'FeatureCollection', features: [] }) },
-      recriar() { if (m) criar() },
-      dispose() { ativo = false; limparMarcas(); m?.remove(); m = null },
-    }
-  })()
-
-  const maiorBairro = () => Math.max(0, ...d.bairros.filter((b) => b.bairro_id != null).map((b) => b.total))
+  const mapa = criarControleDoMapa({
+    caixa: caixaMapa,
+    aviso,
+    contornos,
+    avisar,
+    vista: { get modo() { return modo }, get taxa() { return taxa }, get bairro() { return recorte.atual().bairro }, get d() { return d } },
+    aoAbrirPonto: (p) => abrirDetalhe(p, { can, navegar, avisar }),
+    aoEscolherNoCalor: (id) => { if (recorte.atual().bairro !== id) filtrar('bairro', id); else if (veLista) navegar('lista') },
+    aoEscolherArea: (id) => filtrar('bairro', recorte.atual().bairro === id ? null : id),
+  })
 
   // ===== modos =====
   function pintarModo() {
@@ -548,7 +300,8 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
     }))
     travarSituacao(naTaxa())
     pintarLegenda()
-    info.textContent = d ? textoDoModo({ modo, taxa, contagemBairros: separarContornos(d.bairros) }) : ''
+    // O ícone vazio guarda o recuo do texto, como no kit.
+    info.replaceChildren(...(d ? [no('i'), textoDoModo({ modo, taxa, contagemBairros: separarContornos(d.bairros) })] : []))
     pintarLateral()
     pintarSemContorno()
     mapa.pintarModo()
@@ -561,7 +314,7 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
     if (modo === 'heat') return legenda.replaceChildren(no('span', null, 'Menor'), no('b'), no('span', null, 'Maior concentração'))
     const chaves = no('div', 'keys')
     const chave = (cor, t) => { const s = no('span'); const i = no('i'); i.style.background = cor; s.append(i, t); return s }
-    const e = d ? criarEscala({ taxa, maior: maiorBairro() }) : null
+    const e = d ? criarEscala({ taxa, maior: maiorTotal(d.bairros) }) : null
     if (e && d.pontos.length) chaves.append(...e.rotulos.map((t, i) => chave(e.cores[i], t)))
     chaves.append(chave(SEM_DADOS, 'Sem dados'))
     legenda.replaceChildren(no('strong', null, taxa ? 'Taxa de resolução' : 'Quantidade de ocorrências'), chaves)
@@ -604,13 +357,13 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
     // Nada do recorte anterior fica na tela como se fosse deste.
     aoFalhar(e, tentar) {
       mapa.vazio()
+      info.replaceChildren()
       semNada.hidden = true
       semContorno.hidden = true
       lateral.replaceChildren(estadoDoErro(e, tentar))
       corpoMatriz.replaceChildren(vazio('Indisponível.'))
       nota.replaceChildren()
       pintarLegenda()
-      aviso.hidden = true
     },
   })
   pintarModo()

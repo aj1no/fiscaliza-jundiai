@@ -86,8 +86,8 @@ $$;
 -- uma exportação que passa da meia-noite continua. A permissão é conferida em toda página.
 -- Cada página lê o banco na hora dela. A ordem é por protocolo, mas uma ocorrência que sai do recorte entre
 -- duas páginas puxa as seguintes e uma linha se perderia, mesmo com o total igual (se outra entrou). Por
--- isso toda página traz impressao: o resumo da lista inteira, na ordem (nos tipos agregados, das linhas
--- com os valores). Se ela mudar entre as páginas, quem exporta recomeça da primeira.
+-- isso toda página traz impressao: o resumo da lista inteira, na ordem e com os valores exportados. Se ela
+-- mudar entre as páginas, quem exporta recomeça da primeira.
 create function public.admin_exportar(p_operacao uuid, p_area text, p_tipo text, p_pagina int, p_tamanho int default 1000) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -126,8 +126,12 @@ begin
                    {"chave":"em_analise","rotulo":"Em análise","tipo":"booleano"}]'::jsonb
       || case when v_ponto then '[{"chave":"latitude","rotulo":"Latitude","tipo":"coordenada"},
                                   {"chave":"longitude","rotulo":"Longitude","tipo":"coordenada"}]'::jsonb else '[]'::jsonb end;
-    select count(*), md5(coalesce(string_agg(r.protocolo::text, ',' order by r.protocolo), ''))
-      into v_total, v_impressao from app.admin_recorte(v_f) r;
+    select count(*), md5(coalesce(string_agg(row(r.protocolo, r.criado_em, r.categoria, b.nome, r.situacao, r.resolvido_em,
+             r.dias_conserto, pr.em_analise, case when v_ponto then r.ponto end)::text, ',' order by r.protocolo), ''))
+      into v_total, v_impressao
+      from app.admin_recorte(v_f) r
+      join public.problemas pr on pr.id = r.problema_id
+      left join public.bairros b on b.id = r.bairro_id;
     select coalesce(jsonb_agg(
              jsonb_build_object('protocolo', app.protocolo_texto(g.protocolo), 'registro', g.criado_em, 'categoria', g.categoria,
                                 'bairro', b.nome, 'situacao', g.situacao, 'resolvido_em', g.resolvido_em,

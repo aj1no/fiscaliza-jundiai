@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest'
-import { SERIES, alternarSerie, curva, indicesDosRotulos, linhasDaTabela, medidas, mostradas, rotuloDaCaixa, tetoDaEscala } from './graficos.js'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { criarDocumentoFalso } from '../teste/dom-falso.js'
+import { desenharGrafico, SERIES, alternarSerie, curva, indicesDosRotulos, linhasDaTabela, medidas, mostradas, rotuloDaCaixa, tetoDaEscala } from './graficos.js'
 
 const cx = (de, ate, recebidos, resolvidos, anterior, parcial = false) => ({ de, ate, recebidos, resolvidos, anterior, parcial })
 
@@ -60,5 +61,32 @@ describe('caixa parcial (o servidor deixa a mais antiga incompleta)', () => {
       ['23/11/2026 a 24/11/2026 (Intervalo parcial: 2 de 7 dias)', '5', '2'],
       ['25/11/2026 a 01/12/2026', '1.300', '0'],
     ])
+  })
+})
+
+describe('a caixa parcial é dita à vista, sem depender da dica nem da tabela', () => {
+  afterEach(() => vi.unstubAllGlobals())
+  const desenhar = (caixas, passo = 7) => {
+    vi.stubGlobal('document', criarDocumentoFalso())
+    const alvo = Object.assign(document.createElement('div'), { clientWidth: 648, clientHeight: 220 })
+    const nota = document.createElement('p')
+    desenharGrafico(alvo, { caixas, ligadas: [true, true, false], passo, aoEscolher() {}, nota })
+    return { alvo, nota }
+  }
+  const parcial = cx('2026-11-23', '2026-11-24', 5, 2, 1, true)
+  const inteira = cx('2026-11-25', '2026-12-01', 9, 1, 1)
+  it('caixa única', () => {
+    const { alvo, nota } = desenhar([parcial])
+    expect(alvo.querySelectorAll('.single')).toHaveLength(1)
+    expect(nota).toMatchObject({ hidden: false, textContent: '23 nov – 24 nov · Intervalo parcial: 2 de 7 dias' })
+  })
+  it('várias caixas, a primeira parcial', () => {
+    const { alvo, nota } = desenhar([parcial, inteira])
+    expect(alvo.querySelectorAll('svg')).toHaveLength(1)
+    expect(nota).toMatchObject({ hidden: false, textContent: '23 nov – 24 nov · Intervalo parcial: 2 de 7 dias' })
+  })
+  it('nenhuma parcial: sem a linha', () => {
+    expect(desenhar([inteira]).nota.hidden).toBe(true)
+    expect(desenhar([inteira, inteira]).nota.hidden).toBe(true)
   })
 })

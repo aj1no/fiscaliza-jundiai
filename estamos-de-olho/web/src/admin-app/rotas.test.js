@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comCamada, lerRota, decidirRota, TELAS, MENU, tituloDe, AVISO_AREA } from './rotas.js'
+import { comCamada, lerRota, decidirRota, TELAS, MENU, tituloDe, AVISO_AREA, semParametros } from './rotas.js'
 
 const so = (...permitidas) => (tela) => permitidas.includes(tela)
 
@@ -55,6 +55,14 @@ describe('menu e títulos', () => {
     expect(tituloDe('geral')).toBe('Visão geral')
     expect(tituloDe('lista')).toBe('Central de ocorrências')
     expect(tituloDe('configuracoes')).toBe('Central de Configurações')
+  })
+})
+
+describe('troca de conta', () => {
+  it('o endereço perde os filtros e a ficha de quem saiu, e fica na mesma tela', () => {
+    expect(semParametros('#lista?de=2026-12-01&ate=2026-12-22&bairro=3&protocolo=12')).toBe('#lista')
+    expect(semParametros('#geral')).toBe('#geral')
+    expect(semParametros('')).toBe('')
   })
 })
 

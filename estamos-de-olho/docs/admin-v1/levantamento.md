@@ -501,6 +501,7 @@ Não é pergunta. São as regras que vou seguir, porque o texto do contrato vale
   - (a) Não muda regra nenhuma, mas cria uma quinta aba e troca o texto de efeito do protótipo. O texto passa a ser: "A publicação será recusada. O problema continua aguardando confirmação e só volta à análise com relatos novos. Sem novidade, expira em 60 dias."
   - (b) Fica igual ao protótipo, mas muda o app cidadão, as estatísticas públicas e os testes da v5.
 - **Recomendação:** (a). Nos números, os expirados entram em "recebidos" com uma nota ("inclui N expirados sem confirmação").
+- **Aprovado pelo dono em 23/12/2026:** a publicação que a equipe recusou, sem relato novo válido, continua "Recusado" depois dos 60 dias. Não passa para "Expirado".
 - **Bloqueia:** as abas da lista (07), o formulário de recusa (09), a fila (10) e os indicadores (01, 20).
 
 ### D14 · Até onde vai "Alterar status"

@@ -19,7 +19,7 @@ export function arte(id) {
   return img
 }
 
-export function abrirDetalhe(x, { can, navegar, avisar, bairroId }) {
+export function abrirDetalhe(x, { can, navegar, avisar }) {
   if (!can('lista', 'r')) return avisar(AVISO_AREA)
   const linhas = [['Categoria', rotuloCategoria(x.categoria)]]
   if (x.criado_em) linhas.push(['Data', data(x.criado_em)])
@@ -38,7 +38,7 @@ export function abrirDetalhe(x, { can, navegar, avisar, bairroId }) {
   ficha.id = 'review'
   corpo.push(ficha)
   let noMapa
-  if (bairroId != null && can('mapa', 'r')) {
+  if (x.bairro_id != null && can('mapa', 'r')) {
     noMapa = no('button', 'btn')
     noMapa.type = 'button'
     noMapa.id = 'at'
@@ -47,5 +47,5 @@ export function abrirDetalhe(x, { can, navegar, avisar, bairroId }) {
   }
   const { fechar } = abrirDialogo({ titulo: protocoloTexto(x.protocolo), corpo })
   ficha.addEventListener('click', () => { fechar(); navegar('lista', { situacao: null }, { params: { protocolo: x.protocolo } }) })
-  noMapa?.addEventListener('click', () => { fechar(); navegar('mapa', { bairro: bairroId }) })
+  noMapa?.addEventListener('click', () => { fechar(); navegar('mapa', { bairro: x.bairro_id }) })
 }
