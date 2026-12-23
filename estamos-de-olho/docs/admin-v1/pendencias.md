@@ -49,5 +49,5 @@ As diferenças que já existem estão em `divergencias.md`.
 
 - **Índices (lote 11):** `problemas (criado_em)` e `ciclos (fim)`. Medido com 100 mil problemas numa transação desfeita: sem eles, a Visão geral de 30 dias leva cerca de 330 ms e a de um ano cerca de 630 ms; com eles, cerca de 60 ms e 350 ms.
 - **Mapa de pontos de um ano com 100 mil problemas:** uma resposta de cerca de 7 MB, em cerca de 0,9 s. O lote 11 decide se precisa de limite ou de resposta por área.
-- **Recusa anterior à auditoria:** `analise_recusada_em` não diz se a recusa foi da publicação ou da resolução. Num problema que está pendente, sem registro na auditoria, conta como recusa de publicação.
-- **Exportação sem registro:** `admin_exportar` só lê e não grava auditoria. Quem registra as três fases é a tela, por `admin_exportacao_registrar`; uma chamada direta à primeira não deixa rastro.
+- **Recusa anterior à auditoria:** `analise_recusada_em` não diz se a recusa foi da publicação ou da resolução. Sem linha na auditoria, valem as confirmações de resolução do ciclo que contavam na hora da recusa. Fica ambíguo só o problema que voltou a pendente com confirmações e então teve a publicação recusada: ele conta como "em validação".
+- **Exportação recomeça se o recorte mudar:** cada página de `admin_exportar` traz `impressao`. Num recorte grande e muito movimentado, a exportação pode recomeçar mais de uma vez; o lote 11 mede.

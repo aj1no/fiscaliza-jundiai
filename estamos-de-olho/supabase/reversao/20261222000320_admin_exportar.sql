@@ -3,7 +3,7 @@
 -- e as operações delas ficam.
 
 drop function if exists public.admin_exportacao_registrar(uuid, text, text, text, jsonb, text, int);
-drop function if exists public.admin_exportar(text, text, jsonb, int, int);
+drop function if exists public.admin_exportar(uuid, text, text, int, int);
 drop function if exists app.admin_resumo_grupos(jsonb, text);
 drop function if exists app.exigir_exportacao(text, text);
 drop function if exists app.exportacoes_permitidas();

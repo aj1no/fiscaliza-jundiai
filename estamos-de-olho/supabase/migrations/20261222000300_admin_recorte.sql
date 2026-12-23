@@ -8,22 +8,35 @@
 -- Reversão: supabase/reversao/20261222000300_admin_recorte.sql.
 
 -- ===== situação do painel (D13) =====
--- A recusa de publicação fica em problemas.analise_recusada_em, que a recusa de RESOLUÇÃO também
--- grava. Um aberto com a resolução recusada pode voltar a pendente (app.recalcular_problema) com essa
--- data; a auditoria diz qual das duas foi (mesma transação, mesma hora). Recusa anterior à auditoria
--- não tem como ser separada: conta como recusa de publicação, porque o efeito no app é o mesmo
--- (app.tentar_publicar segura o problema até chegar contribuição nova).
+-- Recusado = a publicação que a equipe recusou e que segue parada (sem contribuição válida depois e fora
+-- da fila), também depois de expirar por prazo, mais o marcado como falso. Assim o total de um período
+-- passado não sobe sozinho quando uma recusada expira.
+--
+-- problemas.analise_recusada_em também é gravada na recusa de RESOLUÇÃO, e um aberto com a resolução
+-- recusada pode voltar a pendente (app.recalcular_problema) com essa data. Qual das duas foi:
+--   1. a linha da auditoria (mesma transação, mesma hora), quando existe;
+--   2. sem ela (recusa de antes da auditoria), as confirmações de resolução do ciclo que valiam na hora
+--      da recusa: a análise da resolução só nasce delas; sem nenhuma, a recusa foi da publicação.
+-- Sobra um caso ambíguo no item 2: um problema que voltou a pendente com confirmações e só então teve
+-- a publicação recusada conta como validação.
 create function app.publicacao_recusada(p_problema uuid) returns boolean
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
   select exists (
     select 1 from public.problemas pr
-     where pr.id = p_problema and pr.analise_recusada_em is not null
+     where pr.id = p_problema and pr.analise_recusada_em is not null and not pr.em_analise
        and not app.contribuicao_apos_recusa(pr.id, 'publicacao')
-       and not exists (select 1 from app.admin_auditoria a
-                        where a.protocolo = pr.protocolo and a.criado_em = pr.analise_recusada_em
-                          and a.antes->>'analise_motivo' = 'resolucao'))
+       and 'publicacao' = coalesce(
+             (select a.antes->>'analise_motivo' from app.admin_auditoria a
+               where a.protocolo = pr.protocolo and a.criado_em = pr.analise_recusada_em
+                 and a.antes->>'analise_motivo' is not null
+               order by a.id desc limit 1),
+             case when exists (select 1 from public.confirmacoes_resolucao c
+                                where c.problema_id = pr.id and c.ciclo = pr.ciclo_atual
+                                  and c.criado_em <= pr.analise_recusada_em
+                                  and (c.zerada_em is null or c.zerada_em > pr.analise_recusada_em))
+                  then 'resolucao' else 'publicacao' end))
 $$;
 
 -- "Falso" na verificação deixa o problema expirado. Só ele expira um problema publicado: a expiração
@@ -38,7 +51,8 @@ as $$
     when 'aberto'::public.status_problema then 'aberto'
     when 'resolvido'::public.status_problema then 'resolvido'
     when 'expirado'::public.status_problema then
-      case when p_publicado_em is not null then 'recusado' else 'expirado' end
+      case when p_publicado_em is not null
+                or (p_recusada_em is not null and app.publicacao_recusada(p_problema)) then 'recusado' else 'expirado' end
     when 'pendente'::public.status_problema then
       case when p_recusada_em is not null and app.publicacao_recusada(p_problema) then 'recusado' else 'validacao' end
   end
@@ -247,7 +261,8 @@ begin
 end;
 $$;
 
--- Caixas de 1, 7 ou 30 dias contadas de ate para trás (a mais antiga pode ser menor), em ordem de data.
+-- Caixas de 1, 7 ou 30 dias contadas de ate para trás, em ordem de data. A mais antiga pode ser menor que
+-- o passo: ela vem com parcial = true.
 create function public.admin_painel_serie(p_filtros jsonb, p_passo int) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -279,6 +294,7 @@ begin
     )
     select jsonb_agg(jsonb_build_object(
              'de', greatest(v_de, v_ate - (g.i + 1) * p_passo + 1), 'ate', v_ate - g.i * p_passo,
+             'parcial', v_ate - (g.i + 1) * p_passo + 1 < v_de,
              'recebidos', coalesce(a.n, 0), 'resolvidos', coalesce(a.resolvidos, 0),
              'anterior', case when v_ant_f is not null then coalesce(b.n, 0) end) order by g.i desc)
       from generate_series(0, (v_ate - v_de) / p_passo) g(i)

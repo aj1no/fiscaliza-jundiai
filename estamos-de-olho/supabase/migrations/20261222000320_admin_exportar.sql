@@ -81,8 +81,14 @@ $$;
 
 -- colunas: {chave, rotulo, tipo}. Categoria e situação saem como código; o rótulo é o do catálogo do app
 -- (também no cabeçalho da matriz, onde a coluna traz "catalogo": "categoria"). Nenhuma coluna de conta.
--- A ordem é por protocolo: um registro novo entra no fim e não desloca as páginas já lidas.
-create function public.admin_exportar(p_area text, p_tipo text, p_filtros jsonb, p_pagina int, p_tamanho int default 1000) returns jsonb
+-- Nenhum dado sai sem rastro: p_operacao é uma exportação solicitada (admin_exportacao_registrar) por quem
+-- chama, da mesma área e tipo, e ainda aberta. Os filtros são os guardados nela, já validados no pedido:
+-- uma exportação que passa da meia-noite continua. A permissão é conferida em toda página.
+-- Cada página lê o banco na hora dela. A ordem é por protocolo, mas uma ocorrência que sai do recorte entre
+-- duas páginas puxa as seguintes e uma linha se perderia, mesmo com o total igual (se outra entrou). Por
+-- isso toda página traz impressao: o resumo da lista inteira, na ordem (nos tipos agregados, das linhas
+-- com os valores). Se ela mudar entre as páginas, quem exporta recomeça da primeira.
+create function public.admin_exportar(p_operacao uuid, p_area text, p_tipo text, p_pagina int, p_tamanho int default 1000) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
 as $$
@@ -94,12 +100,18 @@ declare
   v_colunas jsonb;
   v_linhas jsonb;
   v_total int;
+  v_impressao text;
 begin
   perform app.exigir_exportacao(p_area, p_tipo);
   if p_pagina is null or p_pagina < 1 or p_tamanho is null or p_tamanho not between 1 and 1000 then
     raise exception 'parametros_invalidos';
   end if;
-  v_f := app.admin_filtros(p_filtros);
+  select o.resultado->'filtros' into v_f from app.admin_operacoes o
+   where o.operacao_id = p_operacao and o.acao = 'exportacao' and o.ator = auth.uid()
+     and o.resultado @> jsonb_build_object('area', p_area, 'tipo', p_tipo) and not o.resultado ? 'fim';
+  if not found then
+    raise exception 'exportacao_nao_registrada';
+  end if;
   v_pular := (p_pagina - 1)::bigint * p_tamanho;
 
   if p_tipo = 'all' then
@@ -114,7 +126,8 @@ begin
                    {"chave":"em_analise","rotulo":"Em análise","tipo":"booleano"}]'::jsonb
       || case when v_ponto then '[{"chave":"latitude","rotulo":"Latitude","tipo":"coordenada"},
                                   {"chave":"longitude","rotulo":"Longitude","tipo":"coordenada"}]'::jsonb else '[]'::jsonb end;
-    select count(*) into v_total from app.admin_recorte(v_f);
+    select count(*), md5(coalesce(string_agg(r.protocolo::text, ',' order by r.protocolo), ''))
+      into v_total, v_impressao from app.admin_recorte(v_f) r;
     select coalesce(jsonb_agg(
              jsonb_build_object('protocolo', app.protocolo_texto(g.protocolo), 'registro', g.criado_em, 'categoria', g.categoria,
                                 'bairro', b.nome, 'situacao', g.situacao, 'resolvido_em', g.resolvido_em,
@@ -134,6 +147,7 @@ begin
            || '[{"chave":"total","rotulo":"Total","tipo":"inteiro"}]'::jsonb
       into v_colunas from jsonb_array_elements(v_matriz->'categorias') with ordinality t(c, o);
     v_total := jsonb_array_length(v_matriz->'linhas');
+    v_impressao := md5(v_matriz::text);
     select coalesce(jsonb_agg(jsonb_build_object('bairro', l->'nome', 'total', l->'total') || (l->'celulas') order by o), '[]'::jsonb)
       into v_linhas from jsonb_array_elements(v_matriz->'linhas') with ordinality t(l, o)
      where o > v_pular and o <= v_pular + p_tamanho;
@@ -153,19 +167,21 @@ begin
            {"chave":"tempo_mediano","rotulo":"Tempo mediano (dias)","tipo":"decimal"}]'::jsonb end
       || '[{"chave":"consertos","rotulo":"Consertos concluídos no período","tipo":"inteiro"}]'::jsonb;
     with g as materialized (select * from app.admin_resumo_grupos(v_f, p_tipo))
-    select (select count(*) from g),
+    select (select count(*) from g), (select md5(coalesce(string_agg(g.linha::text, ',' order by g.ordem), '')) from g),
            (select coalesce(jsonb_agg(g.linha order by g.ordem), '[]'::jsonb) from g
              where g.ordem > v_pular and g.ordem <= v_pular + p_tamanho)
-      into v_total, v_linhas;
+      into v_total, v_impressao, v_linhas;
   end if;
 
   return jsonb_build_object('colunas', v_colunas, 'linhas', v_linhas, 'total', v_total, 'pagina', p_pagina,
-                            'paginas', ceil(v_total::numeric / p_tamanho)::int);
+                            'paginas', ceil(v_total::numeric / p_tamanho)::int, 'impressao', v_impressao);
 end;
 $$;
 
 -- solicitada abre a operação; concluida (com o número de linhas) ou falhou a fecha. Repetir uma fase não
--- duplica. Os filtros guardados são os do pedido: a conclusão depois da meia-noite não os revalida.
+-- duplica. Os filtros guardados são os do pedido e valem até o fim: concluida e falhou ignoram p_filtros.
+-- Repetir a solicitação com outros filtros é operacao_reutilizada; com o mesmo texto (guardado só como
+-- md5) é a mesma, ainda que o dia tenha virado e os 30 dias padrão já fossem outros.
 create function public.admin_exportacao_registrar(
   p_operacao uuid, p_area text, p_tipo text, p_formato text, p_filtros jsonb, p_fase text, p_linhas int
 ) returns void
@@ -175,6 +191,7 @@ as $$
 declare
   v_op jsonb;
   v_pedido jsonb;
+  v_md5 text := md5(coalesce(p_filtros, 'null'::jsonb)::text);
 begin
   perform app.exigir_exportacao(p_area, p_tipo);
   if p_formato is null or p_formato not in ('csv', 'json', 'pdf', 'xlsx')
@@ -189,12 +206,19 @@ begin
     if p_fase <> 'solicitada' then
       raise exception 'nao_encontrado';
     end if;
-    v_op := app.operacao_concluir(p_operacao, 'exportacao', v_pedido || jsonb_build_object('filtros', app.admin_filtros(p_filtros)));
+    v_op := app.operacao_concluir(p_operacao, 'exportacao', v_pedido
+      || jsonb_build_object('filtros', app.admin_filtros(p_filtros), 'pedido', v_md5));
   else
     if not v_op @> v_pedido or (p_fase <> 'solicitada' and v_op->>'fim' <> p_fase) then
       raise exception 'operacao_reutilizada';
     end if;
-    if p_fase = 'solicitada' or v_op->>'fim' = p_fase then
+    if p_fase = 'solicitada' then
+      if v_op->>'pedido' <> v_md5 and v_op->'filtros' <> app.admin_filtros(p_filtros) then
+        raise exception 'operacao_reutilizada';
+      end if;
+      return;
+    end if;
+    if v_op->>'fim' = p_fase then
       return;
     end if;
     update app.admin_operacoes set resultado = v_op || jsonb_build_object('fim', p_fase) where operacao_id = p_operacao;
@@ -212,7 +236,7 @@ $$;
 
 revoke all on function app.exportacoes_permitidas(), app.exigir_exportacao(text, text), app.admin_resumo_grupos(jsonb, text)
   from public, anon, authenticated;
-revoke all on function public.admin_exportar(text, text, jsonb, int, int),
+revoke all on function public.admin_exportar(uuid, text, text, int, int),
   public.admin_exportacao_registrar(uuid, text, text, text, jsonb, text, int) from public, anon;
-grant execute on function public.admin_exportar(text, text, jsonb, int, int),
+grant execute on function public.admin_exportar(uuid, text, text, int, int),
   public.admin_exportacao_registrar(uuid, text, text, text, jsonb, text, int) to authenticated;

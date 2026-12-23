@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(94);
+select plan(111);
 
 -- Recorte comum, visão geral, série e últimas (lote 03, D11 e D13).
 select tests.em('2026-12-22 15:30-03');
@@ -84,7 +84,8 @@ select tests.em('2026-12-22 23:30-03');
 select throws_ok($$ select app.admin_filtros('{"ate":"2026-12-23"}') $$, 'P0001', 'periodo_invalido', 'filtros: hoje é o de Jundiaí, não o de UTC');
 select tests.em('2026-12-22 15:30-03');
 
--- ===== situação (D13), pelos caminhos reais =====
+-- ===== situação (D13): decisões, recálculo e expiração pelas funções do app =====
+-- (a entrada em análise é marcada direto, salvo na sequência "de volta à fila")
 select tests.em('2026-12-20 10:00-03');
 select tests.relatar_em(:'u_cid', 'outros', 0) as s_pub \gset
 select is(tests.sit(:'s_pub'), 'validacao', 'situação: pendente é validação');
@@ -111,13 +112,80 @@ update problemas set em_analise = true, analise_motivo = 'resolucao' where id = 
 select tests.ator(:'u_mod');
 select admin_decidir_analise(:'s_res', false);
 select is(tests.sit(:'s_res'), 'aberto', 'situação: resolução recusada segue aberto');
-update problemas set status = 'pendente', publicado_em = null where id = :'s_res';
+-- um relator vai para observação: app.recalcular_problema tira o problema do mapa
+select app.colocar_em_observacao((select usuario_id from relatos where problema_id = :'s_res' order by ordem limit 1), 'rajada', '{}');
+select is((select (status, publicado_em is null, analise_recusada_em is not null)::text from problemas where id = :'s_res'), '(pendente,t,t)',
+          'situação: o recálculo devolveu a pendente com a data da recusa');
 select is(tests.sit(:'s_res'), 'validacao', 'situação: recusa de resolução auditada não é recusa de publicação');
 
 -- expirado por prazo, pela rotina real
 select tests.prob('2026-10-01 10:00-03', 'outros', 'pendente', :b1) as s_prazo \gset
 select app.expirar_pendentes();
 select is(tests.sit(:'s_prazo'), 'expirado', 'situação: expirado por prazo não é recusado');
+
+-- de volta à fila: recusada, relato novo de X, em análise outra vez, X em observação
+update config set valor = 0 where chave = 'obs_base_contas_antigas';
+select tests.criar_usuario('a45_n' || i, true, timestamptz '2026-12-19 00:00-03' + interval '2 hours' * i) from generate_series(1, 4) i;
+select tests.relatar_em((select id from perfis where apelido = 'a45_n1'), 'calcada', 3000) as s_fila \gset
+select tests.relatar_em((select id from perfis where apelido = 'a45_n2'), 'calcada', 3000);
+select tests.relatar_em((select id from perfis where apelido = 'a45_n3'), 'calcada', 3000);
+select is((select (status, em_analise, analise_motivo)::text from problemas where id = :'s_fila'), '(pendente,t,publicacao)', 'fila: contas novas em análise');
+select tests.ator(:'u_mod');
+select admin_decidir_analise(:'s_fila', false);
+select is(tests.sit(:'s_fila'), 'recusado', 'fila: publicação recusada');
+select tests.em('2026-12-20 12:00-03');
+select tests.relatar_em((select id from perfis where apelido = 'a45_n4'), 'calcada', 3000);
+select is((select em_analise from problemas where id = :'s_fila'), true, 'fila: o relato novo devolve à análise');
+select app.colocar_em_observacao((select id from perfis where apelido = 'a45_n4'), 'rajada', '{}');
+select is((select (em_analise, app.contribuicao_apos_recusa(id, 'publicacao'))::text from problemas where id = :'s_fila'), '(t,f)',
+          'fila: X em observação, o problema segue na fila');
+select is(tests.sit(:'s_fila'), 'validacao', 'fila: item que a equipe ainda vai decidir não é recusado');
+update config set valor = 30 where chave = 'obs_base_contas_antigas';
+
+-- recusas de antes da auditoria (só a coluna), com o problema de volta a pendente
+create function tests.volta(p_cat public.categoria, p_zerar boolean) returns uuid language plpgsql as $$
+declare
+  v_id uuid := tests.problema_aberto(p_cat);
+begin
+  perform tests.confirmar_em(tests.criar_usuario('a45_c_' || p_cat, true, '2026-01-01'), v_id);
+  if p_zerar then
+    perform tests.contestar_em(tests.criar_usuario('a45_z_' || p_cat, true, '2026-01-01'), v_id);
+  end if;
+  perform tests.em(app.agora() + interval '1 hour');
+  update public.problemas set analise_recusada_em = app.agora() where id = v_id;
+  perform app.colocar_em_observacao((select usuario_id from public.relatos where problema_id = v_id order by ordem limit 1), 'rajada', '{}');
+  return v_id;
+end;
+$$;
+select tests.volta('iluminacao', false) as s_velha \gset
+select tests.volta('vazamento_esgoto', true) as s_zerada \gset
+select is((select status::text from problemas where id = :'s_velha'), 'pendente', 'antes da auditoria: voltou a pendente');
+select is(tests.sit(:'s_velha'), 'validacao', 'antes da auditoria: havia confirmação valendo, a recusa foi da resolução');
+select is(tests.sit(:'s_zerada'), 'recusado', 'antes da auditoria: confirmação já zerada não é indício de resolução');
+
+-- recusada e depois expirada por prazo: o total do período passado não muda
+delete from problemas;
+select tests.em('2026-11-01 10:00-03');
+select tests.relatar_em(:'u_cid', 'outros', 0) as x_rec \gset
+select tests.relatar_em(:'u_cid', 'buraco', 0) as x_nunca \gset
+select tests.relatar_em(:'u_cid', 'arvore', 0) as x_volta \gset
+update problemas set em_analise = true, analise_motivo = 'publicacao' where id in (:'x_rec', :'x_volta');
+select tests.ator(:'u_mod');
+select admin_decidir_analise(:'x_rec', false);
+select admin_decidir_analise(:'x_volta', false);
+select tests.em('2026-11-02 10:00-03');
+select tests.relatar_em(:'u_novo', 'arvore', 0);
+select tests.em('2026-12-22 15:30-03');
+select tests.ator(:'u_geral');
+select admin_painel_geral('{"de":"2026-11-01","ate":"2026-11-30"}')->'atual' as x_antes \gset
+select is(:'x_antes'::jsonb->>'recebidos', '2', 'expiração: a recusada está fora do total');
+select tests.em('2027-01-05 06:20-03');
+select is(app.expirar_pendentes(), 3, 'expiração: as três expiram por prazo');
+select is(tests.sit(:'x_rec'), 'recusado', 'expiração: recusada sem novidade continua recusada');
+select is(tests.sit(:'x_nunca'), 'expirado', 'expiração: nunca recusada é expirada');
+select is(tests.sit(:'x_volta'), 'expirado', 'expiração: recusada com contribuição válida depois é expirada');
+select is(admin_painel_geral('{"de":"2026-11-01","ate":"2026-11-30"}')->'atual'->'recebidos', :'x_antes'::jsonb->'recebidos',
+          'expiração: o total do período passado não muda');
 delete from problemas;
 select tests.em('2026-12-22 15:30-03');
 
@@ -190,12 +258,15 @@ select is((admin_painel_geral(format('{"de":"2026-12-01","ate":"2026-12-10","bai
 -- ===== série =====
 select is(jsonb_array_length(admin_painel_serie(:'f', 1)), 10, 'série: um dia por caixa');
 select is(admin_painel_serie(:'f', 7),
-  '[{"de":"2026-12-01","ate":"2026-12-03","recebidos":1,"resolvidos":0,"anterior":0},
-    {"de":"2026-12-04","ate":"2026-12-10","recebidos":7,"resolvidos":3,"anterior":2}]'::jsonb, 'série: caixas de 7 a partir de ate para trás');
+  '[{"de":"2026-12-01","ate":"2026-12-03","parcial":true,"recebidos":1,"resolvidos":0,"anterior":0},
+    {"de":"2026-12-04","ate":"2026-12-10","parcial":false,"recebidos":7,"resolvidos":3,"anterior":2}]'::jsonb, 'série: caixas de 7 a partir de ate para trás');
 select is(admin_painel_serie(:'f', 30),
-  '[{"de":"2026-12-01","ate":"2026-12-10","recebidos":8,"resolvidos":3,"anterior":2}]'::jsonb, 'série: uma caixa só');
+  '[{"de":"2026-12-01","ate":"2026-12-10","parcial":true,"recebidos":8,"resolvidos":3,"anterior":2}]'::jsonb, 'série: uma caixa só');
 select is(admin_painel_serie('{"de":"2026-11-30","ate":"2026-12-10"}', 30)->0->'anterior', 'null'::jsonb, 'série: anterior nulo sem comparação');
 select is((select sum((x->>'recebidos')::int)::int from jsonb_array_elements(admin_painel_serie(:'f', 1)) x), 8, 'série: soma = recebidos');
+select is((select count(*)::int from jsonb_array_elements(admin_painel_serie(:'f', 1)) x where (x->>'parcial')::boolean), 0, 'série: passo 1 nunca é parcial');
+select is((select count(*)::int from jsonb_array_elements(admin_painel_serie('{"de":"2026-12-04","ate":"2026-12-17"}', 7)) x where (x->>'parcial')::boolean), 0,
+  'série: período múltiplo do passo não tem parcial');
 select throws_ok($$ select admin_painel_serie('{}', 5) $$, 'P0001', 'parametros_invalidos', 'série: passo');
 select throws_ok($$ select admin_painel_serie('{}', null) $$, 'P0001', 'parametros_invalidos', 'série: passo nulo');
 
