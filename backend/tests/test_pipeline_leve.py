@@ -240,6 +240,19 @@ class CamaraTest(BancoTestCase):
         resultado = coletar(False)
         self.assertEqual((resultado.status, resultado.novos), ("sucesso", 1))
 
+    def test_pagina_sem_lista_de_sessoes_vira_alerta(self):
+        sessao = SessaoFalsa(lambda u, p: Resposta("<p>Carregando o calendário…</p>".encode()))
+        resultado = camara_sessoes.CamaraSessoesCollector(sessao).collect()
+        self.assertEqual(resultado.status, "erro")
+        self.assertIn("nenhuma sessão", resultado.erros[0])
+        dados = relatorio.gerar(self.db, [resultado], {"documentos": 0, "erros": []})
+        self.assertIn("camara_sessoes: erro", dados["alertas"])
+
+    def test_periodo_sem_sessoes_nao_e_erro(self):
+        sessao = SessaoFalsa(lambda u, p: self.pagina([(4, 20)]))
+        resultado = camara_sessoes.CamaraSessoesCollector(sessao).collect(date(2025, 4, 1), date(2025, 4, 30))
+        self.assertEqual((resultado.status, resultado.novos), ("sucesso", 0))
+
 
 class PortalTest(BancoTestCase):
     def test_resposta_identica_nao_cria_nova_linha_na_bronze(self):

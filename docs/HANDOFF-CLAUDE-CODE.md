@@ -47,7 +47,7 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 | Imprensa Oficial, janeiro de 2025 | 10 edições, todas com texto; 33 MB de PDF viraram 3 MB de banco |
 | Imprensa Oficial, março de 2017 | 3 edições, busca por mandato 2017-2020 funcionando |
 | Painel no navegador com dados de 2025 | Carrega sem erros; receita R$ 3.451.845.217,11, despesa paga observada R$ 3.114.350.993,12 |
-| Câmara (SAPL) | **Bloqueada**: HTTP 403, desafio anti-robô |
+| Câmara (SAPL) | **Sem coleta**: HTTP 403 (desafio anti-robô) na nuvem; no computador do dono o site respondeu em 2026-12-23, mas a página mudou e o coletor não acha as sessões. O relatório mostra `erro` |
 
 **Carga real concluída em 2026-12-23 (2021 a 2026):** 34.070 documentos, 1.083 edições da Imprensa Oficial (4850 a 5932, sem lacunas; a 4981 está com o título "4891" no próprio site), folha de 71 meses, banco de 896 MB, `integrity_check` ok.
 

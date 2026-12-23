@@ -37,7 +37,7 @@ Dentro de `fiscaliza-jundiai\backend`:
 .\.venv\Scripts\python -m app.cli atualizar      # traz as novidades dos sites oficiais
 ```
 
-O `atualizar` grava um resumo em `data\relatorio.md`. A Câmara aparece como bloqueada; é esperado.
+O `atualizar` grava um resumo em `data\relatorio.md`. A Câmara aparece como `erro` ou `bloqueado`, porque o site mudou ou recusa o acesso; é esperado por enquanto.
 
 ## 5. Abrir o painel
 

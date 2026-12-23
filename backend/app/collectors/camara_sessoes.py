@@ -82,6 +82,9 @@ class CamaraSessoesCollector:
 
         return sessions
 
+    def _tem_lista(self, html):
+        return bool(BeautifulSoup(html, "html.parser").select_one("li.list-group-item p.card-title"))
+
     def _next_page_url(self, html):
         soup = BeautifulSoup(html, "html.parser")
         for link in soup.select("ul.pagination a.page-link"):
@@ -97,6 +100,9 @@ class CamaraSessoesCollector:
             visitadas.add(page_url)
             resposta = self.sessao.get(page_url)
             resposta.raise_for_status()
+            if page_url == self.LIST_URL and not self._tem_lista(resposta.text):
+                raise RuntimeError("o site respondeu, mas a página não trouxe nenhuma sessão; "
+                                   "o formato pode ter mudado")
             sessoes = [s for s in self._extract_sessions(resposta.text) if s["url"] not in vistas]
             for sessao in sessoes:
                 vistas.add(sessao["url"])
