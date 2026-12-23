@@ -1,8 +1,7 @@
 name: Coleta
 
 on:
-  # Desligado até o dono decidir: o banco publicado na Release inclui nomes e salários de
-  # servidores (já públicos no Portal). Para ligar, remova os "#" das duas linhas abaixo.
+  # Desligado até o primeiro teste manual dar certo. Para ligar, remova os "#" abaixo.
   # schedule:
   #   - cron: "37 8 * * *" # 5h37 em Brasília
   workflow_dispatch:
@@ -25,6 +24,8 @@ env:
   GH_TOKEN: ${{ github.token }}
   GH_REPO: ${{ github.repository }}
   RELEASE: dados-latest
+  # O banco publicado não leva nomes nem salários de servidores (decisão do dono).
+  COLETAR_REMUNERACAO: "0"
 
 jobs:
   coletar:
@@ -75,12 +76,7 @@ jobs:
 
       - name: Conferir e compactar o banco
         run: |
-          python - <<'PY'
-          import sqlite3
-          banco = sqlite3.connect("data/fiscaliza.db")
-          banco.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-          assert banco.execute("PRAGMA integrity_check").fetchone()[0] == "ok"
-          PY
+          python -m app.publicacao data/fiscaliza.db
           gzip -k data/fiscaliza.db
 
       - name: Publicar o banco

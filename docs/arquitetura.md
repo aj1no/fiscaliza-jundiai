@@ -32,6 +32,7 @@ fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> re
 - **PDF não é guardado.** Ficam texto por página, SHA-256, tamanho, número de páginas e link oficial. PDF escaneado fica com `tem_texto = 0`.
 - **O texto existe uma vez só**, em `documento_paginas`. O índice de busca lê dessa tabela.
 - **A folha de pagamento não entra na busca textual**: ela já vira linhas em `servidores_remuneracao`.
+- **Banco publicado sem salários**: no GitHub Actions, `COLETAR_REMUNERACAO=0` faz a folha nem ser baixada, e `app/publicacao.py` recusa a publicação se ela aparecer. No uso local a folha continua sendo coletada.
 - **Respostas do Portal**: cada versão diferente é guardada na Bronze; a Prata usa só a mais recente de cada consulta.
 - **Contratos**: o Portal repete o contrato a cada termo aditivo. Guardamos um documento por contrato, com a lista `termos`.
 - **Sem Alembic**: a tabela `schema_versao` impede o código de abrir um banco de versão diferente. Ao mudar tabelas, aumente `SCHEMA_VERSAO` e escreva a migração.

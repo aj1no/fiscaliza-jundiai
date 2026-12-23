@@ -10,7 +10,7 @@ import pymupdf
 from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
-from app import pipeline, relatorio
+from app import pipeline, publicacao, relatorio
 from app.analytics import silver_normalizer
 from app.collectors import camara_sessoes, imprensa_oficial, portal_transparencia
 from app.database.database import criar_engine
@@ -275,6 +275,26 @@ class PortalTest(BancoTestCase):
         self.assertEqual([int(d.valor_empenhado) for d in self.db.query(models.Despesa)], [100])
         for termo in ("PRIMEIRO", "SEGUNDO"):
             self.assertEqual(len(documentos.buscar(self.db, termo)), 1)
+
+    def test_folha_de_pagamento_pode_ser_desligada(self):
+        coletor = portal_transparencia.PortalTransparenciaCollector()
+        for metodo in ("_collect_expense_summaries", "_collect_contracts", "_collect_revenues"):
+            setattr(coletor, metodo, lambda db, config: {})
+        chamadas = []
+        coletor._collect_remuneration = lambda db, config: chamadas.append(1) or {}
+        with patch.dict(os.environ, {"COLETAR_REMUNERACAO": "0"}):
+            self.assertNotIn("remuneracao_servidores", coletor._collect_financial_categories(self.db, {}))
+        self.assertEqual(chamadas, [])
+        with patch.dict(os.environ, {"COLETAR_REMUNERACAO": "1"}):
+            self.assertIn("remuneracao_servidores", coletor._collect_financial_categories(self.db, {}))
+
+    def test_banco_com_folha_de_pagamento_nao_e_publicado(self):
+        self.assertEqual(publicacao.problemas(self.db.connection().connection), [])
+        self.documento([], tipo_documento="remuneracao_servidores", formato="CSV")
+        self.db.add(models.RawPortalResponse(modulo="remuneracao_servidores", url_real="r"))
+        self.db.add(models.ServidorRemuneracao(ano=2025, mes=1, nome_funcionario="X"))
+        self.db.commit()
+        self.assertEqual(len(publicacao.problemas(self.db.connection().connection)), 3)
 
     def test_receitas_sem_codigo_nao_se_sobrescrevem(self):
         coletor = portal_transparencia.PortalTransparenciaCollector()

@@ -11,15 +11,6 @@ Responda ao dono em português simples.
 - **Sem IA por enquanto.** Foco em mineração e tratamento de dados, o mais leve e barato possível.
 - Não abrir pull request sem pedido.
 
-## Como receber os commits
-
-Se a branch ainda não estiver no GitHub, use o arquivo `fiscaliza-pipeline-leve.bundle`, dentro de um clone do repositório:
-
-```bash
-git fetch /caminho/fiscaliza-pipeline-leve.bundle claude/amazing-noether-0pgjxd:claude/amazing-noether-0pgjxd
-git switch claude/amazing-noether-0pgjxd
-```
-
 ## O que mudou
 
 - PostgreSQL, Redis, Celery e Gemini saíram. Agora há um arquivo SQLite e uma linha de comando.
@@ -49,7 +40,7 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 | Verificação | Resultado |
 |---|---|
-| Testes, em ambiente limpo (Python 3.13) | 141 passaram |
+| Testes, em ambiente limpo (Python 3.13) | 143 passaram |
 | Portal 2025 completo, site real | 3.907 documentos, 0 erros, cerca de 2 min, banco de 59 MB |
 | Mesma carga repetida | 0 novos, 0 atualizados |
 | Portal 2017, site real | 5.079 documentos, 0 erros (antes dos últimos ajustes de tamanho e mandato) |
@@ -60,18 +51,21 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 **Não verificado:** carga completa de 2025–2026 em todas as fontes; 2026 no Portal; os workflows no GitHub (inclusive se os sites aceitam acessos de lá); `docker compose up`; Python 3.11, usado no CI e no Docker.
 
-Nenhum banco com dados reais acompanha este pacote: a primeira carga precisa ser rodada.
+Nenhum banco com dados reais está no repositório: a primeira carga precisa ser rodada.
 
 ## Pendências, em ordem
 
-1. **Push**, só com autorização. Nesta sessão o GitHub respondeu 403: o Claude GitHub App não estava instalado na conta do dono.
-2. **Rodar a carga de 2025–2026** e conferir o `relatorio.md`. Depois, 2021–2024 e 2017–2020.
-3. **Decisão do dono: agendamento diário.** Está comentado em `.github/workflows/coleta.yml`. O workflow publica o banco numa Release pública, com nomes e salários de servidores (já públicos no Portal, mas aqui em massa). Opções: publicar assim, tirar a remuneração do banco publicado ou guardar o banco em local privado.
-4. **Testar o workflow manualmente** depois do push. O botão do GitHub só aparece quando o arquivo está na `main`.
-5. **Câmara**: não contornar o bloqueio. Caminho: pedir acesso ou exportação à Câmara.
-6. **Conferir `backend/app/dados/mandatos.json`** com o dono: Luiz Fernando Machado (2017-2020 e 2021-2024) e Gustavo Martinelli (2025-2028) foram preenchidos sem consulta a fonte oficial.
-7. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
-8. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
+1. **Rodar a carga de 2025–2026** e conferir o `relatorio.md`. Depois, 2021–2024 e 2017–2020.
+2. **Testar o workflow `Coleta` manualmente.** O botão do GitHub só aparece quando o arquivo está na `main`; o merge depende do dono.
+3. **Ligar o agendamento diário** em `.github/workflows/coleta.yml` depois que o teste manual der certo.
+4. **Câmara**: não contornar o bloqueio. Caminho: pedir acesso ou exportação à Câmara.
+5. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
+6. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
+
+## Decisões do dono (2026-12-23)
+
+- **Mandatos confirmados**: Luiz Fernando Machado (2017-2020 e 2021-2024) e Gustavo Martinelli (2025-2028).
+- **O banco publicado não leva salários de servidores.** O workflow usa `COLETAR_REMUNERACAO=0` e `app/publicacao.py` barra a publicação se a folha aparecer. Nunca publicar um banco local, que contém a folha.
 
 ## Cuidados
 

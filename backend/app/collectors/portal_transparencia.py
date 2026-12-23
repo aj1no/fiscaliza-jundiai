@@ -1697,12 +1697,15 @@ class PortalTransparenciaCollector:
         return stats
 
     def _collect_financial_categories(self, db, config):
-        return {
+        categorias = {
             "despesa_secretaria": self._collect_expense_summaries(db, config),
             "contrato": self._collect_contracts(db, config),
             "receita_classificacao": self._collect_revenues(db, config),
-            "remuneracao_servidores": self._collect_remuneration(db, config),
         }
+        # Desligada onde o banco e publicado, para nao redistribuir nomes e salarios.
+        if os.getenv("COLETAR_REMUNERACAO", "1").strip() != "0":
+            categorias["remuneracao_servidores"] = self._collect_remuneration(db, config)
+        return categorias
 
     def _collect_year_window(self):
         logger.info("Iniciando coleta real do Portal da Transparencia...")
