@@ -9,3 +9,4 @@ pdfplumber
 pymupdf
 python-multipart
 httpx2 # usado pelo TestClient nos testes
+truststore; sys_platform == "win32" # certificados do Windows
