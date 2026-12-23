@@ -68,20 +68,27 @@ Está em `pendencias.md`, com o lote responsável:
 
 `npm run admin-v1:comparar` compara cada captura do produto com a do kit, com tolerância zero fora das regiões de `divergencias.json`. As regras estão em `scripts/admin-v1/regioes.mjs`:
 
-- **Região livre:** o conteúdo tem de ser outro. Ocupa no máximo 1,5% da tela, e a soma delas no máximo 6%.
-- **Região deslocada:** o mesmo desenho em outro lugar, conferido pixel a pixel com o lugar de origem no kit.
+- **Toda região tem uma conferência.** Nenhuma aceita qualquer coisa:
+  - `vazio`: saiu um rótulo do kit, e o lugar tem de ficar com uma cor só;
+  - `texto`: o texto que a página mostra ali tem de ser o declarado, com o fundo e a tinta do kit;
+  - `cor`: o mesmo desenho do kit com outra tinta;
+  - `do_kit`: o mesmo desenho em outro lugar, conferido pixel a pixel com o lugar de origem.
+- **Tamanho:** fora as deslocadas, cada região ocupa no máximo 1,5% da tela, e a soma delas no máximo 6%.
 - **Região sem diferença nenhuma:** reprova, para sair da lista.
-- **Oscilação do navegador:** o Edge muda alguns pixels de curva de uma abertura para outra, também no kit. Cada lado é capturado 5 vezes. Um pixel só vale como igual se a cor exata apareceu nos dois lados.
+- **Oscilação do navegador:** o Edge muda alguns pixels de curva de uma abertura para outra, também no kit.
+  - Cada lado é capturado 5 vezes, e a captura principal do produto é a mais típica.
+  - Um pixel vale por uma repetição só se a cor exata apareceu nos dois lados, até 12 pixels por imagem.
+  - As capturas do produto têm de concordar entre si (até 4/255 por canal, e o mesmo texto).
 - **Curva deslocada:** só no fim do cartão da equipe, até 12 pixels podem ficar a 1/255 por canal. O kit com um texto de três linhas no mesmo cartão dá exatamente os pixels do produto (0 de 7.602 diferentes, nas quatro imagens).
 
-| Captura | Fora das regiões | Total diferente | Oscilam | Curva | Regiões livres |
+| Captura | Fora das regiões | Total diferente | Oscilam | Curva | Regiões não deslocadas |
 |---|---|---|---|---|---|
-| 29 clara | 0% | 1,2068% | 1 px | 2 px | 2,15% da tela |
-| 30 clara | 0% | 1,2818% | 2 px | 2 px | 2,32% |
-| 32 clara | 0% | 3,6642% | 0 | 0 | 4,14% |
-| 38 escura | 0% | 3,6971% | 0 | 0 | 4,14% |
-| 29 inversa | 0% | 1,2098% | 4 px | 10 px | 2,15% |
-| 30 inversa | 0% | 1,2843% | 3 px | 10 px | 2,32% |
+| 29 clara | 0% | 1,2071% | 5 px | 2 px | 2,17% da tela |
+| 30 clara | 0% | 1,2818% | 2 px | 2 px | 2,34% |
+| 32 clara | 0% | 3,6642% | 0 | 0 | 3,21% |
+| 38 escura | 0% | 3,6971% | 0 | 0 | 3,21% |
+| 29 inversa | 0% | 1,2097% | 2 px | 10 px | 2,17% |
+| 30 inversa | 0% | 1,2842% | 2 px | 10 px | 2,34% |
 
 O kit não traz 29 e 30 no tema escuro. A referência delas é o próprio kit, capturado com o botão de tema.
 

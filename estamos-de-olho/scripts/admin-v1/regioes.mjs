@@ -1,26 +1,87 @@
 // Comparação de uma captura do produto com a do kit: tolerância zero fora das regiões explicadas.
-// Uma região é { id, motivo, x, y, w, h } no produto, com um de dois sentidos:
-// - livre (só o retângulo): o conteúdo tem de ser outro (um nome, um e-mail). Tem teto de tamanho, para
-//   nenhuma região cobrir um painel;
-// - com `do_kit: [x, y]`: o mesmo desenho, em outro lugar. O retângulo do produto tem de ser igual, pixel a
-//   pixel, ao retângulo do mesmo tamanho que começa em [x, y] no kit. Não há nada livre nela, e por isso
-//   ela não tem teto. Com `curva: true`, até TETO_CURVA pixels podem ficar a 1/255 por canal: o Edge desenha
-//   a mesma curva com arredondamento diferente em outra altura. São contados à parte (`curva`).
+// Uma região é { id, motivo, x, y, w, h } no produto, com exatamente uma conferência. Não existe região sem
+// conferência: o que está dentro dela também pode reprovar.
+// - `vazio: true`: saiu um rótulo do kit. O retângulo e a borda de 1 px em volta têm de ser de uma cor só;
+// - `texto: '…'`: o texto é outro. O texto que a página mostra ali (lido na captura) tem de ser esse, com o
+//   fundo e a tinta iguais aos do kit no mesmo retângulo, sem cor fora dos dois e com tinta de texto (nem
+//   vazio, nem bloco). Com `opacidade: 0.45` (botão desabilitado), a tinta esperada é a do kit com essa
+//   opacidade. Não dá para recalcular pixel a pixel: sob opacidade o Edge troca a suavização das letras;
+// - `cor: [r, g, b]`: o mesmo desenho do kit, no mesmo lugar, com outra tinta;
+// - `do_kit: [x, y]`: o mesmo desenho, em outro lugar. O retângulo do produto tem de ser igual, pixel a
+//   pixel, ao retângulo do mesmo tamanho que começa em [x, y] no kit. Com `curva: true`, até TETO_CURVA
+//   pixels podem ficar a 1/255 por canal: o Edge desenha a mesma curva com arredondamento diferente em outra
+//   altura. São contados à parte (`curva`).
+// Todas, menos a deslocada, têm teto de tamanho, para nenhuma cobrir um painel.
 // O navegador oscila em pixels de curva de uma carga para outra, também no kit. Por isso cada lado pode trazer
 // várias capturas da mesma tela: um pixel só vale como igual se a cor exata apareceu nos dois lados. Os que
-// diferem na captura principal e batem numa repetição são contados à parte (`oscilam`).
+// diferem na captura principal e batem numa repetição são contados à parte (`oscilam`) e têm teto. As capturas do produto também têm de
+// concordar entre si: uma que se afaste da principal mais que FOLGA_REPETICAO reprova (defeito intermitente).
 // Região sem nenhum pixel diferente reprova: explicação que não explica nada tem de sair.
-export const TETO_REGIAO = 1.5 // % da imagem que uma região livre pode ocupar
+export const TETO_REGIAO = 1.5 // % da imagem que uma região não deslocada pode ocupar
+export const TETO_OSCILA = 12 // pixels por imagem que podem valer por uma repetição
+export const FOLGA_REPETICAO = 4 // por canal, entre as capturas da mesma tela (o maior visto foi 3)
 export const TETO_CURVA = 12 // pixels a 1/255 numa região deslocada com `curva`
-export const TETO_TOTAL = 6 // % da imagem que as regiões livres de uma tela podem somar
+export const TETO_TOTAL = 6 // % da imagem que as regiões não deslocadas de uma tela podem somar
 
 const dentro = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h
 const iguais = (a, i, b, j) => a.px[i] === b.px[j] && a.px[i + 1] === b.px[j + 1] && a.px[i + 2] === b.px[j + 2]
 const vizinhos = (a, i, b, j) => [0, 1, 2].every((k) => Math.abs(a.px[i + k] - b.px[j + k]) <= 1)
+const CONFERENCIAS = ['vazio', 'texto', 'cor', 'do_kit']
+const tipoDe = (r) => { const t = CONFERENCIAS.filter((c) => r[c] !== undefined); return t.length === 1 ? t[0] : null }
+const FOLGA = 2 // por canal, no desenho recalculado com outra tinta: arredondamento
+const TINTA = [0.02, 0.4] // fração do retângulo coberta de tinta num texto
+
+// Cor mais comum (fundo) e a mais distante dela (tinta) num retângulo.
+function fundoETinta(img, r) {
+  const n = new Map()
+  for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) { const c = cor(img, x, y).join(); n.set(c, (n.get(c) ?? 0) + 1) }
+  const cores = [...n].sort((a, b) => b[1] - a[1]).map(([c]) => c.split(',').map(Number))
+  const fundo = cores[0]
+  const longe = (c) => c.reduce((t, v, k) => t + (v - fundo[k]) ** 2, 0)
+  return { fundo, tinta: cores.reduce((a, b) => (longe(b) > longe(a) ? b : a)) }
+}
+const cor = (img, x, y) => { const i = (y * img.largura + x) * 3; return [img.px[i], img.px[i + 1], img.px[i + 2]] }
+
+// O que há de errado dentro de uma região não deslocada, ou null. `texto` é o que a página mostrava ali.
+export function conferirRegiao(r, produto, kit, texto) {
+  const tipo = tipoDe(r)
+  const cada = (fn) => { for (let y = r.y; y < r.y + r.h; y++) for (let x = r.x; x < r.x + r.w; x++) if (!fn(x, y)) return [x, y]; return null }
+  if (tipo === 'vazio') {
+    const c = cor(produto, r.x, r.y).join()
+    for (let y = Math.max(0, r.y - 1); y < Math.min(produto.altura, r.y + r.h + 1); y++) {
+      for (let x = Math.max(0, r.x - 1); x < Math.min(produto.largura, r.x + r.w + 1); x++) if (cor(produto, x, y).join() !== c) return `devia estar vazia e tem outra cor em ${x},${y}`
+    }
+    return null
+  }
+  const k = fundoETinta(kit, r)
+  if (tipo === 'texto') {
+    if (texto !== r.texto) return `texto "${texto ?? ''}", esperado "${r.texto}"`
+    const p = fundoETinta(produto, r)
+    if (r.opacidade) k.tinta = k.tinta.map((v, i) => Math.round(k.fundo[i] + (v - k.fundo[i]) * Math.round(r.opacidade * 255) / 255)) // o Edge guarda a opacidade em 8 bits
+    if (p.fundo.join() !== k.fundo.join() || p.tinta.join() !== k.tinta.join()) return `cores do texto: fundo ${p.fundo} e tinta ${p.tinta}, no kit ${k.fundo} e ${k.tinta}`
+    let coberto = 0
+    const vao = k.tinta.map((v, i) => v - k.fundo[i])
+    const estranha = cada((x, y) => {
+      const c = cor(produto, x, y)
+      coberto += c.reduce((t, v, i) => t + (vao[i] ? (v - k.fundo[i]) / vao[i] : 0), 0) / 3
+      return c.every((v, i) => v >= Math.min(k.fundo[i], k.tinta[i]) && v <= Math.max(k.fundo[i], k.tinta[i]))
+    })
+    if (estranha) return `cor que não é do texto em ${estranha}`
+    const fracao = coberto / (r.w * r.h)
+    return fracao < TINTA[0] || fracao > TINTA[1] ? `${(100 * fracao).toFixed(1)}% de tinta: não parece texto` : null
+  }
+  const erra = cada((x, y) => {
+    const doKit = cor(kit, x, y)
+    const previsto = doKit.map((v, i) => k.fundo[i] + (r.cor[i] - k.fundo[i]) * ((v - k.fundo[i]) / ((k.tinta[i] - k.fundo[i]) || 1)))
+    return cor(produto, x, y).every((v, i) => Math.abs(v - previsto[i]) <= FOLGA)
+  })
+  return erra ? `não é o desenho do kit com outra tinta em ${erra}` : null
+}
 const lista = (x) => (Array.isArray(x) ? x : [x])
 
 // `produtos` e `kits`: uma imagem ou uma lista (a primeira é a captura principal; as outras, repetições).
-export function comparar(produtos, kits, regioes = []) {
+// `textos`: { id da região: texto que a página mostrava nela }.
+export function comparar(produtos, kits, regioes = [], textos = {}) {
   const [produto, ...outrosP] = lista(produtos)
   const [kit, ...outrosK] = lista(kits)
   const erros = []
@@ -32,10 +93,16 @@ export function comparar(produtos, kits, regioes = []) {
   if (largura !== kit.largura || altura !== kit.altura) {
     return { ok: false, erros: [`dimensões diferentes: produto ${largura}×${altura}, kit ${kit.largura}×${kit.altura}`], total: null, fora: null, mapa: null }
   }
+  ps.slice(1).forEach((outra, n) => {
+    let longe = 0
+    for (let i = 0; i < produto.px.length; i++) if (Math.abs(produto.px[i] - outra.px[i]) > FOLGA_REPETICAO) longe++
+    if (longe) erros.push(`a repetição ${n + 1} do produto mostra outra coisa (${longe} canais além de ${FOLGA_REPETICAO}/255)`)
+  })
   const area = largura * altura
   let livres = 0
   for (const r of regioes) {
     if (!r.id || !r.motivo) erros.push(`região sem id ou motivo: ${JSON.stringify(r)}`)
+    if (!tipoDe(r)) { erros.push(`região sem conferência, ou com mais de uma: ${r.id}`); continue }
     const cabe = (x, y) => x >= 0 && y >= 0 && x + r.w <= largura && y + r.h <= altura
     if (![r.x, r.y, r.w, r.h].every(Number.isInteger) || r.w < 1 || r.h < 1 || !cabe(r.x, r.y) || (r.do_kit && !cabe(...r.do_kit))) {
       erros.push(`região fora da imagem: ${r.id}`)
@@ -44,9 +111,11 @@ export function comparar(produtos, kits, regioes = []) {
     if (r.do_kit) continue
     const pct = (100 * r.w * r.h) / area
     livres += pct
+    const errada = conferirRegiao(r, produto, kit, textos[r.id])
+    if (errada) erros.push(`região ${r.id}: ${errada}`)
     if (pct > TETO_REGIAO) erros.push(`região grande demais: ${r.id} ocupa ${pct.toFixed(2)}% (teto ${TETO_REGIAO}%)`)
   }
-  if (livres > TETO_TOTAL) erros.push(`regiões livres somam ${livres.toFixed(2)}% (teto ${TETO_TOTAL}%)`)
+  if (livres > TETO_TOTAL) erros.push(`regiões não deslocadas somam ${livres.toFixed(2)}% (teto ${TETO_TOTAL}%)`)
 
   const mapa = Buffer.alloc(area) // 0 igual, 1 fora, 2 explicado
   const usos = new Map(regioes.map((r) => [r, 0]))
@@ -75,22 +144,36 @@ export function comparar(produtos, kits, regioes = []) {
       const movida = aqui[0]
       if (movida) {
         const q = (movida.do_kit[1] + y - movida.y) * largura + movida.do_kit[0] + x - movida.x
-        const igual = batem(p * 3, q * 3)
-        const curva = !igual && movida.curva && (curvas.get(movida) ?? 0) < TETO_CURVA && vizinhos(produto, p * 3, kit, q * 3)
+        const identico = iguais(produto, p * 3, kit, q * 3)
+        const curva = !identico && movida.curva && (curvas.get(movida) ?? 0) < TETO_CURVA && vizinhos(produto, p * 3, kit, q * 3)
         if (curva) curvas.set(movida, (curvas.get(movida) ?? 0) + 1)
-        if (!igual && !curva) { fora++; mapa[p] = 1 } else if (difere) { usos.set(movida, usos.get(movida) + 1); mapa[p] = 2 }
+        if (!identico && !curva && !batem(p * 3, q * 3)) { fora++; mapa[p] = 1 } else if (difere) { usos.set(movida, usos.get(movida) + 1); mapa[p] = 2 }
         continue
       }
       if (difere && !batem(p * 3, p * 3)) { fora++; mapa[p] = 1 }
     }
   }
   for (const [r, n] of usos) if (!n) erros.push(`região sem diferença nenhuma: ${r.id}`)
+  if (oscilam > TETO_OSCILA) erros.push(`${oscilam} pixels só batem numa repetição (teto ${TETO_OSCILA})`)
   if (fora) erros.push(`${fora} pixels diferentes fora das regiões explicadas`)
   const pct = (n) => (100 * n) / area
   return {
     ok: !erros.length, erros, total, fora, oscilam, curva: [...curvas.values()].reduce((a, b) => a + b, 0), pct_total: pct(total), pct_fora: pct(fora), pct_livre: livres,
-    regioes: [...usos].map(([r, n]) => ({ id: r.id, tipo: r.do_kit ? 'deslocada' : 'livre', pixels: n })), mapa,
+    regioes: [...usos].map(([r, n]) => ({ id: r.id, tipo: tipoDe(r), pixels: n })), mapa,
   }
+}
+
+// Índice da imagem mais típica: a que tem menos pixels diferentes das outras, somando todas.
+export function maisTipica(imagens) {
+  const soma = imagens.map(() => 0)
+  const difere = (a, b) => {
+    if (a.px.length !== b.px.length) return Infinity
+    let n = 0
+    for (let i = 0; i < a.px.length; i += 3) if (!iguais(a, i, b, i)) n++
+    return n
+  }
+  for (let i = 0; i < imagens.length; i++) for (let j = i + 1; j < imagens.length; j++) { const d = difere(imagens[i], imagens[j]); soma[i] += d; soma[j] += d }
+  return soma.indexOf(Math.min(...soma))
 }
 
 // Retângulo que contém os pixels fora das regiões, para achar o que falta explicar ou corrigir.

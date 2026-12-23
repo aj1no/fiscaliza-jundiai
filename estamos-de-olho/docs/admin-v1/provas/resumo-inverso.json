@@ -3,87 +3,92 @@
     "id": "29-equipe-inverso",
     "ok": true,
     "erros": [],
-    "total": 19878,
+    "total": 19876,
     "fora": 0,
-    "oscilam": 4,
+    "oscilam": 2,
     "curva": 10,
-    "pct_total": 1.2098305579900672,
+    "pct_total": 1.2097088324082188,
     "pct_fora": 0,
-    "pct_livre": 2.1476653033401503,
+    "pct_livre": 2.1666544941084815,
     "regioes": [
       {
         "id": "dados-simulados",
-        "tipo": "livre",
+        "tipo": "vazio",
         "pixels": 2650
       },
       {
         "id": "selo-moderacao",
-        "tipo": "livre",
+        "tipo": "vazio",
         "pixels": 438
       },
       {
         "id": "menu-de-baixo",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 1878
       },
       {
         "id": "sair",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 742
       },
       {
         "id": "pessoa-nome",
-        "tipo": "livre",
-        "pixels": 1216
+        "tipo": "texto",
+        "pixels": 583
+      },
+      {
+        "id": "pessoa-papel",
+        "tipo": "texto",
+        "pixels": 633
       },
       {
         "id": "pessoa-inicial",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 107
       },
       {
         "id": "nome-do-dono",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 988
       },
       {
         "id": "inicial-do-dono",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 227
       },
       {
         "id": "nota-acesso",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 2396
       },
       {
         "id": "nota-borda-esquerda",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 2
       },
       {
         "id": "nota-borda-direita",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 2
       },
       {
         "id": "nota-fim-do-cartao",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 6970
       },
       {
         "id": "email-cabecalho",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 662
       },
       {
         "id": "email-campo",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 679
       },
       {
         "id": "ver-como",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 917
       }
     ],
@@ -93,82 +98,87 @@
     "id": "30-cadastrar-inverso",
     "ok": true,
     "erros": [],
-    "total": 21101,
+    "total": 21100,
     "fora": 0,
-    "oscilam": 3,
+    "oscilam": 2,
     "curva": 10,
-    "pct_total": 1.284265751290291,
+    "pct_total": 1.284204888499367,
     "pct_fora": 0,
-    "pct_livre": 2.324897750511248,
+    "pct_livre": 2.343886941279579,
     "regioes": [
       {
         "id": "dados-simulados",
-        "tipo": "livre",
+        "tipo": "vazio",
         "pixels": 2650
       },
       {
         "id": "selo-moderacao",
-        "tipo": "livre",
+        "tipo": "vazio",
         "pixels": 438
       },
       {
         "id": "menu-de-baixo",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 1878
       },
       {
         "id": "sair",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 742
       },
       {
         "id": "pessoa-nome",
-        "tipo": "livre",
-        "pixels": 1216
+        "tipo": "texto",
+        "pixels": 583
+      },
+      {
+        "id": "pessoa-papel",
+        "tipo": "texto",
+        "pixels": 633
       },
       {
         "id": "pessoa-inicial",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 107
       },
       {
         "id": "nome-do-dono",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 988
       },
       {
         "id": "inicial-do-dono",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 227
       },
       {
         "id": "nota-acesso",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 2396
       },
       {
         "id": "nota-borda-esquerda",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 2
       },
       {
         "id": "nota-borda-direita",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 2
       },
       {
         "id": "nota-fim-do-cartao",
-        "tipo": "deslocada",
+        "tipo": "do_kit",
         "pixels": 6970
       },
       {
         "id": "subtitulo",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 2559
       },
       {
         "id": "ver-como",
-        "tipo": "livre",
+        "tipo": "texto",
         "pixels": 923
       }
     ],

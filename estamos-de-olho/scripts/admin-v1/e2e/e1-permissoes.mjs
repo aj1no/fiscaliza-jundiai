@@ -176,9 +176,12 @@ async function telasDaSessao(s, page, base) {
   }
 }
 
-const NEGADA_AO_VISITANTE = '42501' // sem execute para anon: o PostgREST responde antes do portão
+// Sem execute para anon: quem nega é o banco, antes do portão, e diz qual função. Só o código 42501 não basta:
+// uma tabela sem grant dentro da função responde o mesmo.
+const semExecute = (r) => ({ codigo: r.codigo, erro: r.erro })
+const negadaAoVisitante = (nome) => ({ codigo: '42501', erro: `permission denied for function ${nome}` })
 function conferirNegada(s, nome, def, r) {
-  if (s.id === 'visitante' && !def.anon) igual(`${nome}: negada (sem execute)`, r.codigo ?? r, NEGADA_AO_VISITANTE)
+  if (s.id === 'visitante' && !def.anon) igual(`${nome}: negada (sem execute)`, semExecute(r), negadaAoVisitante(nome.replace(/\(.*/, '')))
   else igual(`${nome}: negada no serviço`, r.erro ?? 'PASSOU', s.codigo)
 }
 
@@ -202,9 +205,9 @@ async function rpcsDaSessao(s, page) {
   const resumo = await rpc(page, 'admin_resumo')
   const vinculo = await rpc(page, 'admin_equipe_vincular')
   if (s.id === 'visitante') {
-    igual('admin_sessao: negada (sem execute)', sessao.codigo, NEGADA_AO_VISITANTE)
+    igual('admin_sessao: negada (sem execute)', semExecute(sessao), negadaAoVisitante('admin_sessao'))
     igual('admin_resumo: nulo', resumo, { data: null })
-    igual('admin_equipe_vincular: negada (sem execute)', vinculo.codigo, NEGADA_AO_VISITANTE)
+    igual('admin_equipe_vincular: negada (sem execute)', semExecute(vinculo), negadaAoVisitante('admin_equipe_vincular'))
   } else {
     if (s.sessao === 'nula') igual('admin_sessao: nulo', sessao, { data: null })
     if (s.sessao === 'precisa_mfa') igual('admin_sessao: só pede a segunda etapa', sessao, { data: { precisa_mfa: true } })

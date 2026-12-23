@@ -5,19 +5,25 @@
 // - Roda também o provas/comparar.py do kit, sem alteração, e guarda a saída (reprova por qualquer pixel e
 //   pelas telas que ainda não existem: serve de registro, não de aceite).
 // - Escreve lado a lado e diff na pasta temporária; --gravar põe a captura do produto, o diff e o resumo em
-//   docs/admin-v1/provas/. O lado a lado fica de fora: metade dele é a tela do kit, com contas que não são @teste.local.
+//   docs/admin-v1/provas/ (com ids, troca só esses no resumo). Recusa se a captura teve erro. O lado a lado fica de fora: metade dele é a tela do kit, com contas que não são @teste.local.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { casosDoKit, lerArgumentos, pastaDe } from './capturar.mjs'
+import { casosDoKit, lerArgumentos, lerExplicacoes, pastaDe, regioesDe } from './capturar.mjs'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar } from './comum.mjs'
 import { gravarPng, lerPng } from './png.mjs'
 import { caixaDoQueFalta, comparar, desenharDiff, ladoALado } from './regioes.mjs'
 
-export const EXPLICACOES = join(RAIZ, 'docs', 'admin-v1', 'divergencias.json')
 const PROVAS = join(RAIZ, 'docs', 'admin-v1', 'provas')
 
-export const regioesDe = (explicacoes, id) => [...explicacoes.todas, ...(explicacoes.telas[id] ?? [])]
+// Junta o resultado de agora ao gravado: troca só os itens refeitos, em ordem.
+export function mesclar(gravado, novo, chave) {
+  const m = new Map(gravado.map((x) => [x[chave], x]))
+  for (const x of novo) m.set(x[chave], x)
+  return [...m.values()].sort((a, b) => (a[chave] < b[chave] ? -1 : 1))
+}
+const lerJson = (arquivo, padrao) => (existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, 'utf8')) : padrao)
+const gravarJson = (arquivo, v) => writeFileSync(arquivo, JSON.stringify(v, null, 2) + '\n')
 
 const repeticoes = (pasta, id) => {
   const rep = join(pasta, 'rep')
@@ -38,7 +44,9 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
   const feitas = existsSync(produto) ? readdirSync(produto).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)).sort() : []
   const alvo = ids.length ? ids : feitas
   if (!alvo.length) throw new ErroCurto('Sem capturas do produto: rode admin-v1:capturar antes.')
-  const explicacoes = JSON.parse(readFileSync(EXPLICACOES, 'utf8'))
+  const captura = lerJson(join(produto, 'resultados.json'), { results: [], errors: ['sem resultados.json'] })
+  if (gravar && captura.errors.length) throw new ErroCurto(`A captura teve ${captura.errors.length} erro(s): nada foi gravado. ${JSON.stringify(captura.errors[0])}`)
+  const explicacoes = lerExplicacoes()
   const saida = join(DIR_TRABALHO, 'comparacao')
   for (const d of ['produto', 'lado', 'diff']) mkdirSync(join(saida, d), { recursive: true })
   const resumo = []
@@ -50,7 +58,7 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
     const k = lerPng(ref)
     const repsDoKit = [...(inverso ? [] : [join(kitDaqui, id + '.png')].filter((f) => existsSync(f))), ...repeticoes(kitDaqui, id)]
     const regioes = regioesDe(explicacoes, id)
-    const r = comparar([p, ...repeticoes(produto, id).map(lerPng)], [k, ...repsDoKit.map(lerPng)], regioes)
+    const r = comparar([p, ...repeticoes(produto, id).map(lerPng)], [k, ...repsDoKit.map(lerPng)], regioes, captura.results.find((x) => x.id === id)?.textos)
     copyFileSync(join(produto, id + '.png'), join(saida, 'produto', nome + '.png'))
     gravarPng(join(saida, 'lado', nome + '.png'), ladoALado(k, p))
     gravarPng(join(saida, 'diff', nome + '.png'), desenharDiff(p, r, regioes))
@@ -64,8 +72,10 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
       mkdirSync(join(PROVAS, d), { recursive: true })
       for (const x of resumo) copyFileSync(join(saida, d, x.id + '.png'), join(PROVAS, d, x.id + '.png'))
     }
-    writeFileSync(join(PROVAS, inverso ? 'resumo-inverso.json' : 'resumo.json'), JSON.stringify(resumo, null, 2) + '\n')
-    if (doKit) writeFileSync(join(PROVAS, 'comparar-kit.json'), JSON.stringify(doKit, null, 2) + '\n')
+    const arqResumo = join(PROVAS, inverso ? 'resumo-inverso.json' : 'resumo.json')
+    gravarJson(arqResumo, mesclar(lerJson(arqResumo, []), resumo, 'id'))
+    const arqKit = join(PROVAS, 'comparar-kit.json')
+    if (doKit) gravarJson(arqKit, mesclar(lerJson(arqKit, doKit), doKit.filter((x) => alvo.includes(x.arquivo.slice(0, -4))), 'arquivo'))
   }
   return { resumo, doKit, gravado: gravar }
 }
@@ -78,7 +88,7 @@ if (ehPrincipal(import.meta.url)) {
     const n = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
     for (const x of resumo) {
       if (x.total == null) { console.log(`${x.id}: REPROVOU — ${x.erros.join('; ')}`); continue }
-      console.log(`${x.id}: ${x.ok ? 'OK' : 'REPROVOU'} — fora das regiões ${n(x.pct_fora)}% (${x.fora} px); no total ${n(x.pct_total)}% (${x.total} px); oscilam no navegador ${x.oscilam} px; curva deslocada ${x.curva} px; regiões livres ${n(x.pct_livre)}% da tela${x.ok ? '' : ` — ${x.erros.join('; ')}; caixa ${JSON.stringify(x.falta)}`}`)
+      console.log(`${x.id}: ${x.ok ? 'OK' : 'REPROVOU'} — fora das regiões ${n(x.pct_fora)}% (${x.fora} px); no total ${n(x.pct_total)}% (${x.total} px); oscilam no navegador ${x.oscilam} px; curva deslocada ${x.curva} px; regiões não deslocadas ${n(x.pct_livre)}% da tela${x.ok ? '' : ` — ${x.erros.join('; ')}; caixa ${JSON.stringify(x.falta)}`}`)
     }
     if (doKit) console.log(`comparar.py do kit: ${doKit.filter((x) => x.erro === 'ausente').length} ausentes; ${doKit.filter((x) => x.erro !== 'ausente').map((x) => `${x.arquivo} ${x.erro ?? x.percentual + '%'}`).join('; ')}`)
     if (gravado) console.log('Provas gravadas em docs/admin-v1/provas/.')
