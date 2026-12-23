@@ -44,3 +44,10 @@ As diferenças que já existem estão em `divergencias.md`.
 - **E1, parte 1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
 - **Capturas:** existem 29, 30, 32 e 38. As outras 34 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
 - **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10), contagem da Moderação no menu (lote 05), setas verdes e "Abrir ficha da ocorrência" (lote 04). Quando a diferença some, a comparação reprova a região que ficou sem uso.
+
+## Lote 03 (recorte comum, visão geral, mapa e exportações)
+
+- **Índices (lote 11):** `problemas (criado_em)` e `ciclos (fim)`. Medido com 100 mil problemas numa transação desfeita: sem eles, a Visão geral de 30 dias leva cerca de 330 ms e a de um ano cerca de 630 ms; com eles, cerca de 60 ms e 350 ms.
+- **Mapa de pontos de um ano com 100 mil problemas:** uma resposta de cerca de 7 MB, em cerca de 0,9 s. O lote 11 decide se precisa de limite ou de resposta por área.
+- **Recusa anterior à auditoria:** `analise_recusada_em` não diz se a recusa foi da publicação ou da resolução. Num problema que está pendente, sem registro na auditoria, conta como recusa de publicação.
+- **Exportação sem registro:** `admin_exportar` só lê e não grava auditoria. Quem registra as três fases é a tela, por `admin_exportacao_registrar`; uma chamada direta à primeira não deixa rastro.
