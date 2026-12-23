@@ -2,7 +2,7 @@
 import logging
 from datetime import date
 
-from app.analytics import gold_indicators, reconciliation, silver_normalizer
+from app.analytics import contratos, gold_indicators, reconciliation, silver_normalizer
 from app.collectors.camara_sessoes import CamaraSessoesCollector
 from app.collectors.imprensa_oficial import ImprensaOficialCollector
 from app.collectors.portal_transparencia import PortalTransparenciaCollector
@@ -81,6 +81,13 @@ def processar() -> dict:
     with SessionLocal() as db:
         documentos = processar_pendentes(db)
         erros.extend(documentos["erros"])
+
+        try:
+            contratos.reconstruir(db)
+        except Exception as exc:
+            db.rollback()
+            logger.exception("Erro ao montar as tabelas de contratos")
+            erros.append(f"contratos: {exc!r}")
 
         prata = silver_normalizer.normalizar_silver_pendentes(db)
         if prata["erros"]:

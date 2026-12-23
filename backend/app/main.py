@@ -4,7 +4,7 @@ from threading import Lock
 from time import monotonic
 from fastapi import FastAPI, Depends, HTTPException, Query, Header, Request, UploadFile, File
 from sqlalchemy.orm import Session
-from typing import List, Optional
+from typing import List, Literal, Optional
 import os
 from sqlalchemy import text, or_
 from app.database.database import get_db
@@ -12,6 +12,7 @@ from app.models import models
 from app.processors.documentos import buscar
 from app.setup_db import init_db
 from app.schemas import schemas
+from app.analytics import contratos as contratos_service
 from app.analytics import service as analytics_service
 from app.analytics import silver_normalizer
 from app.analytics import gold_indicators
@@ -328,6 +329,68 @@ def analytics_gastos_secretarias(
     db: Session = Depends(get_db),
 ):
     return analytics_service.gastos_por_secretarias(db, ano)
+
+
+def _ou_404(ficha):
+    if ficha is None:
+        raise HTTPException(status_code=404, detail="Registro nao encontrado")
+    return ficha
+
+
+@app.get("/contratos")
+def listar_contratos(
+    termo: Optional[str] = None,
+    ano: Optional[int] = None,
+    secretaria: Optional[int] = None,
+    fornecedor: Optional[str] = None,
+    ordem: Literal["recentes", "valor"] = "recentes",
+    limite: int = Query(50, ge=1, le=500),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return contratos_service.listar_contratos(
+        db, termo=termo, ano=ano, secretaria=secretaria, fornecedor=fornecedor,
+        ordem=ordem, limite=limite, inicio=inicio,
+    )
+
+
+@app.get("/contratos/{contrato_id}")
+def ver_contrato(contrato_id: str, db: Session = Depends(get_db)):
+    return _ou_404(contratos_service.ficha_contrato(db, contrato_id))
+
+
+@app.get("/licitacoes")
+def listar_licitacoes(
+    termo: Optional[str] = None,
+    ano: Optional[int] = None,
+    modalidade: Optional[int] = None,
+    limite: int = Query(50, ge=1, le=500),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return contratos_service.listar_licitacoes(
+        db, termo=termo, ano=ano, modalidade=modalidade, limite=limite, inicio=inicio,
+    )
+
+
+@app.get("/licitacoes/{licitacao_id}")
+def ver_licitacao(licitacao_id: str, db: Session = Depends(get_db)):
+    return _ou_404(contratos_service.ficha_licitacao(db, licitacao_id))
+
+
+@app.get("/fornecedores")
+def listar_fornecedores(
+    termo: Optional[str] = None,
+    limite: int = Query(50, ge=1, le=500),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return contratos_service.listar_fornecedores(db, termo=termo, limite=limite, inicio=inicio)
+
+
+@app.get("/fornecedores/{fornecedor_id}")
+def ver_fornecedor(fornecedor_id: str, db: Session = Depends(get_db)):
+    return _ou_404(contratos_service.ficha_fornecedor(db, fornecedor_id))
 
 
 @app.get("/analytics/receitas")

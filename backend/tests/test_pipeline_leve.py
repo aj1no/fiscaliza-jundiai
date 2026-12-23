@@ -11,7 +11,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import sessionmaker
 
 from app import pipeline, publicacao, relatorio
-from app.analytics import silver_normalizer
+from app.analytics import contratos, silver_normalizer
 from app.collectors import camara_sessoes, imprensa_oficial, portal_transparencia
 from app.database.database import criar_engine
 from app.ingestion import conteudo_bruto
@@ -297,7 +297,9 @@ class PortalTest(BancoTestCase):
         self.assertEqual((stats["salvo"], stats["atualizado"], stats["hash"]), (0, 0, 1))
 
         documentos.processar_pendentes(self.db)
-        self.assertEqual([int(d.valor_empenhado) for d in self.db.query(models.Despesa)], [100])
+        contratos.reconstruir(self.db)
+        self.assertEqual([int(c.valor_empenhado) for c in self.db.query(models.Contrato)], [100])
+        self.assertEqual(self.db.query(models.ContratoAditivo).count(), 2)
         for termo in ("PRIMEIRO", "SEGUNDO"):
             self.assertEqual(len(documentos.buscar(self.db, termo)), 1)
 

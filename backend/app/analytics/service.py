@@ -8,6 +8,7 @@ import os
 import requests
 from sqlalchemy import func, or_
 
+from app.analytics.contratos import contratos_por_grupos
 from app.analytics.entity_extractor import normalize_text
 from app.models import models
 from app.processors.documentos import buscar
@@ -69,6 +70,20 @@ def _document_payload(doc):
     }
 
 
+def _contrato_payload(contrato):
+    return {
+        "id": contrato.id,
+        "ano": contrato.ano,
+        "secretaria": ", ".join(s.secretaria for s in contrato.secretarias if s.secretaria),
+        "fornecedor": contrato.fornecedor.nome,
+        "objeto": contrato.objeto,
+        "valor_empenhado": _to_float(contrato.valor_empenhado),
+        "valor_liquidado": None,
+        "valor_pago": None,
+        "url_origem": contrato.url_origem,
+    }
+
+
 def _meaningful_parts(value):
     ignored = {"de", "da", "do", "das", "dos", "e", "mun", "secr"}
     return [part for part in normalize_text(value).split() if len(part) > 3 and part not in ignored]
@@ -99,10 +114,6 @@ def _query_term_groups(text, ignored):
         normalized_aliases = [normalize_text(alias) for alias in aliases if normalize_text(alias)]
         groups.append(sorted(set(normalized_aliases)))
     return groups
-
-
-def _matches_term_group(haystack, group):
-    return any(alias in haystack for alias in group)
 
 
 def _flatten_term_groups(groups):
@@ -508,9 +519,10 @@ def gastos_secretaria(db, nome, ano=None):
         lambda item: (item.ano, normalize_text(item.secretaria or "")),
     )
     resumo_dedupe_removed = max(0, len(resumo_secretaria_raw) - len(resumo_secretaria))
+    partes = [part for part in normalized_query.split() if len(part) > 3] or [normalized_query]
     contratos = [
-        item for item in despesas
-        if item.fonte_documento and item.fonte_documento.tipo_documento == "contrato"
+        item for item in contratos_por_grupos(db, [partes], ano)
+        if any(part in normalize_text(s.secretaria) for s in item.secretarias for part in partes)
     ][:50]
     despesas_para_total = resumo_secretaria or despesas
 
@@ -547,6 +559,7 @@ def gastos_secretaria(db, nome, ano=None):
             "valor_pago_coletado": None,
             "totais_consolidados": False,
             "documentos": [_document_payload(doc) for doc in docs],
+            "contratos_relacionados": [_contrato_payload(d) for d in contratos],
             "baseado_em_aproximacao_textual": True,
             "metadados": metadata,
             "observacao": "Nao ha valores monetarios estruturados para esta consulta; foram retornados documentos oficiais relacionados quando encontrados.",
@@ -610,16 +623,7 @@ def gastos_secretaria(db, nome, ano=None):
             for d in despesas_para_total
         ],
         "contratos_relacionados": [
-            {
-                "id": d.id,
-                "ano": d.ano,
-                "secretaria": d.secretaria,
-                "fornecedor": d.fornecedor,
-                "objeto": d.objeto,
-                "valor_empenhado": _to_float(d.valor_empenhado),
-                "valor_pago": _to_float(d.valor_pago),
-                "url_origem": d.url_origem,
-            }
+            _contrato_payload(d)
             for d in contratos
         ],
         "baseado_em_aproximacao_textual": False,
@@ -641,58 +645,24 @@ def gastos_por_termo(db, termo, ano=None):
     term_groups = _query_term_groups(normalized, ignored)
     all_terms = _flatten_term_groups(term_groups)
 
-    query = db.query(models.Despesa).join(
-        models.DocumentoBruto,
-        models.Despesa.fonte_documento_id == models.DocumentoBruto.id,
-        isouter=True,
-    )
-    if ano:
-        query = query.filter(models.Despesa.ano == ano)
+    matches = contratos_por_grupos(db, term_groups, ano)
+    if not matches and len(term_groups) > 1:
+        matches = contratos_por_grupos(db, [all_terms], ano)[:30]
 
-    candidates = query.limit(1500).all()
-    matches = []
-    for item in candidates:
-        if item.fonte_documento and item.fonte_documento.tipo_documento == "despesa_secretaria":
-            continue
-        haystack = normalize_text(" ".join(filter(None, [
-            item.secretaria,
-            item.fornecedor,
-            item.objeto,
-            item.url_origem,
-            item.fonte_documento.titulo if item.fonte_documento else None,
-        ])))
-        if term_groups and all(_matches_term_group(haystack, group) for group in term_groups):
-            matches.append(item)
-
-    if not matches and all_terms:
-        matches = [
-            item for item in candidates
-            if item.fonte_documento and item.fonte_documento.tipo_documento != "despesa_secretaria"
-            and any(
-                term in normalize_text(" ".join(filter(None, [item.objeto, item.fornecedor, item.secretaria])))
-                for term in all_terms
-            )
-        ][:30]
-
-    def total(field):
-        return _sum_numeric(getattr(item, field) for item in matches)
-
-    docs = [item.fonte_documento for item in matches if item.fonte_documento]
+    docs = [item.documento for item in matches if item.documento]
     metadata = _snapshot_metadata(
         db,
         category="contrato",
         ano=ano,
         default_level="parcial",
         fallback_observations=[
-            "consulta baseada em correspondencia textual entre termo e contratos/despesas coletados"
+            "consulta baseada em correspondencia textual entre termo e contratos coletados"
         ],
     )
     metadata = _normalize_finance_metadata(metadata, default_level="parcial")
     if not matches:
         metadata["nivel_confiabilidade"] = "inseguro_para_soma"
-    valor_empenhado = total("valor_empenhado")
-    valor_liquidado = total("valor_liquidado")
-    valor_pago = total("valor_pago")
+    valor_empenhado = _sum_numeric(item.valor_empenhado for item in matches)
     metadata["observacoes"].append(
         "resultado por termo representa amostra textual; valores monetarios exibidos como indicador coletado"
     )
@@ -705,29 +675,19 @@ def gastos_por_termo(db, termo, ano=None):
         "total_liquidado": None,
         "total_pago": None,
         "valor_empenhado_coletado": valor_empenhado,
-        "valor_liquidado_coletado": valor_liquidado,
-        "valor_pago_coletado": valor_pago,
+        "valor_liquidado_coletado": None,
+        "valor_pago_coletado": None,
         "totais_consolidados": False,
         "documentos": [_document_payload(doc) for doc in docs],
         "metadados": metadata,
         "registros": [
-            {
-                "id": item.id,
-                "ano": item.ano,
-                "secretaria": item.secretaria,
-                "fornecedor": item.fornecedor,
-                "objeto": item.objeto,
-                "valor_empenhado": _to_float(item.valor_empenhado),
-                "valor_liquidado": _to_float(item.valor_liquidado),
-                "valor_pago": _to_float(item.valor_pago),
-                "url_origem": item.url_origem,
-            }
+            _contrato_payload(item)
             for item in matches
         ],
         "baseado_em_aproximacao_textual": True,
         "observacao": (
-            "Resultado calculado por correspondencia textual em contratos/despesas oficiais. "
-            "Quando nao houver valor pago/liquidado no endpoint, o campo permanece nulo."
+            "Resultado calculado por correspondencia textual em contratos oficiais, cada um contado uma vez. "
+            "O Portal nao informa valor pago ou liquidado por contrato."
         ),
     }
 

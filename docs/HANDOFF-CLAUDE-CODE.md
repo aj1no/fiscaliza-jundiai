@@ -40,7 +40,7 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 | Verificação | Resultado |
 |---|---|
-| Testes, em ambiente limpo (Python 3.13) | 144 passaram |
+| Testes, em ambiente limpo (Python 3.13) | 144 passaram (159 no Windows com Python 3.14, depois das tabelas de contratos) |
 | Portal 2025 completo, site real | 3.907 documentos, 0 erros, cerca de 2 min, banco de 59 MB |
 | Mesma carga repetida | 0 novos, 0 atualizados |
 | Portal 2017, site real | 5.079 documentos, 0 erros (antes dos últimos ajustes de tamanho e mandato) |
@@ -66,12 +66,20 @@ Valores nominais, sem correção pela inflação. A despesa é a soma das secret
 
 O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.zip`. Ele contém nomes e salários e **não pode ser publicado**. Extraia-o em `backend/data` (ver `docs/RODAR-NO-COMPUTADOR.md`).
 
+## Tabelas de contratos (schema versão 2)
+
+- O primeiro comando com o código novo migra o banco sozinho, em segundos, sem coletar de novo.
+- Conferido em 2026-12-23: 1.229 contratos, 8.844 empenhos, 2.074 aditivos, 16.420 licitações e 675 fornecedores. Valor atual R$ 7.315.947.617,32 e empenhado R$ 3.171.434.691,92.
+- `despesas` ficou só com os totais por secretaria.
+- Rotas novas: `/contratos`, `/licitacoes` e `/fornecedores`, cada uma com ficha em `/{id}`.
+- O front é feito à parte, no Codex: não mexer em `frontend/` até o dono avisar.
+
 ## Pendências, em ordem
 
 1. **Colocar o banco no computador do dono** e conferir busca e painel. Não é preciso repetir as cargas de 2021 a 2026. A de 2017–2020 é opcional: `python -m app.cli historico --desde 2017 --ate 2020`.
 2. **Testar o workflow `Coleta` manualmente.** O botão do GitHub só aparece quando o arquivo está na `main`; o merge depende do dono.
 3. **Ligar o agendamento diário** em `.github/workflows/coleta.yml` depois que o teste manual der certo.
-4. **Câmara**: não contornar o bloqueio. Caminho: pedir acesso ou exportação à Câmara.
+4. **Vereadores** (pedido do dono, próximo da fila): em 2026-12-23 o site da Câmara respondeu, no computador do dono, a consultas públicas em JSON: `@@calendario_sessao`, `@@agenda_sessao` (presença), `@@painel_votacao` (voto individual), `@@vereadores` e `consultas/materia/materias_legislativas_json`. Os PDFs pedem código contra robôs: não contornar. "Ausente" em uma votação não é falta na sessão.
 5. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
 6. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
 

@@ -364,20 +364,6 @@ def extract_entities_for_document(db, processed_doc, text):
                 data_referencia=doc.data_publicacao,
                 url_origem=doc.url_origem,
             ))
-        elif tipo_documento == "contrato":
-            db.add(models.Despesa(
-                fonte_documento_id=doc.id,
-                ano=_parse_year(doc, raw_json),
-                secretaria=normalizado.get("secretaria") or registro.get("desc_dotacao"),
-                fornecedor=normalizado.get("fornecedor") or registro.get("nome_fornecedor"),
-                cnpj=normalizado.get("cnpj") or registro.get("cnpj") or registro.get("cpf_cnpj"),
-                objeto=normalizado.get("objeto") or registro.get("desc_resu_contrato") or doc.titulo,
-                valor_empenhado=_parse_money(normalizado.get("valor_empenhado") or registro.get("valor_empenho")),
-                valor_liquidado=_parse_money(normalizado.get("valor_liquidado") or registro.get("valor_liquidado")),
-                valor_pago=_parse_money(normalizado.get("valor_pago") or registro.get("valor_pago")),
-                data_referencia=doc.data_publicacao,
-                url_origem=doc.url_origem,
-            ))
         elif tipo_documento == "remuneracao_servidores":
             rows = _load_csv_rows(doc)
             ano = _parse_year(doc, raw_json)

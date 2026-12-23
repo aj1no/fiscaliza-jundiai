@@ -34,6 +34,8 @@ fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> re
 - **A folha de pagamento não entra na busca textual**: ela já vira linhas em `servidores_remuneracao`.
 - **Banco publicado sem salários**: no GitHub Actions, `COLETAR_REMUNERACAO=0` faz a folha nem ser baixada, e `app/publicacao.py` recusa a publicação se ela aparecer. No uso local a folha continua sendo coletada.
 - **Respostas do Portal**: cada versão diferente é guardada na Bronze; a Prata usa só a mais recente de cada consulta.
-- **Contratos**: o Portal repete o contrato a cada termo aditivo. Guardamos um documento por contrato, com a lista `termos`.
+- **Contratos**: o Portal repete o contrato inteiro a cada empenho, secretaria e termo aditivo. Os documentos seguem essa forma; `analytics/contratos.py` monta a partir deles `contratos`, `contratos_secretarias`, `contratos_aditivos`, `empenhos`, `licitacoes` e `fornecedores`, refeitas a cada rodada com os mesmos ids. A chave do contrato é ano + tipo + número, sem a secretaria.
+- **Totais de contrato** são os campos oficiais, contados uma vez. Não some empenhos nem aditivos para chegar a eles: os números do Portal nem sempre fecham, e o valor atual costuma não incluir prorrogações.
+- **Fornecedores** são separados pelo nome, porque o Portal não informa CNPJ.
 - **Sem Alembic**: a tabela `schema_versao` impede o código de abrir um banco de versão diferente. Ao mudar tabelas, aumente `SCHEMA_VERSAO` e escreva a migração.
 - **Mandato** é calculado pela data nas views `vw_documentos_mandato` e `vw_indicadores_mandato`.

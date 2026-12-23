@@ -216,6 +216,97 @@ class Despesa(Base):
     fonte_documento = relationship("DocumentoBruto")
 
 
+class Fornecedor(Base):
+    """O Portal nao informa CNPJ: nomes escritos de formas diferentes ficam separados."""
+    __tablename__ = "fornecedores"
+    id = Column(String(255), primary_key=True)
+    nome = Column(String(255), nullable=False)
+    nome_normalizado = Column(String(255), nullable=False, index=True)
+
+
+class Licitacao(Base):
+    __tablename__ = "licitacoes"
+    id = Column(String(40), primary_key=True)  # ano-modalidade-numero
+    documento_id = Column(Integer, ForeignKey("documentos_brutos.id"), index=True)
+    ano = Column(Integer, nullable=False, index=True)
+    numero = Column(Integer, nullable=False)
+    codigo_modalidade = Column(Integer, nullable=False, index=True)
+    modalidade = Column(String(120))
+    objeto = Column(Text)
+    registro_preco = Column(Boolean)
+    url_origem = Column(String(500))
+    texto_busca = Column(Text)
+
+
+class Contrato(Base):
+    """Uma linha por contrato, com os valores oficiais do Portal."""
+    __tablename__ = "contratos"
+    id = Column(String(40), primary_key=True)  # ano-tipo-numero
+    documento_id = Column(Integer, ForeignKey("documentos_brutos.id"), index=True)
+    ano = Column(Integer, nullable=False, index=True)
+    tipo = Column(Integer, nullable=False)
+    numero = Column(Integer, nullable=False)
+    fornecedor_id = Column(String(255), ForeignKey("fornecedores.id"), nullable=False, index=True)
+    objeto = Column(Text)
+    # Vazio quando a licitacao e de um ano que nao foi coletado; ano e numero ficam guardados.
+    licitacao_id = Column(String(40), ForeignKey("licitacoes.id"), index=True)
+    licitacao_ano = Column(Integer)
+    licitacao_numero = Column(Integer)
+    modalidade = Column(String(120))
+    processo_sei = Column(String(60))
+    data_assinatura = Column(Date, index=True)
+    data_fim_prevista = Column(Date)
+    data_prorrogacao = Column(Date)
+    valor_original = Column(Numeric(18, 2))
+    valor_atual = Column(Numeric(18, 2))
+    valor_empenhado = Column(Numeric(18, 2))
+    saldo_a_empenhar = Column(Numeric(18, 2))
+    gestores = Column(Text)
+    fiscais = Column(Text)
+    url_origem = Column(String(500))
+    texto_busca = Column(Text)
+
+    documento = relationship("DocumentoBruto")
+    fornecedor = relationship("Fornecedor")
+    licitacao = relationship("Licitacao")
+    secretarias = relationship("ContratoSecretaria", order_by="ContratoSecretaria.codigo_secretaria", viewonly=True)
+    aditivos = relationship("ContratoAditivo", order_by="ContratoAditivo.ordem", viewonly=True)
+    empenhos = relationship("Empenho", order_by="[Empenho.ano, Empenho.numero]", viewonly=True)
+
+
+class ContratoSecretaria(Base):
+    __tablename__ = "contratos_secretarias"
+    contrato_id = Column(String(40), ForeignKey("contratos.id"), primary_key=True)
+    codigo_secretaria = Column(Integer, primary_key=True, index=True)
+    secretaria = Column(String(255))
+
+
+class ContratoAditivo(Base):
+    __tablename__ = "contratos_aditivos"
+    contrato_id = Column(String(40), ForeignKey("contratos.id"), primary_key=True)
+    ordem = Column(Integer, primary_key=True)
+    data = Column(Date)
+    descricao = Column(Text)
+    valor = Column(Numeric(18, 2))
+    novo_fim = Column(Date)
+
+
+class Empenho(Base):
+    """Empenhos ligados a contratos. Valor negativo e estorno."""
+    __tablename__ = "empenhos"
+    id = Column(String(40), primary_key=True)  # ano-numero
+    contrato_id = Column(String(40), ForeignKey("contratos.id"), nullable=False, index=True)
+    documento_id = Column(Integer, ForeignKey("documentos_brutos.id"), index=True)
+    ano = Column(Integer, nullable=False, index=True)
+    numero = Column(Integer, nullable=False)
+    data = Column(Date)
+    codigo_secretaria = Column(Integer, index=True)
+    codigo_natureza = Column(Integer)
+    natureza = Column(String(255))
+    observacao = Column(Text)
+    valor = Column(Numeric(18, 2))
+
+
 class Receita(Base):
     __tablename__ = "receitas"
     id = Column(Integer, primary_key=True)
