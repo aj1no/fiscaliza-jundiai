@@ -121,14 +121,29 @@ class ImprensaOficialCollector:
                     links = self._links_pdf(post) or self._pdf_na_pagina(post["link"])
                     if not links:
                         resultado.falhou(f"{titulo}: nenhum PDF encontrado em {post['link']}")
+                    # A mesma edicao pode ter um link quebrado e outro bom: so ha falha se nenhum serve.
+                    obtidos, falhas = 0, []
                     for pdf_url in links:
                         if db.query(models.DocumentoBruto.id).filter_by(
                             fonte=self.FONTE, url_origem=pdf_url
                         ).first():
+                            obtidos += 1
                             continue
-                        if self._coletar_pdf(db, post, pdf_url, titulo):
+                        try:
+                            novo = self._coletar_pdf(db, post, pdf_url, titulo)
+                        except FonteBloqueada:
+                            raise
+                        except Exception as exc:
+                            db.rollback()
+                            logger.warning("Link com falha em %s: %s", titulo, exc)
+                            falhas.append(exc)
+                            continue
+                        obtidos += 1
+                        if novo:
                             resultado.novos += 1
                             logger.info("Salvo: %s", titulo)
+                    if falhas and not obtidos:
+                        resultado.falhou(f"{titulo}: {falhas[0]}")
                 except FonteBloqueada:
                     raise
                 except Exception as exc:

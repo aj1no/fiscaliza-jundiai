@@ -197,6 +197,18 @@ class ImprensaOficialTest(BancoTestCase):
         resultado, _ = self.coletar(lambda u, p: responder(u, p, quebrado=False))
         self.assertEqual((resultado.status, resultado.novos), ("sucesso", 1))
 
+    def test_link_quebrado_nao_impede_o_segundo_link_da_edicao(self):
+        def responder(url, params):
+            if "wp-json" in url:
+                item = post(1, "https://io/quebrado.pdf")
+                item["content"]["rendered"] += '<a href="https://io/bom.pdf">Baixe</a>'
+                return Resposta(dados=[item])
+            return Resposta(status=404) if "quebrado" in url else Resposta(pdf("ok"))
+
+        for novos in (1, 0):
+            resultado, _ = self.coletar(responder)
+            self.assertEqual((resultado.status, resultado.novos), ("sucesso", novos))
+
     def test_bloqueio_e_informado(self):
         resultado, _ = self.coletar(lambda url, params: FonteBloqueada("403"))
         self.assertEqual(resultado.status, "bloqueado")

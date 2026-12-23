@@ -1,6 +1,6 @@
 # Handoff: Fiscaliza Jundiaí (pipeline leve)
 
-Estado em 2026-12-22. Branch `claude/amazing-noether-0pgjxd`, criada a partir da `main` (`83b6451`).
+Estado em 2026-12-23. Branch `claude/amazing-noether-0pgjxd`, criada a partir da `main` (`83b6451`).
 Responda ao dono em português simples.
 
 ## Regras do dono
@@ -40,7 +40,7 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 | Verificação | Resultado |
 |---|---|
-| Testes, em ambiente limpo (Python 3.13) | 143 passaram |
+| Testes, em ambiente limpo (Python 3.13) | 144 passaram |
 | Portal 2025 completo, site real | 3.907 documentos, 0 erros, cerca de 2 min, banco de 59 MB |
 | Mesma carga repetida | 0 novos, 0 atualizados |
 | Portal 2017, site real | 5.079 documentos, 0 erros (antes dos últimos ajustes de tamanho e mandato) |
@@ -49,13 +49,26 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 | Painel no navegador com dados de 2025 | Carrega sem erros; receita R$ 3.451.845.217,11, despesa paga observada R$ 3.114.350.993,12 |
 | Câmara (SAPL) | **Bloqueada**: HTTP 403, desafio anti-robô |
 
-**Não verificado:** carga completa de 2025–2026 em todas as fontes; 2026 no Portal; os workflows no GitHub (inclusive se os sites aceitam acessos de lá); `docker compose up`; Python 3.11, usado no CI e no Docker.
+**Carga real concluída em 2026-12-23 (2021 a 2026):** 34.070 documentos, 1.083 edições da Imprensa Oficial (4850 a 5932, sem lacunas; a 4981 está com o título "4891" no próprio site), folha de 71 meses, banco de 896 MB, `integrity_check` ok.
 
-Nenhum banco com dados reais está no repositório: a primeira carga precisa ser rodada.
+| Ano | Receita orçamentária | Despesa paga observada |
+|---|---|---|
+| 2021 | 2.349.307.306,31 | 1.953.078.680,82 |
+| 2022 | 2.793.529.192,41 | 2.336.497.598,06 |
+| 2023 | 2.875.220.512,31 | 2.636.578.109,58 |
+| 2024 | 3.436.804.369,82 | 3.090.790.062,11 |
+| 2025 | 3.451.845.217,11 | 3.114.350.993,12 |
+| 2026 (incompleto) | 3.543.332.174,97 | 3.142.853.572,27 |
+
+Valores nominais, sem correção pela inflação. A despesa é a soma das secretarias coletadas, não um total oficial; autarquias e Câmara vêm sem valor pago.
+
+**Não verificado:** os workflows no GitHub (inclusive se os sites aceitam acessos de lá); `docker compose up`; Python 3.11, usado no CI e no Docker.
+
+O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.zip`. Ele contém nomes e salários e **não pode ser publicado**. Extraia-o em `backend/data` (ver `docs/RODAR-NO-COMPUTADOR.md`).
 
 ## Pendências, em ordem
 
-1. **Rodar a carga de 2025–2026** e conferir o `relatorio.md`. Depois, 2021–2024 e 2017–2020.
+1. **Colocar o banco no computador do dono** e conferir busca e painel. Não é preciso repetir as cargas de 2021 a 2026. A de 2017–2020 é opcional: `python -m app.cli historico --desde 2017 --ate 2020`.
 2. **Testar o workflow `Coleta` manualmente.** O botão do GitHub só aparece quando o arquivo está na `main`; o merge depende do dono.
 3. **Ligar o agendamento diário** em `.github/workflows/coleta.yml` depois que o teste manual der certo.
 4. **Câmara**: não contornar o bloqueio. Caminho: pedir acesso ou exportação à Câmara.
