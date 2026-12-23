@@ -30,7 +30,8 @@ const TIPOS = {
   consulta: ['Consultas', 'Consulta', 'eye', 'gray'],
 }
 const TAMANHO = 10
-const FASES = { pedida: 'Pedida', falhou: 'Falhou' }
+// Valores de app.admin_auditoria.fase que ganham etiqueta; tentativa e concluida não.
+export const FASES = { solicitada: 'Solicitada', falhou: 'Falhou' }
 
 export const quemDe = (e) => (e.ator == null ? 'Sistema' : e.ator_nome || 'Administrador anterior')
 export const rotuloDaAtividade = (e) => e.rotulo || TIPOS[e.acao]?.[1] || 'Atividade'

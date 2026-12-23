@@ -6,6 +6,8 @@ import {
 // Cliente falso do supabase-js: sessão, eventos de auth e RPCs com respostas em fila.
 function clienteFalso({ usuario = { id: 'u1' }, respostas = {} } = {}) {
   let ouvinte = null
+  // Como no servidor: quem não tem linha na equipe recebe sem_permissao do portão, nunca uma resposta vazia.
+  respostas = { admin_equipe_listar: [new Error('sem_permissao')], ...respostas }
   const filas = Object.fromEntries(Object.entries(respostas).map(([k, v]) => [k, [...v]]))
   const c = {
     usuario,
@@ -207,6 +209,23 @@ describe('membro desativado', () => {
     let ultimo
     await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
     expect(ultimo).toMatchObject({ tipo: 'erro', codigo: 'rede' })
+  })
+  it('falha do servidor na sondagem: erro com nova tentativa, nunca "só para administradores"', async () => {
+    for (const mensagem of ['canceling statement due to statement timeout', 'mfa_necessario']) {
+      const c = clienteFalso({ respostas: { admin_sessao: [null], admin_equipe_vincular: [{ vinculado: true }], admin_equipe_listar: [new Error(mensagem), new Error('membro_inativo')] } })
+      const tipos = []
+      const s = await iniciarSessao({ cliente: c, aoMudar: (e) => tipos.push(e.tipo) })
+      expect(tipos.at(-1)).toBe('erro')
+      expect(tipos).not.toContain('cidadao')
+      await s.recarregar()
+      expect(tipos.at(-1)).toBe('desativado')
+    }
+  })
+  it('leitura concluída sem admin_sessao: erro, não cidadão', async () => {
+    const c = clienteFalso({ respostas: { admin_sessao: [null], admin_equipe_vincular: [{ vinculado: true }], admin_equipe_listar: [{ membros: [] }] } })
+    let ultimo
+    await iniciarSessao({ cliente: c, aoMudar: (e) => { ultimo = e } })
+    expect(ultimo).toMatchObject({ tipo: 'erro', codigo: 'desconhecido' })
   })
   it('membro ativo não é sondado', async () => {
     const c = clienteFalso({ respostas: { admin_sessao: [PRONTO] } })

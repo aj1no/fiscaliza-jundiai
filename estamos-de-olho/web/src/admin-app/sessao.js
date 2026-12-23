@@ -57,15 +57,17 @@ export async function iniciarSessao({ aoMudar, cliente }) {
 
   // admin_sessao responde null tanto para quem não é da equipe quanto para o membro desativado. O portão das
   // RPCs separa os dois (membro_inativo antes de qualquer outra checagem do membro). A sondagem é uma leitura
-  // que um membro sem acesso nunca conclui.
+  // que um membro sem acesso nunca conclui. Só sem_permissao prova que a pessoa não é da equipe: qualquer outra
+  // resposta (servidor fora, código novo, leitura concluída) vira erro com nova tentativa, sem afirmar nada.
   async function semMembro() {
     try {
       await rpc('admin_equipe_listar')
     } catch (e) {
       if (e.codigo === 'membro_inativo') return 'desativado'
-      if (e.codigo === 'rede' || e.codigo === 'sessao_expirada') throw e
+      if (e.codigo === 'sem_permissao') return 'cidadao'
+      throw e
     }
-    return 'cidadao'
+    throw Object.assign(new Error('admin_sessao vazia para quem passa no portão'), { codigo: 'desconhecido' })
   }
 
   // O servidor não aceita mais o token: sai só desta sessão. Com a sessão velha guardada, o app mandaria

@@ -44,4 +44,3 @@ As diferenças que já existem estão em `divergencias.md`.
 - **E1, parte 1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
 - **Capturas:** existem 29, 30, 32 e 38. As outras 34 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
 - **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10), contagem da Moderação no menu (lote 05), setas verdes e "Abrir ficha da ocorrência" (lote 04). Quando a diferença some, a comparação reprova a região que ficou sem uso.
-- **Fase das atividades:** a tela do histórico conhece `pedida`, e o banco grava `solicitada`. Nenhuma função grava fase ainda; acertar antes da primeira que gravar.

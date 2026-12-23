@@ -1,12 +1,23 @@
 import { describe, expect, it } from 'vitest'
 import { ordenarEquipe } from './administradores.js'
-import { mudancasDe } from './historico.js'
+import { readFileSync } from 'node:fs'
+import { FASES, mudancasDe } from './historico.js'
 
 describe('ordem da equipe', () => {
   it('como no kit: o dono e depois a ordem de cadastro, não a alfabética do servidor', () => {
     const m = (nome, criadoEm, proprietario = false) => ({ nome, criadoEm, proprietario })
     const doServidor = [m('Dono', '2026-12-03T10:00:00+00:00', true), m('Bruno', '2026-12-02T10:00:00.5+00:00'), m('Camila', '2026-12-01T10:00:00+00:00'), m('Luísa', '2026-12-02T10:00:00.7+00:00')]
     expect(ordenarEquipe(doServidor).map((x) => x.nome)).toEqual(['Dono', 'Camila', 'Bruno', 'Luísa'])
+  })
+})
+
+describe('fase da atividade', () => {
+  it('as etiquetas usam só valores que o banco grava', () => {
+    const sql = readFileSync(new URL('../../../../supabase/migrations/20261222000100_admin_modelo.sql', import.meta.url), 'utf8')
+    const doBanco = [.../check \(fase in \(([^)]*)\)\)/.exec(sql)[1].matchAll(/'(\w+)'/g)].map((m) => m[1])
+    expect(doBanco).toContain('solicitada')
+    expect(Object.keys(FASES).filter((f) => !doBanco.includes(f))).toEqual([])
+    expect(FASES.solicitada).toBe('Solicitada')
   })
 })
 
