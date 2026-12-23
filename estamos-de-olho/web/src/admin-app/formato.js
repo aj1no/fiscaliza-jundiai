@@ -1,4 +1,8 @@
 // Números e datas do painel: 1.234, vírgula decimal, datas e horas em America/Sao_Paulo.
+import { contagem, numero } from '../plural.js'
+import { categoria } from '../categorias.js'
+import { ESTADOS } from '../v5/pinos.js'
+import { ROTULOS_STATUS } from '../formato.js'
 export { numero, contagem, plural } from '../plural.js'
 
 const FUSO = 'America/Sao_Paulo'
@@ -13,6 +17,9 @@ export const hora = (t) => fmtHora.format(new Date(t))
 export const dataHora = (t) => fmtDataHora.format(new Date(t))
 // Dia 'AAAA-MM-DD' no fuso de São Paulo.
 export const diaDe = (t) => fmtDia.format(new Date(t))
+
+// 'AAAA-MM-DD HH:MM' em Jundiaí, para as exportações (ordena como texto e abre como data nas planilhas).
+export const dataHoraCurta = (t) => `${diaDe(t)} ${hora(t)}`
 
 // 'AAAA-MM-DD' ± n dias (aritmética de calendário, sem fuso).
 export function somarDias(dia, n) {
@@ -37,3 +44,17 @@ export const iniciais = (nome) => String(nome ?? '').trim().split(/\s+/).slice(0
 
 // Busca sem acento nem caixa.
 export const semAcento = (s) => String(s ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+
+// Tempo em dias: "1 dia", "3,3 dias"; sem conserto, travessão.
+export const dias = (n) => (n == null ? '—' : contagem(n, 'dia', 'dias'))
+// Parte do todo com uma casa: "20,1%"; sem total não há taxa, e travessão não é 0% (kit: pct).
+export const parte = (v, total) => (total ? numero(Math.round((1000 * v) / total) / 10) + '%' : '—')
+
+// Rótulos do catálogo do app cidadão, pelos códigos do servidor (validacao é o "pendente" do banco).
+// Um código novo aparece como veio, nunca como outra coisa.
+const SITUACAO = { aberto: ESTADOS.aberto, validacao: ESTADOS.pendente, resolvido: ESTADOS.resolvido, expirado: ROTULOS_STATUS.expirado }
+export const rotuloSituacao = (s) => (Object.hasOwn(SITUACAO, s) ? SITUACAO[s] : String(s))
+export const rotuloCategoria = (id) => categoria(id)?.rotulo ?? String(id)
+export const SEM_BAIRRO = 'Sem bairro'
+// O mesmo texto de app.protocolo_texto, para as respostas que trazem só o número.
+export const protocoloTexto = (n) => 'JO-' + String(n).padStart(5, '0')

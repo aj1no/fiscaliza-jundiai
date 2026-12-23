@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { lerRota, decidirRota, TELAS, MENU, tituloDe, AVISO_AREA } from './rotas.js'
+import { comCamada, lerRota, decidirRota, TELAS, MENU, tituloDe, AVISO_AREA } from './rotas.js'
 
 const so = (...permitidas) => (tela) => permitidas.includes(tela)
 
@@ -55,5 +55,13 @@ describe('menu e títulos', () => {
     expect(tituloDe('geral')).toBe('Visão geral')
     expect(tituloDe('lista')).toBe('Central de ocorrências')
     expect(tituloDe('configuracoes')).toBe('Central de Configurações')
+  })
+})
+
+describe('modo do mapa no endereço', () => {
+  it('troca só a camada e guarda o resto', () => {
+    expect(comCamada('', 'calor')).toBe('?camada=calor')
+    expect(comCamada('?camada=calor&x=1', 'bairros')).toBe('?camada=bairros&x=1')
+    expect(comCamada('?camada=calor', null)).toBe('')
   })
 })

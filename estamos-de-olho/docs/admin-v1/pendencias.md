@@ -51,3 +51,7 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Mapa de pontos de um ano com 100 mil problemas:** uma resposta de cerca de 7 MB, em cerca de 0,9 s. O lote 11 decide se precisa de limite ou de resposta por área.
 - **Recusa anterior à auditoria:** `analise_recusada_em` não diz se a recusa foi da publicação ou da resolução. Sem linha na auditoria, valem as confirmações de resolução do ciclo que contavam na hora da recusa. Fica ambíguo só o problema que voltou a pendente com confirmações e então teve a publicação recusada: ele conta como "em validação".
 - **Exportação recomeça se o recorte mudar:** cada página de `admin_exportar` traz `impressao`. Num recorte grande e muito movimentado, a exportação pode recomeçar mais de uma vez; o lote 11 mede.
+- **Autor posto em observação depois:** um problema que estava na fila de publicação e expirou pode aparecer como "recusado" se quem o registrou for posto em observação mais tarde. Nesse caso ele sai das contagens.
+- **Pontos do mapa sem o id do bairro:** `admin_mapa_pontos` devolve só o nome. O painel acha o bairro pelo nome e, com nomes repetidos, pelo centro mais próximo.
+- **`impressao` da exportação detalhada:** não muda quando só um valor muda e as linhas são as mesmas.
+- **E1:** `#geral` e `#mapa` já têm conteúdo, e o catálogo ganhou as funções do lote 03. A prova ainda espera a área em preparação e o catálogo anterior; a parte C atualiza.

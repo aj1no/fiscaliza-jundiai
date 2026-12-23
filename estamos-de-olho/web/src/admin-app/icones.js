@@ -47,6 +47,18 @@ import {
   CircleCheck,
   CircleX,
   LogOut,
+  Files,
+  CircleAlert,
+  Clock3,
+  CircleCheckBig,
+  ArrowUpRight,
+  ArrowUp,
+  ArrowDown,
+  ArrowUpDown,
+  Flame,
+  Layers,
+  LocateFixed,
+  Info,
 } from 'lucide'
 
 const MAPA = {
@@ -95,6 +107,18 @@ const MAPA = {
   'circle-check': CircleCheck,
   'circle-x': CircleX,
   'log-out': LogOut,
+  'files': Files,
+  'circle-alert': CircleAlert,
+  'clock-3': Clock3,
+  'circle-check-big': CircleCheckBig,
+  'arrow-up-right': ArrowUpRight,
+  'arrow-up': ArrowUp,
+  'arrow-down': ArrowDown,
+  'arrow-up-down': ArrowUpDown,
+  'flame': Flame,
+  'layers': Layers,
+  'locate-fixed': LocateFixed,
+  'info': Info,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

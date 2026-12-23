@@ -52,3 +52,12 @@ export function decidirRota(rota, can) {
   const primeira = TELAS.find((t) => can(t, 'r')) ?? null
   return { tela: primeira, historico: false, destino: primeira ? '#' + primeira : null, aviso: AVISO_AREA }
 }
+
+// Consulta antes do # com o modo do mapa trocado (?camada=calor|bairros; pontos = sem o parâmetro).
+export function comCamada(search, camada) {
+  const p = new URLSearchParams(search)
+  if (camada) p.set('camada', camada)
+  else p.delete('camada')
+  const s = p.toString()
+  return s ? '?' + s : ''
+}

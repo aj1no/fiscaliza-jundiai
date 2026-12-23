@@ -1,14 +1,14 @@
 // Shell do painel (kit: index.html e dash.js:414-489): menu em dois grupos filtrado por can, tema,
-// bloco da pessoa vindo de admin_sessao, título por tela, período e barra de filtros. O estado do
-// período, dos filtros e do tema fica só em memória.
+// bloco da pessoa vindo de admin_sessao, título por tela, período e barra de filtros. O recorte (filtros.js)
+// e o tema ficam só em memória.
 import { no } from '../dom.js'
 import { CATEGORIAS } from '../categorias.js'
-import { ESTADOS } from '../v5/pinos.js'
 import { icone } from './icones.js'
 import { MENU, tituloDe } from './rotas.js'
 import { NOMES_PERFIS } from './permissoes.js'
 import { abrirDialogo } from './dialogo.js'
-import { dataDoDia, diaCurto, diaDe, diasEntre, iniciais, somarDias } from './formato.js'
+import { ATALHOS, LIMITE_DIAS, SITUACOES, diasDoPeriodo, erroDoPeriodo, rotuloPeriodo } from './filtros.js'
+import { dataDoDia, diaDe, iniciais, rotuloSituacao, somarDias } from './formato.js'
 
 const $ = (s, raiz = document) => raiz.querySelector(s)
 
@@ -25,11 +25,12 @@ export function modelo(id) {
   return trocarIcones(t.content.cloneNode(true))
 }
 
-// Situações na ordem do kit (dash.js:15), com os rótulos do app cidadão (v5/pinos.js).
-const SITUACOES = ['aberto', 'pendente', 'resolvido']
-const PADRAO = 30
+// Letra do data-filter do kit para a chave do recorte.
+const CAMPOS = { b: 'bairro', c: 'categoria', s: 'situacao' }
 
-export function iniciarShell({ aoMudarRecorte = () => {} } = {}) {
+// recorte: criarRecorte() de filtros.js. aoMudarRecorte: a pessoa trocou período ou filtro. aoMudarTema: as
+// telas com mapa trocam a cartografia.
+export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema = () => {} }) {
   trocarIcones(document.body)
   const nav = $('aside nav')
   const tema = $('#theme')
@@ -41,9 +42,7 @@ export function iniciarShell({ aoMudarRecorte = () => {} } = {}) {
   const botaoExportar = $('#export')
   const filtros = $('#filters')
   const toast = $('#toast')
-  let hoje = diaDe(Date.now())
-  let periodo = { de: somarDias(hoje, -(PADRAO - 1)), ate: hoje }
-  let filtro = { b: '', c: '', s: '' }
+  let bairros = []
   let relogio
 
   function avisar(texto) {
@@ -57,7 +56,7 @@ export function iniciarShell({ aoMudarRecorte = () => {} } = {}) {
     tema.replaceChildren(icone(escuro ? 'sun' : 'moon'), no('span', null, escuro ? 'Modo claro' : 'Modo escuro'))
   }
   // Sem guardar (decisão de fidelidade ao kit, dash.js:488-489).
-  tema.addEventListener('click', () => { document.body.classList.toggle('dark'); pintarTema() })
+  tema.addEventListener('click', () => { document.body.classList.toggle('dark'); pintarTema(); aoMudarTema() })
   pintarTema()
 
   function pintarMenu(can, atual) {
@@ -85,94 +84,105 @@ export function iniciarShell({ aoMudarRecorte = () => {} } = {}) {
     $('small', pessoa).textContent = membro.proprietario ? 'Proprietário' : NOMES_PERFIS[membro.perfil] ?? 'Administrador'
   }
 
-  function rotuloPeriodo() {
-    const n = diasEntre(periodo.de, periodo.ate) + 1
-    if (periodo.ate === hoje && [7, 30, 90].includes(n)) return `Últimos ${n} dias`
-    return `${diaCurto(periodo.de)} – ${diaCurto(periodo.ate)}`
-  }
-
   function pintarData() {
-    botaoData.replaceChildren(icone('calendar-days'), document.createTextNode(rotuloPeriodo()), icone('chevron-down'))
+    botaoData.replaceChildren(icone('calendar-days'), document.createTextNode(rotuloPeriodo(recorte.atual(), recorte.hoje())), icone('chevron-down'))
   }
 
   // Diálogo do período (dash.js:49-53): 7/30/90 e datas de hoje−364 até hoje.
   function escolherPeriodo() {
+    const hoje = recorte.hoje()
+    const atual = recorte.atual()
     const corpo = modelo('tpl-periodo')
     const de = $('#from', corpo)
     const ate = $('#to', corpo)
-    for (const i of [de, ate]) { i.min = somarDias(hoje, -364); i.max = hoje }
-    de.value = periodo.de
-    ate.value = periodo.ate
-    const n = diasEntre(periodo.de, periodo.ate) + 1
+    for (const i of [de, ate]) { i.min = somarDias(hoje, -LIMITE_DIAS); i.max = hoje }
+    de.value = atual.de
+    ate.value = atual.ate
     for (const b of corpo.querySelectorAll('[data-span]')) {
-      if (periodo.ate === hoje && Number(b.dataset.span) === n) b.className = 'sel'
-      b.addEventListener('click', () => { de.value = somarDias(hoje, -(Number(b.dataset.span) - 1)); ate.value = hoje })
+      const n = Number(b.dataset.span)
+      if (ATALHOS.includes(n) && atual.ate === hoje && diasDoPeriodo(atual) === n) b.className = 'sel'
+      b.addEventListener('click', () => { de.value = somarDias(hoje, -(n - 1)); ate.value = hoje })
     }
     const form = $('form', corpo)
     const aviso = $('p', form)
     const { fechar } = abrirDialogo({ titulo: 'Período de análise', corpo: [...corpo.childNodes] })
     form.addEventListener('submit', (e) => {
       e.preventDefault()
-      if (!de.value || !ate.value || de.value > ate.value) { aviso.textContent = 'A data inicial deve ser anterior ou igual à final.'; return }
-      periodo = { de: de.value, ate: ate.value }
+      const erro = erroDoPeriodo(de.value, ate.value, hoje)
+      if (erro) { aviso.setAttribute('role', 'alert'); aviso.textContent = erro; return }
+      recorte.mudarPeriodo(de.value, ate.value)
       fechar()
-      pintarData()
-      pintarFiltros()
-      aoMudarRecorte(recorte())
+      pintarRecorte()
+      aoMudarRecorte()
     })
   }
   botaoData.addEventListener('click', escolherPeriodo)
 
-  const padrao = () => !filtro.b && !filtro.c && !filtro.s && periodo.ate === hoje && diasEntre(periodo.de, periodo.ate) === PADRAO - 1
+  const opcao = (v, t) => { const o = no('option', null, t); o.value = v; return o }
 
-  function pintarFiltros() {
+  function pintarRecorte() {
+    const r = recorte.atual()
+    pintarData()
     for (const s of filtros.querySelectorAll('[data-filter]')) {
-      s.value = filtro[s.dataset.filter]
-      s.parentElement.className = 'filter' + (filtro[s.dataset.filter] ? ' on' : '')
+      const v = r[CAMPOS[s.dataset.filter]]
+      // Vindo do endereço, antes de a lista chegar (ou um valor que só outra tela oferece).
+      if (v != null && ![...s.options].some((o) => o.value === String(v))) {
+        s.append(opcao(String(v), s.dataset.filter === 'b' ? 'Bairro selecionado' : rotuloSituacao(v)))
+      }
+      s.value = v == null ? '' : String(v)
+      s.parentElement.className = 'filter' + (v == null ? '' : ' on')
     }
-    $('#reset', filtros).hidden = padrao()
-    $('.count', filtros).textContent = `${dataDoDia(periodo.de)} — ${dataDoDia(periodo.ate)}`
+    $('#reset', filtros).hidden = recorte.padrao()
+    $('.count', filtros).textContent = `${dataDoDia(r.de)} — ${dataDoDia(r.ate)}`
   }
 
-  // Barra de filtros (dash.js:437). Os bairros chegam com os contornos (D4); categorias e situações vêm do
-  // catálogo do app cidadão.
+  function pintarBairros() {
+    const s = $('[data-filter=b]', filtros)
+    s.replaceChildren(s.options[0], ...bairros.map((b) => opcao(String(b.bairro_id), b.nome)))
+    pintarRecorte()
+  }
+
+  // Barra de filtros (dash.js:437). Categorias e situações vêm do catálogo do app cidadão; os bairros, da
+  // resposta de admin_mapa_bairros da tela aberta.
   function montarFiltros() {
     filtros.replaceChildren(modelo('tpl-filtros'))
-    const opcoes = { c: CATEGORIAS.map((c) => [c.id, c.rotulo]), s: SITUACOES.map((s) => [s, ESTADOS[s]]) }
+    const itens = { c: CATEGORIAS.map((c) => [c.id, c.rotulo]), s: SITUACOES.map((s) => [s, rotuloSituacao(s)]) }
     for (const s of filtros.querySelectorAll('[data-filter]')) {
-      for (const [v, t] of opcoes[s.dataset.filter] ?? []) {
-        const o = no('option', null, t)
-        o.value = v
-        s.append(o)
-      }
-      s.addEventListener('change', () => { filtro = { ...filtro, [s.dataset.filter]: s.value }; pintarFiltros(); aoMudarRecorte(recorte()) })
+      s.append(...(itens[s.dataset.filter] ?? []).map(([v, t]) => opcao(v, t)))
+      s.addEventListener('change', () => {
+        const v = s.value === '' ? null : s.dataset.filter === 'b' ? Number(s.value) : s.value
+        recorte.mudar({ [CAMPOS[s.dataset.filter]]: v })
+        pintarRecorte()
+        aoMudarRecorte()
+      })
     }
-    $('#reset', filtros).addEventListener('click', () => {
-      filtro = { b: '', c: '', s: '' }
-      periodo = { de: somarDias(hoje, -(PADRAO - 1)), ate: hoje }
-      pintarData(); pintarFiltros(); aoMudarRecorte(recorte())
-    })
-    pintarFiltros()
+    $('#reset', filtros).addEventListener('click', () => { recorte.limpar(); pintarRecorte(); aoMudarRecorte() })
+    pintarRecorte()
   }
   montarFiltros()
 
-  const recorte = () => ({ ...periodo, ...filtro })
-
   return {
     avisar,
-    recorte,
+    pintarRecorte,
+    // Lista de admin_mapa_bairros, em ordem alfabética no filtro.
+    definirBairros(lista) {
+      bairros = lista.filter((b) => b.bairro_id != null).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
+      pintarBairros()
+    },
+    nomeDoBairro: (id) => bairros.find((b) => b.bairro_id === id)?.nome ?? null,
+    // Modo taxa do mapa (dash.js:160-162): a situação não se aplica.
+    travarSituacao(travada) {
+      const s = $('[data-filter=s]', filtros)
+      s.disabled = travada
+      s.title = travada ? 'A taxa considera todas as situações.' : ''
+    },
     // Hoje no fuso de São Paulo, pela hora do servidor (admin_sessao.agora).
     definirHoje(agora) {
-      const novo = diaDe(agora ?? Date.now())
-      if (novo !== hoje) {
-        const n = diasEntre(periodo.de, periodo.ate)
-        hoje = novo
-        periodo = { de: somarDias(hoje, -n), ate: hoje }
-      }
-      pintarData(); pintarFiltros()
+      recorte.definirHoje(diaDe(agora ?? Date.now()))
+      pintarRecorte()
     },
     // Uma tela: título, menu, ferramentas e filtros. `area` = tela das áreas (com período e filtros).
-    pintar({ tela, historico = false, can, membro, area = false }) {
+    pintar({ tela, historico = false, can, membro, area = false, exporta = false }) {
       const titulo = tituloDe(tela, historico)
       document.title = titulo + ' · Juntos de Olho'
       h1.textContent = titulo
@@ -181,9 +191,10 @@ export function iniciarShell({ aoMudarRecorte = () => {} } = {}) {
       sair.hidden = !membro
       document.body.classList.toggle('team-mode', tela === 'administradores')
       botaoData.hidden = !area
-      botaoExportar.hidden = true // exportações: lote 10
+      botaoExportar.hidden = !exporta
       filtros.hidden = !area
-      if (area) { pintarData(); pintarFiltros() }
+      $('[data-filter=s]', filtros).disabled = false
+      if (area) pintarRecorte()
     },
     // Sem sessão pronta (visitante, cidadão, segunda etapa, erro): nada do painel na tela.
     vazio({ titulo = 'Administração', membro = null, comSair = false } = {}) {
@@ -195,9 +206,12 @@ export function iniciarShell({ aoMudarRecorte = () => {} } = {}) {
       botaoData.hidden = true
       botaoExportar.hidden = true
       filtros.hidden = true
+      bairros = []
+      pintarBairros()
       document.body.classList.remove('team-mode')
     },
     cabecalho: () => ferramentas.parentElement,
+    aoExportar(fn) { botaoExportar.addEventListener('click', fn) },
     aoSair(fn) { sair.addEventListener('click', fn) },
   }
 }

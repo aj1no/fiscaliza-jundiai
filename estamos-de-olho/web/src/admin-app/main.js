@@ -9,19 +9,28 @@ import './css/painel.css'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { montarSegundaEtapa } from '../telas/segunda-etapa.js'
-import { iniciarSessao, configurarDesmontagem, desmontarTudo } from './sessao.js'
+import { iniciarSessao, configurarDesmontagem, desmontarTudo, registrarCache } from './sessao.js'
 import { criarDados } from './dados.js'
 import { fecharTodos } from './dialogo.js'
 import { iniciarShell } from './shell.js'
-import { lerRota, decidirRota } from './rotas.js'
+import { comCamada, lerRota, decidirRota } from './rotas.js'
 import { AREAS } from './permissoes.js'
 import { montarEstado } from './estados.js'
+import { criarRecorte, doLink, paraLink } from './filtros.js'
+import { diaDe } from './formato.js'
+import { abrirExportacao, tiposPermitidos } from './exportar.js'
 import { montarEquipe } from './telas/administradores.js'
 import { montarHistorico } from './telas/historico.js'
+import { montarGeral } from './telas/geral.js'
+import { montarMapa } from './telas/mapa.js'
+
+// Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
 let tela = null
+let telaAtual = null
 let ultimaArea = null
 let sessao = null
 
@@ -32,12 +41,19 @@ function fecharTela() {
 
 configurarDesmontagem({
   // O estado deixa de ser "pronto": o hashchange não repinta nada do membro anterior durante a releitura.
-  esvaziar: () => { fecharTela(); ultimaArea = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
+  esvaziar: () => { fecharTela(); ultimaArea = null; telaAtual = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
   esvaziarShell: () => shell.vazio(),
   fecharDialogos: fecharTodos,
 })
 
-const shell = iniciarShell()
+// O recorte (período e filtros) é um só para as telas e some na troca de conta.
+const recorte = registrarCache(criarRecorte({ hoje: diaDe(Date.now()) }))
+const shell = iniciarShell({
+  recorte,
+  aoMudarRecorte: () => recorteMudou(),
+  aoMudarTema: () => tela?.aoMudarTema?.(),
+})
+shell.aoExportar(() => tela?.exportar?.())
 const dados = criarDados({ cliente: supabase, aoPerderAcesso: (codigo) => sessao?.perdeuAcesso(codigo) })
 
 // D22: a abertura de cada área fica registrada uma vez por visita (o próprio histórico, não).
@@ -47,6 +63,26 @@ function registrarVisita(chave) {
   if (!chave) return
   dados.rpc('admin_registrar_acesso', { p_area: chave, p_objeto_tipo: null, p_objeto_id: null }).catch(() => {})
 }
+
+// Endereço aberto com filtros (#lista?situacao=aberto): eles acompanham a troca, para recarregar dar o mesmo.
+function recorteMudou() {
+  if (telaAtual && location.hash.includes('?')) history.replaceState(null, '', paraLink(telaAtual, recorte.atual()))
+  tela?.aoMudarRecorte?.()
+}
+// Uma tela troca o recorte e continua aberta.
+function mudar(mudancas) {
+  recorte.mudar(mudancas)
+  shell.pintarRecorte()
+  recorteMudou()
+}
+// Uma tela abre outra: o recorte vai no endereço. camada: o modo do mapa (null = pontos; ausente = como está).
+function navegar(destino, mudancas = {}, { camada, params } = {}) {
+  if (telaAtual === 'estatisticas' && destino === 'lista') recorte.guardarOrigem('estatisticas')
+  const busca = camada === undefined ? location.search : comCamada(location.search, camada)
+  history.pushState(null, '', location.pathname + busca + paraLink(destino, { ...recorte.atual(), ...mudancas }, params))
+  renderizar()
+}
+const guardarCamada = (camada) => history.replaceState(null, '', location.pathname + comCamada(location.search, camada) + location.hash)
 
 function renderizar() {
   if (estado.tipo !== 'pronto') return
@@ -62,12 +98,21 @@ function renderizar() {
   }
   if (d.aviso) shell.avisar(d.aviso)
   const area = d.tela !== 'administradores'
-  shell.pintar({ tela: d.tela, historico: d.historico, can: estado.can, membro, area })
+  const rota = lerRota(location)
+  if (area) {
+    const doEndereco = doLink(rota.params, recorte.hoje())
+    if (doEndereco) recorte.mudar(doEndereco)
+    recorte.entrar(d.tela)
+  }
+  telaAtual = area ? d.tela : null
+  const montar = TELAS_PRONTAS[d.tela]
+  const { can } = estado
+  shell.pintar({ tela: d.tela, historico: d.historico, can, membro, area, exporta: Boolean(montar) && tiposPermitidos(d.tela, can).length > 0 })
   window.scrollTo(0, 0)
   // Como no kit (dash.js:438), Administradores e Histórico vivem em #team: o CSS deles é escopado a ele.
   const equipe = no('div')
   equipe.id = 'team'
-  const contexto = { raiz: equipe, cabecalho: shell.cabecalho(), dados, sessao: estado.sessao, avisar: shell.avisar, rota: lerRota(location) }
+  const contexto = { raiz: equipe, cabecalho: shell.cabecalho(), dados, sessao: estado.sessao, avisar: shell.avisar, rota }
   if (d.tela === 'administradores') {
     registrarVisita(d.historico ? null : 'equipe')
     work.replaceChildren(equipe)
@@ -75,7 +120,20 @@ function renderizar() {
     return
   }
   registrarVisita(AREAS.includes(d.tela) ? d.tela : null)
-  // As áreas chegam nos próximos lotes: por ora o shell com período e filtros, e o aviso honesto.
+  if (montar) {
+    const pagina = no('div', 'pagina')
+    work.replaceChildren(pagina)
+    tela = montar({
+      raiz: pagina, dados, can, recorte, rota, navegar, mudar, guardarCamada,
+      avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
+      exportarDados: ({ total, tipo }) => {
+        const r = recorte.atual()
+        abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, nomeBairro: shell.nomeDoBairro(r.bairro), total, avisar: shell.avisar })
+      },
+    })
+    return
+  }
+  // As outras áreas chegam nos próximos lotes: o shell com período e filtros, e o aviso honesto.
   work.replaceChildren(montarEstado('indisponivel'))
 }
 
