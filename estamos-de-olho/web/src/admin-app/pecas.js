@@ -57,6 +57,16 @@ export function itemDeRanking({ classe = '', figura, nome, valor, detalhe, barra
 }
 export const posicao = (i) => no('span', 'num', String(i + 1).padStart(2, '0'))
 
+// Aviso sobre um mapa (.loading-geo): à espera dele, ou, com `aoTentar`, que ele não abriu.
+export function pintarAvisoDoMapa(el, aoTentar) {
+  el.setAttribute('role', aoTentar ? 'alert' : 'status')
+  if (!aoTentar) return el.replaceChildren(no('span', null, 'Carregando mapa…'))
+  const outra = no('button', 'btn', 'Tentar novamente')
+  outra.type = 'button'
+  outra.addEventListener('click', aoTentar)
+  el.replaceChildren(no('span', null, 'Não foi possível abrir o mapa. Confira a conexão e tente de novo ou recarregue a página.'), outra)
+}
+
 // Erro de uma leitura no lugar dela, com a nova tentativa.
 export function estadoDoErro(erro, aoTentar) {
   if (erro.codigo === 'rede') return montarEstado('offline', { aoTentar })

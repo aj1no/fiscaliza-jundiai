@@ -9,7 +9,7 @@ import { SEM_BAIRRO, contagem, data, dataDoDia, dias, numero, plural, rotuloCate
 import { PASSOS, SERIES, alternarSerie, desenharGrafico, tabelaDaSerie, temAnterior } from '../graficos.js'
 import { icone } from '../icones.js'
 import { montarMini } from '../mapa-mini.js'
-import { botao, botaoLink, caixa, carregando, estadoDoErro, itemDeRanking, linhaInfo, posicao, vazio } from '../pecas.js'
+import { botao, botaoLink, caixa, carregando, estadoDoErro, itemDeRanking, linhaInfo, pintarAvisoDoMapa, posicao, vazio } from '../pecas.js'
 
 // D24: o painel conta ocorrências (problemas), não relatos.
 const CARTOES = [
@@ -112,7 +112,11 @@ export function montarGeral({ raiz, dados, can, recorte, navegar, mudar, avisar,
   const mini = montarMini(caixaMapa, {
     // Como no kit: escolhe o bairro no mapa grande; o bairro já escolhido abre as ocorrências dele.
     aoEscolher: (id) => (recorte.atual().bairro === id ? veLista && abrirLista({}) : can('mapa', 'r') ? navegar('mapa', { bairro: id }) : mudar({ bairro: id })),
-    aoFalhar: () => caixaMapa.replaceChildren(vazio('Não foi possível abrir o mapa. Confira a conexão e recarregue a página.')),
+    aoFalhar(tentar) {
+      const aviso = no('div', 'loading-geo')
+      pintarAvisoDoMapa(aviso, () => { pintarAvisoDoMapa(aviso); tentar() })
+      caixaMapa.replaceChildren(aviso)
+    },
   })
 
   // ===== cartões, rankings e nota =====
@@ -226,6 +230,7 @@ export function montarGeral({ raiz, dados, can, recorte, navegar, mudar, avisar,
       caixas = null
       legenda.replaceChildren()
       tabela.hidden = true
+      parcial.hidden = true
       grafico.onclick = grafico.onpointermove = null
       grafico.replaceChildren(estadoDoErro(e, tentar))
     },

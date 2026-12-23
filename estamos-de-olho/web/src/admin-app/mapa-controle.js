@@ -4,7 +4,7 @@ import { no } from '../dom.js'
 import { pinoMaisPerto } from '../v5/pinos.js'
 import { SEM_BAIRRO, contagem, numero, parte, rotuloCategoria, rotuloSituacao } from './formato.js'
 import { SEM_DADOS, criarEscala, maiorTotal, pontosParaMapa, tamanhoDoGrupo } from './mapa-classes.js'
-import { botao } from './pecas.js'
+import { botao, pintarAvisoDoMapa } from './pecas.js'
 
 const CENTRO = [-46.88, -23.187]
 const ESCALA_DO_PINO = 40 / 58 // o pino do kit tem 40 px de largura; o desenho tem 58
@@ -257,9 +257,7 @@ export function criarControleDoMapa({ caixa, aviso, vista, contornos, avisar, ao
 
   function avisoDeEspera() {
     aviso.hidden = false
-    aviso.setAttribute('role', 'status')
-    aviso.replaceChildren()
-    aviso.textContent = 'Carregando mapa…'
+    pintarAvisoDoMapa(aviso)
   }
   function aoNaoAbrir(e) {
     console.error(e)
@@ -267,11 +265,7 @@ export function criarControleDoMapa({ caixa, aviso, vista, contornos, avisar, ao
     soltar()
     falhou = true
     aviso.hidden = false
-    aviso.setAttribute('role', 'alert')
-    const outra = no('button', 'btn', 'Tentar novamente')
-    outra.type = 'button'
-    outra.addEventListener('click', () => { falhou = false; avisoDeEspera(); mostrar() })
-    aviso.replaceChildren(no('span', null, 'Não foi possível abrir o mapa. Confira a conexão e tente de novo ou recarregue a página.'), outra)
+    pintarAvisoDoMapa(aviso, () => { falhou = false; avisoDeEspera(); mostrar() })
   }
   // Dados novos: recorta a câmera só quando o bairro mudou (kit: camera.b).
   async function mostrar() {

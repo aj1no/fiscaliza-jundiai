@@ -13,7 +13,8 @@ import { iniciarSessao, configurarDesmontagem, desmontarTudo, registrarCache } f
 import { criarDados } from './dados.js'
 import { fecharTodos } from './dialogo.js'
 import { iniciarShell } from './shell.js'
-import { comCamada, lerRota, decidirRota, semParametros } from './rotas.js'
+import { criarHistoria } from './historia.js'
+import { comCamada, lerRota, decidirRota } from './rotas.js'
 import { AREAS } from './permissoes.js'
 import { montarEstado } from './estados.js'
 import { criarRecorte, doLink, paraLink } from './filtros.js'
@@ -33,6 +34,7 @@ let tela = null
 let telaAtual = null
 let ultimaArea = null
 let sessao = null
+const historia = criarHistoria({ membro: () => estado.sessao?.membro?.id ?? null })
 
 function fecharTela() {
   tela?.dispose()
@@ -41,9 +43,8 @@ function fecharTela() {
 
 configurarDesmontagem({
   // O estado deixa de ser "pronto": o hashchange não repinta nada do membro anterior durante a releitura.
-  // Havia uma conta aqui: os filtros dela saem também do endereço, senão a próxima os receberia.
   esvaziar: () => {
-    if (tela || !['carregando', 'visitante'].includes(estado.tipo)) history.replaceState(null, '', location.pathname + location.search + semParametros(location.hash))
+    historia.sairDaConta({ comTela: Boolean(tela), estado: estado.tipo })
     fecharTela(); ultimaArea = null; telaAtual = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
   esvaziarShell: () => shell.vazio(),
   fecharDialogos: fecharTodos,
@@ -69,7 +70,7 @@ function registrarVisita(chave) {
 
 // Endereço aberto com filtros (#lista?situacao=aberto): eles acompanham a troca, para recarregar dar o mesmo.
 function recorteMudou() {
-  if (telaAtual && location.hash.includes('?')) history.replaceState(null, '', paraLink(telaAtual, recorte.atual()))
+  if (telaAtual && location.hash.includes('?')) historia.trocar(paraLink(telaAtual, recorte.atual()))
   tela?.aoMudarRecorte?.()
 }
 // Uma tela troca o recorte e continua aberta.
@@ -82,17 +83,18 @@ function mudar(mudancas) {
 function navegar(destino, mudancas = {}, { camada, params } = {}) {
   if (telaAtual === 'estatisticas' && destino === 'lista') recorte.guardarOrigem('estatisticas')
   const busca = camada === undefined ? location.search : comCamada(location.search, camada)
-  history.pushState(null, '', location.pathname + busca + paraLink(destino, { ...recorte.atual(), ...mudancas }, params))
+  historia.abrir(location.pathname + busca + paraLink(destino, { ...recorte.atual(), ...mudancas }, params))
   renderizar()
 }
-const guardarCamada = (camada) => history.replaceState(null, '', location.pathname + comCamada(location.search, camada) + location.hash)
+const guardarCamada = (camada) => historia.trocar(location.pathname + comCamada(location.search, camada) + location.hash)
 
 function renderizar() {
   if (estado.tipo !== 'pronto') return
   fecharTela()
   fecharTodos()
+  historia.conferir()
   const d = decidirRota(lerRota(location), estado.can)
-  if (d.destino) history.replaceState(null, '', d.destino)
+  if (d.destino) historia.trocar(d.destino)
   const membro = estado.sessao.membro
   if (!d.tela) {
     shell.vazio({ membro, comSair: true })

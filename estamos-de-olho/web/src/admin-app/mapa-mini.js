@@ -6,8 +6,8 @@ import { tamanhoDoGrupo } from './mapa-classes.js'
 
 const CASA = { center: [-46.882, -23.188], zoom: 11.7 }
 
-// bairros: linhas de admin_mapa_bairros. aoEscolher(bairro_id). Devolve { dispose, recriar }.
-export function montarMini(caixa, { aoEscolher, aoFalhar }) {
+// bairros: linhas de admin_mapa_bairros. aoEscolher(bairro_id). aoFalhar(tentarDeNovo). Devolve { mostrar, dispose, recriar }.
+export function montarMini(caixa, { aoEscolher, aoFalhar, importar = () => import('./mapa-base.js') }) {
   let ativo = true
   let atual = null
   let base = null
@@ -34,29 +34,33 @@ export function montarMini(caixa, { aoEscolher, aoFalhar }) {
   }
   function criar() {
     atual?.remove()
+    atual = null
     marcas = []
     caixa.replaceChildren()
     atual = base.criarMapaDoPainel(caixa, { ...lugar(), scrollZoom: false }).mapa
     marcar()
   }
 
+  function falhou(e) {
+    console.error(e)
+    if (ativo) aoFalhar(() => mostrar(bairros, escolhido))
+  }
+  async function mostrar(lista, bairroEscolhido) {
+    const mudou = bairroEscolhido !== escolhido
+    bairros = lista
+    escolhido = bairroEscolhido
+    try {
+      base ??= await importar()
+      if (!ativo) return
+      if (!atual) return criar()
+      if (mudou) atual.jumpTo(lugar())
+      marcar()
+    } catch (e) { falhou(e) }
+  }
+
   return {
-    async mostrar(lista, bairroEscolhido) {
-      const mudou = bairroEscolhido !== escolhido
-      bairros = lista
-      escolhido = bairroEscolhido
-      try {
-        base ??= await import('./mapa-base.js')
-        if (!ativo) return
-        if (!atual) return criar()
-        if (mudou) atual.jumpTo(lugar())
-        marcar()
-      } catch (e) {
-        console.error(e)
-        if (ativo) aoFalhar()
-      }
-    },
-    recriar() { if (atual) criar() },
+    mostrar,
+    recriar() { if (atual) try { criar() } catch (e) { falhou(e) } },
     dispose() { ativo = false; atual?.remove(); atual = null },
   }
 }
