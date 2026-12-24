@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(64);
+select plan(73);
 
 -- Deslocamentos (lote 05, D3 e D16): a conta do contrato (metros × 0,06 / (minutos + 1) > 120), a ordem dos eventos, o
 -- sinal que só entra na fila, a fila de avaliação que nunca atrapalha o cidadão e as duas leituras auditadas.
@@ -131,6 +131,36 @@ select is(app.varrer_deslocamentos(), 0, 'conta banida ou excluída não é aval
 select is((select count(*)::int from sinais_suspeita where usuario_id in (:'ban', :'ex')), 0, 'nem ganha sinal');
 select throws_ok(format($$insert into sinais_suspeita (usuario_id, regra, detalhe) select usuario_id, regra, detalhe from sinais_suspeita where id = %L$$, (select id from sinais_suspeita where usuario_id = :'d')), '23505', null, 'o banco não aceita o mesmo trecho duas vezes');
 select lives_ok(format($$insert into sinais_suspeita (usuario_id, regra) values (%L, %L)$$, :'g', r), 'a regra continua aceita: ' || r) from unnest(array['decisao_equipe', 'rajada', 'problema_falso']) r;
+
+-- evento atrasado que desfaz o par: o alerta sem revisão sai da fila; o revisado fica como registro
+savepoint atrasado;
+select tests.evento(:'g', '2026-12-20 10:00-03', 0), tests.evento(:'g', '2026-12-20 10:10-03', 23) \g /dev/null
+select is(app.varrer_deslocamentos(), 1, 'pré: 23 km em 10 minutos entra na fila');
+savepoint sem_revisao;
+select tests.evento(:'g', '2026-12-20 10:05-03', 11.5) \g /dev/null
+select is((select tests.tre(:'g')), '5 false,5 false', 'pré: o evento atrasado desfaz o par');
+select is(app.varrer_deslocamentos(), 0, 'nenhum sinal novo');
+select is(tests.sinais(:'g') || ' ' || (select count(*) from app.fila_itens() where usuario_id = :'g'), '0 0', 'o alerta que não existe mais sai da fila');
+rollback to sem_revisao;
+insert into app.sinais_revisao (sinal_id, decisao, motivo) select id, 'sem_restricao', 'visto' from sinais_suspeita where usuario_id = :'g' and regra = 'deslocamento';
+select tests.evento(:'g', '2026-12-20 10:05-03', 11.5) \g /dev/null
+select app.varrer_deslocamentos() \g /dev/null
+select is(tests.sinais(:'g'), 1, 'o que a equipe já revisou continua');
+rollback to atrasado;
+-- banida antes da varredura: a reversão a devolve à avaliação
+update perfis set banido = false where id = :'ban';
+select is(app.varrer_deslocamentos(), 1, 'fim do banimento: o deslocamento perdido no meio é avaliado');
+rollback to atrasado;
+-- uma conta com defeito não some da fila nem segura as outras
+select tests.evento(:'f', '2026-12-20 10:00-03', 0), tests.evento(:'f', '2026-12-20 10:01-03', 9), tests.evento(:'g', '2026-12-20 10:00-03', 0), tests.evento(:'g', '2026-12-20 10:01-03', 9) \g /dev/null
+alter table sinais_suspeita add constraint quebra check (usuario_id is distinct from current_setting('tests.quebra', true)::uuid) not valid;
+select set_config('tests.quebra', :'f', true) \g /dev/null
+set local client_min_messages = error;
+select is(app.varrer_deslocamentos(), 1, 'com defeito em uma, a outra é avaliada');
+select is((select count(*)::int from app.deslocamentos_pendentes where usuario_id = :'f'), 1, 'e a que falhou volta para a fila');
+select set_config('tests.quebra', gen_random_uuid()::text, true) \g /dev/null
+select is(app.varrer_deslocamentos(), 1, 'na volta seguinte, dá certo');
+rollback to atrasado;
 
 -- ===== o cidadão nunca percebe =====
 savepoint gatilho;

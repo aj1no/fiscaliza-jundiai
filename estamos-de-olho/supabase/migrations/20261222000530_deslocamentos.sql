@@ -83,7 +83,21 @@ create trigger enfileirar_deslocamento after insert on public.relatos
 create trigger enfileirar_deslocamento after insert on public.confirmacoes_resolucao
   referencing new table as linhas for each statement execute function app.enfileirar_deslocamento();
 
--- Grava os trechos em alerta do último ano que ainda não têm sinal. Fica de fora o que terminou antes da última
+-- Quem deixa de estar banido volta a ser avaliado: enquanto esteve, não foi.
+create function app.enfileirar_deslocamento_revertida() returns trigger
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  insert into app.deslocamentos_pendentes (usuario_id) values (new.id);
+  return null;
+end;
+$$;
+create trigger enfileirar_deslocamento_revertida after update of banido on public.perfis
+  for each row when (old.banido and not new.banido) execute function app.enfileirar_deslocamento_revertida();
+
+-- Grava os trechos em alerta do último ano que ainda não têm sinal, e tira o sinal sem revisão cujo par um evento atrasado
+-- desfez. A conta fica travada antes de tirar, como nas decisões da equipe, para não apagar um sinal sendo decidido. Fica de fora o que terminou antes da última
 -- liberação da conta, como na varredura das outras regras.
 create function app.avaliar_deslocamentos(p_usuario uuid) returns int
 language plpgsql
@@ -91,16 +105,26 @@ set search_path = public, app, extensions, pg_temp
 as $$
 declare
   v_liberada timestamptz;
+  v_de timestamptz := app.agora() - interval '365 days';
+  v_velhos uuid[];
   v_n int;
 begin
   select coalesce(pf.liberada_em, '-infinity') into v_liberada from public.perfis pf where pf.id = p_usuario and not pf.excluido and not pf.banido;
   if not found then
     return 0;
   end if;
+  select array_agg(s.id) into v_velhos from public.sinais_suspeita s
+   where s.usuario_id = p_usuario and s.regra = 'deslocamento'
+     and (select count(*) from app.eventos_da_conta(p_usuario, v_de, 'infinity') e where e.evento in (s.detalhe->>'de_evento', s.detalhe->>'ate_evento')) = 2
+     and not exists (select 1 from app.trechos(p_usuario, v_de, 'infinity') t where t.alerta and t.de_evento = s.detalhe->>'de_evento' and t.ate_evento = s.detalhe->>'ate_evento');
+  if v_velhos is not null then
+    perform 1 from public.perfis pf where pf.id = p_usuario for no key update;
+    delete from public.sinais_suspeita s where s.id = any (v_velhos) and not exists (select 1 from app.sinais_revisao v where v.sinal_id = s.id);
+  end if;
   insert into public.sinais_suspeita (usuario_id, regra, detalhe, criado_em)
   select p_usuario, 'deslocamento', jsonb_build_object('de_evento', t.de_evento, 'ate_evento', t.ate_evento, 'metros', round(t.metros), 'minutos', t.minutos), app.agora()
-    from app.trechos(p_usuario, app.agora() - interval '365 days', 'infinity') t
-    join app.eventos_da_conta(p_usuario, app.agora() - interval '365 days', 'infinity') e on e.evento = t.ate_evento
+    from app.trechos(p_usuario, v_de, 'infinity') t
+    join app.eventos_da_conta(p_usuario, v_de, 'infinity') e on e.evento = t.ate_evento
    where t.alerta and e.criado_em > v_liberada
   on conflict do nothing;
   get diagnostics v_n = row_count;
@@ -108,7 +132,7 @@ begin
 end;
 $$;
 
--- O cron. Até 500 contas por vez, em ordem; uma conta com defeito não segura as outras.
+-- O cron. Até 500 contas por vez, em ordem; uma conta com defeito não segura as outras e volta para o fim da fila.
 create function app.varrer_deslocamentos() returns int
 language plpgsql
 set search_path = public, app, extensions, pg_temp
@@ -128,6 +152,7 @@ begin
       v_n := v_n + app.avaliar_deslocamentos(v_conta);
     exception when others then
       raise warning 'deslocamentos: uma conta não pôde ser avaliada (%)', sqlstate;
+      insert into app.deslocamentos_pendentes (usuario_id) values (v_conta);
     end;
   end loop;
   return v_n;
@@ -248,7 +273,7 @@ end;
 $$;
 
 revoke all on function app.deslocamento_kmh(numeric, int), app.deslocamento_atipico(numeric, int), app.eventos_da_conta(uuid, timestamptz, timestamptz),
-  app.trechos(uuid, timestamptz, timestamptz), app.enfileirar_deslocamento(), app.avaliar_deslocamentos(uuid), app.varrer_deslocamentos(),
+  app.trechos(uuid, timestamptz, timestamptz), app.enfileirar_deslocamento(), app.enfileirar_deslocamento_revertida(), app.avaliar_deslocamentos(uuid), app.varrer_deslocamentos(),
   app.conta_do_painel(uuid), app.dia_local(timestamptz) from public, anon, authenticated;
 revoke all on function public.admin_conta_atividade(uuid, text, int), public.admin_conta_trechos(uuid, date) from public, anon;
 grant execute on function public.admin_conta_atividade(uuid, text, int), public.admin_conta_trechos(uuid, date) to authenticated;

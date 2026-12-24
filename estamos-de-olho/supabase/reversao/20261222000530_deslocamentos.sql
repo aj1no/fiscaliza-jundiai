@@ -6,7 +6,8 @@ select cron.unschedule('varrer-deslocamentos');
 drop function public.admin_conta_atividade(uuid, text, int), public.admin_conta_trechos(uuid, date);
 drop trigger enfileirar_deslocamento on public.relatos;
 drop trigger enfileirar_deslocamento on public.confirmacoes_resolucao;
-drop function app.varrer_deslocamentos(), app.avaliar_deslocamentos(uuid), app.enfileirar_deslocamento(), app.conta_do_painel(uuid),
+drop trigger enfileirar_deslocamento_revertida on public.perfis;
+drop function app.varrer_deslocamentos(), app.avaliar_deslocamentos(uuid), app.enfileirar_deslocamento(), app.enfileirar_deslocamento_revertida(), app.conta_do_painel(uuid),
   app.trechos(uuid, timestamptz, timestamptz), app.eventos_da_conta(uuid, timestamptz, timestamptz), app.dia_local(timestamptz),
   app.deslocamento_atipico(numeric, int), app.deslocamento_kmh(numeric, int);
 drop table app.deslocamentos_pendentes;
