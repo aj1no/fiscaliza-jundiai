@@ -1,17 +1,19 @@
-// admin-v1:e1 — E1 (parte 1): quem pode o quê no painel, na tela e no serviço, contra a pilha descartável.
+// admin-v1:e1 — E1: quem pode o quê no painel, na tela e no serviço, contra a pilha descartável.
 // 1. Dez sessões, cada uma num contexto separado do navegador: visitante, cidadão, aal1, desativado, os 5
 //    perfis e o dono. Em cada uma: o menu, o endereço direto de cada tela (carga nova) e a chamada direta
 //    de cada RPC admin_* do catálogo pelo supabase-js da própria página.
 // 2. As negativas levam alvos reais e a impressão digital do banco não pode mudar.
 // 3. Sessão já aberta: perde o acesso quando o dono, em outro contexto, desativa o membro ou tira a área.
-// 4. Segunda etapa pela tela, troca de conta, sessão expirada e falha ao baixar o #/admin antigo.
-// O esperado vem de fixtures/permissoes.json e da tabela RPCS abaixo, não do código do painel. As telas dos
-// próximos lotes só mostram "Área em preparação": aqui se confere o acesso, não o conteúdo delas.
+// 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
+// 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
+// O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel. As
+// telas dos próximos lotes só mostram "Área em preparação": nelas se confere o acesso, não o conteúdo.
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { ARQUIVO_CONTAS, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { CONTAS, criarContas, FIXTURE, matrizDe } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, codigoDe, entrar, lerContas, subirPrevia } from '../previa.mjs'
+import { abrir, assentar, baixarPelaTela, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
 
 const AREAS = FIXTURE.areas
 const TELAS = [...AREAS, 'administradores']
@@ -23,6 +25,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
+const PRONTAS = ['geral', 'mapa'] // as que já têm conteúdo
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
 // negativas, os argumentos sem efeito (inofensivo) das permitidas e o que a permitida responde depois do
@@ -51,12 +54,33 @@ const RPCS = {
   },
   admin_auditoria_listar: { portao: 'dono', a: () => ({ p_filtros: {}, p_pagina: 1, p_tamanho: 10 }), responde: 'ok' },
   admin_auditoria_item: { portao: 'dono', a: (r) => ({ p_id: r.auditoria }), inofensivo: { p_id: 0 }, responde: 'nao_encontrado' },
-  // Por área, logo abaixo (REGISTRAR); sem portão próprio: admin_sessao, admin_resumo, admin_equipe_vincular.
+  admin_painel_geral: { portao: ['geral', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_painel_serie: { portao: ['geral', 'R'], a: () => ({ p_filtros: {}, p_passo: 1 }), responde: 'ok' },
+  admin_painel_ultimas: { portao: ['geral', 'R'], a: () => ({ p_filtros: {}, p_ordem: 'protocolo', p_dir: -1, p_limite: 5 }), responde: 'ok' },
+  admin_mapa_pontos: { portao: ['mapa', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_bairros_contornos: { portao: ['mapa', 'R'], responde: 'ok' },
+  admin_matriz_bairro_categoria: { portao: ['mapa', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  // Por área, logo abaixo; sem portão próprio: admin_sessao, admin_resumo, admin_equipe_vincular.
   admin_registrar_acesso: { portao: 'por_area' },
+  admin_mapa_bairros: { portao: 'por_area' },
+  admin_exportar: { portao: 'por_area' },
+  admin_exportacao_registrar: { portao: 'por_area' },
   admin_sessao: { portao: 'aberta' },
   admin_resumo: { portao: 'aberta', anon: true },
   admin_equipe_vincular: { portao: 'aberta' },
 }
+
+// As RPCs que recebem a área: um portão por combinação. A linha por ocorrência ('all') exige também lista R.
+const POR_AREA = PRONTAS.flatMap((area) => [
+  { nome: 'admin_mapa_bairros', rotulo: area, portoes: [[area, 'R']], args: () => ({ p_filtros: {}, p_area: area }), responde: 'ok' },
+  ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => {
+    const portoes = [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])]
+    return [
+      { nome: 'admin_exportacao_registrar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: randomUUID(), p_area: area, p_tipo: tipo, p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null }), responde: 'ok' },
+      { nome: 'admin_exportar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: NADA, p_area: area, p_tipo: tipo, p_pagina: 1, p_tamanho: 10 }), responde: 'exportacao_nao_registrada' },
+    ]
+  }),
+])
 
 // Quem é quem: a conta, o nível da sessão e o código que o portão devolve a quem não passa.
 const SESSOES = [
@@ -70,18 +94,8 @@ const SESSOES = [
 ]
 
 // ===== resultado =====
-const falhas = []
-let total = 0
-const porParte = {}
-let parte = ''
-function conferir(nome, ok, detalhe = '') {
-  total++
-  porParte[parte] = (porParte[parte] ?? 0) + 1
-  if (ok) return
-  falhas.push(`${parte}: ${nome}${detalhe ? ' — ' + detalhe : ''}`)
-  console.log(`FALHA ${parte}: ${nome}${detalhe ? ' — ' + detalhe : ''}`)
-}
-const igual = (nome, veio, esperado) => conferir(nome, JSON.stringify(veio) === JSON.stringify(esperado), `veio ${JSON.stringify(veio)}, esperado ${JSON.stringify(esperado)}`)
+const contador = criarConferencia()
+const { conferir, igual, falhas, porParte, em } = contador
 
 // ===== banco =====
 const alvosReais = () => JSON.parse(sqlDescartavel(`select json_build_object(
@@ -106,22 +120,6 @@ const digital = () => sqlDescartavel(`select json_build_object(
   'auditoria', (select count(*) from app.admin_auditoria))`)
 
 // ===== página =====
-// O supabase-js da página: o mesmo módulo que o painel importou (o import() da mesma URL devolve a mesma
-// instância), achado entre os pedaços que a página já carregou.
-async function rpc(page, nome, args = {}) {
-  return page.evaluate(async ({ nome, args }) => {
-    if (!window.__clienteDaPagina) {
-      const urls = [...document.querySelectorAll('script[type=module][src], link[rel=modulepreload]')].map((e) => e.src || e.href)
-      for (const u of urls) {
-        const achado = Object.values(await import(u)).find((v) => typeof v?.rpc === 'function' && v?.auth?.getSession)
-        if (achado) { window.__clienteDaPagina = achado; break }
-      }
-      if (!window.__clienteDaPagina) throw new Error('supabase-js da página não encontrado')
-    }
-    const { data, error } = await window.__clienteDaPagina.rpc(nome, args)
-    return error ? { erro: error.message, codigo: error.code ?? null } : { data }
-  }, { nome, args })
-}
 const lerTela = (page) => page.evaluate(() => ({
   menu: [...document.querySelectorAll('aside nav a')].map((a) => a.getAttribute('href').slice(1)),
   ativo: document.querySelector('aside nav a.active')?.getAttribute('href').slice(1) ?? null,
@@ -135,20 +133,26 @@ const lerTela = (page) => page.evaluate(() => ({
     ?? (document.querySelector('#work > .segunda-etapa') ? 'segunda_etapa' : null),
   equipe: Boolean(document.querySelector('#team')),
 }))
-async function abrir(page, base, hash) {
-  await page.goto('about:blank')
-  await page.goto(`${base}admin.html#${hash}`)
-  await assentar(page)
-}
-// Espera a página decidir: menu do membro pronto ou um dos estados sem acesso.
-const assentar = (page) => page.waitForFunction(() => document.querySelector('aside nav a.active')
-  || (document.querySelector('#work > .estado') && !document.querySelector('#work > .estado-carregando'))
-  || document.querySelector('#work #mfa-codigo'), null, { timeout: 15000 })
 
 const letrasDe = (s) => (s.dono ? FIXTURE.perfis.gestao : s.estado === 'pronto' ? matrizDe(s.conta) : {})
 const areasDe = (s) => AREAS.filter((a) => (letrasDe(s)[a] ?? '').includes('R'))
 const menuDe = (s) => [...areasDe(s), ...(s.dono ? ['administradores'] : [])]
 const passa = (s, portao) => s.estado === 'pronto' && (portao === 'dono' ? Boolean(s.dono) : (letrasDe(s)[portao[0]] ?? '').includes(portao[1]))
+
+// Visão geral e Mapa: os números do banco no recorte padrão, e só os caminhos que a pessoa pode seguir.
+const totalPadrao = () => Number(sqlDescartavel("select count(*) from app.admin_recorte(app.admin_filtros('{}'))"))
+async function conteudoDaArea(s, page, tela) {
+  const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
+  igual(`#${tela}: o total do banco na tela`, await totalDaTela(page, tela), totalPadrao())
+  igual(`#${tela}: exportar só com a letra`, await page.locator('#export').isVisible(), tem(tela, 'X'))
+  if (tela === 'geral') {
+    igual('#geral: caminhos para o mapa só com o Mapa', await page.locator('.mapLinks button').count(), tem('mapa', 'R') ? 2 : 0)
+    igual('#geral: cartões abrem a lista só com a Lista', await page.locator('.metric:not([disabled])').count(), tem('lista', 'R') ? 4 : 0)
+  } else {
+    igual('#mapa: exportar a tabela só com a letra', await page.locator('#export-matrix').count(), tem('mapa', 'X') ? 1 : 0)
+    igual('#mapa: a matriz soma o total', Number((await page.locator('table.matrix tr').last().locator('th').last().textContent()).replaceAll('.', '')), totalPadrao())
+  }
+}
 
 async function telasDaSessao(s, page, base) {
   const menu = menuDe(s)
@@ -159,7 +163,8 @@ async function telasDaSessao(s, page, base) {
       if (tela === 'administradores') await page.locator(alvo === 'historico' ? '#au-events .au-item' : '#tm-list [data-user]').first().waitFor()
       const v = await lerTela(page)
       igual(`#${alvo}: abre`, [v.hash, v.ativo, v.h1, v.menu], ['#' + alvo, tela, TITULOS[alvo], menu])
-      conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
+      if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
+      else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {
       const v = await lerTela(page)
       igual(`#${alvo}: negada, vai para a primeira permitida`, [v.hash, v.ativo, v.h1, v.menu, v.toast], ['#' + menu[0], menu[0], TITULOS[menu[0]], menu, AVISO])
@@ -198,6 +203,10 @@ async function rpcsDaSessao(s, page) {
     if (AREAS.includes(area) ? passa(s, [area, 'R']) : passa(s, 'dono')) continue
     conferirNegada(s, `admin_registrar_acesso(${area})`, {}, await rpc(page, 'admin_registrar_acesso', { p_area: area, p_objeto_tipo: null, p_objeto_id: null }))
   }
+  for (const c of POR_AREA) {
+    if (c.portoes.every((p) => passa(s, p))) continue
+    conferirNegada(s, `${c.nome}(${c.rotulo})`, {}, await rpc(page, c.nome, c.args()))
+  }
   igual('as negativas não mudaram nada no banco', digital(), antes)
 
   // Sem portão próprio: contam só a própria situação.
@@ -229,6 +238,10 @@ async function rpcsDaSessao(s, page) {
     const r = await rpc(page, nome, def.inofensivo ?? def.a?.(reais) ?? {})
     igual(`${nome}: passa do portão`, r.erro ?? 'ok', def.responde)
   }
+  for (const c of POR_AREA) {
+    if (!c.portoes.every((p) => passa(s, p))) continue
+    igual(`${c.nome}(${c.rotulo}): passa do portão`, (await rpc(page, c.nome, c.args())).erro ?? 'ok', c.responde)
+  }
   const permitidas = [...areasDe(s), ...(s.dono ? ['equipe', 'auditoria'] : [])]
   const consultas = () => Number(sqlDescartavel("select count(*) from app.admin_auditoria where acao = 'consulta'"))
   const c0 = consultas()
@@ -242,7 +255,7 @@ export async function e1() {
   const membros = Number(sqlDescartavel(`select count(*) from app.admin_equipe where email::text in (${CONTAS.map((n) => lit(n + '@teste.local')).join(', ')})`))
   if (!existsSync(ARQUIVO_CONTAS) || membros !== CONTAS.length - 1) await criarContas()
   const contas = lerContas()
-  parte = 'preparo'
+  em('preparo')
   // A tabela cobre todas as admin_* do catálogo: uma função nova sem linha aqui reprova.
   const catalogo = sqlDescartavel("select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\\_%'").split(',')
   igual('todas as admin_* do catálogo estão na prova', catalogo, Object.keys(RPCS).sort())
@@ -260,36 +273,37 @@ export async function e1() {
       })
       const page = await ctx.newPage()
       page.setDefaultTimeout(15000)
-      page.on('pageerror', (e) => problemas.push(`${parte}: ${e.message}`))
-      page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) problemas.push(`${parte}: CSP`) })
+      page.on('pageerror', (e) => problemas.push(`${contador.parte}: ${e.message}`))
+      page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) problemas.push(`${contador.parte}: CSP`) })
       return { ctx, page }
     }
 
     for (const s of SESSOES) {
-      parte = s.id
+      em(s.id)
       const { ctx, page } = await contexto(s.conta ? await entrar(contas[s.conta], s.nivel) : null)
       await telasDaSessao(s, page, previa.base)
       await rpcsDaSessao(s, page)
       await ctx.close()
-      console.log(`${s.id}: ${porParte[parte]} conferências`)
+      console.log(`${s.id}: ${porParte[contador.parte]} conferências`)
     }
 
     await sessaoAberta({ contas, contexto, base: previa.base })
+    await semOMapa({ contas, contexto, base: previa.base })
     await outrosCaminhos({ contas, contexto, base: previa.base })
-    parte = 'página'
+    em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
   } finally {
     await navegador?.close()
     previa.parar()
   }
-  return { total, falhas, porParte }
+  return { total: contador.total, falhas, porParte }
 }
 
 const irPara = (page, hash) => page.evaluate((h) => { location.hash = h }, hash)
 const semMembroNaTela = (v) => !v.menu.length && v.pessoa === null && v.h1 === 'Administração' && v.titulo === 'Administração · Juntos de Olho'
 
 async function sessaoAberta({ contas, contexto, base }) {
-  parte = 'sessão aberta'
+  em('sessão aberta')
   const dono = await contexto(await entrar(contas.dono_teste))
   const membro = await contexto(await entrar(contas.moderacao_teste))
   const idMembro = sqlDescartavel("select id from app.admin_equipe where email = 'moderacao_teste@teste.local'")
@@ -339,11 +353,75 @@ async function sessaoAberta({ contas, contexto, base }) {
     'Cadastro atualizado,Acesso desativado,Acesso reativado,Cadastro atualizado')
   await dono.ctx.close()
   await membro.ctx.close()
-  console.log(`${parte}: ${porParte[parte]} conferências`)
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// Nenhuma chave de coordenada em lugar nenhum da resposta, salvo o centro do bairro (bolha agregada, público).
+const chavesDePonto = (v, caminho = '') => {
+  if (v === null || typeof v !== 'object') return []
+  return Object.entries(v).flatMap(([k, x]) => (k === 'centro' ? []
+    : [...(/^(lat|lng|lon|latitude|longitude|ponto|geom|geometry|coordinates)$/i.test(k) ? [`${caminho}.${k}`] : []), ...chavesDePonto(x, `${caminho}.${k}`)]))
+}
+
+// personalizado_teste tem Visão geral e Lista, sem o Mapa. O dono libera a exportação da Visão geral.
+async function semOMapa({ contas, contexto, base }) {
+  em('sem o Mapa')
+  const dono = await contexto(await entrar(contas.dono_teste))
+  const id = sqlDescartavel("select id from app.admin_equipe where email = 'personalizado_teste@teste.local'")
+  const permissoes = () => sqlDescartavel(`select string_agg(area || ler || alterar || exportar, ',' order by area) from app.admin_permissoes where membro_id = '${id}'`)
+  const antes = permissoes()
+  const marcarExportar = async (marcado) => {
+    await dono.page.locator(`[data-user="${id}"]`).click()
+    await dono.page.locator('#tm-save').waitFor()
+    await dono.page.locator('[data-area="geral"][data-perm="x"]').setChecked(marcado)
+    // A resposta do serviço, não o aviso: o da gravação anterior pode ainda estar na tela.
+    const gravou = dono.page.waitForResponse((r) => r.url().endsWith('/rpc/admin_equipe_salvar') && r.request().method() === 'POST')
+    await dono.page.locator('#tm-save').click()
+    if (!(await gravou).ok()) throw new ErroCurto('admin_equipe_salvar recusou a mudança de permissão.')
+    await dono.page.waitForFunction(() => document.querySelector('#toast').textContent === 'Cadastro atualizado')
+  }
+  await abrir(dono.page, base, 'administradores')
+  await marcarExportar(true)
+  try {
+    const membro = await contexto(await entrar(contas.personalizado_teste))
+    const respostas = []
+    membro.page.on('response', (r) => {
+      const nome = /\/rpc\/(\w+)$/.exec(new URL(r.url()).pathname)?.[1]
+      if (nome && r.request().method() === 'POST') respostas.push(r.json().catch(() => null).then((corpo) => ({ nome, corpo })))
+    })
+    await abrir(membro.page, base, 'geral')
+    const total = await totalDaTela(membro.page, 'geral')
+    const csv = await baixarPelaTela(membro.page, { tipo: 'all', formato: 'csv' })
+    const json = await baixarPelaTela(membro.page, { tipo: 'all', formato: 'json' })
+    const [cabecalho, ...linhas] = lerCSV(csv.bytes)
+    const dados = JSON.parse(json.bytes.toString('utf8')).dados
+    igual('CSV: colunas sem latitude nem longitude', cabecalho, ['Protocolo', 'Registro', 'Categoria', 'Bairro', 'Situação', 'Data de resolução', 'Dias até a resolução', 'Em análise'])
+    igual('JSON: as mesmas colunas', Object.keys(dados[0]), cabecalho)
+    igual('os arquivos trazem o recorte inteiro', [linhas.length, dados.length], [total, total])
+    conferir('nenhum texto com cara de coordenada nos arquivos', !/-2[23][.,]\d{3,}|-4[67][.,]\d{3,}/.test(csv.bytes.toString('utf8') + json.bytes.toString('utf8')))
+    const lidas = await Promise.all(respostas)
+    const nomes = new Set(lidas.map((r) => r.nome))
+    igual('a página leu a exportação e o minimapa', ['admin_exportar', 'admin_mapa_bairros', 'admin_painel_ultimas'].filter((n) => !nomes.has(n)), [])
+    igual('a página não pede pontos, contornos nem matriz', ['admin_mapa_pontos', 'admin_bairros_contornos', 'admin_matriz_bairro_categoria'].filter((n) => nomes.has(n)), [])
+    igual('nenhuma resposta do serviço traz ponto', lidas.flatMap((r) => chavesDePonto(r.corpo, r.nome)).slice(0, 5), [])
+    igual('os pontos do mapa: negados', (await rpc(membro.page, 'admin_mapa_pontos', { p_filtros: {} })).erro ?? 'PASSOU', 'sem_permissao')
+    igual('exportar pelo Mapa: negado', (await rpc(membro.page, 'admin_exportacao_registrar', { p_operacao: randomUUID(), p_area: 'mapa', p_tipo: 'all', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })).erro ?? 'PASSOU', 'sem_permissao')
+    // A mesma busca acha o ponto em quem vê o Mapa: a prova acima não passa por olhar para o lugar errado.
+    const comMapa = await rpc(dono.page, 'admin_mapa_pontos', { p_filtros: {} })
+    conferir('controle: com o Mapa, a resposta traz ponto', chavesDePonto(comMapa.data).length > 0)
+    await marcarExportar(false)
+    igual('sem a letra outra vez: o serviço nega na chamada seguinte', (await rpc(membro.page, 'admin_exportacao_registrar', { p_operacao: randomUUID(), p_area: 'geral', p_tipo: 'd', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })).erro ?? 'PASSOU', 'sem_permissao')
+    await membro.ctx.close()
+  } finally {
+    if (permissoes() !== antes) await marcarExportar(false)
+  }
+  igual('as permissões voltaram ao que a fixture diz', permissoes(), antes)
+  await dono.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
 async function outrosCaminhos({ contas, contexto, base }) {
-  parte = 'segunda etapa'
+  em('segunda etapa')
   const etapa = await contexto(await entrar(contas.gestao_teste, 'aal1'))
   await abrir(etapa.page, base, 'mapa')
   await etapa.page.fill('#mfa-codigo', codigoDe(contas.gestao_teste))
@@ -354,7 +432,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
   await etapa.ctx.close()
 
   // A outra conta entra nesta mesma página, com admin_sessao preso: nada da conta anterior pode sobrar.
-  parte = 'troca de conta'
+  em('troca de conta')
   const troca = await contexto(await entrar(contas.dono_teste))
   await abrir(troca.page, base, 'administradores')
   await troca.page.locator('#tm-list [data-user]').first().waitFor()
@@ -374,8 +452,25 @@ async function outrosCaminhos({ contas, contexto, base }) {
   conferir('a conta nova vê só o que é dela', semMembroNaTela(await lerTela(troca.page)))
   await troca.ctx.close()
 
+  // Outra conta com painel na mesma aba: o Voltar não traz os filtros que a anterior deixou no endereço.
+  em('troca de conta')
+  const volta = await contexto(await entrar(contas.dono_teste))
+  await abrir(volta.page, base, 'geral?bairro=9001&categoria=buraco')
+  await totalDaTela(volta.page, 'geral')
+  await irPara(volta.page, 'mapa?categoria=arvore')
+  await totalDaTela(volta.page, 'mapa')
+  await rpc(volta.page, 'admin_sessao')
+  const seguinte = await entrar(contas.consulta_teste)
+  await volta.page.evaluate(({ access_token, refresh_token }) => window.__clienteDaPagina.auth.setSession({ access_token, refresh_token }).then(() => {}), seguinte)
+  const nomeSeguinte = sqlDescartavel("select nome from app.admin_equipe where email = 'consulta_teste@teste.local'")
+  await volta.page.waitForFunction((n) => document.querySelector('.person-nome').textContent === n, nomeSeguinte)
+  await volta.page.goBack()
+  await volta.page.waitForFunction(() => location.hash.startsWith('#geral'))
+  igual('Voltar depois da troca: tela sem os filtros da conta anterior', [await totalDaTela(volta.page, 'geral'), await volta.page.evaluate(() => location.hash)], [totalPadrao(), '#geral'])
+  await volta.ctx.close()
+
   // Um token que o servidor não aceita (assinatura trocada) leva ao login do app.
-  parte = 'sessão expirada'
+  em('sessão expirada')
   const boa = await entrar(contas.consulta_teste)
   const [cab, corpo] = boa.access_token.split('.')
   const velha = await contexto({ ...boa, access_token: `${cab}.${corpo}.${'A'.repeat(43)}` })
@@ -387,7 +482,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
   igual('"Entrar" chega ao login do app', await velha.page.evaluate(() => location.hash), '#/entrar')
   await velha.ctx.close()
 
-  parte = 'admin antigo'
+  em('admin antigo')
   const antigo = await contexto(await entrar(contas.gestao_teste))
   await antigo.page.route('**/assets/legado-*', (rota) => rota.abort())
   await antigo.page.goto(`${base}#/admin`)
@@ -403,7 +498,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const r = await e1()
-    console.log(`E1 (parte 1): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E1: ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E1 reprovou.')
   })
 }

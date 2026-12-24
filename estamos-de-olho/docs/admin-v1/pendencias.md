@@ -41,7 +41,7 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 02 (acesso, equipe e histórico)
 
-- **E1, parte 1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
+- **E1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
 - **Capturas:** existem 29, 30, 32 e 38. As outras 34 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
 - **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10), contagem da Moderação no menu (lote 05), setas verdes e "Abrir ficha da ocorrência" (lote 04). Quando a diferença some, a comparação reprova a região que ficou sem uso.
 
@@ -53,4 +53,4 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Exportação recomeça se o recorte mudar:** cada página de `admin_exportar` traz `impressao`. Num recorte grande e muito movimentado, a exportação pode recomeçar mais de uma vez; o lote 11 mede.
 - **Autor posto em observação depois:** um problema que estava na fila de publicação e expirou pode aparecer como "recusado" se quem o registrou for posto em observação mais tarde. Nesse caso ele sai das contagens.
 - **Custo da `impressao` da exportação detalhada:** cobre também os valores das linhas e é calculada em cada página. Com 100 mil problemas numa transação desfeita, de 0,45 a 0,7 s por página (só com os protocolos, 0,12 s).
-- **E1:** `#geral` e `#mapa` já têm conteúdo, e o catálogo ganhou as funções do lote 03. A prova ainda espera a área em preparação e o catálogo anterior; a parte C atualiza.
+- **E1 e E7:** cobrem a Visão geral e o Mapa (conteúdo, exportação e o membro sem o Mapa). Cada lote que entregar uma tela tira a área dela da espera por "Área em preparação" no E1 (`PRONTAS`) e acrescenta os tipos de exportação dela no E7.
