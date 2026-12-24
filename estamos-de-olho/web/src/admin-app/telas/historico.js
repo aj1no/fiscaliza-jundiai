@@ -38,6 +38,37 @@ export const FASES = { solicitada: 'Solicitada', falhou: 'Falhou' }
 const decide = (e) => e.acao === 'aprovacao' || e.acao === 'recusa'
 export const abreFicha = (e) => decide(e) && e.objeto_tipo === 'problema' && Boolean(e.objeto_id)
 
+// As decisões com ficha dentro dos filtros, em todas as páginas e na ordem da lista: por onde Anterior e Próxima
+// andam. O servidor conta também as que não têm ficha; para a posição e o total saírem certos, a lista é lida
+// inteira, uma vez por abertura, em páginas grandes. É um retrato: uma decisão nova no meio não desloca ninguém.
+const DECISOES_POR_PAGINA = 100
+export function sequenciaDeDecisoes({ dados, filtros }) {
+  const { acao } = filtros
+  const p_filtros = { ...filtros, acao: acao ? [acao].flat() : ['aprovacao', 'recusa'] }
+  const itemDe = (e) => (e ? { id: e.objeto_id, protocolo: e.protocolo, decisao: e } : null)
+  let lidas = null
+  let ultimo = 0
+  async function ler(sinal) {
+    const vistas = new Map()
+    for (let p = 1; ; p++) {
+      const { itens } = await dados.rpc('admin_auditoria_listar', { p_filtros, p_pagina: p, p_tamanho: DECISOES_POR_PAGINA }, { sinal })
+      for (const e of itens) vistas.set(e.id, e)
+      if (itens.length < DECISOES_POR_PAGINA) return [...vistas.values()].filter(abreFicha)
+    }
+  }
+  return {
+    itemDe,
+    async lugar({ decisao }, sinal) {
+      lidas ??= await ler(sinal)
+      const i = decisao ? lidas.findIndex((e) => e.id === decisao.id) : -1
+      // Uma possível duplicata não é decisão: como no kit fora do filtro, Próxima volta para a decisão de onde veio.
+      if (i < 0) return { anterior: itemDe(lidas[ultimo - 1]), proxima: itemDe(lidas[ultimo]), fora: true, rotulo: 'Fora do histórico' }
+      ultimo = i
+      return { anterior: itemDe(lidas[i - 1]), proxima: itemDe(lidas[i + 1]), fora: false, rotulo: `Ficha ${numero(i + 1)} de ${numero(lidas.length)}` }
+    },
+  }
+}
+
 export const quemDe = (e) => (e.ator == null ? 'Sistema' : e.ator_nome || 'Administrador anterior')
 export const rotuloDaAtividade = (e) => e.rotulo || TIPOS[e.acao]?.[1] || 'Atividade'
 export function alvoDe(e) {
@@ -87,6 +118,7 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
   let pagina = 1
   let itens = []
   let total = 0
+  let listados = {} // os filtros de `itens`
   let escolhido = null
   let espera
 
@@ -137,9 +169,11 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
       return
     }
     try {
-      const r = await dados.rpc('admin_auditoria_listar', { p_filtros: filtros(), p_pagina: pagina, p_tamanho: TAMANHO }, { sinal })
+      const f = filtros()
+      const r = await dados.rpc('admin_auditoria_listar', { p_filtros: f, p_pagina: pagina, p_tamanho: TAMANHO }, { sinal })
       itens = r?.itens ?? []
       total = r?.total ?? 0
+      listados = f
       if (!itens.some((e) => e.id === escolhido?.id)) escolhido = itens[0] ?? null
       pintar()
     } catch (e) {
@@ -237,21 +271,15 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
     }
   }
 
-  // A ficha por cima do histórico: a página, os filtros, a escolha e a rolagem ficam como estavam. Anterior e
-  // Próxima andam pelas decisões desta página da lista, em que a mesma ocorrência pode aparecer duas vezes.
+  // A ficha por cima do histórico: a página, os filtros, a escolha e a rolagem ficam como estavam, mesmo que a
+  // pessoa ande até decisões de outras páginas.
   function abrirEscolhida() {
-    const decisoes = itens.filter(abreFicha)
-    const itemDe = (i) => (decisoes[i] ? { id: decisoes[i].objeto_id, protocolo: decisoes[i].protocolo, i } : null)
-    const inicio = decisoes.indexOf(escolhido)
-    if (inicio < 0) return
-    abrirFicha(itemDe(inicio), {
-      modo: 'historico', dados, cliente, can, avisar,
-      contexto: ({ i }) => decisaoNoTopo(decisoes[i]),
-      sequencia: {
-        lugar: async ({ i }) => (i == null
-          ? { anterior: null, proxima: null, fora: true, rotulo: 'Fora do histórico' }
-          : { anterior: itemDe(i - 1), proxima: itemDe(i + 1), fora: false, rotulo: `Ficha ${i + 1} de ${decisoes.length} nesta página` }),
-      },
+    if (!escolhido || !abreFicha(escolhido)) return
+    const sequencia = sequenciaDeDecisoes({ dados, filtros: listados })
+    abrirFicha(sequencia.itemDe(escolhido), {
+      modo: 'historico', dados, cliente, can, avisar, sequencia,
+      contexto: ({ decisao }) => decisaoNoTopo(decisao),
+      reserva: () => busca,
     })
   }
   function decisaoNoTopo(e) {

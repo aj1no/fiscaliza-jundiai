@@ -128,6 +128,14 @@ describe('exportar: as três fases', () => {
     expect(s.chamadas[0][2].p_filtros).toEqual({ de: '2026-11-23', ate: '2026-12-22', bairro: 3, categoria: null, situacao: 'aberto' })
     expect(entregar).toHaveBeenCalledTimes(1)
   })
+  it('a lista manda os filtros dela, e o JSON diz quais foram', async () => {
+    const filtros = { de: RECORTE.de, ate: RECORTE.ate, bairro: 3, categoria: null, situacao: null, aba: 'aberto', busca: 'praça', dias_sem_resolucao: 15, exibir: 'com_foto' }
+    const s = servidor({ total: 1 })
+    const { entregar, p } = rodar(s, undefined, { area: 'lista', formato: 'json', filtros })
+    await p
+    expect(s.chamadas[0][2]).toMatchObject({ p_area: 'lista', p_filtros: filtros })
+    expect(JSON.parse(entregar.mock.calls[0][0].texto)).toMatchObject({ tela: 'lista', bairro: 'Centro', situacao: 'Em aberto', busca: 'praça', dias_sem_resolucao: 15, exibir: 'Com foto' })
+  })
   it('erro numa página: registra falhou e não entrega', async () => {
     const s = servidor({ falhar: (n, a) => (a.p_pagina === 2 ? 'rede' : null) })
     const { entregar, p } = rodar(s)
@@ -234,7 +242,8 @@ describe('o que a pessoa pode exportar', () => {
     expect(tiposPermitidos('geral', can({ geral: 'r', lista: 'r' }))).toEqual([])
     expect(tiposPermitidos('geral', can({ geral: 'rx' })).map(([t]) => t)).toEqual(['matrix', 'd', 'c', 'b'])
     expect(tiposPermitidos('mapa', can({ mapa: 'rx', lista: 'r' })).map(([t]) => t)).toEqual(['all', 'matrix', 'd', 'c', 'b'])
-    expect(tiposPermitidos('lista', can({ lista: 'rwx' }))).toEqual([])
+    expect(tiposPermitidos('lista', can({ lista: 'rx' })).map(([t]) => t)).toEqual(['all', 'matrix', 'd', 'c', 'b'])
+    expect(tiposPermitidos('lista', can({ lista: 'rw' }))).toEqual([])
   })
   it('cada código das RPCs do lote 03 tem texto próprio', () => {
     for (const c of ['periodo_invalido', 'tipo_invalido', 'exportacao_nao_registrada', 'operacao_reutilizada', 'operacao_obrigatoria', 'parametros_invalidos', 'nao_encontrado', 'recorte_mudou']) {

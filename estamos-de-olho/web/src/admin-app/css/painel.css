@@ -58,4 +58,7 @@
 .duplicata small{margin:0 0 0 auto}
 .empty.protocolo{line-height:1.7}
 .emblema{display:contents}
+#case-title{outline-offset:4px}
+.sheetfoot .lugar{display:flex;flex-direction:column;align-items:center;gap:2px}
+#retry-place{color:var(--deep);font-weight:700;font-size:12px}
 .cases small span{display:inline-flex}

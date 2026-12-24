@@ -25,8 +25,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
-const PRONTAS = ['geral', 'mapa'] // as que já têm conteúdo e exportação
-const COM_CONTEUDO = [...PRONTAS, 'lista'] // a lista ainda não exporta: o servidor não aceita a área dela
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -154,13 +153,14 @@ const totalPadrao = () => Number(sqlDescartavel("select count(*) from app.admin_
 async function conteudoDaArea(s, page, tela) {
   const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
   igual(`#${tela}: o total do banco na tela`, await totalDaTela(page, tela), tela === 'lista' ? totalDaLista() : totalPadrao())
+  igual(`#${tela}: exportar só com a letra`, await page.locator('#export').isVisible(), tem(tela, 'X'))
   if (tela === 'lista') {
     igual('#lista: dez linhas', await page.locator('tr[data-record]').count(), 10)
     igual('#lista: acompanhar só com Alterar', await page.locator('.cases .mark').count(), tem('lista', 'W') ? 10 : 0)
-    igual('#lista: sem exportar nesta versão', await page.locator('#export').isVisible(), false)
+    await page.waitForFunction(() => document.querySelector('[data-filter=b]')?.options.length > 1)
+    igual('#lista: o seletor de bairro tem todos os nomes', await page.locator('[data-filter=b] option').count() - 1, Number(sqlDescartavel('select count(*) from public.bairros')))
     return
   }
-  igual(`#${tela}: exportar só com a letra`, await page.locator('#export').isVisible(), tem(tela, 'X'))
   if (tela === 'geral') {
     igual('#geral: caminhos para o mapa só com o Mapa', await page.locator('.mapLinks button').count(), tem('mapa', 'R') ? 2 : 0)
     igual('#geral: cartões abrem a lista só com a Lista', await page.locator('.metric:not([disabled])').count(), tem('lista', 'R') ? 4 : 0)
@@ -179,7 +179,7 @@ async function telasDaSessao(s, page, base) {
       if (tela === 'administradores') await page.locator(alvo === 'historico' ? '#au-events .au-item' : '#tm-list [data-user]').first().waitFor()
       const v = await lerTela(page)
       igual(`#${alvo}: abre`, [v.hash, v.ativo, v.h1, v.menu], ['#' + alvo, tela, TITULOS[alvo], menu])
-      if (COM_CONTEUDO.includes(tela)) await conteudoDaArea(s, page, tela)
+      if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
       else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {
       const v = await lerTela(page)

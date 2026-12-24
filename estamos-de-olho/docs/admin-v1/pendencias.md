@@ -55,7 +55,7 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Exportação recomeça se o recorte mudar:** cada página de `admin_exportar` traz `impressao`. Num recorte grande e muito movimentado, a exportação pode recomeçar mais de uma vez; o lote 11 mede.
 - **Autor posto em observação depois:** um problema que estava na fila de publicação e expirou pode aparecer como "recusado" se quem o registrou for posto em observação mais tarde. Nesse caso ele sai das contagens.
 - **Custo da `impressao` da exportação detalhada:** cobre também os valores das linhas e é calculada em cada página. Com 100 mil problemas numa transação desfeita, de 0,45 a 0,7 s por página (só com os protocolos, 0,12 s).
-- **E1 e E7:** cobrem a Visão geral e o Mapa (conteúdo, exportação e o membro sem o Mapa). Cada lote que entregar uma tela tira a área dela da espera por "Área em preparação" no E1 (`PRONTAS`) e acrescenta os tipos de exportação dela no E7.
+- **E1 e E7:** cobrem a Visão geral, o Mapa e Ocorrências (conteúdo, exportação e o membro sem o Mapa). Cada lote que entregar uma tela tira a área dela da espera por "Área em preparação" no E1 (`PRONTAS`) e acrescenta os tipos de exportação dela no E7.
 
 ## Lote 04 (ocorrências, ficha, notas e fotos)
 
@@ -66,8 +66,7 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Sinalizadas (lote 05):** `sinalizada`, `motivo_sinal`, o filtro "Sinalizadas" e o bloco `moderacao` da ficha estão reservados e vazios até a fila nova.
 - **Notas são só de acréscimo:** o banco recusa apagar um membro ou uma ocorrência que tenha nota. Na pilha descartável, `contas.mjs` e `equipe-kit.mjs` apagam antes as notas de quem sai. Na pilha local, `teste:criar`, `teste:limpar`, `teste:rodolfo` e `v5:fluxo` apagam antes as notas das ocorrências de teste que vão remover.
 - **Tempos (12.818 ocorrências, um ano, página de 50):** cerca de 0,15 s; por apoios, 0,23 s; busca por texto, 0,4 s. O lote 11 mede com 100 mil e decide o índice de `eventos (problema_id)`.
-- **Exportar da lista (precisa de migração):** `app.exportacoes_permitidas()` só conhece `geral` e `mapa`, e o contrato da exportação não leva aba, busca, dias sem resolução nem "exibir". Quem tem a letra de exportar em Ocorrências ainda não exporta por esta tela. Exportar por `geral` daria um arquivo diferente do que está na tela.
-- **Nomes dos bairros sem Visão geral nem Mapa (precisa de migração):** `admin_mapa_bairros` não aceita a área `lista`. Quem só tem Ocorrências fica sem o seletor de bairro.
+- **Histórico com milhares de decisões (lote 11):** ao abrir uma ficha pelo histórico, a posição e o total vêm de todas as decisões do filtro, lidas de 100 em 100. A ficha não espera por isso; medir com muitos dados.
 - **Moderação na ficha (lote 05):** preencher `moderacao`, mostrar a decisão em `#review-box` e devolver "Sinalizadas para revisão" a "Mais filtros".
 - **Detalhe das decisões no histórico (lote 10):** as decisões das funções antigas mostram campos crus (`em_analise`, `analise_motivo`, `aprovar`). Falta dar nome a eles.
 - **Casos de prova da ficha:** `npm run admin-v1:casos-ficha` cria fotos sintéticas, dois relatos, relato oculto, conta excluída, recusada, expirada, nota e acompanhamento, só na pilha descartável. Ele muda as contagens das abas; para voltar, `admin-v1:ambiente -- recriar`, `admin-v1:semear -- --aplicar` e `admin-v1:contas`.

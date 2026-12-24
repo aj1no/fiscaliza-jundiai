@@ -1,11 +1,12 @@
-// admin-v1:e7 — E7 (partes Visão geral e Mapa): o arquivo que o navegador entrega, contra a pilha descartável.
-// 1. CSV e JSON de cada tipo, nas duas áreas, com todas as páginas (mais de mil ocorrências).
+// admin-v1:e7 — E7 (partes Visão geral, Mapa e Ocorrências): o arquivo que o navegador entrega, contra a pilha descartável.
+// 1. CSV e JSON de cada tipo, nas três áreas, com todas as páginas (mais de mil ocorrências).
 // 2. Os mesmos filtros dão o mesmo total no indicador, no mapa, na matriz e nos arquivos. O total esperado é
 //    contado direto em public.problemas, sem passar pelas funções do painel.
 // 3. Fórmula e aspas em célula de texto; coordenada negativa continua número.
-// 4. Consulta não exporta: nem na tela, nem no serviço, e a negativa não deixa rastro.
+// 4. Consulta não exporta nada, e Análise não exporta Ocorrências: nem na tela, nem no serviço, e a negativa não deixa rastro.
 // 5. As fases da auditoria sob uma operação só, também quando a leitura falha no meio.
 // 6. A lista muda entre duas páginas, com o mesmo total: a leitura recomeça e nenhuma linha falta ou se repete.
+// 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela.
 // As datas são fixas, dentro da semente (o relógio não precisa ser fixado). O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -25,6 +26,13 @@ const COLUNAS = {
   c: ['Categoria', 'Recebidos', 'Em aberto', 'Em validação', 'Resolvidos', 'Expirados', 'Taxa de resolução (%)', 'Tempo médio (dias)', 'Tempo mediano (dias)', 'Consertos concluídos no período'],
 }
 COLUNAS.b = ['Bairro', ...COLUNAS.c.slice(1)]
+// A lista tem as recusadas e o que a tela mostra de cada linha; não tem os consertos do período.
+const daLista = (c) => [...c.slice(0, 5), 'Recusados', ...c.slice(5, -1)]
+const COLUNAS_DA_LISTA = {
+  all: [...COLUNAS.all.slice(0, 8), 'Duração em dias', 'Apoios', 'Foto', 'Acompanhando', 'Latitude', 'Longitude'],
+  d: daLista(COLUNAS.d), c: daLista(COLUNAS.c), b: daLista(COLUNAS.b),
+}
+const colunasDe = (area, tipo) => (area === 'lista' ? COLUNAS_DA_LISTA : COLUNAS)[tipo]
 
 const contador = criarConferencia()
 const { conferir, igual, falhas, porParte, em } = contador
@@ -36,6 +44,7 @@ const onde = (f = {}) => [
   f.categoria && `p.categoria = ${lit(f.categoria)}`,
   f.bairro && `p.bairro_id = ${Number(f.bairro)}`,
   f.situacao && `p.status = ${lit(SITUACAO[f.situacao])}`,
+  f.termo && `exists (select 1 from public.relatos r where r.problema_id = p.id and r.descricao ilike ${lit(`%${f.termo}%`)})`,
 ].filter(Boolean).join(' and ')
 const contar = (f) => Number(sqlDescartavel(`select count(*) from public.problemas p where ${onde(f)}`))
 const protocolos = (f) => sqlDescartavel(`select app.protocolo_texto(p.protocolo) from public.problemas p where ${onde(f)} order by p.protocolo`).split(/\r?\n/)
@@ -64,11 +73,11 @@ async function exportarEConferir(page, { area, tipo, formato, total, quem, f = {
   else {
     const j = JSON.parse(a.bytes.toString('utf8'))
     igual(`${nome}: período e tela`, [j.de, j.ate, j.tela], [DE, ATE, area])
-    igual(`${nome}: chaves`, Object.keys(j), ['de', 'ate', 'bairro', 'categoria', 'situacao', 'tela', 'dados'])
+    igual(`${nome}: chaves`, Object.keys(j), ['de', 'ate', 'bairro', 'categoria', 'situacao', ...(area === 'lista' ? ['busca', 'dias_sem_resolucao', 'exibir'] : []), 'tela', 'dados'])
     linhas = [Object.keys(j.dados[0]), ...j.dados.map((l) => Object.values(l).map(comoCelula))]
   }
   const [cabecalho, ...dados] = linhas
-  if (COLUNAS[tipo]) igual(`${nome}: colunas`, cabecalho, COLUNAS[tipo])
+  if (colunasDe(area, tipo)) igual(`${nome}: colunas`, cabecalho, colunasDe(area, tipo))
   conferir(`${nome}: toda linha tem as colunas do cabeçalho`, dados.every((l) => l.length === cabecalho.length))
   igual(`${nome}: total`, totalDoArquivo(tipo, dados), total)
   if (tipo === 'matrix') {
@@ -80,7 +89,10 @@ async function exportarEConferir(page, { area, tipo, formato, total, quem, f = {
   const o = ultimaExportacao()
   const doServidor = tipo === 'matrix' ? dados.length - 1 : dados.length
   igual(`${nome}: auditoria`, [o.fases, o.atores, o.linhas, o.area, o.tipo, o.formato], [['solicitada', 'concluida'], [quem], doServidor, area, tipo, formato])
-  igual(`${nome}: filtros na auditoria`, o.filtros.map((x) => [x.de, x.ate, x.bairro ?? null, x.categoria ?? null, x.situacao ?? null]), [[DE, ATE, f.bairro ?? null, f.categoria ?? null, f.situacao ?? null]])
+  // Na lista, a situação é a aba.
+  const doPedido = (x) => [x.de, x.ate, x.bairro ?? null, x.categoria ?? null, x.situacao ?? null, x.aba ?? null, x.busca ?? null]
+  const esperados = { de: DE, ate: ATE, ...f, ...(area === 'lista' ? { situacao: null, aba: f.situacao ?? 'todas', busca: f.termo } : {}) }
+  igual(`${nome}: filtros na auditoria`, o.filtros.map(doPedido), [doPedido(esperados)])
   igual(`${nome}: aviso`, a.aviso, `Exportação preparada · ${doServidor.toLocaleString('pt-BR')} ${doServidor === 1 ? 'linha' : 'linhas'}`)
   return { cabecalho, dados, operacao: o.operacao, bytes: a.bytes }
 }
@@ -112,13 +124,19 @@ export async function e7() {
     }
     const analise = await contexto('analise_teste')
     const o = { page: analise.page, base: previa.base, total, quem: nomeDe('analise_teste') }
-    await todosOsTipos(o)
+    await todosOsTipos(o, AREAS)
     await mesmosTotais(o)
     await formulas(o)
     await falhaNoMeio(o)
     await listaMuda(o)
-    await analise.ctx.close()
-    await negada(await contexto('consulta_teste'), previa.base)
+    // Análise lê Ocorrências, mas só exporta as outras duas.
+    await negada(analise, previa.base, 'Análise', ['lista'])
+    const gestao = await contexto('gestao_teste')
+    const g = { page: gestao.page, base: previa.base, total, quem: nomeDe('gestao_teste') }
+    await todosOsTipos(g, ['lista'])
+    await daBusca(g)
+    await gestao.ctx.close()
+    await negada(await contexto('consulta_teste'), previa.base, 'Consulta', [...AREAS, 'lista'])
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
   } finally {
@@ -130,12 +148,12 @@ export async function e7() {
   return { total: contador.total, falhas, porParte }
 }
 
-async function todosOsTipos({ page, base, total, quem }) {
-  em('tipos e páginas')
+async function todosOsTipos({ page, base, total, quem }, areas) {
+  em(`tipos e páginas (${areas.join(' e ')})`)
   const esperados = protocolos()
   const operacoes = new Set()
   let feitas = 0
-  for (const area of AREAS) {
+  for (const area of areas) {
     await abrir(page, base, hashDe(area))
     igual(`${area}: total na tela`, await totalDaTela(page, area), total)
     for (const tipo of TIPOS) {
@@ -152,13 +170,13 @@ async function todosOsTipos({ page, base, total, quem }) {
       feitas += 2
       if (tipo === 'all') {
         conferir(`${area}/all: cada ocorrência uma vez, na ordem`, JSON.stringify(csv.dados.map((l) => l[0])) === JSON.stringify(esperados))
-        conferir(`${area}/all: coordenada é número com vírgula, sem apóstrofo`, csv.dados.every((l) => /^-23,\d+$/.test(l[8]) && /^-4[67],\d+$/.test(l[9])))
+        conferir(`${area}/all: coordenada é número com vírgula, sem apóstrofo`, csv.dados.every((l) => /^-23,\d+$/.test(l.at(-2)) && /^-4[67],\d+$/.test(l.at(-1))))
       }
     }
   }
   igual('cada arquivo tem a operação dele', operacoes.size, feitas)
   // O botão da matriz já vem com o conteúdo escolhido.
-  await exportarEConferir(page, { area: 'mapa', tipo: 'matrix', formato: 'csv', total, quem, botao: '#export-matrix' })
+  if (areas.includes('mapa')) await exportarEConferir(page, { area: 'mapa', tipo: 'matrix', formato: 'csv', total, quem, botao: '#export-matrix' })
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
@@ -181,6 +199,41 @@ async function mesmosTotais({ page, base, quem }) {
       for (const tipo of TIPOS) await exportarEConferir(page, { area, tipo, formato: tipo === 'c' ? 'json' : 'csv', total: n, quem, f })
     }
   }
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// O arquivo da lista é o que a busca, a aba e os filtros dizem, e não a página à mostra.
+async function daBusca({ page, base, quem }) {
+  em('busca, aba e páginas')
+  const termo = JSON.parse(sqlDescartavel(`select to_json(split_part(min(r.descricao), ' ', 1)) from public.relatos r join public.problemas p on p.id = r.problema_id where ${onde({ situacao: 'aberto' })} and r.descricao ~ '^[A-Za-z]{4,} '`))
+  // Na semente cada descrição é de uma categoria só: a combinação vai com o bairro.
+  const bairro = Number(sqlDescartavel(`select p.bairro_id from public.problemas p where ${onde({ termo, situacao: 'resolvido' })} and p.bairro_id is not null group by 1 order by count(*) desc, 1 limit 1`))
+  for (const f of [{ termo }, { termo, situacao: 'aberto' }, { termo, situacao: 'resolvido', bairro }, { situacao: 'validacao' }]) {
+    const n = contar(f)
+    const nome = `lista ${JSON.stringify(f)}`
+    const { termo: escrito, ...doEndereco } = f
+    await abrir(page, base, hashDe('lista', doEndereco))
+    await totalDaTela(page, 'lista')
+    if (escrito) {
+      const resposta = page.waitForResponse((r) => r.url().endsWith('/rpc/admin_ocorrencias_listar') && r.request().postDataJSON().p_filtros.busca === escrito)
+      await page.fill('#findcase', escrito)
+      await resposta
+      await totalDaTela(page, 'lista')
+    }
+    igual(`${nome}: a aba conta o mesmo que as tabelas`, Number((await page.locator(`[data-foco="aba-${f.situacao ?? 'todas'}"] b`).textContent()).replaceAll('.', '')), n)
+    conferir(`${nome}: há mais do que a página à mostra`, n > await page.locator('tr[data-record]').count(), `${n} ocorrências`)
+    for (const tipo of TIPOS) {
+      const { dados } = await exportarEConferir(page, { area: 'lista', tipo, formato: tipo === 'c' ? 'json' : 'csv', total: n, quem, f: { ...f, ...(escrito ? { termo: escrito.toLowerCase() } : {}) } })
+      if (tipo === 'all') conferir(`${nome}: as mesmas ocorrências das tabelas`, JSON.stringify(dados.map((l) => l[0])) === JSON.stringify(protocolos(f)))
+    }
+  }
+  // Quase um ano inteiro, pela API: ela corta em 8 s o que demorar mais.
+  const p_operacao = randomUUID()
+  const p_filtros = { de: '2026-01-02', ate: ATE }
+  const pedido = await rpc(page, 'admin_exportacao_registrar', { p_operacao, p_area: 'lista', p_tipo: 'all', p_formato: 'csv', p_filtros, p_fase: 'solicitada', p_linhas: null })
+  const ano = await rpc(page, 'admin_exportar', { p_operacao, p_area: 'lista', p_tipo: 'all', p_pagina: 1, p_tamanho: PAGINA })
+  igual('um ano: a API responde a tempo, com o total das tabelas', [pedido.erro ?? 'ok', ano.erro ?? ano.data.total],
+    ['ok', Number(sqlDescartavel(`select count(*) from public.problemas where criado_em >= '2026-01-02 00:00-03' and criado_em < (date '${ATE}' + 1)::timestamp at time zone 'America/Sao_Paulo'`))])
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
@@ -274,10 +327,10 @@ async function listaMuda({ page, base, total, quem }) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
-async function negada({ ctx, page }, base) {
-  em('Consulta')
+async function negada({ ctx, page }, base, perfil, areas) {
+  em(perfil)
   const antes = rastro()
-  for (const area of AREAS) {
+  for (const area of areas) {
     await abrir(page, base, hashDe(area))
     conferir(`${area}: a tela abre com os números`, await totalDaTela(page, area) > 0)
     igual(`${area}: sem nenhum botão de exportar`, [await page.locator('#export').isVisible(), await page.locator('#export-matrix').count()], [false, 0])
@@ -298,7 +351,7 @@ async function negada({ ctx, page }, base) {
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const r = await e7()
-    console.log(`E7 (Visão geral e Mapa): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E7 (Visão geral, Mapa e Ocorrências): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E7 reprovou.')
   })
 }

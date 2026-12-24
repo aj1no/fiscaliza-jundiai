@@ -97,10 +97,10 @@ select tests.como(:'u_r');
 create temp table f as select admin_ocorrencia_ficha(:'p') as j;
 select tests.como_admin_db();
 select is((select array_agg(k order by k) from f, jsonb_object_keys(j) k),
-  array['acompanhando','apoios','bairro','categoria','linha_do_tempo','moderacao','notas','ponto','possiveis_duplicatas','protocolo','registrado_em','relatos','situacao'],
+  array['acompanhando','apoios','bairro','categoria','em_analise','linha_do_tempo','moderacao','notas','ponto','possiveis_duplicatas','protocolo','registrado_em','relatos','situacao'],
   'ficha: só estas chaves');
 select is((select j - array['relatos','linha_do_tempo','possiveis_duplicatas','ponto'] from f),
-  jsonb_build_object('protocolo', :proto, 'categoria', 'buraco', 'bairro', 'Jardim Ângela', 'situacao', 'aberto',
+  jsonb_build_object('protocolo', :proto, 'categoria', 'buraco', 'bairro', 'Jardim Ângela', 'situacao', 'aberto', 'em_analise', false,
                      'registrado_em', '2026-12-10T13:00:00+00:00', 'apoios', 1, 'notas', '[]'::jsonb, 'acompanhando', false, 'moderacao', null),
   'ficha: cabeçalho');
 select is((select array[round((j->'ponto'->>'lat')::numeric, 6), round((j->'ponto'->>'lng')::numeric, 6)] from f),
@@ -214,8 +214,8 @@ create temp table alcance as
   )
   select esquema, nome from a;
 select is((select array_agg(nome order by nome) from alcance where esquema = 'public'),
-          array['admin_acompanhar', 'admin_nota_adicionar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
-          'só as cinco RPCs do painel chegam às notas ou aos acompanhamentos, mesmo por outra função');
+          array['admin_acompanhar', 'admin_exportar', 'admin_nota_adicionar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
+          'só as cinco RPCs do painel e a exportação da lista (o acompanhamento de quem pede) chegam às notas ou aos acompanhamentos, mesmo por outra função');
 
 -- ===== acompanhar =====
 select max(id) as a0 from app.admin_auditoria \gset

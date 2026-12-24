@@ -146,8 +146,6 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
     $('#reset', filtros).hidden = Boolean(propria) || recorte.padrao()
     $('.count', filtros).hidden = Boolean(propria)
     $('[data-filter=s]', filtros).parentElement.hidden = Boolean(propria)
-    // Sem de onde ler os nomes, o seletor não tem o que oferecer; com um bairro já no recorte, ele fica para tirar.
-    $('[data-filter=b]', filtros).parentElement.hidden = Boolean(propria?.semBairro) && r.bairro == null
     $('.count', filtros).textContent = `${dataDoDia(r.de)} — ${dataDoDia(r.ate)}`
   }
 

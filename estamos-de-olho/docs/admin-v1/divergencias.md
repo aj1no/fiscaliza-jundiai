@@ -177,19 +177,22 @@ O desenho é o do kit (`central.css`, com uma troca só: a foto real no lugar da
 **Lista (captura 07)**
 - **Sem rua (D7):** a coluna Localização mostra só o bairro. O campo de busca diz "Protocolo, bairro ou descrição", que é o que o servidor procura. Sem a linha da rua, as colunas ficam com outra largura.
 - **Aba "Expiradas" (D13):** o kit não tem.
-- **"Exportar dados" não aparece:** o servidor ainda não aceita a área `lista` nem os filtros dela. Veja `pendencias.md`.
+- **Exportar dados:** os cinco conteúdos do kit, com a aba, a busca e "Mais filtros" da tela. No detalhado saem a via (D7), "Horário" (a hora vem com o registro) e "Sinalizada" (lote 05); entram "Em análise" e, só para quem lê o Mapa, latitude e longitude. Nos resumos entram "Recusados", "Expirados" (D13) e o tempo mediano. "Taxa de resolução" fica vazia quando a aba ou "Dias sem resolução" já escolhe a situação, porque daria sempre 0% ou 100%. Uma exportação feita no meio da digitação da busca não mostra o total no diálogo; o arquivo sai certo.
 - **"Sinalizadas para revisão" fora de "Mais filtros":** até o lote 05 o servidor responderia sempre zero, e isso pareceria "não há nada para revisar".
 - **Protocolo não encontrado:** a tela diz que a busca olhou só o período escolhido. O kit mostra o mesmo texto de qualquer busca vazia.
 - **Nota do rodapé:** sai "Fotos, endereços e relatos são ilustrativos"; entram a recusa e a expiração no texto da duração.
-- **Sem a letra de alterar**, o marcador de acompanhar não existe. **Sem Visão geral nem Mapa**, o seletor de bairro também não: os nomes vêm dessas áreas. A busca por bairro continua.
+- **Sem a letra de alterar**, o marcador de acompanhar não existe. O seletor de bairro existe para quem só tem Ocorrências.
 
 **Ficha (capturas 08 e 33)**
-- **Sem decisão:** aprovar e recusar chegam no lote 05, em `#review-box`. "Sem pendências de moderação" não aparece, porque o servidor ainda não informa isso à ficha. Em validação continua "Aguardando validação da comunidade".
+- **Sem decisão:** aprovar e recusar chegam no lote 05, em `#review-box`. "Sem pendências de moderação" não aparece, porque o servidor ainda não informa isso à ficha. "Aguardando validação da comunidade" fica só para o que a comunidade pode validar; o que espera a decisão da equipe diz "Aguardando análise da equipe", também quando já está no mapa.
 - **Vários relatos:** o kit tem um por ocorrência. Os outros vêm abaixo do primeiro, com apelido, número interno e hora. O autor do primeiro está na aba Histórico; conta excluída é só "conta excluída" (D9).
-- **Fotos:** "Foto do relato" no lugar de "Foto ilustrativa · IA". "Sem foto anexada", "Foto indisponível" (com nova tentativa) e "Foto indisponível: conta excluída" são três avisos. Ampliada, a foto aparece inteira.
+- **Fotos:** "Foto do relato" no lugar de "Foto ilustrativa · IA". "Sem foto anexada", "Foto indisponível" (com nova tentativa) e "Conta excluída: fotos não são exibidas" são três avisos. Ampliada, a foto aparece inteira.
 - **Possíveis duplicatas (D17):** lista abaixo do mapa, só quando há, com o aviso de que proximidade não é prova.
 - **Notas:** "Só a equipe vê. Uma nota salva não pode ser editada nem apagada." no lugar de "Salvas apenas neste navegador". O texto não salvo fica com a ficha até salvar ou sair da conta.
-- **Histórico da ocorrência:** eventos e decisões reais, na ordem em que aconteceram.
-- **A partir do histórico de atividades:** Anterior e Próxima andam pelas aprovações e recusas da página aberta ("Ficha 1 de 3 nesta página"), porque a lista vem do servidor em páginas.
+- **Histórico da ocorrência:** eventos e decisões reais, na ordem em que aconteceram. Cada relato depois do original entra como "Novo relato", com autor e hora.
+- **Localização sem a rua (D7):** o kit mostra "Rua Luiz Piovesan · Ponte São João"; a ficha mostra só o bairro.
+- **"Ponto simulado" saiu do crédito do mapa:** o ponto é o do relato. Fica "GeoJundiaí · © OpenStreetMap".
+- **Apoios e ícones de câmera diferentes nas imagens:** são dados. A semente tem os apoios e as fotos dela, não os do kit.
+- **Avisos dentro da ficha:** o kit nunca falha ao salvar. Aqui, a falha ao salvar uma nota ou acompanhar aparece no topo da ficha aberta e diz o protocolo quando é de outra ocorrência. Se só a posição na lista não chega, o rodapé diz "Posição indisponível" e oferece nova tentativa.
 
 **Capturas 32 e 38:** as setas verdes e o botão "Abrir ficha da ocorrência" ficaram iguais aos do kit, e as cinco regiões que explicavam a falta deles saíram de `divergencias.json`. Os protocolos dos exemplos do kit não existem no banco: só para essas capturas, `equipe-kit.mjs` liga a aprovação e a recusa à ocorrência mais antiga da semente.

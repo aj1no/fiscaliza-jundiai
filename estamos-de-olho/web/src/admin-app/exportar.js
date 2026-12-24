@@ -14,9 +14,9 @@ const TAMANHO = 1000
 const TENTATIVAS = 4
 const VIDA_DA_URL_MS = 30000
 
-// Os tipos do lote 03 (app.exportacoes_permitidas). `all` é uma linha por ocorrência: exige também lista R.
+// Os tipos dos lotes 03 e 04 (app.exportacoes_permitidas). `all` é uma linha por ocorrência: exige também lista R.
 const TIPOS = [['all', 'Ocorrências detalhadas'], ['matrix', 'Bairros por categoria'], ['d', 'Evolução diária'], ['c', 'Resumo por categoria'], ['b', 'Resumo por bairro']]
-const AREAS_COM_TIPOS = ['geral', 'mapa']
+const AREAS_COM_TIPOS = ['geral', 'mapa', 'lista']
 export const tiposPermitidos = (area, can) =>
   (AREAS_COM_TIPOS.includes(area) && can(area, 'x') ? TIPOS.filter(([t]) => t !== 'all' || can('lista', 'r')) : [])
 
@@ -57,7 +57,11 @@ function valorDe(coluna, linha) {
   }
 }
 
-export function montarArquivo({ area, tipo, formato, recorte, nomeBairro, colunas, linhas }) {
+// Os filtros que só a lista tem (telas/lista.js), no cabeçalho do JSON.
+export const EXIBICOES = { acompanhadas: 'Acompanhando', com_foto: 'Com foto' }
+const soDaLista = ({ busca, dias_sem_resolucao, exibir }) => ({ busca, dias_sem_resolucao, exibir: EXIBICOES[exibir] ?? null })
+
+export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, colunas, linhas }) {
   const cabecalho = colunas.map((c) => (c.catalogo === 'categoria' ? rotuloCategoria(c.rotulo) : c.rotulo))
   const corpo = linhas.map((l) => colunas.map((c) => valorDe(c, l)))
   // A tabela da tela tem a linha de totais; o servidor manda só os bairros.
@@ -68,6 +72,7 @@ export function montarArquivo({ area, tipo, formato, recorte, nomeBairro, coluna
     bairro: recorte.bairro == null ? null : nomeBairro ?? String(recorte.bairro),
     categoria: recorte.categoria == null ? null : rotuloCategoria(recorte.categoria),
     situacao: recorte.situacao == null ? null : rotuloSituacao(recorte.situacao),
+    ...(area === 'lista' ? soDaLista(filtros) : {}),
     tela: area,
     dados: corpo.map((l) => Object.fromEntries(cabecalho.map((h, i) => [h, l[i]]))),
   }, null, 2)
@@ -100,21 +105,21 @@ export async function juntarPaginas({ dados, operacao, area, tipo, sinal, aoAvan
   throw new ErroPainel('recorte_mudou')
 }
 
-export async function exportar({ dados, area, tipo, formato, recorte, nomeBairro, sinal, aoAvancar, entregar = (a) => baixar(a.texto, a.nome, a.mime) }) {
+export async function exportar({ dados, area, tipo, formato, recorte, filtros = paraServidor(recorte), nomeBairro, sinal, aoAvancar, entregar = (a) => baixar(a.texto, a.nome, a.mime) }) {
   const operacao = crypto.randomUUID()
   // A sessão de quem pediu. Se ela acabar no meio (troca de conta), nem 'falhou' é registrado: a chamada já
   // sairia em nome de outra pessoa.
   const daSessao = sinalGlobal()
   const todos = sinal ? AbortSignal.any([daSessao, sinal]) : daSessao
   const registrar = (fase, linhas, s) => dados.rpc('admin_exportacao_registrar', {
-    p_operacao: operacao, p_area: area, p_tipo: tipo, p_formato: formato, p_filtros: paraServidor(recorte), p_fase: fase, p_linhas: linhas,
+    p_operacao: operacao, p_area: area, p_tipo: tipo, p_formato: formato, p_filtros: filtros, p_fase: fase, p_linhas: linhas,
   }, { sinal: s })
   let vale = todos // o que ainda cancela
   try {
     await registrar('solicitada', null, todos)
     conferirSinal(todos)
     const { colunas, linhas } = await juntarPaginas({ dados, operacao, area, tipo, sinal: todos, aoAvancar })
-    const arquivo = montarArquivo({ area, tipo, formato, recorte, nomeBairro, colunas, linhas })
+    const arquivo = montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, colunas, linhas })
     conferirSinal(todos)
     // Daqui em diante o servidor pode já ter gravado a conclusão: fechar o diálogo não cancela mais, só a troca
     // de conta. Repetir a mesma fase com a mesma operação não duplica: uma queda de rede ganha outra chance.
@@ -147,8 +152,9 @@ const opcoes = (id, rotulo, itens, escolhida) => {
   return [l, s]
 }
 
-// total: ocorrências do recorte na tela (null enquanto não se sabe). tipo: o conteúdo já escolhido.
-export function abrirExportacao({ area, tipo, dados, can, recorte, nomeBairro, total, avisar }) {
+// total: ocorrências do recorte na tela (null enquanto não se sabe). tipo: o conteúdo já escolhido. filtros: o que
+// vai ao servidor, quando não é só o recorte (a lista).
+export function abrirExportacao({ area, tipo, dados, can, recorte, filtros, nomeBairro, total, avisar }) {
   const tipos = tiposPermitidos(area, can)
   if (!tipos.length) return
   const controle = new AbortController()
@@ -157,7 +163,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte, nomeBairro, t
   const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipo)
   const [lFormato, sFormato] = opcoes('format', 'Formato', [['csv', 'CSV para Excel e Planilhas Google'], ['json', 'JSON para análise']])
   const nota = no('div', 'info')
-  nota.append(icone('info'), no('span', null, 'Sem dados de conta dos moradores. Recusadas não entram. CSV em UTF-8 separado por ponto e vírgula.'))
+  nota.append(icone('info'), no('span', null, `Sem dados de conta dos moradores. ${area === 'lista' ? 'Recusadas e expiradas entram conforme a aba.' : 'Recusadas não entram.'} CSV em UTF-8 separado por ponto e vírgula.`))
   const erro = no('div', 'exp-erro')
   erro.setAttribute('role', 'alert')
   const salvar = no('button', 'primary')
@@ -178,7 +184,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte, nomeBairro, t
     texto.textContent = 'Preparando…'
     try {
       const r = await exportar({
-        dados, area, tipo: sTipo.value, formato: sFormato.value, recorte, nomeBairro, sinal: controle.signal,
+        dados, area, tipo: sTipo.value, formato: sFormato.value, recorte, filtros, nomeBairro, sinal: controle.signal,
         aoAvancar: (n, de) => { texto.textContent = `Preparando… ${numero(n)} de ${numero(de)}` },
       })
       fechar()

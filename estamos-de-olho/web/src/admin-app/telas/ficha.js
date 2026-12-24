@@ -6,15 +6,16 @@ import { no } from '../../dom.js'
 import { criarConsulta } from '../bloco.js'
 import { arte, etiqueta } from '../detalhe.js'
 import { abrirCamada } from '../dialogo.js'
-import { SEM_BAIRRO, contagem, data, hora, protocoloTexto, rotuloCategoria, rotuloSituacao } from '../formato.js'
+import { SEM_BAIRRO, contagem, data, protocoloTexto, rotuloCategoria } from '../formato.js'
 import { criarFotos } from '../fotos-admin.js'
 import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, pintarAvisoDoMapa } from '../pecas.js'
 import { registrarCache, sinalGlobal } from '../sessao.js'
+import { autorCompleto, nomeDoAutor, pintarLinhaDoTempo, quando } from './ficha-linha.js'
+import { falhaDaNota, juntarNotas, pintarNotas, temRascunho } from './ficha-notas.js'
 
 const ABAS = ['Resumo', 'Histórico', 'Notas']
 const VOLTAR = { historico: 'Voltar ao histórico', perfil: 'Voltar ao perfil' }
-const quando = (t) => `${data(t)} · ${hora(t)}`
 
 // ===== acompanhar =====
 // Uma intenção por ocorrência: repetir o que falhou leva a mesma operação. Some na troca de conta.
@@ -25,6 +26,7 @@ export async function acompanhar(dados, id, ligado) {
   try {
     const r = await dados.rpc('admin_acompanhar', { p_problema: id, p_ligado: ligado }, { escrita: true, operacao: intencao.operacao(String(ligado)) })
     intencao.concluir()
+    aberta?.marcou(id, r.acompanhando)
     return r.acompanhando
   } catch (e) {
     if (e.codigo === 'operacao_reutilizada') intencao.concluir()
@@ -40,50 +42,14 @@ export function botaoMarca(protocolo, ligado, aoClicar) {
   return b
 }
 
-// ===== rascunhos de nota =====
-// O texto que ainda não foi salvo e a operação dele ficam com a ocorrência, em memória, até salvar ou sair da conta.
-const rascunhos = registrarCache(new Map())
-const rascunhoDe = (dados, id) => {
-  if (!rascunhos.has(id)) rascunhos.set(id, { texto: '', intencao: dados.intencao(), enviando: false, erro: '' })
-  return rascunhos.get(id)
-}
-
-// ===== textos =====
-const nomeDoAutor = (a) => (a.excluida ? 'conta excluída' : `Conta #${a.conta_id.slice(0, 8)}`)
-const autorCompleto = (a) => (a.excluida || !a.apelido ? nomeDoAutor(a) : `${a.apelido} · ${nomeDoAutor(a)}`)
-const EVENTOS = {
-  publicado: ['Publicado no mapa', 'Ocorrência validada e disponível para acompanhamento.'],
-  resolvido: ['Resolução confirmada', 'Conserto confirmado.'],
-  reaberto: ['Reaberta', 'O problema voltou a ser relatado.'],
-  contestado: ['Conserto contestado', 'A comunidade informou que o problema continua.'],
-  expirado: ['Expirada', 'Encerrada sem conserto confirmado.'],
-}
-const DECISOES = { aprovacao: 'Relato aprovado', recusa: 'Relato recusado', decisao: 'Status alterado' }
-const doStatus = (s) => rotuloSituacao(s === 'pendente' ? 'validacao' : s)
-
-// Eventos do app e decisões da equipe, em ordem.
-export function linhaDoTempo(f) {
-  const { eventos, decisoes } = f.linha_do_tempo
-  let relatos = 0
-  const itens = eventos.map((e) => {
-    if (e.tipo === 'relatado') {
-      const r = f.relatos[relatos++]
-      const texto = relatos === 1 ? 'Registro criado e enviado para validação.' : 'Mais um relato da mesma ocorrência.'
-      return { em: e.criado_em, titulo: relatos === 1 ? 'Relato recebido' : 'Novo relato', sub: data(e.criado_em), texto: r?.criado_em === e.criado_em ? `${texto} Enviado por ${autorCompleto(r.autor)}.` : texto }
-    }
-    const [titulo, texto] = EVENTOS[e.tipo] ?? [e.tipo, '']
-    return { em: e.criado_em, titulo, sub: data(e.criado_em), texto }
-  })
-  for (const d of decisoes) {
-    const mudou = d.de && d.para && d.de !== d.para ? `${doStatus(d.de)} → ${doStatus(d.para)}` : ''
-    itens.push({ em: d.criado_em, titulo: d.rotulo || DECISOES[d.acao], sub: `${d.ator_nome ?? 'Sistema'} · ${quando(d.criado_em)}`, texto: [mudou, d.motivo].filter(Boolean).join('\n') })
-  }
-  itens.sort((a, b) => Date.parse(a.em) - Date.parse(b.em))
-  if (f.situacao === 'validacao') itens.push({ titulo: 'Em validação', sub: 'Agora', texto: 'Aguardando verificação da ocorrência.' })
-  return itens
-}
-
 let aberta = null
+// Uma falha que chega depois: com uma ficha aberta, na linha de aviso dela (o aviso comum ficaria embaixo do
+// diálogo), com o protocolo quando é de outra ocorrência. Sem nenhuma, no aviso comum.
+export function dizerFalha(id, { minha, outra, fora = outra }, avisar) {
+  if (aberta) aberta.avisar(aberta.id() === id ? minha : outra)
+  else avisar(fora)
+}
+const falhaAoAcompanhar = (protocolo, e) => ({ minha: e.message, outra: `O acompanhamento de ${protocoloTexto(protocolo)} não mudou. ${e.message}` })
 // Troca de conta ou perda de acesso: a ficha some na hora, antes de qualquer evento do diálogo.
 registrarCache({ clear: () => aberta?.esvaziar() })
 
@@ -91,9 +57,10 @@ registrarCache({ clear: () => aberta?.esvaziar() })
 //   lugar(item, sinal) → { anterior, proxima: item|null, fora, rotulo }, a posição na lista de onde a ficha veio;
 //   aoMostrar(item, lugar) e aoMarcar(id, ligado), opcionais; aoMarcar devolve true se o lugar pode ter mudado.
 // modo: 'lista' | 'moderacao' | 'perfil' | 'historico'. contexto(item): o que abre o corpo nos dois últimos.
-// foco(item): para onde o foco volta ao fechar. aoSairDaPrimeira(): a ficha do endereço deixou de ser a aberta.
+// foco(item): para onde o foco volta ao fechar; reserva(): para onde, se quem abriu também sumiu.
+// aoSairDaPrimeira(): a ficha do endereço deixou de ser a aberta.
 export function abrirFicha(primeiro, {
-  modo = 'lista', sequencia, dados, cliente, can, avisar, contexto, foco, aoSairDaPrimeira, importar = () => import('../mapa-base.js'),
+  modo = 'lista', sequencia, dados, cliente, can, avisar, contexto, foco, reserva, aoSairDaPrimeira, importar = () => import('../mapa-base.js'),
 }) {
   const controle = new AbortController()
   const sinal = controle.signal
@@ -133,6 +100,7 @@ export function abrirFicha(primeiro, {
   const emblema = no('span', 'emblema')
   const titulo = no('h2', null, 'Abrindo ficha…')
   titulo.id = 'case-title'
+  titulo.tabIndex = -1 // recebe o foco quando o botão que trocou a ficha deixa de existir
   const bairro = no('span')
   const textos = no('div')
   textos.append(titulo, bairro)
@@ -156,10 +124,15 @@ export function abrirFicha(primeiro, {
   anterior.id = 'prevrec'
   const posicao = no('span')
   posicao.setAttribute('role', 'status')
+  const repetirLugar = botao('', 'Tentar novamente')
+  repetirLugar.id = 'retry-place'
+  repetirLugar.hidden = true
+  const meio = no('div', 'lugar')
+  meio.append(posicao, repetirLugar)
   const proxima = botao('btn', 'Próxima', icone('chevron-right'))
   proxima.id = 'nextrec'
   const pe = no('div', 'row sheetfoot')
-  pe.append(anterior, posicao, proxima)
+  pe.append(anterior, meio, proxima)
   sheet.append(cabeca, corpo, pe)
 
   const avisarAqui = (t) => { aviso.textContent = t; aviso.hidden = !t }
@@ -197,10 +170,12 @@ export function abrirFicha(primeiro, {
       bairro.textContent = ''
       emblema.replaceChildren()
       marca.hidden = resumo.hidden = abas.hidden = true
-      corpo.replaceChildren(estadoDoErro(erro, () => { corpo.replaceChildren(carregando()); mostrar(novo) }))
+      corpo.replaceChildren(estadoDoErro(erro, () => { corpo.replaceChildren(carregando()); titulo.focus({ preventScroll: true }); mostrar(novo) }))
       return
     }
     ficha = r.dados
+    juntarNotas(novo.id, ficha)
+    if (aviso.hidden) avisarAqui(falhaDaNota(novo.id))
     pintarCabeca()
     pintarCorpo()
   }
@@ -210,7 +185,7 @@ export function abrirFicha(primeiro, {
     pintarPe()
     let r
     const meu = item
-    try { r = await lerLugar((s) => sequencia.lugar(meu, s)) } catch { r = { dados: { anterior: null, proxima: null, rotulo: 'Posição indisponível' } } }
+    try { r = await lerLugar((s) => sequencia.lugar(meu, s)) } catch { r = { dados: { anterior: null, proxima: null, falhou: true, rotulo: 'Posição indisponível' } } }
     if (r.velha || sinal.aborted) return
     lugar = r.dados
     pintarPe()
@@ -226,11 +201,14 @@ export function abrirFicha(primeiro, {
       b.disabled = Boolean(lugar) && !alvo
     }
     posicao.textContent = lugar?.rotulo ?? '…'
-    if ((focado === anterior || focado === proxima) && focado.disabled) [proxima, anterior, dispensar].find((b) => !b.disabled).focus({ preventScroll: true })
+    if (lugar) repetirLugar.hidden = !lugar.falhou
+    const perdeu = focado === repetirLugar ? repetirLugar.hidden : (focado === anterior || focado === proxima) && focado.disabled
+    if (perdeu) [proxima, anterior, dispensar].find((b) => !b.disabled).focus({ preventScroll: true })
   }
   const andar = (lado) => { if (lugar?.[lado]) mostrar(lugar[lado]) }
   anterior.addEventListener('click', () => andar('anterior'))
   proxima.addEventListener('click', () => andar('proxima'))
+  repetirLugar.addEventListener('click', () => { if (lugar) procurarLugar() })
 
   // ===== cabeçalho =====
   function pintarCabeca() {
@@ -263,7 +241,8 @@ export function abrirFicha(primeiro, {
       dona.acompanhando = await acompanhar(dados, id, !dona.acompanhando)
     } catch (e) {
       if (daConta.aborted || e.codigo === 'abortado') return
-      if (ficha === dona) { b.removeAttribute('aria-busy'); avisarAqui(e.message) } else avisar(e.message)
+      b.removeAttribute('aria-busy')
+      dizerFalha(id, falhaAoAcompanhar(dona.protocolo, e), avisar)
       return
     }
     if (daConta.aborted) return
@@ -274,7 +253,7 @@ export function abrirFicha(primeiro, {
     // Como no kit: quem deixa de caber no filtro (só as que acompanho) fecha a ficha.
     const cabia = lugar && !lugar.fora
     await procurarLugar()
-    if (cabia && lugar?.fora && ficha === dona && !rascunhos.get(id)?.texto) fechar()
+    if (cabia && lugar?.fora && ficha === dona && !temRascunho(id)) fechar()
   }
 
   // ===== corpo =====
@@ -282,24 +261,34 @@ export function abrirFicha(primeiro, {
     if (!ficha) return
     soltarMidia()
     for (const b of abas.children) b.setAttribute('aria-pressed', String(b.dataset.pane === aba))
-    const partes = { Resumo: pintarResumo, 'Histórico': pintarHistorico, Notas: pintarNotas }[aba]()
+    const partes = { Resumo: pintarResumo, 'Histórico': () => pintarLinhaDoTempo(ficha), Notas: abaDeNotas }[aba]()
     const cabecaDeFora = deFora ? contexto?.(item) : null
     corpo.replaceChildren(...[cabecaDeFora, ...partes].filter(Boolean))
     corpo.scrollTop = 0
     if (aba === 'Resumo') abrirMapa()
   }
 
+  function abaDeNotas() {
+    const minha = vez
+    return pintarNotas({
+      dados, id: item.id, ficha, altera, avisar: avisarAqui,
+      naTela: () => minha === vez && !sinal.aborted,
+      aoSalvar: (id) => aberta?.salvou(id),
+      aoFalhar: (id, jo) => dizerFalha(id, { minha: falhaDaNota(id), outra: `A nota de ${jo} não foi salva. O texto ficou na ficha dela.` }, avisar),
+    })
+  }
+
   function pintarResumo() {
     const f = ficha
     const partes = []
     if (!deFora) {
-      // Sem a fila (lote 05), a ficha não sabe se há item de moderação: só diz o que a situação garante.
+      // Sem a fila (lote 05), a ficha só diz o que a situação e em_analise garantem.
       const revisao = no('div')
       revisao.id = 'review-box'
-      revisao.hidden = f.situacao !== 'validacao'
+      revisao.hidden = !f.em_analise && f.situacao !== 'validacao'
       if (!revisao.hidden) {
         const auto = no('div', 'automatic')
-        auto.append(no('i'), 'Aguardando validação da comunidade') // o ícone vazio guarda o espaço dele, como no kit
+        auto.append(no('i'), f.em_analise ? 'Aguardando análise da equipe' : 'Aguardando validação da comunidade') // o ícone vazio guarda o espaço dele, como no kit
         revisao.append(auto)
       }
       partes.push(revisao)
@@ -338,11 +327,17 @@ export function abrirFicha(primeiro, {
 
   const semFoto = (texto) => { const d = no('div', 'absent'); d.append(icone('image-off'), texto); return d }
   function pintarFoto(r) {
-    if (r.autor.excluida) return semFoto('Foto indisponível: conta excluída')
+    if (r.autor.excluida) return semFoto('Conta excluída: fotos não são exibidas')
     if (!r.foto_path) return semFoto('Sem foto anexada')
     const minha = vez
     const minhas = fotos
     const lugarDaFoto = no('div')
+    // O botão com o foco sai da tela: quem entra no lugar dele o recebe.
+    const trocar = (...nos) => {
+      const tinhaFoco = lugarDaFoto.contains(document.activeElement)
+      lugarDaFoto.replaceChildren(...nos)
+      if (tinhaFoco) nos.at(-1).focus({ preventScroll: true })
+    }
     const tentar = async () => {
       const b = botao('photo')
       b.setAttribute('aria-label', 'Ampliar foto do relato')
@@ -353,13 +348,13 @@ export function abrirFicha(primeiro, {
       legenda.append(icone('expand'), 'Foto do relato')
       b.append(img, legenda)
       b.addEventListener('click', () => ampliarFoto(minhas, r.foto_path))
-      lugarDaFoto.replaceChildren(b)
+      trocar(b)
       const abriu = await minhas.por(img, r.foto_path)
       if (abriu == null || minha !== vez) return
       if (abriu) return b.removeAttribute('aria-busy')
       const outra = botao('btn', 'Tentar novamente')
       outra.addEventListener('click', tentar)
-      lugarDaFoto.replaceChildren(semFoto('Foto indisponível'), outra)
+      trocar(semFoto('Foto indisponível'), outra)
     }
     tentar()
     return lugarDaFoto
@@ -407,98 +402,18 @@ export function abrirFicha(primeiro, {
     t.className = 'maplabel'
     return [t, no('p', null, 'Mesma categoria, a até 100 m, ainda sem conserto. A proximidade não prova que é o mesmo problema.'), ...lista.map((x) => {
       const b = botao('duplicata', no('b', null, protocoloTexto(x.protocolo)), etiqueta(x.situacao), no('small', null, `a ${x.distancia_m} m · ${data(x.registrado_em)}`))
-      b.addEventListener('click', () => mostrar({ id: x.problema_id, protocolo: x.protocolo }))
+      b.addEventListener('click', () => { titulo.focus({ preventScroll: true }); mostrar({ id: x.problema_id, protocolo: x.protocolo }) })
       return b
     })]
-  }
-
-  function pintarHistorico() {
-    const linha = no('div', 'timeline')
-    for (const e of linhaDoTempo(ficha)) {
-      const d = no('div', 'event')
-      d.append(no('b', null, e.titulo), no('small', null, e.sub), no('p', null, e.texto))
-      linha.append(d)
-    }
-    return [no('h3', null, 'Histórico da ocorrência'), linha]
-  }
-
-  function pintarNotas() {
-    const dona = ficha
-    const { id } = item
-    const minha = vez
-    const naTela = () => minha === vez && !sinal.aborted
-    const log = no('div')
-    log.id = 'log'
-    const pintarLog = () => log.replaceChildren(...(dona.notas.length ? dona.notas.map((n) => {
-      const a = no('article')
-      a.append(no('small', null, `${n.autor_nome ?? 'Administrador anterior'} · ${quando(n.criado_em)}`), no('p', 'descricao', n.texto))
-      return a
-    }) : [no('p', null, 'Nenhuma nota ainda.')]))
-    pintarLog()
-    const partes = [no('h3', null, 'Notas de acompanhamento'), no('p', null, 'Só a equipe vê. Uma nota salva não pode ser editada nem apagada.')]
-    if (altera) partes.push(formulario())
-    return [...partes, log]
-
-    function formulario() {
-      const rascunho = rascunhoDe(dados, id)
-      const form = no('form')
-      form.id = 'draft'
-      const campo = no('textarea')
-      campo.required = true
-      campo.maxLength = 600
-      campo.placeholder = 'Escreva uma observação…'
-      campo.setAttribute('aria-label', 'Observação')
-      campo.value = rascunho.texto
-      const salvar = no('button', 'primary', 'Salvar nota')
-      const erro = no('p', 'ficha-aviso')
-      erro.setAttribute('role', 'alert')
-      const pintarEnvio = () => {
-        salvar.disabled = campo.readOnly = rascunho.enviando
-        if (rascunho.enviando) salvar.setAttribute('aria-busy', 'true')
-        else salvar.removeAttribute('aria-busy')
-        erro.textContent = rascunho.erro
-        erro.hidden = !rascunho.erro
-      }
-      // A ficha pode ter sido fechada e reaberta com a nota a caminho: ela entra na que está aberta, uma vez.
-      const receber = (nota) => { if (!dona.notas.some((n) => n.criado_em === nota.criado_em && n.texto === nota.texto)) dona.notas.unshift(nota) }
-      rascunho.receber = receber
-      rascunho.repintar = () => { if (naTela()) { pintarLog(); campo.value = rascunho.texto; pintarEnvio() } }
-      pintarEnvio()
-      campo.addEventListener('input', () => { rascunho.texto = campo.value })
-      form.addEventListener('submit', async (e) => {
-        e.preventDefault()
-        const texto = rascunho.texto.trim()
-        if (rascunho.enviando) return
-        if (!texto) { rascunho.erro = 'Escreva a nota antes de salvar.'; pintarEnvio(); return campo.focus() }
-        rascunho.enviando = true
-        rascunho.erro = ''
-        pintarEnvio()
-        try {
-          const nota = await dados.rpc('admin_nota_adicionar', { p_problema: id, p_texto: texto }, { escrita: true, operacao: rascunho.intencao.operacao(texto) })
-          if (daConta.aborted) return
-          rascunho.intencao.concluir()
-          rascunho.texto = ''
-          receber(nota)
-          if (rascunho.receber !== receber) rascunho.receber(nota)
-        } catch (falha) {
-          if (daConta.aborted || falha.codigo === 'abortado') return
-          if (falha.codigo === 'operacao_reutilizada') rascunho.intencao.concluir()
-          rascunho.erro = falha.message
-          if (sinal.aborted || item.id !== id) avisar(`A nota de ${protocoloTexto(dona.protocolo)} não foi salva. O texto ficou na ficha.`)
-        } finally {
-          rascunho.enviando = false
-        }
-        rascunho.repintar()
-        if (naTela()) campo.focus({ preventScroll: true })
-      })
-      form.append(campo, erro, salvar)
-      return form
-    }
   }
 
   // ===== abrir e fechar =====
   const encerrar = () => { controle.abort(); soltarMidia(); if (aberta === eu) aberta = null }
   const eu = {
+    id: () => item.id,
+    avisar: avisarAqui,
+    salvou(id) { if (ficha && id === item.id) juntarNotas(id, ficha) },
+    marcou(id, ligado) { if (ficha && id === item.id) { ficha.acompanhando = ligado; pintarMarca() } },
     esvaziar() {
       encerrar()
       ficha = lugar = null
@@ -509,6 +424,7 @@ export function abrirFicha(primeiro, {
   aberta = eu
   const fechar = abrirCamada(sheet, {
     foco: () => foco?.(item),
+    reserva,
     aoFechar() { encerrar(); aoSairDaPrimeira?.() },
   })
   dispensar.addEventListener('click', fechar)

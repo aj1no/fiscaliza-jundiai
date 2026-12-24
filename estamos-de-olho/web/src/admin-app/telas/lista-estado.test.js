@@ -32,6 +32,8 @@ let raiz
 let tela
 let avisos
 let esquecido
+let bairros
+let exportacoes
 const listagens = () => pedidos.filter((p) => p.nome === 'admin_ocorrencias_listar')
 const ultima = () => listagens().at(-1).args
 
@@ -45,7 +47,7 @@ function abrir({ letras = { lista: 'RWX', geral: 'R' }, params = {}, inicial = {
   tela = montarLista({
     raiz, recorte, rota: { params }, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()),
     dados: { intencao: ops, rpc: async (nome, args, o = {}) => { pedidos.push({ nome, args, ...o }); return responder(nome, args, o) } },
-    navegar() {}, avisar: (t) => avisos.push(t), definirBairros() {},
+    navegar() {}, avisar: (t) => avisos.push(t), definirBairros: (l) => { bairros = l }, exportarDados: (o) => exportacoes.push(o),
     mudar: (m) => { mudancas.push(m); recorte.mudar(m); tela.aoMudarRecorte() },
     personalizarFiltros: (b) => { barra = b; return () => { barra = null } },
     esquecerParametros: () => { esquecido++ },
@@ -54,7 +56,7 @@ function abrir({ letras = { lista: 'RWX', geral: 'R' }, params = {}, inicial = {
 }
 
 beforeEach(() => {
-  pedidos = []; mudancas = []; avisos = []; ficha.abertas = []; esquecido = 0; barra = null
+  pedidos = []; mudancas = []; avisos = []; ficha.abertas = []; esquecido = 0; barra = null; bairros = null; exportacoes = []
   responder = (nome) => (nome === 'admin_ocorrencias_listar' ? resposta() : nome === 'admin_mapa_bairros' ? [] : { acompanhando: true })
   instalarDom()
 })
@@ -166,14 +168,13 @@ describe('abas, busca e filtros', () => {
     abrir({ origem: 'estatisticas' })
     expect(barra.depois.find((x) => x.textContent === 'Voltar à análise').href).toBe('#estatisticas')
   })
-  it('bairros: pede pela área que a pessoa lê; sem nenhuma, esconde o seletor', async () => {
-    abrir({ letras: { lista: 'R', mapa: 'R' } })
-    expect(pedidos.find((p) => p.nome === 'admin_mapa_bairros').args.p_area).toBe('mapa')
-    tela.dispose()
-    pedidos = []
+  it('bairros: pede pela própria lista, também para quem só tem Ocorrências', async () => {
+    responder = (nome) => (nome === 'admin_mapa_bairros' ? [{ bairro_id: 1, nome: 'Centro' }] : resposta())
     abrir({ letras: { lista: 'R' } })
-    expect(pedidos.some((p) => p.nome === 'admin_mapa_bairros')).toBe(false)
-    expect(barra.semBairro).toBe(true)
+    await assentar()
+    expect(pedidos.find((p) => p.nome === 'admin_mapa_bairros').args.p_area).toBe('lista')
+    expect(bairros).toEqual([{ bairro_id: 1, nome: 'Centro' }])
+    expect(barra.semBairro).toBeUndefined()
   })
 })
 
@@ -246,7 +247,67 @@ describe('permissões e acompanhar', () => {
   })
 })
 
+describe('exportar', () => {
+  it('leva a aba, a busca e os filtros extras, com o total da tela; sem resposta para eles, sem total', async () => {
+    abrir({ inicial: { situacao: 'aberto' } })
+    await assentar()
+    tela.exportar()
+    expect(exportacoes[0]).toMatchObject({ total: 1336, filtros: { aba: 'aberto', situacao: null, busca: null, dias_sem_resolucao: 0, exibir: null } })
+    digitar('praça')
+    tela.exportar()
+    expect(exportacoes[1]).toMatchObject({ total: null, filtros: { busca: 'praça' } })
+  })
+})
+
+describe('acompanhar durante uma troca de página', () => {
+  it('não repinta as linhas velhas com o número da página nova', async () => {
+    abrir()
+    await assentar()
+    const lenta = adiada()
+    responder = (nome) => (nome === 'admin_ocorrencias_listar' ? lenta.promessa : { acompanhando: true })
+    comDado(raiz, 'foco', 'pagina-proxima').click()
+    raiz.querySelector('.mark').click()
+    await assentar()
+    expect(raiz.textContent).not.toContain('2 / 134')
+    lenta.ok(resposta([linha(7)]))
+    await assentar()
+    expect(raiz.textContent).toContain('2 / 134')
+    expect(raiz.textContent).toContain('JO-00007')
+  })
+})
+
 describe('abrir a ficha', () => {
+  it('fora do filtro, como no kit: Próxima volta para o lugar de onde a pessoa saiu, Anterior para a de antes', async () => {
+    abrir()
+    await assentar()
+    raiz.querySelector('tbody').children[0].click()
+    const { sequencia } = ficha.abertas[0]
+    // 12 na lista; a pessoa está na 11ª e abre uma possível duplicata que não está nela
+    const todas = Array.from({ length: 12 }, (_, i) => linha(i + 1))
+    let fora = false
+    responder = (nome, a) => (nome === 'admin_ocorrencia_vizinhas'
+      ? (fora ? { anterior: null, proxima: null, posicao: null, total: 12, fora_do_filtro: true } : { anterior: 'id-10', proxima: 'id-12', posicao: 11, total: 12, fora_do_filtro: false })
+      : resposta(todas.slice((a.p_pagina - 1) * a.p_tamanho, a.p_pagina * a.p_tamanho), todas.length))
+    await sequencia.lugar({ id: 'id-11' })
+    fora = true
+    expect(await sequencia.lugar({ id: 'id-99' })).toMatchObject({ anterior: { id: 'id-10' }, proxima: { id: 'id-11' }, fora: true, rotulo: 'Fora do filtro' })
+    todas.length = 5
+    expect(await sequencia.lugar({ id: 'id-99' })).toMatchObject({ anterior: { id: 'id-5' }, proxima: null })
+    todas.length = 0
+    responder = (nome) => (nome === 'admin_ocorrencia_vizinhas' ? { fora_do_filtro: true } : resposta([], 0))
+    expect(await sequencia.lugar({ id: 'id-99' })).toMatchObject({ anterior: null, proxima: null })
+  })
+  it('sem a linha de onde a ficha saiu, o foco vai para a aba escolhida; sem tabela, para a busca', async () => {
+    abrir({ inicial: { situacao: 'aberto' } })
+    await assentar()
+    raiz.querySelector('tbody').children[0].click()
+    const { reserva } = ficha.abertas[0]
+    expect(reserva().dataset.foco).toBe('aba-aberto')
+    responder = () => { throw new ErroPainel('rede') }
+    tela.aoMudarRecorte()
+    await assentar()
+    expect(reserva()).toBe(campo())
+  })
   it('a linha e o botão abrem a mesma ficha; as vizinhas usam os filtros, a ordem e a aba da lista', async () => {
     abrir({ inicial: { situacao: 'validacao' } })
     await assentar()

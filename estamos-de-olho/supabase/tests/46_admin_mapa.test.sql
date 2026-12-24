@@ -82,7 +82,7 @@ select is((select x->'centro' from m, jsonb_array_elements(bairros) x where x->>
 select is((select count(*)::int from bairros b where not app.dentro_da_area(b.centro)), 0, 'bairros: todos ficam na área atendida');
 select lives_ok($$ select admin_mapa_bairros('{}', 'mapa') $$, 'bairros: área mapa');
 select throws_ok($$ select admin_mapa_bairros('{}', 'geral') $$, 'P0001', 'sem_permissao', 'bairros: área geral exige geral R');
-select throws_ok($$ select admin_mapa_bairros('{}', 'lista') $$, 'P0001', 'parametros_invalidos', 'bairros: outra área');
+select throws_ok($$ select admin_mapa_bairros('{}', 'lista') $$, 'P0001', 'sem_permissao', 'bairros: área lista exige lista R');
 select throws_ok($$ select admin_mapa_bairros('{}', null) $$, 'P0001', 'parametros_invalidos', 'bairros: área nula');
 
 -- ===== contornos (D4) =====

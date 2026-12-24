@@ -7,14 +7,15 @@ const pilha = []
 let seq = 0
 
 // Põe um <dialog> já montado (a ficha, a foto ampliada) na pilha e devolve como fechar. foco(): para onde o
-// foco volta, quando quem abriu pode ter sido redesenhado.
-export function abrirCamada(d, { aoFechar, foco } = {}) {
+// foco volta, quando quem abriu pode ter sido redesenhado; reserva(): quando os dois já não existem.
+export function abrirCamada(d, { aoFechar, foco, reserva } = {}) {
   const anterior = document.activeElement
   d.addEventListener('close', () => {
     const i = pilha.indexOf(d)
     if (i >= 0) pilha.splice(i, 1)
     d.remove()
-    const volta = [foco?.(), anterior].find((e) => typeof e?.focus === 'function' && e.isConnected)
+    const serve = (e) => typeof e?.focus === 'function' && e.isConnected && !e.disabled && e !== document.body
+    const volta = [() => foco?.(), () => anterior, () => reserva?.()].map((f) => f()).find(serve)
     volta?.focus({ preventScroll: true })
     aoFechar?.()
   })

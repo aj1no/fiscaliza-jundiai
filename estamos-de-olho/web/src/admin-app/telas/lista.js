@@ -6,12 +6,13 @@ import { no } from '../../dom.js'
 import { criarBloco } from '../bloco.js'
 import { arte, etiqueta } from '../detalhe.js'
 import { abrirDialogo, dialogosAbertos } from '../dialogo.js'
+import { EXIBICOES } from '../exportar.js'
 import { paraServidor } from '../filtros.js'
 import { SEM_BAIRRO, contagem, data, dataDoDia, duracao, hora, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
 import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, linhaInfo } from '../pecas.js'
 import { registrarCache } from '../sessao.js'
-import { abrirFicha, acompanhar, botaoMarca } from './ficha.js'
+import { abrirFicha, acompanhar, botaoMarca, dizerFalha } from './ficha.js'
 
 const ABAS = [['todas', 'Todas'], ['aberto', 'Em aberto', 'st0'], ['validacao', 'Em validação', 'st1'], ['resolvido', 'Resolvidas', 'st2'], ['recusado', 'Recusadas', 'st3'], ['expirado', 'Expiradas', 'expirado']]
 const COLUNAS = [['categoria', 'Ocorrência'], ['local', 'Localização'], ['registro', 'Registro'], ['duracao', 'Duração'], ['apoios', 'Apoios'], ['situacao', 'Situação']]
@@ -19,7 +20,6 @@ const TAMANHOS = [10, 25, 50]
 const ESPERAS = [[0, 'Qualquer duração'], [7, '7 dias ou mais'], [15, '15 dias ou mais'], [30, '30 dias ou mais']]
 // "Sinalizadas para revisão" entra com a fila nova (lote 05): até lá o servidor responderia sempre zero.
 const EXIBIR = [['', 'Todas as ocorrências'], ['acompanhadas', 'Somente as que acompanho'], ['com_foto', 'Com foto']]
-const RESUMO = { acompanhadas: 'Acompanhando', com_foto: 'Com foto' }
 const DEMORA = 15 * 1440 // minutos: pendente há 15 dias ou mais ganha destaque
 const ESPERA_BUSCA = 300
 
@@ -32,13 +32,14 @@ export const filtrosDaLista = (r, { busca, dias, exibir }) => ({
 // O que o servidor lê como protocolo exato (app.admin_lista_filtros).
 export const ehProtocolo = (t) => /^(jo[- ]?)?\d{1,18}$/i.test(t.trim())
 
-export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, definirBairros, personalizarFiltros, esquecerParametros }) {
+export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, definirBairros, personalizarFiltros, esquecerParametros, exportarDados }) {
   const controle = new AbortController()
   const sinal = controle.signal
   const altera = can('lista', 'w')
   const extra = { busca: '', dias: 0, exibir: '' }
   let pagina = 1
   let resposta = null
+  let contados = null // os filtros de `resposta`
   let espera
 
   const filtros = () => filtrosDaLista(recorte.atual(), extra)
@@ -73,17 +74,14 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     volta.append(icone('arrow-left'), 'Voltar à análise')
     depois.push(volta)
   }
-  const fonte = ['geral', 'mapa'].find((a) => can(a, 'r'))
-  const desfazer = personalizarFiltros({ classe: 'in-cases', antes: [buscar], depois, semBairro: !fonte })
-  if (fonte) {
-    // Só os nomes para o seletor; uma falha aqui não impede a lista (a busca por bairro continua).
-    dados.rpc('admin_mapa_bairros', { p_filtros: { ...paraServidor(recorte.atual()), situacao: null }, p_area: fonte }, { sinal })
-      .then((l) => { if (!sinal.aborted) definirBairros(l) }).catch(() => {})
-  }
+  const desfazer = personalizarFiltros({ classe: 'in-cases', antes: [buscar], depois })
+  // Só os nomes para o seletor; uma falha aqui não impede a lista (a busca por bairro continua).
+  dados.rpc('admin_mapa_bairros', { p_filtros: {}, p_area: 'lista' }, { sinal })
+    .then((l) => { if (!sinal.aborted) definirBairros(l) }).catch(() => {})
 
   function pintarExtras() {
     mais.replaceChildren(icone('sliders-horizontal'), 'Mais filtros' + (extra.dias || extra.exibir ? ' •' : ''))
-    ativos.textContent = [extra.dias && `Sem resolução há ${extra.dias} dias ou mais`, RESUMO[extra.exibir]].filter(Boolean).join(' · ')
+    ativos.textContent = [extra.dias && `Sem resolução há ${extra.dias} dias ou mais`, EXIBICOES[extra.exibir]].filter(Boolean).join(' · ')
     ativos.hidden = !ativos.textContent
   }
   pintarExtras()
@@ -281,13 +279,17 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     return v
   }
 
+  const listar = (f, p, tamanho, s) => dados.rpc('admin_ocorrencias_listar', {
+    p_filtros: f, p_ordem: preferencias.ordem, p_dir: preferencias.dir, p_pagina: p, p_tamanho: tamanho,
+  }, { sinal: s })
   const bloco = criarBloco({
     alvos: [caixa],
     sinal,
-    pedir: (s) => dados.rpc('admin_ocorrencias_listar', {
-      p_filtros: filtros(), p_ordem: preferencias.ordem, p_dir: preferencias.dir, p_pagina: pagina, p_tamanho: preferencias.tamanho,
-    }, { sinal: s }),
-    pintar,
+    pedir: async (s) => {
+      const f = filtros()
+      return { r: await listar(f, pagina, preferencias.tamanho, s), f }
+    },
+    pintar({ r, f }) { contados = f; pintar(r) },
     aoFalhar: (e, tentar) => { resposta = null; area.replaceChildren(estadoDoErro(e, tentar)) },
   })
 
@@ -298,7 +300,9 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     if (x) x.acompanhando = ligado
     if (sinal.aborted) return false
     if (extra.exibir === 'acompanhadas') { bloco.carregar(); return true }
-    if (x) pintar(resposta)
+    // Com outra página a caminho, as linhas à vista são as velhas, e a resposta pode ter saído antes da mudança.
+    if (caixa.getAttribute('aria-busy') === 'true') bloco.carregar()
+    else if (x) pintar(resposta)
     return false
   }
   async function marcar(x, b) {
@@ -308,20 +312,36 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     } catch (e) {
       if (sinal.aborted || e.codigo === 'abortado') return
       b.removeAttribute('aria-busy')
-      avisar(e.message)
+      dizerFalha(x.problema_id, { minha: e.message, outra: `O acompanhamento de ${protocoloTexto(x.protocolo)} não mudou. ${e.message}`, fora: e.message }, avisar)
     }
   }
 
+  // Fora do filtro (uma possível duplicata, por exemplo), como no kit: Próxima é quem está agora no último lugar
+  // em que a pessoa esteve, e Anterior, quem vem antes.
+  async function aoRedor(lugarAntigo, s) {
+    const ler = (n) => listar(filtros(), Math.ceil(n / TAMANHOS[0]), TAMANHOS[0], s)
+    const em = (r, n) => { const i = r.itens[(n - 1) % TAMANHOS[0]]; return i ? { id: i.problema_id, protocolo: i.protocolo } : null }
+    let n = lugarAntigo
+    let r = await ler(n)
+    if (n > r.total + 1) { n = r.total + 1; r = await ler(n) }
+    const antes = n === 1 ? null : em((n - 1) % TAMANHOS[0] ? r : await ler(n - 1), n - 1)
+    return { anterior: antes, proxima: n > r.total ? null : em(r, n) }
+  }
+
   function abrirUma(x, aoSairDaPrimeira) {
+    let ultimoLugar = 1
     abrirFicha({ id: x.problema_id, protocolo: x.protocolo }, {
       modo: 'lista', dados, cliente, can, avisar, aoSairDaPrimeira,
       foco: (item) => acharFoco('abrir-' + item.id),
+      reserva: () => acharFoco('aba-' + (recorte.atual().situacao ?? 'todas')) ?? campo,
       sequencia: {
         async lugar(item, s) {
           const v = await dados.rpc('admin_ocorrencia_vizinhas', { p_filtros: filtros(), p_ordem: preferencias.ordem, p_dir: preferencias.dir, p_problema: item.id }, { sinal: s })
+          if (v.fora_do_filtro) return { ...await aoRedor(ultimoLugar, s), fora: true, rotulo: 'Fora do filtro' }
+          ultimoLugar = v.posicao
           return {
             anterior: v.anterior ? { id: v.anterior } : null, proxima: v.proxima ? { id: v.proxima } : null, posicao: v.posicao,
-            fora: v.fora_do_filtro, rotulo: v.fora_do_filtro ? 'Fora do filtro' : `${numero(v.posicao)} de ${numero(v.total)}`,
+            fora: false, rotulo: `${numero(v.posicao)} de ${numero(v.total)}`,
           }
         },
         // A lista por baixo acompanha a página da ficha aberta.
@@ -359,6 +379,11 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
 
   return {
     aoMudarRecorte: recomecar,
+    // O total só vale para os filtros com que foi contado (a busca pode ter acabado de mudar).
+    exportar() {
+      const f = filtros()
+      exportarDados({ filtros: f, total: resposta && JSON.stringify(f) === JSON.stringify(contados) ? resposta.total : null })
+    },
     dispose() { clearTimeout(espera); controle.abort(); desfazer() },
   }
 }
