@@ -3,6 +3,7 @@ Linha de comando do Fiscaliza Jundiai.
 
     python -m app.cli atualizar                          tudo, em ordem (rotina diaria)
     python -m app.cli historico --desde 2025 --ate 2026  carga de anos anteriores
+    python -m app.cli despesas-mensais --desde 2021      so as despesas mes a mes
     python -m app.cli coletar [--fonte X]                so a coleta
     python -m app.cli processar                          so o tratamento
     python -m app.cli relatorio                          mostra o estado atual
@@ -36,6 +37,10 @@ def _parser():
     historico.add_argument("--desde", type=int, required=True, metavar="ANO")
     historico.add_argument("--ate", type=int, default=date.today().year, metavar="ANO")
     historico.add_argument("--refazer", action="store_true", help="repete anos ja concluidos")
+
+    mensais = comandos.add_parser("despesas-mensais", help="so as despesas mes a mes, por secretaria")
+    mensais.add_argument("--desde", type=int, required=True, metavar="ANO")
+    mensais.add_argument("--ate", type=int, default=date.today().year, metavar="ANO")
 
     busca = comandos.add_parser("buscar", help="busca no texto dos documentos")
     busca.add_argument("termo", help='palavras, ou "frase exata" entre aspas')
@@ -94,6 +99,8 @@ def main(argv=None) -> int:
         return 2 if any(c.status in ("erro", "parcial") for c in coletas) else 0
     if args.comando == "historico":
         coletas = pipeline.coletar_historico(args.desde, args.ate, args.fonte, args.refazer)
+    elif args.comando == "despesas-mensais":
+        coletas = [pipeline.coletar_despesas_mensais(args.desde, args.ate)]
     else:
         coletas = pipeline.coletar(args.fonte)
     return _concluir(coletas, pipeline.processar())

@@ -101,6 +101,10 @@ def _mudancas(anterior, atual) -> list:
     return mudancas or ["Nada mudou desde a rodada anterior."]
 
 
+def _meses_diferem(dados) -> bool:
+    return dados["status"] == "sem_total_oficial" and abs(dados["diferenca"] or 0) > 0.01
+
+
 def _alertas(anterior, atual) -> list:
     """O que merece aviso. Um bloqueio ja conhecido aparece no relatorio, mas nao alerta todo dia."""
     ja_bloqueadas = {c["fonte"] for c in anterior.get("coletas", []) if c["status"] == "bloqueado"}
@@ -117,6 +121,8 @@ def _alertas(anterior, atual) -> list:
         antes = anterior.get("reconciliacao", {}).get(chave)
         if antes and ORDEM_STATUS.get(dados["status"], 1) > ORDEM_STATUS.get(antes["status"], 1):
             alertas.append(f"reconciliacao piorou em {chave}: {antes['status']} -> {dados['status']}")
+        if _meses_diferem(dados) and not (antes and _meses_diferem(antes)):
+            alertas.append(f"soma dos meses difere do ano em {chave}: R$ {dados['diferenca']:,.2f}")
     return alertas
 
 
@@ -142,6 +148,11 @@ def em_markdown(r: dict) -> str:
         f"{chave}: **{d['status']}**" + (f" (diferença de R$ {d['diferenca']:,.2f})" if d["diferenca"] else "")
         for chave, d in r["reconciliacao"].items() if d["status"] != "reconciliado"
     ])
+    meses = [(chave.split()[1][:4], d) for chave, d in r["reconciliacao"].items()
+             if d["status"] == "sem_total_oficial" and d["diferenca"] is not None]
+    if meses:
+        secao("Soma dos meses e valor do ano (despesa paga)", [
+            f"{ano}: " + (f"difere em R$ {d['diferenca']:,.2f}" if _meses_diferem(d) else "confere") for ano, d in meses])
     secao("Coletas cortadas pelo limite de registros", r["coletas_limitadas"])
     secao("PDFs sem texto (escaneados)", [f"[{d['titulo']}]({d['url']})" for d in r["sem_texto"]])
     secao("Acervo", [

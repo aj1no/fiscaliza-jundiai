@@ -8,6 +8,7 @@ import traceback
 import time
 from calendar import monthrange
 from datetime import date, datetime
+from decimal import Decimal
 from urllib.parse import urlencode
 
 from bs4 import BeautifulSoup
@@ -470,9 +471,6 @@ class PortalTransparenciaCollector:
         mes_final = self._env_int("PORTAL_TRANSPARENCIA_MES_FINAL", mes_padrao, 1, 12)
         if mes_inicial > mes_final:
             mes_inicial, mes_final = mes_final, mes_inicial
-        granularidade = str(os.getenv("PORTAL_TRANSPARENCIA_GRANULARIDADE", "anual")).strip().lower()
-        if granularidade not in {"anual", "mensal"}:
-            granularidade = "anual"
 
         return {
             "ano": ano_base,
@@ -487,7 +485,7 @@ class PortalTransparenciaCollector:
                 or self._env_is_set("PORTAL_TRANSPARENCIA_MES_INICIAL")
                 or self._env_is_set("PORTAL_TRANSPARENCIA_MES_FINAL")
             ),
-            "granularidade": granularidade,
+            "granularidade": "anual",
             "limit": self._env_int("PORTAL_TRANSPARENCIA_LIMIT", self.DEFAULT_LIMIT, 1, self.MAX_LIMIT),
             "page_size": self._env_int(
                 "PORTAL_TRANSPARENCIA_PAGE_SIZE",
@@ -1398,6 +1396,32 @@ class PortalTransparenciaCollector:
             logger.error("Erro ao coletar despesas por secretaria: %s\n%s", error, traceback.format_exc())
         return stats
 
+    def coletar_despesas_mensais(self, db, ano, hoje=None):
+        """Troca os meses do ano de uma vez: se um mes falha, fica valendo o que ja estava guardado."""
+        hoje = hoje or date.today()
+        linhas = []
+        try:
+            for mes in range(1, (hoje.month if ano == hoje.year else 12) + 1):
+                resposta = self._fetch(self.DESPESAS_CLASSIFICACAO_API_URL, params={
+                    "ano": str(ano), "data_inicial": str(mes), "data_final": str(mes), "tipo": "1", "page": "1"})
+                registros = resposta.json()["retorno"]
+                self._validate_records_shape("despesa_secretaria", registros)
+                if not registros and (ano, mes) != (hoje.year, hoje.month):
+                    raise ValueError(f"o mes {mes} veio vazio")
+                linhas += [models.DespesaMensal(
+                    ano=ano, mes=mes, codigo_secretaria=int(r["secretaria"]), secretaria=r["descricao"].strip(),
+                    valor_empenhado=Decimal(str(r["empenhado"])), valor_liquidado=Decimal(str(r["liquidado"])),
+                    valor_pago=Decimal(str(r["pago"]))) for r in registros]
+            db.query(models.DespesaMensal).filter_by(ano=ano).delete()
+            db.add_all(linhas)
+            db.commit()
+        except FonteBloqueada:
+            raise
+        except Exception as erro:
+            db.rollback()
+            logger.exception("Falha nas despesas mensais de %s", ano)
+            self.resultado.falhou(f"despesas mensais {ano}: {erro!r}")
+
     def _collect_contracts(self, db, config):
         period = self._resolve_period_metadata(config, int(config["ano"]), supports_month=False)
         stats = {
@@ -1929,6 +1953,7 @@ class PortalTransparenciaCollector:
                 )
 
                 financial_stats = self._collect_financial_categories(db, year_config)
+                self.coletar_despesas_mensais(db, int(year))
                 for category, stats in financial_stats.items():
                     found = stats.get("encontrado", 0)
                     any_record_found = any_record_found or found > 0

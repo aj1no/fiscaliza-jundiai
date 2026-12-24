@@ -619,6 +619,19 @@ class IndicadorFinanceiroMensal(Base):
     )
 
 
+class DespesaMensal(Base):
+    """Despesa de cada mes por secretaria. Fica a parte para nunca se somar ao valor do ano inteiro."""
+    __tablename__ = "despesas_mensais"
+    ano = Column(Integer, primary_key=True)
+    mes = Column(Integer, primary_key=True)
+    codigo_secretaria = Column(Integer, primary_key=True)
+    secretaria = Column(String(255), nullable=False)
+    valor_empenhado = Column(Numeric(18, 2), nullable=False)
+    valor_liquidado = Column(Numeric(18, 2), nullable=False)
+    valor_pago = Column(Numeric(18, 2), nullable=False)
+    coletado_em = Column(DateTime, nullable=False, default=datetime.utcnow)
+
+
 class ReconciliacaoFinanceira(Base):
     __tablename__ = "reconciliacao_financeira"
     id = Column(Integer, primary_key=True)

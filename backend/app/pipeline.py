@@ -7,6 +7,7 @@ from app.collectors.camara import CamaraCollector
 from app.collectors.imprensa_oficial import ImprensaOficialCollector
 from app.collectors.portal_transparencia import PortalTransparenciaCollector
 from app.database.database import SessionLocal
+from app.ingestion.http import FonteBloqueada
 from app.ingestion.resultado import ResultadoColeta
 from app.models import models
 from app.processors.documentos import processar_pendentes
@@ -73,6 +74,19 @@ def coletar_historico(ano_inicial: int, ano_final: int, fontes=None, refazer=Fal
                     db.merge(models.ProgressoHistorico(fonte=fonte, ano=ano))
                     db.commit()
     return resultados
+
+
+def coletar_despesas_mensais(ano_inicial: int, ano_final: int, hoje: date = None) -> ResultadoColeta:
+    """So as despesas mes a mes, sem repetir o resto da carga do portal."""
+    hoje = hoje or date.today()
+    coletor = PortalTransparenciaCollector()
+    try:
+        with SessionLocal() as db:
+            for ano in range(min(ano_final, hoje.year), ano_inicial - 1, -1):
+                coletor.coletar_despesas_mensais(db, ano)
+    except FonteBloqueada as exc:
+        coletor.resultado.falhou(exc, status="bloqueado")
+    return coletor.resultado
 
 
 def processar() -> dict:

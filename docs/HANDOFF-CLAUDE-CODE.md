@@ -40,7 +40,7 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 | Verificação | Resultado |
 |---|---|
-| Testes, em ambiente limpo (Python 3.13) | 144 passaram (177 no Windows com Python 3.14, depois das tabelas da Câmara) |
+| Testes, em ambiente limpo (Python 3.13) | 144 passaram (187 no Windows com Python 3.14, depois das despesas mensais) |
 | Portal 2025 completo, site real | 3.907 documentos, 0 erros, cerca de 2 min, banco de 59 MB |
 | Mesma carga repetida | 0 novos, 0 atualizados |
 | Portal 2017, site real | 5.079 documentos, 0 erros (antes dos últimos ajustes de tamanho e mandato) |
@@ -85,12 +85,21 @@ O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.z
 - Rotas novas: `/contratos`, `/licitacoes` e `/fornecedores`, cada uma com ficha em `/{id}`.
 - O front é feito à parte, no Codex: não mexer em `frontend/` até o dono avisar.
 
+## Despesas mês a mês
+
+- Tabela `despesas_mensais` (ano, mês, secretaria, empenhado, liquidado e pago), criada sozinha no primeiro comando. Fica separada de `despesas`, que tem o ano inteiro: nunca some as duas.
+- A coleta do portal já traz os meses. Para completar anos anteriores sem repetir a carga: `python -m app.cli despesas-mensais --desde 2021`.
+- A reconciliação compara a soma dos meses com o valor do ano e o relatório mostra o resultado. Os dois vêm do mesmo portal: isso prova coerência, **não é total oficial**, e o status continua `sem_total_oficial`.
+- Conferido em 2026-12-24 no site: em 2025 e 2026, empenhado e pago batem no centavo. No liquidado, a soma dos meses passa do ano (R$ 30.323.292,77 em 2025). A causa não foi apurada; não use o liquidado mensal como total.
+- O ano corrente só é comparado quando os meses e o ano foram lidos na mesma coleta.
+- A opção `PORTAL_TRANSPARENCIA_GRANULARIDADE` saiu: ela buscava um mês só e se misturaria ao valor do ano.
+
 ## Pendências, em ordem
 
 1. **Colocar o banco no computador do dono** e conferir busca e painel. Não é preciso repetir as cargas de 2021 a 2026. A de 2017–2020 é opcional: `python -m app.cli historico --desde 2017 --ate 2020`.
 2. **Testar o workflow `Coleta` manualmente.** O botão do GitHub só aparece quando o arquivo está na `main`; o merge depende do dono.
 3. **Ligar o agendamento diário** em `.github/workflows/coleta.yml` depois que o teste manual der certo.
-4. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
+4. **Despesas mês a mês, 2021 a 2026**: falta coletar no banco do dono, com o comando acima. São cerca de 72 consultas ao portal.
 5. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
 
 ## Decisões do dono (2026-12-23)
