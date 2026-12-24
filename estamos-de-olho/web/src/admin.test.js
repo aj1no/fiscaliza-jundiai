@@ -11,6 +11,7 @@ describe('admin', () => {
     expect(textoMotivo('rajada')).toBe('Muitas ações em poucos minutos')
     expect(textoMotivo('confirmacao_em_massa')).toBe('Muitas confirmações de conserto no mesmo dia')
     expect(textoMotivo('grupinho')).toBe('Agiu junto com a mesma conta em vários problemas')
+    expect(textoMotivo('decisao_equipe')).toBe('Colocada em observação pela equipe')
     expect(textoMotivo('contas_em_sequencia')).toBe('Criada junto com outras contas que agiram no mesmo lugar')
     expect(textoMotivo('problema_falso')).toBe('Relatou ou confirmou um problema que era falso')
     expect(textoMotivo('qualquer')).toBe('Outro motivo')

@@ -9,6 +9,7 @@ const MOTIVOS = {
   grupinho: 'Agiu junto com a mesma conta em vários problemas',
   contas_em_sequencia: 'Criada junto com outras contas que agiram no mesmo lugar',
   problema_falso: 'Relatou ou confirmou um problema que era falso',
+  decisao_equipe: 'Colocada em observação pela equipe',
 }
 
 const MOTIVOS_ANALISE = { publicacao: 'Para publicar', verificacao: 'Para verificar' }

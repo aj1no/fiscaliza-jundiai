@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(129);
+select plan(171);
 
 -- Fila de moderação (lote 05): os quatro tipos, contagens, filtros, ordem, histórico vindo da auditoria, selo,
 -- detalhe do sinal, "Sinalizadas" na lista, bloco moderacao da ficha, conta excluída (D9) e negativas.
@@ -105,24 +105,24 @@ begin
 end; $$;
 create table tests.rpcs (sql text);
 insert into tests.rpcs values ('select admin_fila_listar(''{}'', ''pendentes'', null, ''recentes'', 1)'), ('select admin_fila_contagem(''{}'')'),
-  (format('select admin_sinal_detalhe(%L)', 'conta:' || :'u_obs'));
+  (format('select admin_sinal_detalhe(%L)', 'conta:' || :'u_obs')), ('select admin_contas_em_observacao(1)');
 select is(tests.erro(:'u_lis', sql), 'sem_permissao', 'só lista R: negado · ' || sql) from tests.rpcs;
 select is(tests.erro(:'u_a', sql), 'sem_permissao', 'cidadão: negado · ' || sql) from tests.rpcs;
 select is(tests.erro(:'u_mod', sql, 'aal1'), 'mfa_necessario', 'aal1: negado · ' || sql) from tests.rpcs;
 select is(tests.erro(:'u_ler', sql), 'ok', 'moderação R: lê · ' || sql) from tests.rpcs;
 select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), 'grants: ' || f)
-  from unnest(array['public.admin_fila_listar(jsonb,text,text,text,int)', 'public.admin_fila_contagem(jsonb)', 'public.admin_sinal_detalhe(text)']) f;
+  from unnest(array['public.admin_fila_listar(jsonb,text,text,text,int)', 'public.admin_fila_contagem(jsonb)', 'public.admin_sinal_detalhe(text)', 'public.admin_contas_em_observacao(int)']) f;
 select ok((select bool_and(p.prosecdef and 'search_path=public, app, extensions, pg_temp' = any(p.proconfig)) from pg_proc p
-            where p.proname in ('admin_fila_listar', 'admin_fila_contagem', 'admin_sinal_detalhe')), 'security definer com search_path fixo');
+            where p.proname in ('admin_fila_listar', 'admin_fila_contagem', 'admin_sinal_detalhe', 'admin_contas_em_observacao')), 'security definer com search_path fixo');
 select ok((select c.relrowsecurity and not has_table_privilege('authenticated', c.oid, 'select, insert, update, delete')
              and not has_table_privilege('anon', c.oid, 'select, insert, update, delete') from pg_class c where c.oid = 'app.sinais_revisao'::regclass), 'sinais_revisao fechada');
 
 -- ===== os quatro tipos =====
 select tests.ator(:'u_ler');
 select is(tests.itens(tests.fila()), array['conta:' || :'u_obs', 'relato:' || :'r_den', 'problema:' || :'p_ver' || ':verificacao',
-  'problema:' || :'p_res' || ':resolucao', 'problema:' || :'p_pub' || ':publicacao', 'fraude:' || :'p_fra'], 'fila: itens, da data mais recente');
-select is(tests.fila()->'contagens', '{"validacao":3,"conta":1,"denuncia":1,"fraude":1}'::jsonb, 'fila: contagens');
-select is((tests.fila()->>'total')::int, 6, 'fila: total = soma');
+  'problema:' || :'p_res' || ':resolucao', 'problema:' || :'p_pub' || ':publicacao', 'fraude:' || :'p_fra', 'problema:' || :'p_antigo' || ':verificacao'], 'fila: itens, da data mais recente');
+select is(tests.fila()->'contagens', '{"validacao":4,"conta":1,"denuncia":1,"fraude":1}'::jsonb, 'fila: contagens');
+select is((tests.fila()->>'total')::int, 7, 'fila: total = soma');
 select is(tests.itens(tests.fila(p_ordem => 'antigas')), (select array_agg(x order by o desc) from unnest(tests.itens(tests.fila())) with ordinality t(x, o)), 'fila: antigas é a ordem inversa');
 select ok((select bool_and((tests.fila(p_tipo => k)->>'total')::int = v::int and tests.fila(p_tipo => k)->'contagens' = tests.fila()->'contagens')
              from jsonb_each_text(tests.fila()->'contagens') e(k, v)), 'fila: cada cartão é o total do tipo, e o tipo não muda os cartões');
@@ -135,14 +135,13 @@ select is(tests.fila(p_tipo => 'denuncia')->'itens'->0->'conta', 'null'::jsonb, 
 select is(tests.fila(p_tipo => 'denuncia')->'itens'->0->>'causa_rotulo', 'Denúncia da comunidade', 'fila: motivo da denúncia');
 
 -- ===== filtros e selo =====
-select is(admin_fila_contagem('{"de":"2026-12-01"}'), 6, 'selo: igual ao total sem filtro');
-select is(admin_fila_contagem('{"de":"2026-12-01","bairro":9101,"categoria":"buraco","busca":"x"}'), 6, 'selo: ignora bairro, categoria e busca');
-select is(admin_fila_contagem('{"de":"2026-12-12"}'), (tests.fila('{"de":"2026-12-12"}')->>'total')::int, 'selo: segue o período como a fila');
-select is(admin_fila_contagem('{"de":"2026-12-12"}'), 3, 'selo: só o que entrou no período');
-select is(admin_fila_contagem('{}'), 6, 'selo: sem datas, os últimos 30 dias');
-select is(admin_fila_contagem('{"de":"2026-01-01"}'), 7, 'selo: período maior traz o item antigo');
-select is(tests.fila('{"bairro":9101}')->'contagens', '{"validacao":1,"conta":0,"denuncia":1,"fraude":1}'::jsonb, 'filtro: bairro');
-select is(tests.fila('{"categoria":"buraco"}')->'contagens', '{"validacao":2,"conta":0,"denuncia":0,"fraude":0}'::jsonb, 'filtro: categoria');
+select is(admin_fila_contagem(f::jsonb), 7, 'selo: todas as pendências, sem período nem outros filtros · ' || f)
+  from unnest(array['{}', '{"de":"2026-12-12"}', '{"de":"2020-01-01"}', '{"de":"2026-12-01","bairro":9101,"categoria":"buraco","busca":"x"}']) f;
+select is(admin_fila_listar(f::jsonb, 'pendentes', null, 'recentes', 1), tests.fila(), 'pendentes: o período não vale · ' || f)
+  from unnest(array['{}', '{"de":"2026-12-22"}', '{"de":"2020-01-01","ate":"2020-01-02"}']) f;
+select is((tests.fila('{"de":"2026-12-22"}', 'historico')->>'total')::int, 0, 'histórico: o período continua valendo');
+select is(tests.fila('{"bairro":9101}')->'contagens', '{"validacao":2,"conta":0,"denuncia":1,"fraude":1}'::jsonb, 'filtro: bairro');
+select is(tests.fila('{"categoria":"buraco"}')->'contagens', '{"validacao":3,"conta":0,"denuncia":0,"fraude":0}'::jsonb, 'filtro: categoria');
 select is(tests.fila('{"situacao":"resolvido"}'), tests.fila(), 'filtro: a situação do recorte não vale na fila');
 select is(tests.itens(tests.fila(jsonb_build_object('busca', app.protocolo_texto((select protocolo from problemas where id = :'p_den'))))), array['relato:' || :'r_den'], 'busca: protocolo');
 select is(tests.itens(tests.fila(jsonb_build_object('busca', '#' || left(:'u_obs', 8)))), array['conta:' || :'u_obs'], 'busca: #conta');
@@ -153,16 +152,16 @@ select is((tests.fila(jsonb_build_object('busca', '#' || :'u_exc'))->>'total')::
 select throws_ok(format('select admin_fila_listar(%L, %L, %L, %L, %s)', f, a, t, o, p), 'P0001', e, 'inválido: ' || n)
   from (values ('{}', 'x', null, 'recentes', 1, 'parametros_invalidos', 'aba'), ('{}', 'pendentes', 'x', 'recentes', 1, 'parametros_invalidos', 'tipo'),
                ('{}', 'pendentes', null, 'x', 1, 'parametros_invalidos', 'ordem'), ('{}', 'pendentes', null, 'recentes', 0, 'parametros_invalidos', 'página'),
-               ('{"de":"2020-01-01"}', 'pendentes', null, 'recentes', 1, 'periodo_invalido', 'período'),
+               ('{"de":"2020-01-01"}', 'historico', null, 'recentes', 1, 'periodo_invalido', 'período do histórico'),
                (jsonb_build_object('busca', repeat('a', 101))::text, 'pendentes', null, 'recentes', 1, 'parametros_invalidos', 'busca longa')) v(f, a, t, o, p, e, n);
 
 -- ===== páginas estáveis com datas empatadas =====
 savepoint paginas;
 select tests.prob('2026-12-20 10:00-03', 'buraco', 'pendente', 9101, 'publicacao') from generate_series(1, 23);
 create temp table pg as select i as pagina, o, x from generate_series(1, 4) i, unnest(tests.itens(tests.fila(p_pagina => i))) with ordinality t(x, o);
-select is((select array_agg(n order by pagina) from (select pagina, count(*)::int n from pg group by 1) z), array[10, 10, 9], 'páginas: 10, 10 e 9');
-select is((select count(distinct x)::int from pg), 29, 'páginas: nenhuma repetida ou perdida com data igual');
-select is((tests.fila(p_pagina => 9)->>'total')::int || ' ' || jsonb_array_length(tests.fila(p_pagina => 9)->'itens'), '29 0', 'páginas: depois da última');
+select is((select array_agg(n order by pagina) from (select pagina, count(*)::int n from pg group by 1) z), array[10, 10, 10], 'páginas: 10, 10 e 10');
+select is((select count(distinct x)::int from pg), 30, 'páginas: nenhuma repetida ou perdida com data igual');
+select is((tests.fila(p_pagina => 9)->>'total')::int || ' ' || jsonb_array_length(tests.fila(p_pagina => 9)->'itens'), '30 0', 'páginas: depois da última');
 select tests.em('2026-12-22 23:00-03');
 select is(tests.itens(tests.fila(p_pagina => 2)), (select array_agg(x order by o) from pg where pagina = 2), 'páginas: o relógio não muda a ordem');
 rollback to paginas;
@@ -188,14 +187,18 @@ rollback to antiga;
 -- ===== detalhe =====
 select throws_ok(format('select admin_sinal_detalhe(%L)', x), 'P0001', 'nao_encontrado', 'detalhe: ' || x) from unnest(array['conta:x', 'nada', '', 'problema:' || :'p_comum' || ':publicacao']) x;
 select is((select array_agg(k order by k) from jsonb_object_keys(j) k),
-  array['causa','causa_rotulo','contas','data_fila','decisoes_permitidas','denuncias','estado_esperado','explicacao','fotos','item','motivo_fila','objeto_id','objeto_tipo','prioridade','problema','relato','tipo'],
+  array['causa','causa_rotulo','contas','data_fila','decisoes_permitidas','denuncias','estado_esperado','explicacao','fotos','item','motivo_fila','objeto_id','objeto_tipo','pendente','prioridade','problema','relato','tipo'],
   'detalhe: chaves · ' || tipo) from det;
 select is(j->'fotos', '["f51-pub.jpg"]'::jsonb, 'detalhe: fotos da ocorrência') from det where j->>'motivo_fila' = 'publicacao';
 select is(j->'fotos', '[]'::jsonb, 'detalhe: a foto da conta excluída não sai') from det where tipo = 'denuncia';
 select is((j->'denuncias'->>'quantidade') || ' ' || (j->'denuncias'->'motivos'->0->>'motivo'), '2 Ofensivo', 'detalhe: denúncias abertas, a mais nova primeiro') from det where tipo = 'denuncia';
-select ok(j->'denuncias'->'motivos'->0 ?& array['motivo', 'criado_em'] and (select count(*) from jsonb_object_keys(j->'denuncias'->'motivos'->0)) = 2, 'detalhe: quem denunciou não aparece') from det where tipo = 'denuncia';
+select ok(j->'denuncias'->'motivos'->0 ?& array['denuncia_id', 'motivo', 'criado_em'] and (select count(*) from jsonb_object_keys(j->'denuncias'->'motivos'->0)) = 3, 'detalhe: quem denunciou não aparece') from det where tipo = 'denuncia';
 select is(j->'contas'->0->'sinais'->0->'evidencia', '{"confirmacoes":7}'::jsonb, 'detalhe: evidência da conta') from det where tipo = 'conta';
 select ok(j::text !~ '@', 'detalhe: nenhum e-mail · ' || tipo) from det;
+
+select is(j->'estado_esperado'->'denuncias', (select jsonb_agg(d.id order by d.id) from denuncias d where d.relato_id = :'r_den'), 'estado esperado da denúncia: as abertas') from det where tipo = 'denuncia';
+select ok(j->'estado_esperado'->'denuncias' <@ (select jsonb_agg(m->'denuncia_id') from jsonb_array_elements(j->'denuncias'->'motivos') m), 'denúncia: tudo o que se decide aparece') from det where tipo = 'denuncia';
+select ok((j->'pendente')::boolean, 'detalhe: pendente · ' || tipo) from det where tipo = 'conta';
 
 -- ===== decisões por motivo (D14) =====
 create function tests.dec(p jsonb) returns text language sql as $$ select string_agg(d->>'decisao', ',' order by o) from jsonb_array_elements(p) with ordinality t(d, o) $$;
@@ -203,7 +206,8 @@ select is(tests.dec(j->'decisoes_permitidas'), case j->>'motivo_fila' when 'veri
   from det where tipo = 'validacao' and j->>'motivo_fila' is not null;
 select is(tests.dec(j->'decisoes_permitidas'), 'ocultar,dispensar', 'D14: denúncia') from det where tipo = 'denuncia';
 select is(j->'decisoes_permitidas', '[]'::jsonb, 'D14: fraude não tem decisão sobre a ocorrência') from det where tipo = 'fraude';
-select is(j->'estado_esperado', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1}'::jsonb, 'estado esperado da ocorrência') from det where j->>'motivo_fila' = 'publicacao';
+select is(j->'estado_esperado', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1,"analise_recusada_em":null,"verificacao_zerada_em":null,
+  "contribuicoes":{"relatos":1,"confirmacoes":0,"respostas":0,"ultima":"2026-12-10T13:00:00.000000Z"}}'::jsonb, 'estado esperado da ocorrência, com as contribuições do ciclo') from det where j->>'motivo_fila' = 'publicacao';
 select is((select string_agg(d->>'rotulo', ' | ' order by o) from det, jsonb_array_elements(j->'contas'->0->'decisoes_permitidas') with ordinality t(d, o) where tipo = 'conta'),
   'Liberar conta | Manter em observação', 'conta em observação: rótulos');
 select is(j->'contas'->0->'estado_esperado', '{"em_observacao":true}'::jsonb, 'conta: estado esperado') from det where tipo = 'conta';
@@ -213,6 +217,10 @@ select is((select string_agg(d->>'rotulo', ' | ' order by o) from cb, jsonb_arra
 select is((select jsonb_agg(d->'sinais' order by o) from cb, jsonb_array_elements(c->'decisoes_permitidas') with ordinality t(d, o)),
   jsonb_build_array(jsonb_build_array(:'s_falso'), jsonb_build_array(:'s_gexc', :'s_falso')), 'conta fora de observação: revisar só os do item, ou todos ao colocar em observação');
 select ok((select d->>'efeito' ~ 'deixam de contar até a equipe liberar' from cb, jsonb_array_elements(c->'decisoes_permitidas') d where d->>'decisao' = 'manter'), 'efeito de colocar em observação dito');
+select is((select string_agg((x->>'sinal_id') || ' ' || (x->>'do_item'), ',' order by x->>'criado_em') from cb, jsonb_array_elements(c->'sinais') x),
+  :'s_gexc' || ' false,' || :'s_falso' || ' true', 'conta: mostra todos os sinais pendentes e marca os do item');
+select ok(bool_and(d->'sinais' <@ (select coalesce(jsonb_agg(x->'sinal_id'), '[]') from jsonb_array_elements(c->'sinais') x)), 'conta: nenhuma decisão leva sinal que a tela não mostra · ' || tipo)
+  from det, jsonb_array_elements(j->'contas') c, jsonb_array_elements(c->'decisoes_permitidas') d group by tipo;
 savepoint equipe;
 select tests.membro(:'u_g1', 'Da equipe', '{"lista":"R"}');
 select is((select tests.dec(c->'decisoes_permitidas') from jsonb_array_elements(admin_sinal_detalhe('fraude:' || :'p_fra')->'contas') c where c->>'conta_id' = :'u_g1'), 'liberar', 'membro ativo: não se oferece colocar em observação');
@@ -227,6 +235,59 @@ select is((select string_agg(causa, ',') from app.fila_itens() where item = 'con
 select is(admin_sinal_detalhe('conta:' || :'u_a')->'contas'->0->'estado_esperado', '{"em_observacao":false}'::jsonb, 'deslocamento: conta fora de observação');
 rollback to desloc;
 
+-- ===== pendência antiga, de cada tipo: nunca some (decisão do proprietário) =====
+savepoint antigas;
+select tests.prob('2025-03-01 10:00-03', 'buraco', 'aberto', 9102, 'verificacao') as a_ver \gset
+select tests.prob('2025-03-02 10:00-03', 'buraco', 'aberto', 9102) as a_den \gset
+select tests.prob('2025-03-03 10:00-03', 'buraco', 'aberto', 9102) as a_fra \gset
+select tests.relato(:'a_den', :'u_a', 'velho') as ra \gset
+insert into denuncias (relato_id, usuario_id, motivo, criado_em) values (:'ra', :'u_b', 'antiga', '2025-03-05 10:00-03');
+select tests.sinal(:'u_a', 'problema_falso', jsonb_build_object('problema', :'a_fra'), '2025-03-06 10:00-03');
+select tests.sinal(:'u_ler', 'rajada', '{"acoes":6,"minutos":3}', '2025-03-07 10:00-03');
+update perfis set em_observacao = true, observacao_desde = '2025-03-07 10:00-03' where id = :'u_ler';
+create temp table velhos as select unnest(array['problema:' || :'a_ver' || ':verificacao', 'relato:' || :'ra', 'fraude:' || :'a_fra', 'conta:' || :'u_ler']) as i, unnest(array['validacao', 'denuncia', 'fraude', 'conta']) as t;
+select ok(i = any (tests.itens(admin_fila_listar('{}', 'pendentes', t, 'antigas', 1))), 'mais de 365 dias: na fila · ' || t) from velhos;
+select is(admin_sinal_detalhe(i)->>'tipo', t, 'mais de 365 dias: abre · ' || t) from velhos;
+select is(admin_fila_contagem('{}'), 11, 'mais de 365 dias: no selo');
+select is(admin_fila_listar('{}', 'pendentes', null, 'recentes', 1)->'contagens', '{"validacao":5,"conta":2,"denuncia":2,"fraude":2}'::jsonb, 'mais de 365 dias: nos cartões');
+rollback to antigas;
+
+-- ===== data da denúncia: quando o item entrou na fila =====
+savepoint datas;
+select is((select data_fila from app.fila_itens() where tipo = 'denuncia'), '2026-12-13 12:00-03'::timestamptz, 'denúncia: a data é a da mais antiga aberta, não a do relato');
+insert into denuncias (relato_id, usuario_id, motivo, criado_em) values (:'r_den', :'u_g1', 'mais uma', '2026-12-20 12:00-03');
+select is((select data_fila from app.fila_itens() where tipo = 'denuncia'), '2026-12-13 12:00-03'::timestamptz, 'denúncia: outra denúncia não muda o lugar');
+update denuncias set decisao = 'dispensado' where relato_id = :'r_den' and criado_em < '2026-12-20';
+select is((select data_fila from app.fila_itens() where tipo = 'denuncia'), '2026-12-20 12:00-03'::timestamptz, 'denúncia: rodada nova, data nova');
+rollback to datas;
+
+-- ===== contas em observação sem sinal pendente =====
+savepoint obs;
+select is(admin_contas_em_observacao(1), '{"itens":[],"total":0}'::jsonb, 'observação: quem tem sinal pendente está na fila, não aqui');
+insert into app.sinais_revisao (sinal_id, decisao, ator, motivo) select id, 'mantida', null, 'Conferido' from sinais_suspeita where usuario_id = :'u_obs';
+select ok(not exists (select 1 from app.fila_itens() where usuario_id = :'u_obs'), 'observação: mantida sai da fila');
+select is(admin_contas_em_observacao(1), jsonb_build_object('total', 1, 'itens', jsonb_build_array(jsonb_build_object('item', 'conta:' || :'u_obs', 'conta_id', :'u_obs', 'apelido', 'f51_obs',
+  'observacao_desde', '2026-12-15T12:00:00+00:00', 'causa', 'confirmacao_em_massa', 'causa_rotulo', 'Confirmações em massa',
+  'ultima_revisao', jsonb_build_object('decisao', 'mantida', 'motivo', 'Conferido', 'criado_em', app.agora())))), 'observação: aparece na leitura própria');
+select is(admin_fila_contagem('{}'), 6, 'observação: não conta como pendência');
+select is((admin_sinal_detalhe('conta:' || :'u_obs')->'pendente')::text || (admin_sinal_detalhe('conta:' || :'u_obs')->'contas'->0->'sinais')::text, 'false[]', 'observação: o detalhe abre sem sinal pendente');
+select is((select string_agg((d->>'decisao') || (d->'sinais')::text, ',') from jsonb_array_elements(admin_sinal_detalhe('conta:' || :'u_obs')->'contas'->0->'decisoes_permitidas') d), 'liberar[]', 'observação: só oferece liberar');
+select is(admin_contas_em_observacao(2), '{"itens":[],"total":1}'::jsonb, 'observação: página além do fim');
+select throws_ok(format('select admin_contas_em_observacao(%s)', x), 'P0001', 'parametros_invalidos', 'observação: página inválida ' || x) from unnest(array['0', 'null']) x;
+update perfis set em_observacao = true where id = :'u_ban';
+update perfis set excluido = true where id = :'u_obs';
+select is((admin_contas_em_observacao(1)->>'total')::int, 0, 'observação: excluída e banida ficam fora');
+select throws_ok(format('select admin_sinal_detalhe(%L)', 'conta:' || x), 'P0001', 'nao_encontrado', 'observação: detalhe de excluída, banida ou comum não abre') from unnest(array[:'u_obs', :'u_ban', :'u_a']) x;
+select is((admin_resumo()->>'observacao')::int, (select count(*)::int from admin_listar_observacao()), 'painel antigo: contagem e lista concordam, sem conta excluída');
+rollback to obs;
+
+-- ===== conserto em análise de problema que voltou a pendente =====
+savepoint voltou;
+update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
+select ok(exists (select 1 from app.fila_itens() where item = 'problema:' || :'p_res' || ':resolucao'), 'pendente com conserto em análise: na fila');
+select ok(admin_sinal_detalhe('problema:' || :'p_res' || ':resolucao')->'decisoes_permitidas'->1->>'efeito' ~ 'continua aguardando confirmação', 'pendente com conserto em análise: efeito certo');
+rollback to voltou;
+
 -- ===== o que a liberação já encerrou não volta =====
 savepoint liberada;
 update perfis set liberada_em = '2026-12-08 09:00-03' where id in (:'u_g1', :'u_b');
@@ -235,7 +296,7 @@ rollback to liberada;
 
 -- ===== lista, vizinhas e exportação =====
 select is((select array_agg(x->>'problema_id' order by x->>'problema_id') from jsonb_array_elements(tests.lista('{"exibir":"sinalizadas"}')->'itens') x),
-  (select array_agg(distinct problema_id::text order by problema_id::text) from app.fila_itens() where data_fila > '2026-12-01'), 'lista: sinalizadas = ocorrências da fila');
+  (select array_agg(distinct problema_id::text order by problema_id::text) from app.fila_itens() where problema_id <> :'p_antigo'), 'lista: sinalizadas = ocorrências da fila');
 select is((select array_agg(x->>'problema_id' order by x->>'problema_id') from jsonb_array_elements(tests.lista()->'itens') x where (x->>'sinalizada')::boolean),
   (select array_agg(x->>'problema_id' order by x->>'problema_id') from jsonb_array_elements(tests.lista('{"exibir":"sinalizadas"}')->'itens') x), 'lista: a marca e o filtro concordam');
 select is((select x->>'motivo_sinal' from jsonb_array_elements(tests.lista()->'itens') x where x->>'problema_id' = :'p_pub'), 'Publicação em análise', 'lista: motivo do sinal');

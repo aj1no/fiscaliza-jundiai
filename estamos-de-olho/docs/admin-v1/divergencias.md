@@ -223,6 +223,10 @@ Contra as imagens oficiais, sem explicar nada, a 07 difere em 109.080 pixels e a
 
 ## Lote 05, parte A (fila e decisões, só servidor)
 
+### Decisão do proprietário
+
+**Pendência nunca some por ser antiga: aprovada pelo proprietário em 24/12/2026.** No kit, a fila, os cartões e a contagem do menu seguem o período. Aqui, não: toda pendência aparece e conta, de qualquer idade. Bairro, categoria e busca continuam valendo na fila e nos cartões; a contagem do menu ignora todos os filtros. O histórico das decisões continua seguindo o período.
+
 ### Decisões do coordenador, ainda sem confirmação do proprietário
 
 Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirmar ou mudar.
@@ -236,9 +240,16 @@ Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirm
 ### O que ficou diferente do plano
 
 - **Número do sinal:** é `uuid`, não `bigint`, porque é assim em `sinais_suspeita`.
-- **Estado esperado também na conta:** `admin_decidir_conta` recebe `p_estado_esperado` (`{"em_observacao": ...}`), que não estava no plano. Sem ele, uma tela antiga faria uma coisa diferente da que mostrou.
+- **Estado esperado nas três decisões:** o plano só o previa na ocorrência, com quatro campos. Agora cobre o que a tela mostrou, e qualquer mudança devolve `estado_mudou`. O detalhe e a ficha já o trazem pronto para devolver.
+   - Ocorrência: também as horas da última recusa e do último "continua", e a quantidade e a hora das contribuições do ciclo. Um relato que chega durante a análise pede nova leitura.
+   - Relato: as denúncias abertas (`p_estado_esperado` em `admin_decidir_relato`).
+   - Conta: se está em observação (`p_estado_esperado` em `admin_decidir_conta`). Os sinais decididos são sempre os que a tela mostra.
 - **Verificação na auditoria:** a ação é `decisao`, não `status`, com um rótulo para cada resultado: "Verificação: continua aberto", "Verificação: resolvido pela equipe" e "Verificação: marcado como falso".
 - **Fraudes e duplicidades (D17):** só saem dos sinais de grupo, de contas em sequência e de problema falso. O item sai da fila quando todos os sinais dele foram revisados.
 - **Grupo com conta excluída (D9):** o sinal deixa de citar as ocorrências, porque a lista delas mostraria o que a conta excluída fez. Vale para a fila e para a função antiga `admin_listar_observacao`, que também deixou de listar contas excluídas.
 - **Quem só lê Ocorrências:** vê `sinalizada` falso, e o filtro "Sinalizadas" vem vazio, sem erro e sem dizer que existe uma fila.
 - **Aprovar não força:** o servidor confere as regras de novo. Se as contribuições não bastarem mais, a ocorrência sai da análise sem ser publicada nem resolvida, e a auditoria diz "sem atingir o mínimo".
+- **Data da denúncia na fila:** é a da denúncia aberta mais antiga, que é quando o relato entrou na fila, e não a de registro do relato, como no kit. Outra denúncia não muda o lugar dele. Nas análises continua a de registro, porque a entrada delas não é gravada.
+- **Contas mantidas ou colocadas em observação:** saem da fila, mas ficam numa leitura à parte (`admin_contas_em_observacao`), e o detalhe delas abre para a equipe liberar. Não contam como pendência.
+- **Conserto em análise de problema que voltou a pendente:** aparece na fila para ser encerrado. Aprovar não resolve, porque o problema não está publicado.
+- **Painel antigo:** a contagem de contas em observação (`admin_resumo`) também deixou de fora as excluídas, e o motivo novo aparece como "Colocada em observação pela equipe".

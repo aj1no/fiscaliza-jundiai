@@ -104,6 +104,7 @@ as $$
     when 'contas_em_sequencia' then 'Contas criadas em sequência contribuíram na mesma ocorrência.'
     when 'problema_falso' then 'A conta relatou ou confirmou uma ocorrência que a equipe marcou como falsa.'
     when 'deslocamento' then 'O intervalo entre dois locais é curto para a distância. É um sinal para conferir, não uma prova.'
+    when 'decisao_equipe' then 'Uma pessoa da equipe colocou a conta em observação.'
   end
 $$;
 
@@ -122,10 +123,48 @@ as $$
      and not exists (select 1 from app.sinais_revisao v where v.sinal_id = s.id)
 $$;
 
+-- ===== o estado que a tela mostra =====
+-- O que o servidor aceita decidir: a publicação só em problema pendente; o conserto também no que voltou a pendente
+-- com a análise aberta, para dar para encerrar.
+create function app.em_analise_decidivel(p_problema public.problemas) returns boolean
+language sql immutable
+as $$
+  select p_problema.em_analise and coalesce((p_problema.status, p_problema.analise_motivo) in
+    (('pendente', 'publicacao'), ('pendente', 'resolucao'), ('aberto', 'resolucao'), ('aberto', 'verificacao')), false)
+$$;
+
+create function app.instante_texto(p timestamptz) returns text
+language sql immutable
+as $$
+  select to_char(p at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
+$$;
+
+-- Vai no detalhe e volta em p_estado_esperado de admin_decidir_problema. Além da situação, tem o que muda a cada
+-- rodada (as horas da última recusa e do último "continua") e a cada contribuição do ciclo: sem isso, uma tela antiga
+-- decidiria de novo, ou decidiria sem ter mostrado um relato novo.
+create function app.problema_estado(p_problema public.problemas) returns jsonb
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select jsonb_build_object(
+    'status', p_problema.status, 'em_analise', p_problema.em_analise, 'analise_motivo', p_problema.analise_motivo, 'ciclo_atual', p_problema.ciclo_atual,
+    'analise_recusada_em', app.instante_texto(p_problema.analise_recusada_em), 'verificacao_zerada_em', app.instante_texto(p_problema.verificacao_zerada_em),
+    'contribuicoes', (select jsonb_build_object('relatos', count(*) filter (where x.t = 'r'), 'confirmacoes', count(*) filter (where x.t = 'c'),
+                                                'respostas', count(*) filter (where x.t = 's'), 'ultima', app.instante_texto(max(x.em)))
+      from (select 'r' as t, r.criado_em as em from public.relatos r where r.problema_id = p_problema.id and r.ciclo = p_problema.ciclo_atual
+            union all
+            select 'c', c.criado_em from public.confirmacoes_resolucao c
+             where c.problema_id = p_problema.id and c.ciclo = p_problema.ciclo_atual and c.zerada_em is null
+            union all
+            select 's', o.respondida_em from public.sorteios o
+             where o.problema_id = p_problema.id and o.ciclo = p_problema.ciclo_atual and o.sorteada and o.resposta is not null) x))
+$$;
+
 -- ===== a fila =====
 -- validacao: em análise · denuncia: relato visível com denúncia aberta · fraude (D17): ocorrência citada por sinal
 -- de grupo ou de problema falso · conta: em observação com sinal sem revisão, ou fora dela com sinal de deslocamento
--- (D16: entra na fila e não restringe). data_fila: a do alerta para sinais, a de registro para o resto.
+-- (D16: entra na fila e não restringe). data_fila: a do último alerta para sinais; a da denúncia aberta mais antiga,
+-- que é quando o relato entrou na fila; e a de registro para as análises, porque a entrada delas não é gravada.
 -- prioridade: a ordem dos itens de uma mesma ocorrência. usuario_id só no item de conta.
 -- problema_id da conta: a ocorrência citada pelo sinal mais recente que cite alguma; senão, a última que ela relatou
 -- (ou confirmou) até o alerta.
@@ -147,12 +186,12 @@ as $$
   )
   select 'problema:' || pr.id || ':' || pr.analise_motivo, 'validacao', 'problema', pr.id::text, pr.id, null::uuid, pr.analise_motivo, pr.criado_em, 1
     from public.problemas pr
-   where pr.em_analise and pr.analise_motivo is not null
-     and (pr.status = 'aberto' or (pr.status = 'pendente' and pr.analise_motivo = 'publicacao'))
+   where app.em_analise_decidivel(pr)
   union all
-  select 'relato:' || r.id, 'denuncia', 'relato', r.id::text, r.problema_id, null, 'denuncia', r.criado_em, 2
-    from public.relatos r
-   where not r.oculto and exists (select 1 from public.denuncias d where d.relato_id = r.id and d.decisao is null)
+  select 'relato:' || r.id, 'denuncia', 'relato', r.id::text, r.problema_id, null, 'denuncia', min(d.criado_em), 2
+    from public.relatos r join public.denuncias d on d.relato_id = r.id and d.decisao is null
+   where not r.oculto
+   group by r.id
   union all
   select 'fraude:' || c.problema_id, 'fraude', 'problema', c.problema_id::text, c.problema_id, null,
          (array_agg(c.regra order by c.criado_em desc, c.sinal_id))[1], max(c.criado_em), 3
@@ -166,9 +205,10 @@ as $$
     from contas k
 $$;
 
--- Período, bairro e categoria do recorte (a situação não vale aqui) mais a busca: protocolo, #conta (começo do
--- número interno) ou texto, sem acento.
-create function app.fila_filtros(p jsonb) returns jsonb
+-- Bairro e categoria do recorte (a situação não vale aqui) mais a busca: protocolo, #conta (começo do número interno)
+-- ou texto, sem acento. O período vale só no histórico: uma pendência nunca some por ser antiga (decisão do
+-- proprietário, 24/12/2026).
+create function app.fila_filtros(p jsonb, p_com_periodo boolean) returns jsonb
 language plpgsql stable
 set search_path = public, app, extensions, pg_temp
 as $$
@@ -181,7 +221,8 @@ begin
   if coalesce(jsonb_typeof(p), 'null') not in ('object', 'null') then
     raise exception 'parametros_invalidos';
   end if;
-  v_f := app.admin_filtros(case when jsonb_typeof(p) = 'object' then p - 'situacao' else p end) - 'situacao';
+  p := case when jsonb_typeof(p) = 'object' then p - 'situacao' else '{}'::jsonb end;
+  v_f := case when p_com_periodo then app.admin_filtros(p) else app.admin_filtros(p - 'de' - 'ate') - 'de' - 'ate' end - 'situacao';
   v_busca := nullif(app.sem_acento(btrim(normalize(coalesce(p->>'busca', '')))), '');
   if char_length(v_busca) > 100 then
     raise exception 'parametros_invalidos';
@@ -197,7 +238,7 @@ begin
 end;
 $$;
 
--- Os itens com todos os filtros menos o tipo. O selo, os cartões e a lista saem daqui.
+-- As pendências com todos os filtros menos o tipo. Os cartões e a lista saem daqui.
 create function app.fila_filtrada(p jsonb)
 returns table (item text, tipo text, objeto_tipo text, objeto_id text, problema_id uuid, usuario_id uuid, causa text,
                data_fila timestamptz, prioridade int)
@@ -209,9 +250,7 @@ as $$
     left join public.problemas pr on pr.id = i.problema_id
     left join public.bairros b on b.id = pr.bairro_id
     left join public.perfis pf on pf.id = i.usuario_id
-   where i.data_fila >= ((p->>'de')::date)::timestamp at time zone 'America/Sao_Paulo'
-     and i.data_fila < ((p->>'ate')::date + 1)::timestamp at time zone 'America/Sao_Paulo'
-     and (p->>'bairro' is null or pr.bairro_id = (p->>'bairro')::int)
+   where (p->>'bairro' is null or pr.bairro_id = (p->>'bairro')::int)
      and (p->>'categoria' is null or pr.categoria = (p->>'categoria')::public.categoria)
      and (p->>'protocolo' is null or pr.protocolo = (p->>'protocolo')::bigint)
      and (p->>'conta' is null or starts_with(i.usuario_id::text, p->>'conta'))
@@ -279,7 +318,7 @@ as $$
 $$;
 
 -- Cada decisão com o rótulo do botão e o efeito, para a tela dizer só o que é verdade.
-create function app.decisoes_permitidas(p_motivo text) returns jsonb
+create function app.decisoes_permitidas(p_motivo text, p_status public.status_problema default null) returns jsonb
 language sql immutable
 set search_path = public, app, extensions, pg_temp
 as $$
@@ -293,14 +332,39 @@ as $$
       (6, 'verificacao', 'resolvido', 'Resolvido', 'O problema passa a resolvido por decisão da equipe.'),
       (7, 'verificacao', 'falso', 'Falso', 'O problema sai do mapa e passa para Recusadas. Quem relatou ou confirmou perde os pontos deste ciclo, e as contas entram na fila de fraudes.'),
       (8, 'denuncia', 'ocultar', 'Ocultar relato', 'O texto e a foto deste relato deixam de aparecer no aplicativo. A situação do problema e os outros relatos não mudam.'),
-      (9, 'denuncia', 'dispensar', 'Dispensar denúncia', 'O relato continua visível, e as denúncias abertas dele são encerradas.')
+      (9, 'denuncia', 'dispensar', 'Dispensar denúncia', 'O relato continua visível, e as denúncias abertas dele são encerradas.'),
+      (10, 'resolucao pendente', 'aprovar', 'Aprovar', 'O problema não está publicado, então não passa a resolvido: sai da análise e continua aguardando confirmação.'),
+      (11, 'resolucao pendente', 'recusar', 'Recusar', 'O conserto será recusado. O problema continua aguardando confirmação.')
     ) d(o, motivo, decisao, rotulo, efeito)
-   where d.motivo = p_motivo
+   where d.motivo = p_motivo || case when p_motivo = 'resolucao' and p_status = 'pendente' then ' pendente' else '' end
 $$;
 
--- Uma conta ligada a um item. p_sinais: os sinais do item. "sinais" de cada decisão é o que a tela devolve em
--- p_sinais de admin_decidir_conta: com a conta em observação, ou para colocá-la, todos os pendentes; para revisar sem
--- restrição, só os do item. Membro ativo da equipe não pode ser colocado em observação pelo painel.
+create function app.conta_ultima_revisao(p_usuario uuid) returns jsonb
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select jsonb_build_object('decisao', v.decisao, 'motivo', v.motivo, 'criado_em', v.criado_em)
+    from app.sinais_revisao v join public.sinais_suspeita s on s.id = v.sinal_id
+   where s.usuario_id = p_usuario order by v.criado_em desc, v.sinal_id limit 1
+$$;
+
+-- Contas em observação que não estão na fila, porque todos os sinais já foram revisados. Não são pendências: ficam numa
+-- leitura à parte, para a equipe poder liberá-las. causa: a do sinal mais recente.
+create function app.contas_observacao_sem_sinal() returns table (usuario_id uuid, desde timestamptz, causa text)
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select pf.id, pf.observacao_desde,
+         (select s.regra from public.sinais_suspeita s where s.usuario_id = pf.id order by s.criado_em desc, s.id limit 1)
+    from public.perfis pf
+   where pf.em_observacao and not pf.excluido and not pf.banido
+     and not exists (select 1 from app.sinais_pendentes() p where p.usuario_id = pf.id)
+$$;
+
+-- Uma conta ligada a um item. p_sinais: os sinais do item. "sinais" traz todos os pendentes da conta, com do_item: o que
+-- se decide é sempre o que a tela mostra. "sinais" de cada decisão é o que volta em p_sinais de admin_decidir_conta: com
+-- a conta em observação, ou para colocá-la, todos os pendentes; para revisar sem restrição, só os do item. Sem sinal
+-- pendente (conta mantida ou colocada em observação), resta liberar. Membro ativo da equipe não pode ser colocado em observação pelo painel.
 create function app.fila_conta_json(p_usuario uuid, p_sinais uuid[]) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
@@ -316,7 +380,7 @@ as $$
     'observacao_desde', case when pf.em_observacao then pf.observacao_desde end, 'da_equipe', e.sim,
     'estado_esperado', jsonb_build_object('em_observacao', pf.em_observacao),
     'sinais', (select coalesce(jsonb_agg(jsonb_build_object(
-                        'sinal_id', t.sinal_id, 'regra', t.regra, 'rotulo', app.fila_causa_texto(t.regra), 'explicacao', app.fila_explicacao(t.regra),
+                        'sinal_id', t.sinal_id, 'do_item', t.sinal_id = any (p_sinais), 'regra', t.regra, 'rotulo', app.fila_causa_texto(t.regra), 'explicacao', app.fila_explicacao(t.regra),
                         'criado_em', t.criado_em, 'evidencia', app.sinal_evidencia(t.regra, t.detalhe),
                         'contas_ligadas', (select coalesce(jsonb_agg(jsonb_build_object('conta_id', o.id, 'apelido', o.apelido) order by o.id), '[]'::jsonb)
                                              from public.perfis o
@@ -326,12 +390,13 @@ as $$
                         'ocorrencias', (select coalesce(jsonb_agg(jsonb_build_object('problema_id', pr.id, 'protocolo', pr.protocolo) order by pr.protocolo), '[]'::jsonb)
                                           from public.problemas pr where pr.id = any (app.sinal_problemas(t.regra, t.detalhe))))
                         order by t.criado_em desc, t.sinal_id), '[]'::jsonb)
-                 from todos t where t.sinal_id = any (p_sinais)),
+                 from todos t),
+    'ultima_revisao', app.conta_ultima_revisao(pf.id),
     'decisoes_permitidas', case when pf.em_observacao then jsonb_build_array(
         jsonb_build_object('decisao', 'liberar', 'rotulo', 'Liberar conta', 'sinais', l.todos,
-          'efeito', 'As ações da conta voltam a contar. Com isso, a regra automática pode publicar ou resolver problemas em que ela participou.'),
-        jsonb_build_object('decisao', 'manter', 'rotulo', 'Manter em observação', 'sinais', l.todos,
-          'efeito', 'A conta continua em observação, e as ações dela seguem sem contar. Nenhum problema muda.'))
+          'efeito', 'As ações da conta voltam a contar. Com isso, a regra automática pode publicar ou resolver problemas em que ela participou.'))
+        || case when l.todos = '[]'::jsonb then '[]'::jsonb else jsonb_build_array(jsonb_build_object('decisao', 'manter', 'rotulo', 'Manter em observação', 'sinais', l.todos,
+          'efeito', 'A conta continua em observação, e as ações dela seguem sem contar. Nenhum problema muda.')) end
       else jsonb_build_array(jsonb_build_object('decisao', 'liberar', 'rotulo', 'Sinal revisado, sem restrição', 'sinais', l.do_item,
           'efeito', 'Os sinais ficam como revisados. A conta e os problemas não mudam.'))
         || case when e.sim then '[]'::jsonb else jsonb_build_array(jsonb_build_object('decisao', 'manter', 'rotulo', 'Colocar em observação', 'sinais', l.todos,
@@ -349,13 +414,15 @@ as $$
   select jsonb_build_object(
     'item', p_item, 'tipo', p_tipo, 'objeto_tipo', p_objeto_tipo, 'objeto_id', p_objeto_id,
     'causa', p_causa, 'causa_rotulo', app.fila_causa_texto(p_causa), 'explicacao', app.fila_explicacao(p_causa),
-    'data_fila', p_data, 'prioridade', p_prioridade,
+    'data_fila', p_data, 'prioridade', p_prioridade, 'pendente', true,
     'problema', app.fila_problema_json(p_problema),
     'motivo_fila', case when p_tipo = 'validacao' then p_causa end,
-    'decisoes_permitidas', case when p_tipo in ('validacao', 'denuncia') then app.decisoes_permitidas(p_causa) else '[]'::jsonb end,
-    'estado_esperado', case when p_tipo = 'validacao' then
-       (select jsonb_build_object('status', pr.status, 'em_analise', pr.em_analise, 'analise_motivo', pr.analise_motivo, 'ciclo_atual', pr.ciclo_atual)
-          from public.problemas pr where pr.id = p_problema) end,
+    'decisoes_permitidas', case when p_tipo in ('validacao', 'denuncia')
+       then app.decisoes_permitidas(p_causa, (select pr.status from public.problemas pr where pr.id = p_problema)) else '[]'::jsonb end,
+    'estado_esperado', case p_tipo
+       when 'validacao' then (select app.problema_estado(pr) from public.problemas pr where pr.id = p_problema)
+       when 'denuncia' then (select jsonb_build_object('denuncias', coalesce(jsonb_agg(d.id order by d.id), '[]'::jsonb))
+                               from public.denuncias d where d.relato_id = p_objeto_id::uuid and d.decisao is null) end,
     'contas', case p_tipo
        when 'conta' then jsonb_build_array(app.fila_conta_json(p_usuario,
          (select array_agg(s.sinal_id) from app.sinais_pendentes() s where s.usuario_id = p_usuario and (s.em_observacao or s.regra = 'deslocamento'))))
@@ -369,10 +436,9 @@ as $$
                  'autor', case when pf.excluido then jsonb_build_object('excluida', true) else jsonb_build_object('conta_id', pf.id, 'apelido', pf.apelido) end)
           from public.relatos r join public.perfis pf on pf.id = r.usuario_id where r.id = p_objeto_id::uuid) end,
     'denuncias', case when p_tipo = 'denuncia' then
-       (select jsonb_build_object('quantidade', count(*), 'motivos', coalesce(jsonb_agg(jsonb_build_object('motivo', d.motivo, 'criado_em', d.criado_em)
-                                    order by d.o) filter (where d.o <= 20), '[]'::jsonb))
-          from (select x.motivo, x.criado_em, row_number() over (order by x.criado_em desc, x.id) as o
-                  from public.denuncias x where x.relato_id = p_objeto_id::uuid and x.decisao is null) d) end,
+       (select jsonb_build_object('quantidade', count(*), 'motivos', coalesce(jsonb_agg(jsonb_build_object('denuncia_id', d.id, 'motivo', d.motivo, 'criado_em', d.criado_em)
+                                    order by d.criado_em desc, d.id), '[]'::jsonb))
+          from public.denuncias d where d.relato_id = p_objeto_id::uuid and d.decisao is null) end,
     'fotos', (select coalesce(jsonb_agg(r.foto_path order by r.criado_em, r.ordem), '[]'::jsonb)
                 from public.relatos r join public.perfis pf on pf.id = r.usuario_id
                where r.problema_id = p_problema and r.foto_path is not null and not pf.excluido and app.membro_tem('lista', 'r')
@@ -391,7 +457,7 @@ as $$
 $$;
 
 -- ===== RPCs de leitura =====
--- contagens segue todos os filtros menos o tipo; total é o do tipo pedido (ou a soma). Página de 10. Empate de data:
+-- contagens segue todos os filtros menos o tipo, e o período só no histórico; total é o do tipo pedido (ou a soma). Página de 10. Empate de data:
 -- prioridade e item, que não mudam com a hora.
 create function public.admin_fila_listar(p_filtros jsonb, p_aba text, p_tipo text, p_ordem text, p_pagina int) returns jsonb
 language plpgsql stable security definer
@@ -406,7 +472,7 @@ begin
      or p_ordem is null or p_ordem not in ('recentes', 'antigas') or p_pagina is null or p_pagina < 1 then
     raise exception 'parametros_invalidos';
   end if;
-  v_f := app.fila_filtros(p_filtros);
+  v_f := app.fila_filtros(p_filtros, p_aba = 'historico');
   v_pular := (p_pagina - 1)::bigint * 10;
   if p_aba = 'pendentes' then
     return (
@@ -452,7 +518,7 @@ begin
 end;
 $$;
 
--- O selo do menu: pendências com a data da fila no período, sem bairro, categoria nem busca, como no kit.
+-- O selo do menu: todas as pendências. Nenhum filtro vale, nem o período.
 create function public.admin_fila_contagem(p_filtros jsonb) returns int
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -462,11 +528,12 @@ begin
   if coalesce(jsonb_typeof(p_filtros), 'null') not in ('object', 'null') then
     raise exception 'parametros_invalidos';
   end if;
-  return (select count(*)::int from app.fila_filtrada(app.fila_filtros(jsonb_build_object('de', p_filtros->>'de', 'ate', p_filtros->>'ate'))));
+  return (select count(*)::int from app.fila_itens());
 end;
 $$;
 
--- Item que não está mais pendente: nao_encontrado.
+-- Item que não está mais pendente: nao_encontrado. A exceção é a conta que continua em observação: o detalhe abre com
+-- pendente falso, para a equipe poder liberá-la.
 create function public.admin_sinal_detalhe(p_item text) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -478,20 +545,49 @@ begin
   select app.fila_item_json(i.item, i.tipo, i.objeto_tipo, i.objeto_id, i.problema_id, i.usuario_id, i.causa, i.data_fila, i.prioridade)
     into v from app.fila_itens() i where i.item = p_item;
   if v is null then
+    select app.fila_item_json('conta:' || c.usuario_id, 'conta', 'conta', c.usuario_id::text, null, c.usuario_id, c.causa, c.desde, 4) || '{"pendente":false}'::jsonb
+      into v from app.contas_observacao_sem_sinal() c where p_item = 'conta:' || c.usuario_id;
+  end if;
+  if v is null then
     raise exception 'nao_encontrado';
   end if;
   return v;
 end;
 $$;
 
+-- As contas em observação que não estão na fila. Página de 10, da mais recente para a mais antiga.
+create function public.admin_contas_em_observacao(p_pagina int) returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  perform app.exigir_permissao('moderacao', 'r');
+  if p_pagina is null or p_pagina < 1 then
+    raise exception 'parametros_invalidos';
+  end if;
+  return (
+    with c as materialized (
+      select c.*, row_number() over (order by c.desde desc nulls last, c.usuario_id) as pos from app.contas_observacao_sem_sinal() c
+    )
+    select jsonb_build_object(
+      'itens', (select coalesce(jsonb_agg(jsonb_build_object(
+                         'item', 'conta:' || c.usuario_id, 'conta_id', c.usuario_id, 'apelido', pf.apelido, 'observacao_desde', c.desde,
+                         'causa', c.causa, 'causa_rotulo', app.fila_causa_texto(c.causa), 'ultima_revisao', app.conta_ultima_revisao(c.usuario_id)) order by c.pos), '[]'::jsonb)
+                  from c join public.perfis pf on pf.id = c.usuario_id
+                 where c.pos > (p_pagina - 1)::bigint * 10 and c.pos <= p_pagina::bigint * 10),
+      'total', (select count(*) from c)));
+end;
+$$;
+
 revoke all on function app.uuid_ou_nulo(text), app.contas_visiveis(jsonb), app.sinal_problemas(text, jsonb), app.sinal_detalhe_visivel(text, jsonb),
   app.sinal_evidencia(text, jsonb), app.fila_causa_texto(text), app.fila_explicacao(text), app.sinais_pendentes(), app.fila_itens(),
-  app.fila_filtros(jsonb), app.fila_filtrada(jsonb), app.fila_historico(jsonb), app.fila_problema_json(uuid), app.conta_da_equipe(uuid),
-  app.decisoes_permitidas(text), app.fila_conta_json(uuid, uuid[]),
+  app.fila_filtros(jsonb, boolean), app.fila_filtrada(jsonb), app.em_analise_decidivel(public.problemas), app.instante_texto(timestamptz),
+  app.problema_estado(public.problemas), app.conta_ultima_revisao(uuid), app.contas_observacao_sem_sinal(), app.fila_historico(jsonb), app.fila_problema_json(uuid), app.conta_da_equipe(uuid),
+  app.decisoes_permitidas(text, public.status_problema), app.fila_conta_json(uuid, uuid[]),
   app.fila_item_json(text, text, text, text, uuid, uuid, text, timestamptz, int), app.ficha_moderacao(uuid)
   from public, anon, authenticated;
-revoke all on function public.admin_fila_listar(jsonb, text, text, text, int), public.admin_fila_contagem(jsonb), public.admin_sinal_detalhe(text) from public, anon;
-grant execute on function public.admin_fila_listar(jsonb, text, text, text, int), public.admin_fila_contagem(jsonb), public.admin_sinal_detalhe(text) to authenticated;
+revoke all on function public.admin_fila_listar(jsonb, text, text, text, int), public.admin_fila_contagem(jsonb), public.admin_sinal_detalhe(text), public.admin_contas_em_observacao(int) from public, anon;
+grant execute on function public.admin_fila_listar(jsonb, text, text, text, int), public.admin_fila_contagem(jsonb), public.admin_sinal_detalhe(text), public.admin_contas_em_observacao(int) to authenticated;
 
 -- ===== o que muda nas funções que já existiam =====
 -- Sem conta excluída, nem na lista nem no detalhe do sinal.
@@ -514,6 +610,26 @@ begin
      order by pf.observacao_desde, pf.id;
 end;
 $function$;
+
+-- A contagem do painel antigo segue a lista: sem conta excluída.
+create or replace function public.admin_resumo() returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  if (app.membro_atual()).id is null then
+    return null;
+  end if;
+  if app.cfg('admin_exige_mfa') <> 0 and not app.sessao_aal2() then
+    return jsonb_build_object('precisa_mfa', true, 'observacao', 0, 'em_analise', 0);
+  end if;
+  return jsonb_build_object(
+    'precisa_mfa', false,
+    'observacao', (select count(*)::int from public.perfis where em_observacao and not excluido),
+    'em_analise', (select count(*)::int from public.problemas
+                    where em_analise and status in ('pendente', 'aberto')));
+end;
+$$;
 
 -- Igual à do lote 04, com "Sinalizadas" ligada à fila. Vizinhas e exportação leem esta função.
 create or replace function app.admin_lista_ordenada(p jsonb, p_membro uuid, p_ordem text, p_dir int)
@@ -603,9 +719,10 @@ declare
   v_f jsonb;
   v_membro uuid;
   v_pular bigint;
-  v_moderacao boolean := app.membro_tem('moderacao', 'r');
+  v_moderacao boolean;
 begin
   perform app.exigir_permissao('lista', 'r');
+  v_moderacao := app.membro_tem('moderacao', 'r');
   perform app.exigir_ordem_lista(p_ordem, p_dir);
   if p_pagina is null or p_pagina < 1 or p_tamanho is null or p_tamanho not in (10, 25, 50) then
     raise exception 'parametros_invalidos';

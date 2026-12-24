@@ -222,7 +222,7 @@ begin
 end;
 $function$;
 
-drop function public.admin_decidir_problema(uuid, text, text, text, jsonb, uuid), public.admin_decidir_relato(uuid, text, text, uuid),
+drop function public.admin_decidir_problema(uuid, text, text, text, jsonb, uuid), public.admin_decidir_relato(uuid, text, text, jsonb, uuid),
   public.admin_decidir_conta(uuid, text, text, uuid[], jsonb, uuid);
 drop function app.decisao_repetida(uuid, text, jsonb), app.exigir_motivo(text), app.liberar_interna(uuid), app.decidir_analise_interna(uuid, boolean),
   app.decidir_verificacao_interna(uuid, text), app.decidir_denuncia_interna(uuid, text);

@@ -328,6 +328,7 @@ declare
   v_res jsonb;
   v_pr public.problemas;
   v_dep public.problemas;
+  v_estado jsonb;
   v_antes jsonb;
   v_depois jsonb;
   v_sit_antes text;
@@ -355,12 +356,15 @@ begin
   if not found then
     raise exception 'nao_encontrado';
   end if;
-  v_antes := jsonb_build_object('status', v_pr.status, 'em_analise', v_pr.em_analise, 'analise_motivo', v_pr.analise_motivo, 'ciclo_atual', v_pr.ciclo_atual);
-  if exists (select 1 from jsonb_each_text(v_antes) e where e.value is distinct from p_estado_esperado->>e.key) then
+  v_estado := app.problema_estado(v_pr);
+  if exists (select 1 from jsonb_object_keys(v_estado) k where not p_estado_esperado ? k) then
+    raise exception 'parametros_invalidos';
+  end if;
+  if exists (select 1 from jsonb_each(v_estado) e where e.value is distinct from p_estado_esperado->e.key) then
     raise exception 'estado_mudou';
   end if;
-  if not v_pr.em_analise or v_pr.analise_motivo is distinct from p_motivo_fila
-     or not (v_pr.status = 'aberto' or (v_pr.status = 'pendente' and p_motivo_fila = 'publicacao')) then
+  v_antes := jsonb_build_object('status', v_pr.status, 'em_analise', v_pr.em_analise, 'analise_motivo', v_pr.analise_motivo, 'ciclo_atual', v_pr.ciclo_atual);
+  if not app.em_analise_decidivel(v_pr) or v_pr.analise_motivo <> p_motivo_fila then
     raise exception 'nao_elegivel';
   end if;
   v_sit_antes := app.situacao_painel(v_pr);
@@ -374,8 +378,11 @@ begin
   select * into v_dep from public.problemas pr where pr.id = p_problema;
   v_mudou := v_dep.status <> v_pr.status;
   v_depois := jsonb_build_object('status', v_dep.status, 'em_analise', v_dep.em_analise, 'analise_motivo', v_dep.analise_motivo, 'ciclo_atual', v_dep.ciclo_atual);
-  -- app.situacao_painel lê a linha de auditoria que ainda vai ser gravada; a recusa da publicação é Recusado por definição (D13)
-  v_sit_depois := case when p_motivo_fila = 'publicacao' and p_decisao = 'recusar' then 'recusado' else app.situacao_painel(v_dep) end;
+  -- app.situacao_painel lê a linha de auditoria que ainda vai ser gravada. Num problema pendente, a recusa da publicação
+  -- é Recusado por definição (D13), e a do conserto não é
+  v_sit_depois := case when p_decisao = 'recusar' and v_dep.status = 'pendente'
+                       then case p_motivo_fila when 'publicacao' then 'recusado' else 'validacao' end
+                       else app.situacao_painel(v_dep) end;
   v_rotulo := case p_motivo_fila || ' ' || p_decisao
     when 'publicacao aprovar' then case when v_mudou then 'Publicação aprovada' else 'Publicação aprovada, sem atingir o mínimo' end
     when 'publicacao recusar' then 'Publicação recusada'
@@ -399,7 +406,9 @@ end;
 $$;
 
 -- ===== relato =====
-create function public.admin_decidir_relato(p_relato uuid, p_decisao text, p_motivo text, p_operacao uuid) returns jsonb
+-- p_estado_esperado = {denuncias: [ids abertas]}, como vem no detalhe. Se chegou ou foi encerrada alguma, quem decidiu
+-- não viu o conjunto de agora: estado_mudou.
+create function public.admin_decidir_relato(p_relato uuid, p_decisao text, p_motivo text, p_estado_esperado jsonb, p_operacao uuid) returns jsonb
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
@@ -409,11 +418,13 @@ declare
   v_res jsonb;
   v_problema uuid;
   v_oculto boolean;
+  v_vistas uuid[];
+  v_ids uuid[];
   v_abertas int;
 begin
   perform app.exigir_permissao('moderacao', 'w');
   v_motivo := app.exigir_motivo(p_motivo);
-  v_pedido := jsonb_build_object('relato', p_relato, 'decisao', p_decisao, 'motivo', v_motivo);
+  v_pedido := jsonb_build_object('relato', p_relato, 'decisao', p_decisao, 'motivo', v_motivo, 'estado', p_estado_esperado);
   v_res := app.decisao_repetida(p_operacao, 'decisao_relato', v_pedido);
   if v_res is not null then
     return v_res;
@@ -421,6 +432,11 @@ begin
   if p_decisao is null or p_decisao not in ('ocultar', 'dispensar') then
     raise exception 'decisao_invalida';
   end if;
+  if jsonb_typeof(p_estado_esperado->'denuncias') is distinct from 'array' then
+    raise exception 'parametros_invalidos';
+  end if;
+  select coalesce(array_agg(distinct app.uuid_ou_nulo(x) order by app.uuid_ou_nulo(x)), '{}') into v_vistas
+    from jsonb_array_elements_text(p_estado_esperado->'denuncias') x;
 
   select r.problema_id, r.oculto into v_problema, v_oculto from public.relatos r where r.id = p_relato for update;
   if not found then
@@ -429,8 +445,9 @@ begin
   if not exists (select 1 from public.denuncias d where d.relato_id = p_relato) then
     raise exception 'nao_elegivel';
   end if;
-  select count(*) into v_abertas from public.denuncias d where d.relato_id = p_relato and d.decisao is null;
-  if v_abertas = 0 or v_oculto then
+  select coalesce(array_agg(d.id order by d.id), '{}') into v_ids from public.denuncias d where d.relato_id = p_relato and d.decisao is null;
+  v_abertas := cardinality(v_ids);
+  if v_abertas = 0 or v_oculto or v_ids <> v_vistas then
     raise exception 'estado_mudou';
   end if;
 
@@ -467,7 +484,7 @@ declare
   v_pf public.perfis;
   v_problemas uuid[];
   v_problema uuid;
-  v_status jsonb;
+  v_situacoes jsonb;
   v_caso text;
   v_causa text;
   v_da_conta boolean;
@@ -495,9 +512,15 @@ begin
   foreach v_problema in array v_problemas loop
     perform 1 from public.problemas pr where pr.id = v_problema for update;
   end loop;
-  select * into v_pf from public.perfis pf where pf.id = p_usuario for update;
+  -- "no key": a varredura grava o sinal, que segura a chave desta linha, antes de pedir as ocorrências. Um "for update"
+  -- esperaria por ela enquanto ela espera por nós
+  select * into v_pf from public.perfis pf where pf.id = p_usuario for no key update;
   if not found or v_pf.excluido then
     raise exception 'nao_encontrado';
+  end if;
+  -- a conta entrou em outra ocorrência enquanto esperávamos: ela não está travada, e o efeito não a contaria
+  if v_problemas is distinct from (select coalesce(array_agg(t order by t), '{}') from app.problemas_tocados(p_usuario) t) then
+    raise exception 'estado_mudou';
   end if;
   if v_pf.banido or v_pf.em_observacao <> (p_estado_esperado->>'em_observacao')::boolean then
     raise exception 'estado_mudou';
@@ -522,7 +545,8 @@ begin
     from public.sinais_suspeita s where s.id = any (v_sinais);
   v_da_conta := v_pf.em_observacao or coalesce(v_da_conta, false);
 
-  select jsonb_object_agg(pr.id, pr.status) into v_status from public.problemas pr where pr.id = any (v_problemas);
+  -- a situação do painel, e não só o status: um Recusado pode voltar a Em validação
+  select jsonb_object_agg(pr.id, app.situacao_painel(pr)) into v_situacoes from public.problemas pr where pr.id = any (v_problemas);
   insert into app.sinais_revisao (sinal_id, decisao, ator, motivo) select x, v_caso, auth.uid(), v_motivo from unnest(v_sinais) x;
   if v_caso = 'liberada' then
     perform app.liberar_interna(p_usuario);
@@ -533,7 +557,7 @@ begin
     select s.id, v_caso, auth.uid(), v_motivo from public.sinais_suspeita s
      where s.usuario_id = p_usuario and s.regra = 'decisao_equipe' and not exists (select 1 from app.sinais_revisao v where v.sinal_id = s.id);
   end if;
-  select count(*) into v_mudaram from public.problemas pr where pr.id = any (v_problemas) and pr.status::text <> v_status->>pr.id::text;
+  select count(*) into v_mudaram from public.problemas pr where pr.id = any (v_problemas) and app.situacao_painel(pr) <> v_situacoes->>pr.id::text;
 
   v_rotulo := case v_caso when 'liberada' then 'Conta liberada' when 'mantida' then 'Observação mantida'
                           when 'sem_restricao' then 'Sinal revisado, sem restrição' else 'Conta colocada em observação' end;
@@ -561,7 +585,7 @@ $$;
 
 revoke all on function app.liberar_interna(uuid), app.decidir_analise_interna(uuid, boolean), app.decidir_verificacao_interna(uuid, text),
   app.decidir_denuncia_interna(uuid, text), app.exigir_motivo(text), app.decisao_repetida(uuid, text, jsonb) from public, anon, authenticated;
-revoke all on function public.admin_decidir_problema(uuid, text, text, text, jsonb, uuid), public.admin_decidir_relato(uuid, text, text, uuid),
+revoke all on function public.admin_decidir_problema(uuid, text, text, text, jsonb, uuid), public.admin_decidir_relato(uuid, text, text, jsonb, uuid),
   public.admin_decidir_conta(uuid, text, text, uuid[], jsonb, uuid) from public, anon;
-grant execute on function public.admin_decidir_problema(uuid, text, text, text, jsonb, uuid), public.admin_decidir_relato(uuid, text, text, uuid),
+grant execute on function public.admin_decidir_problema(uuid, text, text, text, jsonb, uuid), public.admin_decidir_relato(uuid, text, text, jsonb, uuid),
   public.admin_decidir_conta(uuid, text, text, uuid[], jsonb, uuid) to authenticated;

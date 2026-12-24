@@ -1,6 +1,6 @@
 -- Reversão de migrations/20261222000500_admin_fila.sql (não é migração: roda à mão ou por
--- scripts/admin-v1/reversao.mjs, só na pilha descartável). Devolve a lista, a ficha e admin_listar_observacao
--- como eram e apaga a fila com as revisões dos sinais. A auditoria das decisões fica.
+-- scripts/admin-v1/reversao.mjs, só na pilha descartável). Devolve a lista, a ficha, admin_listar_observacao
+-- e admin_resumo como eram e apaga a fila com as revisões dos sinais. A auditoria das decisões fica.
 
 create or replace function app.admin_lista_ordenada(p jsonb, p_membro uuid, p_ordem text, p_dir int)
 returns table (problema_id uuid, protocolo bigint, categoria public.categoria, bairro text, situacao text,
@@ -199,10 +199,31 @@ begin
 end;
 $function$;
 
-drop function public.admin_fila_listar(jsonb, text, text, text, int), public.admin_fila_contagem(jsonb), public.admin_sinal_detalhe(text);
+create or replace function public.admin_resumo() returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+begin
+  if (app.membro_atual()).id is null then
+    return null;
+  end if;
+  if app.cfg('admin_exige_mfa') <> 0 and not app.sessao_aal2() then
+    return jsonb_build_object('precisa_mfa', true, 'observacao', 0, 'em_analise', 0);
+  end if;
+  return jsonb_build_object(
+    'precisa_mfa', false,
+    'observacao', (select count(*)::int from public.perfis where em_observacao),
+    'em_analise', (select count(*)::int from public.problemas
+                    where em_analise and status in ('pendente', 'aberto')));
+end;
+$$;
+
+drop function public.admin_contas_em_observacao(int), public.admin_fila_listar(jsonb, text, text, text, int), public.admin_fila_contagem(jsonb), public.admin_sinal_detalhe(text);
 drop function app.ficha_moderacao(uuid), app.fila_item_json(text, text, text, text, uuid, uuid, text, timestamptz, int),
-  app.fila_conta_json(uuid, uuid[]), app.decisoes_permitidas(text), app.conta_da_equipe(uuid), app.fila_problema_json(uuid),
-  app.fila_historico(jsonb), app.fila_filtrada(jsonb), app.fila_filtros(jsonb), app.fila_itens(), app.sinais_pendentes(),
+  app.fila_conta_json(uuid, uuid[]), app.decisoes_permitidas(text, public.status_problema), app.contas_observacao_sem_sinal(), app.conta_ultima_revisao(uuid),
+  app.conta_da_equipe(uuid), app.fila_problema_json(uuid),
+  app.fila_historico(jsonb), app.fila_filtrada(jsonb), app.fila_filtros(jsonb, boolean), app.fila_itens(),
+  app.problema_estado(public.problemas), app.instante_texto(timestamptz), app.em_analise_decidivel(public.problemas), app.sinais_pendentes(),
   app.fila_explicacao(text), app.fila_causa_texto(text), app.sinal_evidencia(text, jsonb), app.sinal_detalhe_visivel(text, jsonb),
   app.sinal_problemas(text, jsonb), app.contas_visiveis(jsonb), app.uuid_ou_nulo(text);
 drop table app.sinais_revisao;

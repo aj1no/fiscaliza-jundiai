@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(183);
+select plan(225);
 
 -- Decisões motivadas (lote 05): objeto certo, motivo, estado esperado, operação repetida, conjunto do D14, caminho
 -- inteiro do "Recusado" (D13), conta em observação e fora dela, e o mesmo efeito das funções antigas.
@@ -35,8 +35,9 @@ begin
   perform tests.como_admin_db();
   return v;
 end; $$;
-create function tests.estado(p uuid) returns jsonb language sql as $$
-  select jsonb_build_object('status', status, 'em_analise', em_analise, 'analise_motivo', analise_motivo, 'ciclo_atual', ciclo_atual) from public.problemas where id = p
+create function tests.estado(p uuid) returns jsonb language sql as $$ select app.problema_estado(pr) from public.problemas pr where pr.id = p $$;
+create function tests.abertas(p uuid) returns jsonb language sql as $$
+  select jsonb_build_object('denuncias', coalesce(jsonb_agg(id), '[]')) from public.denuncias where relato_id = p and decisao is null
 $$;
 create function tests.sit(p uuid) returns text language sql as $$ select app.situacao_painel(pr) from public.problemas pr where pr.id = p $$;
 -- decide como quem está na sessão, com o estado de agora
@@ -108,7 +109,7 @@ select tests.relatar_em(:'n4', 'calcada', 2000) as p_comum \gset
 create table tests.chamadas (n int, sql text);
 insert into tests.chamadas values
   (1, format('select admin_decidir_problema(%L, %L, %L, %L, %L, %L)', :'p1', 'publicacao', 'aprovar', 'x', tests.estado(:'p1'), gen_random_uuid())),
-  (2, format('select admin_decidir_relato(%L, %L, %L, %L)', gen_random_uuid(), 'ocultar', 'x', gen_random_uuid())),
+  (2, format('select admin_decidir_relato(%L, %L, %L, %L, %L)', gen_random_uuid(), 'ocultar', 'x', '{"denuncias":[]}', gen_random_uuid())),
   (3, format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)', :'n1', 'liberar', 'x', '{}', '{"em_observacao":false}', gen_random_uuid()));
 select max(id) as a0 from app.admin_auditoria \gset
 select is(tests.erro_como(:'u_ler', sql), 'sem_permissao', 'moderação R não decide · ' || n) from tests.chamadas;
@@ -116,14 +117,14 @@ select is(tests.erro_como(:'u_lis', sql), 'sem_permissao', 'só lista não decid
 select is(tests.erro_como(:'n1', sql), 'sem_permissao', 'cidadão não decide · ' || n) from tests.chamadas;
 select is(tests.erro_como(:'u_mod', sql, 'aal1'), 'mfa_necessario', 'aal1 não decide · ' || n) from tests.chamadas;
 select ok(not has_function_privilege('anon', f, 'execute') and has_function_privilege('authenticated', f, 'execute'), 'grants · ' || f)
-  from unnest(array['public.admin_decidir_problema(uuid,text,text,text,jsonb,uuid)', 'public.admin_decidir_relato(uuid,text,text,uuid)', 'public.admin_decidir_conta(uuid,text,text,uuid[],jsonb,uuid)']) f;
+  from unnest(array['public.admin_decidir_problema(uuid,text,text,text,jsonb,uuid)', 'public.admin_decidir_relato(uuid,text,text,jsonb,uuid)', 'public.admin_decidir_conta(uuid,text,text,uuid[],jsonb,uuid)']) f;
 select ok(not has_function_privilege('authenticated', p.oid, 'execute') and not has_function_privilege('anon', p.oid, 'execute'), 'interna fechada · ' || p.proname)
   from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname like '%\_interna' order by p.proname;
 
 select tests.ator(:'u_mod');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %s, %L, %L)', :'p1', 'publicacao', 'recusar', m, tests.estado(:'p1'), gen_random_uuid())), 'motivo_obrigatorio', 'motivo inválido · ' || left(m, 12))
   from unnest(array['null', $$''$$, $$E' \n\t '$$, $$repeat('é', 501)$$]) m;
-select is(tests.erro(format('select admin_decidir_relato(gen_random_uuid(), %L, %L, gen_random_uuid())', 'ocultar', ' ')), 'motivo_obrigatorio', 'relato: motivo obrigatório');
+select is(tests.erro(format('select admin_decidir_relato(gen_random_uuid(), %L, %L, null, gen_random_uuid())', 'ocultar', ' ')), 'motivo_obrigatorio', 'relato: motivo obrigatório');
 select is(tests.erro(format('select admin_decidir_conta(%L, %L, null, %L, %L, gen_random_uuid())', :'n1', 'liberar', '{}', '{"em_observacao":false}')), 'motivo_obrigatorio', 'conta: motivo obrigatório');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, null)', :'p1', 'publicacao', 'recusar', 'x', tests.estado(:'p1'))), 'operacao_obrigatoria', 'operação obrigatória');
 select is(tests.erro(format('select admin_decidir_problema(gen_random_uuid(), %L, %L, %L, %L, gen_random_uuid())', 'publicacao', 'recusar', 'x', '{}')), 'nao_encontrado', 'ocorrência inexistente');
@@ -137,13 +138,17 @@ select is(tests.erro(format('select admin_decidir_problema(%L, %L, null, %L, %L,
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_comum', 'publicacao', 'aprovar', 'x', tests.estado(:'p_comum'))), 'nao_elegivel', 'caso comum: o servidor não aceita decidir');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'resolucao', 'aprovar', 'x', tests.estado(:'p1'))), 'nao_elegivel', 'motivo da fila diferente do real');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'aprovar', 'x', tests.estado(:'p1') || e::jsonb)), 'estado_mudou', 'estado diferente · ' || e)
-  from unnest(array['{"status":"aberto"}', '{"em_analise":false}', '{"analise_motivo":"resolucao"}', '{"ciclo_atual":2}', '{"status":null}']) e;
+  from unnest(array['{"status":"aberto"}', '{"em_analise":false}', '{"analise_motivo":"resolucao"}', '{"ciclo_atual":2}', '{"status":null}', '{"analise_recusada_em":"2026-12-01T00:00:00.000000Z"}',
+         '{"verificacao_zerada_em":"2026-12-01T00:00:00.000000Z"}', '{"contribuicoes":{"relatos":2}}', '{"contribuicoes":null}']) e;
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'aprovar', 'x', tests.estado(:'p1') - k)), 'parametros_invalidos', 'estado incompleto · ' || k)
+  from jsonb_object_keys(tests.estado(:'p1')) k;
 select is((select count(*)::int from app.admin_auditoria where id > :a0), 0, 'nada recusado deixa auditoria');
 select is((select count(*)::int from app.admin_operacoes), 0, 'nem operação');
 
 -- ===== aprovar a publicação =====
 savepoint aprovar;
 select gen_random_uuid() as op1 \gset
+select tests.estado(:'p1') as e1 \gset
 create temp table r1 as select admin_decidir_problema(:'p1', 'publicacao', 'aprovar', E'  Foto confirma o buraco \n', tests.estado(:'p1'), :'op1') as j;
 select is((select j from r1), '{"antes":{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1},"depois":{"status":"aberto","em_analise":false,"analise_motivo":null,"ciclo_atual":1},
   "situacao_painel_antes":"validacao","situacao_painel_depois":"aberto","publicado":true,"resolvido":false}'::jsonb, 'aprovar: resultado');
@@ -157,15 +162,15 @@ select ok(not exists (select 1 from app.fila_itens() where problema_id = :'p1'),
 -- repetição
 select max(id) as a1 from app.admin_auditoria \gset
 create temp table ret as select tests.retrato() as j;
-select is(admin_decidir_problema(:'p1', 'publicacao', 'aprovar', 'Foto confirma o buraco', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1}', :'op1'), (select j from r1), 'repetir: o mesmo resultado');
+select is(admin_decidir_problema(:'p1', 'publicacao', 'aprovar', 'Foto confirma o buraco', :'e1', :'op1'), (select j from r1), 'repetir: o mesmo resultado');
 select is((select max(id) from app.admin_auditoria), :a1::bigint, 'repetir: nenhuma auditoria nova');
 select is(tests.retrato(), (select j from ret), 'repetir: nenhum segundo efeito');
-select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, %L)', p, 'publicacao', d, m, '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1}', :'op1')), 'operacao_reutilizada', 'mesma operação com outro pedido · ' || n)
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, %L)', p, 'publicacao', d, m, :'e1', :'op1')), 'operacao_reutilizada', 'mesma operação com outro pedido · ' || n)
   from (values (:'p2', 'aprovar', 'Foto confirma o buraco', 'ocorrência'), (:'p1', 'recusar', 'Foto confirma o buraco', 'decisão'), (:'p1', 'aprovar', 'outro', 'motivo')) v(p, d, m, n);
-select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L)', gen_random_uuid(), 'ocultar', 'x', :'op1')), 'operacao_reutilizada', 'mesma operação em outra RPC');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, %L)', gen_random_uuid(), 'ocultar', 'x', '{"denuncias":[]}', :'op1')), 'operacao_reutilizada', 'mesma operação em outra RPC');
 select tests.ator(:'u_mod2');
-select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, %L)', :'p1', 'publicacao', 'aprovar', 'Foto confirma o buraco', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1}', :'op1')), 'operacao_reutilizada', 'mesma operação de outra pessoa');
-select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'x', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1}')), 'estado_mudou', 'segunda pessoa com a tela antiga');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, %L)', :'p1', 'publicacao', 'aprovar', 'Foto confirma o buraco', :'e1', :'op1')), 'operacao_reutilizada', 'mesma operação de outra pessoa');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'x', :'e1')), 'estado_mudou', 'segunda pessoa com a tela antiga');
 select ok(strpos((select string_agg(resultado::text, '') from app.admin_operacoes), 'Foto confirma') = 0, 'a operação guardada não copia o motivo');
 rollback to aprovar;
 
@@ -178,6 +183,7 @@ rollback to semforca;
 
 -- ===== D13: o caminho inteiro do "Recusado" =====
 savepoint d13;
+select tests.estado(:'p1') as tela_velha \gset
 select is(tests.decidir(:'p1', 'recusar')->>'situacao_painel_depois', 'recusado', 'D13: a decisão devolve Recusado');
 select is(((tests.ultima()).antes->>'analise_motivo', (tests.ultima()).criado_em = (select analise_recusada_em from problemas where id = :'p1'), (tests.ultima()).acao, (tests.ultima()).depois->>'situacao')::text,
   '(publicacao,t,recusa,recusado)', 'D13: auditoria com o motivo da análise e a hora da recusa');
@@ -187,11 +193,21 @@ select is((select x->>'situacao' from jsonb_array_elements(admin_ocorrencias_lis
 select is((select d->>'motivo' from jsonb_array_elements(admin_ocorrencia_ficha(:'p1')->'linha_do_tempo'->'decisoes') d), 'Motivo de teste', 'D13: a linha do tempo mostra o motivo');
 select is(admin_ocorrencia_ficha(:'p1')->'moderacao'->'elegivel', 'false'::jsonb, 'D13: não é mais elegível');
 savepoint relato_novo;
+select tests.estado(:'p1') as depois_recusa \gset
 select tests.em('2026-12-23 10:00-03');
 select tests.relatar_em(:'n5', 'buraco', 0);
 select tests.ator(:'u_mod');
 select is(tests.sit(:'p1') || ' ' || (tests.estado(:'p1')->>'em_analise'), 'validacao true', 'D13: relato novo válido traz de volta à análise');
 select ok(exists (select 1 from app.fila_itens() where problema_id = :'p1' and tipo = 'validacao'), 'D13: e à fila');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', d, 'x', :'tela_velha')), 'estado_mudou', 'recusada e de volta: a tela de antes não decide · ' || d) from unnest(array['aprovar', 'recusar']) d;
+select tests.estado(:'p1') as sem_ultimo \gset
+savepoint chegou;
+select tests.relatar_em(:'n6', 'buraco', 0);
+select tests.ator(:'u_mod');
+select is((tests.estado(:'p1') - 'contribuicoes') = (:'sem_ultimo'::jsonb - 'contribuicoes'), true, 'relato durante a análise: só as contribuições mudam');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'x', :'sem_ultimo')), 'estado_mudou', 'relato durante a análise: a tela sem ele não decide');
+select is(tests.decidir(:'p1', 'recusar')->>'situacao_painel_depois', 'recusado', 'relato durante a análise: a tela nova decide');
+rollback to chegou;
 select is(tests.decidir(:'p1', 'recusar')->>'situacao_painel_depois', 'recusado', 'D13: recusar de novo');
 select tests.em('2027-02-25 07:00-03');
 select app.expirar_pendentes();
@@ -215,9 +231,18 @@ update problemas set em_analise = true, analise_motivo = 'verificacao' where id 
 insert into confirmacoes_resolucao (problema_id, ciclo, usuario_id, criado_em) select :'p_res', 1, u, app.agora() from unnest(array[:'n4', :'n5', :'n6']::uuid[]) u;
 update problemas set em_analise = true, analise_motivo = 'resolucao' where id = :'p_res';
 select tests.ator(:'u_mod');
+select tests.estado(:'p_ver') as e_ver, tests.estado(:'p_res') as e_res \gset
 savepoint ver;
 select is((select (j->>'situacao_painel_depois') || (j->>'resolvido') from tests.decidir(:'p_ver', 'continua') j), 'abertofalse', 'verificação · continua');
 select is((tests.ultima()).acao || ' ' || ((tests.ultima()).contexto->>'rotulo'), 'decisao Verificação: continua aberto', 'verificação · continua: auditoria');
+update problemas set em_analise = true, analise_motivo = 'verificacao' where id = :'p_ver';
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_ver', 'verificacao', d, 'x', :'e_ver')), 'estado_mudou', 'continua e de volta: a tela de antes não decide · ' || d) from unnest(array['continua', 'resolvido', 'falso']) d;
+rollback to ver;
+insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, resposta, respondida_em) values (:'n4', :'p_ver', 1, 'continua', true, 'sim', app.agora());
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_ver', 'verificacao', 'falso', 'x', :'e_ver')), 'estado_mudou', 'resposta sorteada durante a análise: a tela de antes não decide');
+rollback to ver;
+update confirmacoes_resolucao set zerada_em = app.agora() where problema_id = :'p_res' and usuario_id = :'n4';
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'aprovar', 'x', :'e_res')), 'estado_mudou', 'confirmação zerada durante a análise: a tela de antes não decide');
 rollback to ver;
 select is((select (j->>'situacao_painel_depois') || (j->>'resolvido') from tests.decidir(:'p_ver', 'resolvido') j), 'resolvidotrue', 'verificação · resolvido');
 select is((tests.ultima()).acao || ' ' || ((tests.ultima()).contexto->>'rotulo'), 'decisao Verificação: resolvido pela equipe', 'verificação · resolvido: auditoria');
@@ -228,6 +253,24 @@ rollback to ver;
 select is((select (j->>'situacao_painel_depois') || (j->>'resolvido') from tests.decidir(:'p_res', 'aprovar') j), 'resolvidotrue', 'conserto · aprovar resolve');
 rollback to ver;
 select is(tests.decidir(:'p_res', 'recusar')->>'situacao_painel_depois', 'aberto', 'conserto · recusar mantém aberto, não Recusado');
+rollback to ver;
+
+-- recusada e de volta à análise com as mesmas contribuições: só a hora da recusa mudou
+select tests.decidir(:'p_res', 'recusar');
+update problemas set em_analise = true, analise_motivo = 'resolucao' where id = :'p_res';
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', d, 'x', :'e_res')), 'estado_mudou', 'recusado e de volta: a tela de antes não decide · ' || d) from unnest(array['aprovar', 'recusar']) d;
+rollback to ver;
+-- conserto em análise de problema que voltou a pendente: dá para encerrar, e aprovar não força
+update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
+select is(tests.decidir(:'p_res', 'recusar') - 'antes' - 'depois', '{"situacao_painel_antes":"validacao","situacao_painel_depois":"validacao","publicado":false,"resolvido":false}'::jsonb, 'pendente com conserto: recusar encerra');
+select ok(tests.sit(:'p_res') = 'validacao' and not exists (select 1 from app.fila_itens() where problema_id = :'p_res'), 'pendente com conserto: sai da fila e não vira Recusado');
+rollback to ver;
+update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
+select is((select (j->>'situacao_painel_depois') || (j->>'resolvido') from tests.decidir(:'p_res', 'aprovar') j), 'validacaofalse', 'pendente com conserto: aprovar segue a regra e não resolve');
+rollback to ver;
+update problemas set em_analise = true, analise_motivo = 'publicacao' where id = :'p_ver';
+select is(tests.erro(format('select tests.decidir(%L, %L)', :'p_ver', 'recusar')), 'nao_elegivel', 'publicação só se decide em problema pendente');
+select ok(not exists (select 1 from app.fila_itens() where problema_id = :'p_ver'), 'e o item não aparece');
 rollback to ver;
 
 -- ===== o mesmo efeito das funções antigas =====
@@ -247,15 +290,24 @@ select ok(tests.par(format('select admin_decidir_verificacao(%L, %L)', :'p_ver',
 select id as rel, problema_id as p_rel from relatos where problema_id = :'p_res' order by criado_em, ordem limit 1 \gset
 select id as rel2 from relatos where problema_id = :'p_res' and id <> :'rel' order by criado_em, ordem limit 1 \gset
 insert into denuncias (relato_id, usuario_id, motivo) values (:'rel', :'n1', 'um'), (:'rel', :'n2', 'dois'), (:'rel2', :'n1', 'três');
-select ok(tests.par(format('select admin_decidir_denuncia(%L, %L)', :'rel', d), format('select admin_decidir_relato(%L, %L, %L, gen_random_uuid())', :'rel', d, 'x')), 'igual à antiga · denúncia ' || d)
+select ok(tests.par(format('select admin_decidir_denuncia(%L, %L)', :'rel', d), format('select admin_decidir_relato(%L, %L, %L, tests.abertas(%L), gen_random_uuid())', :'rel', d, 'x', :'rel')), 'igual à antiga · denúncia ' || d)
   from unnest(array['ocultar', 'dispensar']) d;
-select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, gen_random_uuid())', :'rel', 'aprovar', 'x')), 'decisao_invalida', 'relato: decisão desconhecida');
-select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, gen_random_uuid())', gen_random_uuid(), 'ocultar', 'x')), 'nao_encontrado', 'relato: inexistente');
-select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, gen_random_uuid())', (select id from relatos where problema_id = :'p1' limit 1), 'ocultar', 'x')), 'nao_elegivel', 'relato: sem denúncia');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, tests.abertas(%L), gen_random_uuid())', :'rel', 'aprovar', 'x', :'rel')), 'decisao_invalida', 'relato: decisão desconhecida');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, gen_random_uuid())', gen_random_uuid(), 'ocultar', 'x', '{"denuncias":[]}')), 'nao_encontrado', 'relato: inexistente');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, gen_random_uuid())', (select id from relatos where problema_id = :'p1' limit 1), 'ocultar', 'x', '{"denuncias":[]}')), 'nao_elegivel', 'relato: sem denúncia');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, gen_random_uuid())', :'rel', 'ocultar', 'x', e)), 'parametros_invalidos', 'relato: estado esperado inválido · ' || coalesce(e, 'nulo')) from unnest(array[null, '{}', '[]', '{"denuncias":2}']) e;
 savepoint rel;
+select tests.abertas(:'rel') as vistas \gset
+insert into denuncias (relato_id, usuario_id, motivo) values (:'rel', :'n3', 'chegou depois');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, gen_random_uuid())', :'rel', d, 'x', :'vistas')), 'estado_mudou', 'relato: denúncia que a tela não mostrou · ' || d) from unnest(array['ocultar', 'dispensar']) d;
+select admin_decidir_relato(:'rel', 'dispensar', 'Primeira rodada', tests.abertas(:'rel'), gen_random_uuid());
+insert into denuncias (relato_id, usuario_id, motivo) values (:'rel', :'n4', 'nova'), (:'rel', :'n5', 'nova');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, gen_random_uuid())', :'rel', 'dispensar', 'x', :'vistas')), 'estado_mudou', 'relato: dispensada e denunciada de novo, a tela de antes não decide');
+select is((select count(*)::int from denuncias where relato_id = :'rel' and decisao is null), 2, 'relato: as novas continuam abertas');
+rollback to rel;
 create temp table antes as select tests.estado(:'p_res') as p, (select jsonb_agg(to_jsonb(r) order by id) from relatos r where id <> :'rel') as outros;
 select gen_random_uuid() as op2 \gset
-create temp table r2 as select admin_decidir_relato(:'rel', 'ocultar', 'Texto ofensivo', :'op2') as j;
+create temp table r2 as select admin_decidir_relato(:'rel', 'ocultar', 'Texto ofensivo', :'vistas', :'op2') as j;
 select is((select j from r2), jsonb_build_object('relato_id', :'rel', 'problema_id', :'p_res', 'decisao', 'ocultado', 'oculto', true, 'denuncias_encerradas', 2), 'relato: resultado');
 select is((select string_agg((decisao, decidido_por)::text, ' ') from denuncias where relato_id = :'rel'), format('(ocultado,%s) (ocultado,%s)', :'u_mod', :'u_mod'), 'relato: fecha todas as denúncias dele, com autor');
 select ok((select decisao is null from denuncias where relato_id = :'rel2'), 'relato: a denúncia de outro relato continua aberta');
@@ -264,16 +316,16 @@ select is(tests.estado(:'p_res'), (select p from antes), 'relato: a ocorrência 
 select is(((tests.ultima()).acao, (tests.ultima()).objeto_tipo, (tests.ultima()).objeto_id, (tests.ultima()).motivo, (tests.ultima()).protocolo, (tests.ultima()).antes->>'oculto', (tests.ultima()).depois->>'oculto', (tests.ultima()).contexto->>'item')::text,
   format('(decisao,relato,%s,"Texto ofensivo",%s,false,true,relato:%s)', :'rel', (select protocolo from problemas where id = :'p_res'), :'rel'), 'relato: auditoria');
 select max(id) as a2 from app.admin_auditoria \gset
-select is(admin_decidir_relato(:'rel', 'ocultar', 'Texto ofensivo', :'op2'), (select j from r2), 'relato: repetir devolve o mesmo');
+select is(admin_decidir_relato(:'rel', 'ocultar', 'Texto ofensivo', :'vistas', :'op2'), (select j from r2), 'relato: repetir devolve o mesmo');
 select is((select max(id) from app.admin_auditoria), :a2::bigint, 'relato: repetir não audita');
-select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L)', :'rel', 'dispensar', 'Texto ofensivo', :'op2')), 'operacao_reutilizada', 'relato: mesma operação, outra decisão');
-select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, gen_random_uuid())', :'rel', 'dispensar', 'x')), 'estado_mudou', 'relato: segunda decisão');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, %L)', :'rel', 'dispensar', 'Texto ofensivo', :'vistas', :'op2')), 'operacao_reutilizada', 'relato: mesma operação, outra decisão');
+select is(tests.erro(format('select admin_decidir_relato(%L, %L, %L, %L, gen_random_uuid())', :'rel', 'dispensar', 'x', e)), 'estado_mudou', 'relato: segunda decisão') from unnest(array[:'vistas', '{"denuncias":[]}']) e;
 rollback to rel;
 savepoint relexc;
 select usuario_id as u_rel from relatos where id = :'rel' \gset
 update perfis set excluido = true, apelido = null where id = :'u_rel';
 select ok(admin_sinal_detalhe('relato:' || :'rel')->'relato'->'autor' = '{"excluida":true}'::jsonb, 'relato de conta excluída: aparece sem identificação');
-select is(admin_decidir_relato(:'rel', 'dispensar', 'Sem problema', gen_random_uuid())->>'decisao', 'dispensado', 'relato de conta excluída: dá para decidir');
+select is(admin_decidir_relato(:'rel', 'dispensar', 'Sem problema', tests.abertas(:'rel'), gen_random_uuid())->>'decisao', 'dispensado', 'relato de conta excluída: dá para decidir');
 select ok(strpos(to_jsonb(tests.ultima())::text, :'u_rel') = 0, 'relato de conta excluída: a auditoria não a cita');
 rollback to relexc;
 
@@ -318,7 +370,10 @@ select is((select (j->>'caso') || ' ' || (j->>'problemas_mudaram') || ' ' || (j-
 select is(tests.retrato(), (select j from ret2), 'manter: nada muda no aplicativo');
 select ok(not exists (select 1 from app.fila_itens() where usuario_id = :'o1'), 'manter: sai da fila');
 select is(tests.erro(format('select tests.conta(%L, %L)', :'o1', 'manter')), 'nao_elegivel', 'manter: sem sinal pendente');
-select is(tests.conta(:'o1', 'liberar')->>'caso', 'liberada', 'liberar depois de manter: possível sem sinal pendente');
+select ok(admin_contas_em_observacao(1)->'itens' @> jsonb_build_array(jsonb_build_object('conta_id', :'o1')), 'manter: a conta continua ao alcance da equipe');
+select is(admin_decidir_conta(:'o1', d->>'decisao', 'Fim', (select coalesce(array_agg(x::uuid), '{}') from jsonb_array_elements_text(d->'sinais') x), c->'estado_esperado', gen_random_uuid())->>'caso', 'liberada', 'liberar depois de manter: com o que o detalhe devolve')
+  from (select admin_sinal_detalhe('conta:' || :'o1')->'contas'->0 as c) z, jsonb_array_elements(c->'decisoes_permitidas') d;
+select is((admin_contas_em_observacao(1)->>'total')::int, 0, 'liberada: sai da leitura de observação');
 rollback to conta;
 select app.colocar_em_observacao(:'o1', 'confirmacao_em_massa', '{"confirmacoes":9}');
 select is(tests.erro(format('select tests.conta(%L, %L, %L)', :'o1', d, array[:'sinal_id'])), 'estado_mudou', 'sinal novo que a tela não mostrou · ' || d) from unnest(array['liberar', 'manter']) d;
@@ -329,6 +384,20 @@ select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_
 select is(tests.erro(format('select admin_decidir_conta(gen_random_uuid(), %L, %L, %L, %L, gen_random_uuid())', 'liberar', 'x', '{}', '{"em_observacao":false}')), 'nao_encontrado', 'conta: inexistente');
 update perfis set excluido = true where id = :'o1';
 select is(tests.erro(format('select tests.conta(%L, %L)', :'o1', 'liberar')), 'nao_encontrado', 'conta excluída: não se decide');
+rollback to conta;
+
+-- a situação do painel muda sem mudar o status: Recusado volta a Em validação
+select tests.criar_usuario('obs4', true, '2026-12-20') as o4 \gset
+select tests.decidir(:'p1', 'recusar');
+select tests.em('2026-12-22 17:10-03');
+select app.colocar_em_observacao(:'o4', 'rajada', '{}');
+select tests.relatar_em(:'o4', 'buraco', 0);
+select is(tests.sit(:'p1'), 'recusado', 'cenário: relato de conta em observação não tira de Recusado');
+select tests.em('2026-12-22 17:20-03');
+select tests.ator(:'u_mod');
+create temp table r5 as select tests.conta(:'o4', 'liberar') as j;
+select is(tests.sit(:'p1'), 'validacao', 'liberar: o relato novo passa a valer');
+select is((select (j->>'problemas_mudaram') || ' ' || (j->>'efeito') from r5), '1 A conta foi liberada, e as ações dela voltam a contar. Pela regra automática, 1 problema mudou de situação.', 'liberar: conta a mudança de situação do painel');
 rollback to conta;
 
 -- ===== conta fora de observação e item de fraude =====
