@@ -18,7 +18,8 @@ begin
              'pontos', coalesce(jsonb_agg(jsonb_build_object(
                          'protocolo', r.protocolo, 'lat', ST_Y(r.ponto::geometry), 'lng', ST_X(r.ponto::geometry),
                          'categoria', r.categoria, 'situacao', r.situacao,
-                         'bairro_id', r.bairro_id, 'bairro', b.nome) order by r.protocolo), '[]'::jsonb),
+                         'bairro_id', r.bairro_id, 'bairro', b.nome)
+                         order by r.protocolo desc), '[]'::jsonb), -- a mais nova primeiro: os grupos do mapa dependem da ordem
              'total', count(*))
       from app.admin_recorte(v_f) r left join public.bairros b on b.id = r.bairro_id);
 end;

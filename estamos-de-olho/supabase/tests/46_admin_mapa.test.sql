@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(48);
+select plan(49);
 
 -- Mapa do painel: pontos, bairros, contornos (D4) e matriz (lote 03).
 select tests.em('2026-12-22 15:30-03');
@@ -60,10 +60,13 @@ create temp table m as select admin_mapa_pontos('{}') as pontos, admin_mapa_bair
 -- ===== pontos =====
 select is((select (pontos->>'total')::int from m), 4, 'pontos: total sem o recusado');
 select is((select jsonb_array_length(pontos->'pontos') from m), 4, 'pontos: um por ocorrência');
-select is((select pontos->'pontos'->0 from m), (select jsonb_build_object('protocolo', p.protocolo, 'lat', -23.19123456, 'lng', -46.88765432,
+select is((select array_agg((x->>'protocolo')::bigint order by o) from m, jsonb_array_elements(pontos->'pontos') with ordinality t(x, o)),
+  (select array_agg((x->>'protocolo')::bigint order by (x->>'protocolo')::bigint desc) from m, jsonb_array_elements(pontos->'pontos') x),
+  'pontos: a mais nova primeiro (o agrupamento do mapa depende da ordem)');
+select is((select pontos->'pontos'->3 from m), (select jsonb_build_object('protocolo', p.protocolo, 'lat', -23.19123456, 'lng', -46.88765432,
   'categoria', 'buraco', 'situacao', 'aberto', 'bairro_id', :bc::int, 'bairro', b.nome) from problemas p join bairros b on b.id = p.bairro_id where p.id = :'p1'),
   'pontos: o ponto real do problema e nenhum campo de conta');
-select is((select pontos->'pontos'->3->'bairro' from m), 'null'::jsonb, 'pontos: sem bairro continua no mapa');
+select is((select pontos->'pontos'->0->'bairro' from m), 'null'::jsonb, 'pontos: sem bairro continua no mapa');
 select is((select array_agg((x->>'bairro_id')::int order by (x->>'protocolo')::bigint) from m, jsonb_array_elements(pontos->'pontos') x), array[:bc, :bs, :bs, null]::int[],
   'pontos: cada um com o id do seu bairro, nulo sem bairro');
 
