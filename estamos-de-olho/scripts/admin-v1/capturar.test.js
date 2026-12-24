@@ -1,25 +1,47 @@
 import { describe, expect, it } from 'vitest'
-import { mesmoMapa, regioesDe } from './capturar.mjs'
+import { mesmoMapa, regioesDe, temDesenho } from './capturar.mjs'
 
-const imagem = (cor) => {
-  const px = Buffer.alloc(20 * 20 * 3)
-  for (let i = 0; i < px.length; i++) px[i] = cor(Math.floor(i / 3) % 20, Math.floor(i / 60))
-  return { largura: 20, altura: 20, px }
+const L = 200
+const imagem = (cor, altura = 200) => {
+  const px = Buffer.alloc(L * altura * 3)
+  for (let i = 0; i < px.length; i++) px[i] = cor(Math.floor(i / 3) % L, Math.floor(i / 3 / L))
+  return { largura: L, altura, px }
 }
-const mapa = (desvio = 0) => imagem((x, y) => ((x + y) % 4 < 2 ? 100 : 200) + desvio)
+const ruas = (x, y) => ((x + y) % 4 < 2 ? 100 : 200)
+const mapa = (desvio = 0, altura) => imagem((x, y) => ruas(x, y) + desvio, altura)
+const lisa = (v, altura) => imagem(() => v, altura)
+const inteira = { x: 10, y: 10, width: 160, height: 160 }
+const fracionaria = { x: 10.2, y: 10.2, width: 160, height: 160 }
 
 describe('capturar', () => {
   it('no lugar inteiro, o mapa da captura tem de ser o da janela', () => {
-    const caixa = { x: 2, y: 2, width: 10, height: 10 }
-    expect(mesmoMapa(mapa(), mapa(1), caixa)).toBe(true)
-    expect(mesmoMapa(mapa(), mapa(2), caixa)).toBe(false)
-    expect(mesmoMapa(mapa(), imagem(() => 150), caixa)).toBe(false)
+    expect(mesmoMapa(mapa(), inteira, mapa(1), inteira)).toBe(true)
+    expect(mesmoMapa(mapa(), inteira, mapa(2), inteira)).toBe(false)
   })
-  it('na posição fracionária, aceita a reamostragem e reprova o mapa em branco', () => {
-    const caixa = { x: 2.2, y: 2.2, width: 10, height: 10 }
-    expect(mesmoMapa(mapa(), mapa(10), caixa)).toBe(true)
-    expect(mesmoMapa(mapa(), imagem(() => 150), caixa)).toBe(false)
-    expect(mesmoMapa(mapa(), imagem(() => 255), caixa)).toBe(false)
+  it('na posição fracionária, aceita a reamostragem e reprova outro mapa', () => {
+    expect(mesmoMapa(mapa(), fracionaria, mapa(10), fracionaria)).toBe(true)
+    expect(mesmoMapa(mapa(), fracionaria, imagem((x, y) => 300 - ruas(x, y)), fracionaria)).toBe(false)
+  })
+  it.each([['inteira', inteira], ['fracionária', fracionaria]])('mapa em branco reprova, na posição %s', (_, c) => {
+    for (const v of [0, 150, 255]) {
+      expect(mesmoMapa(lisa(v), c, lisa(v), c)).toBe(false) // em branco nos dois
+      expect(mesmoMapa(mapa(), c, lisa(v), c)).toBe(false) // só na captura
+      expect(mesmoMapa(lisa(v), c, mapa(), c)).toBe(false) // só na janela
+    }
+  })
+  it('bolhas e botões sobre um mapa em branco não contam como desenho', () => {
+    const comBolhas = imagem((x, y) => ((x - 60) ** 2 + (y - 60) ** 2 < 400 || (x - 130) ** 2 + (y - 110) ** 2 < 400 ? 30 : 230))
+    expect(temDesenho(comBolhas, inteira)).toBe(false)
+    expect(mesmoMapa(comBolhas, inteira, comBolhas, inteira)).toBe(false)
+  })
+  it('mapa que passa da janela não é conferido pela metade: reprova', () => {
+    const baixo = { x: 10, y: 100, width: 160, height: 160 }
+    const todo = { x: 10, y: 60.0, width: 160, height: 80 }
+    expect(mesmoMapa(mapa(), baixo, mapa(0, 400), baixo)).toBe(false)
+    expect(mesmoMapa(mapa(), { ...baixo, y: 300 }, lisa(0, 400), { ...baixo, y: 300 })).toBe(false) // todo abaixo da janela
+    expect(mesmoMapa(mapa(), todo, mapa(0, 400), { ...todo, y: 260 })).toBe(true) // a página rolou 200 px
+    const semOFim = imagem((x, y) => (y < 300 ? ruas(x, y) : 0), 400)
+    expect(mesmoMapa(mapa(), todo, semOFim, { ...todo, y: 260 })).toBe(false) // o fim do mapa sumiu da captura
   })
   it('tela com ajustes não leva as regiões comuns', () => {
     const e = { todas: [{ id: 'a' }], ajustes: { telas: { t1: ['g'] }, grupos: { g: [] } }, telas: { t1: [{ id: 'b' }], t2: [{ id: 'c' }] } }

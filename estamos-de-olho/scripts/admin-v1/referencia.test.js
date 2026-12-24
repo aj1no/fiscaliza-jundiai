@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest'
-import { ajustarArquivo, errosDosAjustes, quantoDifere, referenciaPara, semTransicaoNosNomes } from './referencia.mjs'
+import { lerExplicacoes } from './capturar.mjs'
+import { ajustarArquivo, errosDosAjustes, mudancaDe, quantoDifere, referenciaPara, semTransicaoNosNomes } from './referencia.mjs'
 
-const a = (de, para, extra = {}) => ({ id: 'x', motivo: 'm', arquivo: 'dash.js', de, para, ...extra })
+const a = (de, para, extra = {}) => ({ id: 'x', motivo: 'm', tipo: 'texto', arquivo: 'dash.js', de, para, ...extra })
+const tipo = (t, de, para, extra) => errosDosAjustes([a(de, para, { tipo: t, ...extra })])
 
-describe('ajustes do kit: só texto declarado, no lugar exato', () => {
+describe('ajustes do kit: o tipo declarado, no lugar exato', () => {
   it('troca o texto e aceita só o número de vezes declarado', () => {
     expect(ajustarArquivo("t='Buraco'", [a('Buraco', 'Buraco na via')])).toBe("t='Buraco na via'")
     expect(ajustarArquivo('a a', [a('a', 'b', { vezes: 2 })])).toBe('b b')
@@ -13,13 +15,64 @@ describe('ajustes do kit: só texto declarado, no lugar exato', () => {
   it('$ no texto novo é texto', () => {
     expect(ajustarArquivo('R', [a('R', "$& $1 '$'")])).toBe("$& $1 '$'")
   })
-  it('recusa mudança de desenho, sem motivo ou que não muda nada', () => {
-    expect(errosDosAjustes([a('<b>1</b>', '<b style="color:red">1</b>')])[0]).toMatch(/só texto/)
-    expect(errosDosAjustes([a('<b class="x">1</b>', '<b class="y">1</b>')])[0]).toMatch(/só texto/)
-    expect(errosDosAjustes([a('<b class="x">1</b>', '<b class="x">2</b>')])).toEqual([])
-    expect(errosDosAjustes([a('1', '2', { arquivo: 'dash.css' })])[0]).toMatch(/arquivo/)
-    expect(errosDosAjustes([a('1', '2', { motivo: '' })])[0]).toMatch(/motivo/)
-    expect(errosDosAjustes([a('1', '1')])[0]).toMatch(/não muda/)
+  it('recusa classe, estilo e CSS em qualquer tipo, sem motivo, ou que não muda nada', () => {
+    for (const t of ['texto', 'layout', 'estado']) {
+      expect(tipo(t, "'<b>Um</b>'", "'<b style=\"color:red\">Um</b>'").join()).toMatch(/classe, estilo/)
+      expect(tipo(t, "'<b class=\"x\">Um</b>'", "'<b class=\"y\">Um</b>'").join()).toMatch(/classe, estilo/)
+    }
+    expect(tipo('estado', 'x()', "e.style.top='0'").join()).toMatch(/classe, estilo/)
+    expect(tipo('texto', "'<b class=\"x\">Um</b>'", "'<b class=\"x\">Dois</b>'")).toEqual([])
+    expect(tipo('texto', "'Um'", "'Dois'", { arquivo: 'dash.css' })[0]).toMatch(/arquivo/)
+    expect(tipo('texto', "'Um'", "'Dois'", { motivo: '' })[0]).toMatch(/motivo/)
+    expect(tipo('texto', "'Um'", "'Um'")[0]).toMatch(/não muda/)
+  })
+  it('recusa ajuste sem tipo ou com tipo desconhecido', () => {
+    expect(tipo(undefined, "'Um'", "'Dois'").join()).toMatch(/sem tipo/)
+    expect(tipo('outro', "'Um'", "'Dois'").join()).toMatch(/sem tipo/)
+    expect(tipo([], "'Um'", "'Dois'").join()).toMatch(/sem tipo/)
+    expect(tipo(['texto', 'dado'], "'Um'+x", "'Dois'+y").join()).toMatch(/nada mais muda/)
+  })
+  it('texto: aceita o que se lê e recusa código, até o escondido numa string', () => {
+    expect(tipo('texto', "box('Evolução dos relatos'", "box('Evolução das ocorrências'")).toEqual([])
+    expect(tipo('texto', "'Base simulada. '+mean(rows)+'.'", "'Por data. '+mean(rows)+'. Compara com hoje.'")).toEqual([])
+    expect(tipo('texto', '<b>R</b>Rodolfo', '<b>D</b>Dono Teste', { arquivo: 'index.html' })).toEqual([])
+    for (const [de, para] of [
+      ['paint(m);icons()', 'paint(m)'], // chamada
+      ["addSource('limits',{data:city})", "addSource('limits',{data:outro})"], // dado
+      ["$('#map')", "$('#outro')"], ["fetch('a.json')", "fetch('b.json')"], ["f('limits')", "f('bairros')"], // nome dentro de string
+      ['`a ${x}`', '`a ${y}`'], // expressão num modelo
+      ["Texto'+foo()+'fim", "Texto'+bar()+'fim"], // trecho que começa dentro de uma string
+    ]) {
+      expect(mudancaDe(a(de, para)).codigo, de).toBe(true)
+      expect(tipo('texto', de, para).join(), de).toMatch(/dado ou estado/)
+      expect(tipo('layout', de, para).join(), de).toMatch(/dado ou estado/)
+      expect(tipo('dado', de, para), de).toEqual([])
+      expect(tipo('estado', de, para), de).toEqual([])
+    }
+  })
+  it('elemento novo ou de outro tamanho só como layout', () => {
+    for (const [de, para, x] of [
+      ['<span>Exemplo</span>', '<svg width="0" height="25"></svg>', { arquivo: 'index.html' }],
+      ["'<a>Um</a>'", "'<a>Um</a><span>Dois</span>'", {}],
+    ]) {
+      expect(tipo('texto', de, para, x).join()).toMatch(/tem de ser layout/)
+      expect(tipo('dado', de, para, x).join()).toMatch(/tem de ser layout/)
+      expect(tipo('layout', de, para, x)).toEqual([])
+    }
+    expect(tipo(['estado', 'layout'], "(k?'<em>'+n+'</em>':'')", "''")).toEqual([])
+    expect(tipo('estado', "(k?'<em>'+n+'</em>':'')", "''").join()).toMatch(/tem de ser layout/)
+  })
+  it('o tipo não pode dizer mais do que a troca muda', () => {
+    expect(tipo('dado', "'Um'", "'Dois'").join()).toMatch(/diz mais/)
+    expect(tipo('layout', "'Um'", "'Dois'").join()).toMatch(/diz mais/)
+  })
+  it('os ajustes de divergencias.json passam, e trocar o tipo de qualquer um reprova', () => {
+    const todos = Object.values(lerExplicacoes().ajustes.grupos).flat()
+    expect(errosDosAjustes(todos)).toEqual([])
+    for (const x of todos) {
+      expect(errosDosAjustes([{ ...x, tipo: undefined }]).length, x.id).toBe(1)
+      expect(errosDosAjustes([{ ...x, tipo: x.tipo === 'texto' ? 'dado' : 'texto' }]).length, x.id).toBe(1)
+    }
   })
 })
 

@@ -151,8 +151,12 @@ async function prepararPagina(page, caso, alvo) {
 async function fotografar(page, arquivo, fullPage) {
   const foto = (path) => page.screenshot({ path, fullPage, animations: 'disabled' })
   if (!await page.locator('.maplibregl-map').count()) return foto(arquivo)
-  const janela = decodificar(await page.screenshot({ animations: 'disabled' }))
-  const caixa = await page.locator('.maplibregl-map').first().boundingBox()
+  const inteiro = await mapaInteiroNaJanela(page)
+  // Na página inteira, a conferência é com o mapa todo. Com um diálogo aberto a captura é a da janela, e só tem
+  // a parte do mapa que cabe nela, desfocada: a comparação é com essa parte, e o mapa todo é visto sem o diálogo.
+  const naJanela = fullPage ? inteiro : { imagem: decodificar(await page.screenshot({ animations: 'disabled' })), caixa: await caixaDoMapa(page) }
+  const naFoto = await caixaDoMapa(page)
+  if (!fullPage) naJanela.caixa.height = naFoto.height = Math.min(naFoto.height, naJanela.imagem.altura - naFoto.y)
   await page.evaluate(() => {
     for (const mapa of document.querySelectorAll('.maplibregl-map')) {
       const parado = mapa.cloneNode(true)
@@ -166,20 +170,83 @@ async function fotografar(page, arquivo, fullPage) {
     await page.evaluate((x) => { document.documentElement.style.visibility = x }, v)
     await foto()
   }
-  if (!mesmoMapa(janela, decodificar(await foto(arquivo)), caixa)) throw new ErroCurto('o mapa da captura não é o que a janela mostrava')
+  if (!temDesenho(inteiro.imagem, inteiro.caixa)) throw new ErroCurto('o mapa está em branco na janela')
+  if (!mesmoMapa(naJanela.imagem, naJanela.caixa, decodificar(await foto(arquivo)), naFoto)) throw new ErroCurto('o mapa da captura não é o que a janela mostrava')
 }
 
-// Num lugar inteiro, os mesmos pixels (até 1/255). Numa posição fracionária (o minimapa), o canvas comum é
-// reamostrado: aí a diferença média tem de ser pequena perto do contraste do próprio mapa. Um mapa em branco dá 1.
-export function mesmoMapa(janela, final, { x, y, width, height }) {
-  const inteiro = Number.isInteger(x) && Number.isInteger(y)
-  const [x0, x1, y0, y1] = [Math.ceil(x), Math.floor(x + width), Math.ceil(y), Math.min(janela.altura, Math.floor(y + height))]
-  const pontos = []
-  for (let l = y0; l < y1; l++) for (let i = (l * janela.largura + x0) * 3; i < (l * janela.largura + x1) * 3; i++) pontos.push(i)
-  if (inteiro) return pontos.every((i) => Math.abs(janela.px[i] - final.px[i]) <= 1)
-  const media = [0, 1, 2].map((c) => { const p = pontos.filter((i) => i % 3 === c); return p.reduce((t, i) => t + janela.px[i], 0) / p.length })
-  const soma = (f) => pontos.reduce((t, i) => t + Math.abs(janela.px[i] - f(i)), 0)
-  return soma((i) => final.px[i]) <= 0.25 * soma((i) => media[i % 3])
+const caixaDoMapa = (page) => page.locator('.maplibregl-map').first().boundingBox()
+
+// O mapa todo numa captura da janela: a página rola até ele, o diálogo aberto some, e as duas coisas voltam
+// ao que eram antes da captura que fica.
+async function mapaInteiroNaJanela(page) {
+  const { y, height } = await caixaDoMapa(page)
+  const arrumar = (rolar, visibilidade) => page.evaluate(async ([alvo, v]) => {
+    for (const d of document.querySelectorAll('dialog[open]')) d.style.visibility = v
+    const antes = scrollY
+    scrollTo({ top: alvo, behavior: 'instant' })
+    await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
+    return antes
+  }, [rolar, visibilidade])
+  const antes = await arrumar(Math.max(0, Math.round(y + height / 2 - page.viewportSize().height / 2)), 'hidden')
+  const visto = { imagem: decodificar(await page.screenshot({ animations: 'disabled' })), caixa: await caixaDoMapa(page) }
+  await arrumar(antes, '')
+  return visto
+}
+
+// Os pixels inteiros de uma caixa, ou null se ela sai da imagem.
+function area(img, { x, y, width, height }) {
+  const a = { x0: Math.ceil(x), x1: Math.floor(x + width), y0: Math.ceil(y), y1: Math.floor(y + height) }
+  return a.x0 < 0 || a.y0 < 0 || a.x1 > img.largura || a.y1 > img.altura || a.x1 <= a.x0 || a.y1 <= a.y0 ? null : a
+}
+
+// Há mapa desenhado? As bolhas e os botões ficam por cima do desenho e aparecem mesmo com ele em branco; por
+// isso se olha por blocos: ruas, nomes e contornos passam por quase todos (de 96% a 100% nas provas).
+const BLOCO = 40
+const VARIA = 12 // por canal, entre o ponto mais claro e o mais escuro do bloco
+const BLOCOS_COM_DESENHO = 0.9
+export function temDesenho(img, caixa) {
+  const a = area(img, caixa)
+  if (!a) return false
+  let blocos = 0
+  let desenhados = 0
+  for (let y = a.y0; y < a.y1; y += BLOCO) {
+    for (let x = a.x0; x < a.x1; x += BLOCO) {
+      const menor = [255, 255, 255]
+      const maior = [0, 0, 0]
+      for (let l = y; l < Math.min(a.y1, y + BLOCO); l++) {
+        for (let c = x; c < Math.min(a.x1, x + BLOCO); c++) {
+          for (let k = 0; k < 3; k++) { const v = img.px[(l * img.largura + c) * 3 + k]; if (v < menor[k]) menor[k] = v; if (v > maior[k]) maior[k] = v }
+        }
+      }
+      blocos++
+      if (maior.some((v, k) => v - menor[k] >= VARIA)) desenhados++
+    }
+  }
+  return desenhados / blocos >= BLOCOS_COM_DESENHO
+}
+
+// O mapa da captura é o da janela? As duas caixas têm de caber inteiras nas imagens, e nas duas tem de haver
+// desenho. Num lugar inteiro, os mesmos pixels (até 1/255). Numa posição fracionária (o minimapa), o canvas comum
+// é reamostrado: aí a diferença média tem de ser pequena perto do contraste do próprio mapa.
+export function mesmoMapa(janela, caixaJanela, final, caixaFinal) {
+  const [a, b] = [area(janela, caixaJanela), area(final, caixaFinal)]
+  if (!a || !b || a.x1 - a.x0 !== b.x1 - b.x0 || a.y1 - a.y0 !== b.y1 - b.y0) return false
+  if (!temDesenho(janela, caixaJanela) || !temDesenho(final, caixaFinal)) return false
+  const soma = [0, 0, 0]
+  let diferenca = 0
+  let maior = 0
+  const pares = (f) => {
+    for (let l = 0; l < a.y1 - a.y0; l++) {
+      const [i, j] = [((a.y0 + l) * janela.largura + a.x0) * 3, ((b.y0 + l) * final.largura + b.x0) * 3]
+      for (let n = 0; n < (a.x1 - a.x0) * 3; n++) f(janela.px[i + n], final.px[j + n], n % 3)
+    }
+  }
+  pares((v, w, k) => { const d = Math.abs(v - w); soma[k] += v; diferenca += d; if (d > maior) maior = d })
+  if (Number.isInteger(caixaJanela.x) && Number.isInteger(caixaJanela.y)) return maior <= 1
+  const pontos = (a.x1 - a.x0) * (a.y1 - a.y0)
+  let contraste = 0
+  pares((v, w, k) => { contraste += Math.abs(v - soma[k] / pontos) })
+  return diferenca <= 0.25 * contraste
 }
 
 async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
