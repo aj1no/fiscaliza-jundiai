@@ -3,7 +3,7 @@
 //   recebe estado_mudou e nada dela fica gravado; com a mesma, B devolve a resposta de A. Sempre 1 linha de auditoria.
 // - Decisão de conta contra a varredura do cron (app.rodar_varredura, de verdade): nenhuma das duas cai em deadlock,
 //   qualquer que seja a primeira. Uma terceira conexão segura a última ocorrência para as duas se cruzarem.
-// - A conta contribui em outra ocorrência enquanto a decisão espera: estado_mudou.
+// - A conta contribui em outra ocorrência enquanto a decisão espera, antes ou depois de ela reler a lista: estado_mudou.
 // O pgTAP não prova isto: cada arquivo é uma conexão só. Cria contas e ocorrências próprias e as apaga no fim, no
 // Ctrl+C e, se a execução foi morta, no começo da seguinte. As linhas de auditoria ficam (são imutáveis) até recriar a
 // pilha. A varredura é a do sistema inteiro: também aplica o que o cron de 15 minutos aplicaria às outras contas.
@@ -112,9 +112,12 @@ commit;`)
     const comoMembro = `begin;
 set local role authenticated;
 set local request.jwt.claims = ${lit(JSON.stringify({ sub: membro, role: 'authenticated', aal: 'aal2' }))};`
-    const decidirConta = (conta, decisao, observada, op) =>
-      `public.admin_decidir_conta(${uuid(conta)}, ${lit(decisao)}, 'Disputa', array[${lit(sinal)}]::uuid[], ${json({ em_observacao: observada })}, ${uuid(op)})`
-    const contaComSinal = (conta, observada) => `delete from public.sinais_suspeita where usuario_id in (${uuid(contaA)}, ${uuid(contaB)}, ${uuid(contaC)});
+    // :'estado' é o que a tela leu antes de qualquer decisão
+    const estadoDaConta = (conta) => `select app.conta_estado(pf) as estado from public.perfis pf where pf.id = ${uuid(conta)} \\gset`
+    const decidirConta = (conta, decisao, op) =>
+      `public.admin_decidir_conta(${uuid(conta)}, ${lit(decisao)}, 'Disputa', array[${lit(sinal)}]::uuid[], :'estado', ${uuid(op)})`
+    const contaComSinal = (conta, observada) => `delete from public.relatos where problema_id = ${uuid(extra)} and usuario_id = ${uuid(contaA)};
+delete from public.sinais_suspeita where usuario_id in (${uuid(contaA)}, ${uuid(contaB)}, ${uuid(contaC)});
 update public.perfis set em_observacao = false, observacao_desde = null, liberada_em = null, recalculo_pendente = false where id in (${uuid(contaA)}, ${uuid(contaB)}, ${uuid(contaC)});
 update public.perfis set em_observacao = ${observada}, observacao_desde = now() where id = ${uuid(conta)} and ${observada};
 insert into public.sinais_suspeita (id, usuario_id, regra, detalhe) values (${uuid(sinal)}, ${uuid(conta)}, 'rajada', '{}');`
@@ -134,9 +137,9 @@ insert into public.sinais_suspeita (id, usuario_id, regra, detalhe) values (${uu
 update public.denuncias set decisao = null, decidido_em = null, decidido_por = null where relato_id = ${uuid(relato)};`,
         pedir: (op, primeira) => `public.admin_decidir_relato(${uuid(relato)}, ${lit(primeira ? 'ocultar' : 'dispensar')}, 'Disputa', ${json({ denuncias: [denuncia] })}, ${uuid(op)})`,
       },
-      conta: { preparar: contaComSinal(contaA, true), pedir: (op, primeira) => decidirConta(contaA, primeira ? 'manter' : 'liberar', true, op) },
+      conta: { preparar: contaComSinal(contaA, true), pedir: (op, primeira) => decidirConta(contaA, primeira ? 'manter' : 'liberar', op), estado: estadoDaConta(contaA) },
       // sem ocorrência, só a trava da própria conta separa as duas
-      'conta sem ocorrência': { preparar: contaComSinal(contaC, true), pedir: (op, primeira) => decidirConta(contaC, primeira ? 'manter' : 'liberar', true, op) },
+      'conta sem ocorrência': { preparar: contaComSinal(contaC, true), pedir: (op, primeira) => decidirConta(contaC, primeira ? 'manter' : 'liberar', op), estado: estadoDaConta(contaC) },
     }
     for (const [nome, caso] of Object.entries(casos)) {
       for (const mesma of [false, true]) {
@@ -174,7 +177,7 @@ update public.denuncias set decisao = null, decidido_em = null, decidido_por = n
     }
 
     // ===== a decisão contra a varredura e contra uma contribuição nova =====
-    const cruzar = async (titulo, primeiraEhDecisao, comVarredura, conferir) => {
+    const cruzar = async (titulo, primeiraEhDecisao, comVarredura, conferir, segurar = `select 1 from public.problemas where id = ${uuid(ultimo)} for update`) => {
       if (!titulo.includes(filtro)) return
       preparar(contaComSinal(contaA, false))
       const op = randomUUID()
@@ -182,13 +185,15 @@ update public.denuncias set decisao = null, decidido_em = null, decidido_por = n
       const d = sessao('decisão')
       const v = sessao('varredura')
       const passos = [
-        () => d.envia(`${comoMembro}\nselect ${decidirConta(contaA, 'manter', false, op)};\ncommit;\n\\echo D1`),
+        () => d.envia(`${comoMembro}\nselect ${decidirConta(contaA, 'manter', op)};\ncommit;\n\\echo D1`),
         () => v.envia('call app.rodar_varredura();\n\\echo V1'),
       ]
       if (!primeiraEhDecisao) passos.reverse()
       try {
-        x.envia(`begin;\nselect 1 from public.problemas where id = ${uuid(ultimo)} for update;\n\\echo X1`)
+        x.envia(`begin;\n${segurar};\n\\echo X1`)
         await x.ate('X1')
+        d.envia(`${estadoDaConta(contaA)}\n\\echo D0`)
+        await d.ate('D0')
         passos[0]()
         await paradas(1)
         if (comVarredura) {
@@ -216,6 +221,9 @@ update public.denuncias set decisao = null, decidido_em = null, decidido_por = n
         : 'as duas terminaram; o sinal que chegou no meio traz a conta de volta à fila'))
     await cruzar('varredura antes da decisão', false, true, recusada('true 1 0 1', 'as duas terminaram; a decisão recebeu estado_mudou, sem auditoria'))
     await cruzar('contribuição durante a decisão', true, false, recusada('false 0 0 0', 'a decisão recebeu estado_mudou, sem auditoria'))
+    // quem segura o sinal para a decisão já depois da releitura, ao gravar a revisão dele
+    await cruzar('contribuição depois da releitura', true, false, recusada('false 0 0 0', 'a decisão recebeu estado_mudou, e tudo o que ela fez foi desfeito'),
+      `select 1 from public.sinais_suspeita where id = ${uuid(sinal)} for update`)
   } finally {
     limpar()
     process.off('SIGINT', interromper)

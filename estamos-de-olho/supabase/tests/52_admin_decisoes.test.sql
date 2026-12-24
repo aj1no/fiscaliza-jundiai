@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(225);
+select plan(254);
 
 -- Decisões motivadas (lote 05): objeto certo, motivo, estado esperado, operação repetida, conjunto do D14, caminho
 -- inteiro do "Recusado" (D13), conta em observação e fora dela, e o mesmo efeito das funções antigas.
@@ -47,9 +47,10 @@ $$;
 create function tests.pendentes(p_uid uuid) returns uuid[] language sql as $$
   select coalesce(array_agg(sinal_id order by sinal_id), '{}') from app.sinais_pendentes() where usuario_id = p_uid
 $$;
+create function tests.conta_estado(p_uid uuid) returns jsonb language sql as $$ select app.conta_estado(pf) from public.perfis pf where pf.id = p_uid $$;
 create function tests.conta(p_uid uuid, p_dec text, p_sinais uuid[] default null, p_op uuid default gen_random_uuid()) returns jsonb language sql as $$
   select admin_decidir_conta(p_uid, p_dec, 'Motivo da conta', coalesce(p_sinais, tests.pendentes(p_uid)),
-                             (select jsonb_build_object('em_observacao', em_observacao) from public.perfis where id = p_uid), p_op)
+                             tests.conta_estado(p_uid), p_op)
 $$;
 create function tests.ultima() returns app.admin_auditoria language sql as $$ select * from app.admin_auditoria order by id desc limit 1 $$;
 -- retrato do que o app cidadão usa (sem ids novos): situação, pontos, eventos, níveis, contas, sinais e relatos
@@ -260,9 +261,34 @@ select tests.decidir(:'p_res', 'recusar');
 update problemas set em_analise = true, analise_motivo = 'resolucao' where id = :'p_res';
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', d, 'x', :'e_res')), 'estado_mudou', 'recusado e de volta: a tela de antes não decide · ' || d) from unnest(array['aprovar', 'recusar']) d;
 rollback to ver;
+-- aprovar sem atingir o mínimo e voltar com as mesmas contribuições: só o marcador muda
+update config set valor = 9 where chave = 'confirmacoes_para_resolver';
+select is(tests.decidir(:'p_res', 'aprovar')->>'resolvido', 'false', 'cenário: aprovado sem atingir o mínimo');
+update problemas set em_analise = true, analise_motivo = 'resolucao' where id = :'p_res';
+select is(tests.estado(:'p_res') - 'marcador', :'e_res'::jsonb - 'marcador', 'cenário: tudo igual, menos o marcador');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'recusar', 'x', :'e_res')), 'estado_mudou', 'aprovado e de volta: a tela de antes não decide');
+rollback to ver;
+update config set valor = 9 where chave = 'confirmacoes_para_resolver';
+select admin_decidir_analise(:'p_res', true);
+update problemas set em_analise = true, analise_motivo = 'resolucao' where id = :'p_res';
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'recusar', 'x', :'e_res')), 'estado_mudou', 'função antiga de análise também muda o marcador');
+rollback to ver;
+select admin_decidir_verificacao(:'p_ver', 'continua');
+select is(tests.estado(:'p_ver')->'marcador' = :'e_ver'::jsonb->'marcador', false, 'função antiga de verificação também muda o marcador');
+rollback to ver;
+-- a validade das contas
+update perfis set em_observacao = true where id = :'n4';
+select is((:'e_res'::jsonb->'contribuicoes'->>'validas')::int - (tests.estado(:'p_res')->'contribuicoes'->>'validas')::int, 1, 'autor em observação: uma contribuição válida a menos');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'recusar', 'x', :'e_res')), 'estado_mudou', 'autor em observação durante a análise: a tela de antes não decide');
+select tests.estado(:'p_res') as com_n4 \gset
+update perfis set em_observacao = (id = :'n5') where id in (:'n4', :'n5');
+select is(tests.estado(:'p_res') #>> '{contribuicoes,validas}', :'com_n4'::jsonb #>> '{contribuicoes,validas}', 'cenário: outra conta, mesma quantidade');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'recusar', 'x', :'com_n4')), 'estado_mudou', 'troca de quem vale, com a mesma quantidade: a tela de antes não decide');
+rollback to ver;
 -- conserto em análise de problema que voltou a pendente: dá para encerrar, e aprovar não força
 update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
 select is(tests.decidir(:'p_res', 'recusar') - 'antes' - 'depois', '{"situacao_painel_antes":"validacao","situacao_painel_depois":"validacao","publicado":false,"resolvido":false}'::jsonb, 'pendente com conserto: recusar encerra');
+select ok(not app.contribuicao_apos_recusa(:'p_res', 'publicacao'), 'pendente com conserto: publicar de novo pede relato novo');
 select ok(tests.sit(:'p_res') = 'validacao' and not exists (select 1 from app.fila_itens() where problema_id = :'p_res'), 'pendente com conserto: sai da fila e não vira Recusado');
 rollback to ver;
 update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
@@ -344,9 +370,10 @@ select is((select status::text from problemas where id = :'p_o'), 'pendente', 'c
 select tests.em('2026-12-22 17:00-03');
 select tests.ator(:'u_mod');
 select ok(tests.par(format('select admin_liberar(%L)', :'o1'), format('select tests.conta(%L, %L)', :'o1', 'liberar')), 'liberar: igual à antiga, com ocorrência que muda');
+select tests.conta_estado(:'o1') as e_o1 \gset
 savepoint conta;
 select gen_random_uuid() as op3 \gset
-create temp table r3 as select admin_decidir_conta(:'o1', 'liberar', 'Engano', array[:'sinal_id']::uuid[], '{"em_observacao":true}', :'op3') as j;
+create temp table r3 as select admin_decidir_conta(:'o1', 'liberar', 'Engano', array[:'sinal_id']::uuid[], :'e_o1', :'op3') as j;
 select is((select j - 'efeito' from r3), jsonb_build_object('conta_id', :'o1', 'decisao', 'liberar', 'caso', 'liberada', 'rotulo', 'Conta liberada', 'em_observacao_antes', true,
   'em_observacao_depois', false, 'sinais_revisados', 1, 'problemas_mudaram', 1), 'liberar: resultado');
 select is((select j->>'efeito' from r3), 'A conta foi liberada, e as ações dela voltam a contar. Pela regra automática, 1 problema mudou de situação.', 'liberar: efeito verdadeiro');
@@ -355,11 +382,11 @@ select is(((tests.ultima()).acao, (tests.ultima()).objeto_tipo, (tests.ultima())
   (tests.ultima()).depois->>'problemas_mudaram', (tests.ultima()).contexto->>'rotulo')::text, format('(decisao,conta,%s,,Engano,true,false,1,"Conta liberada")', :'o1'), 'liberar: auditoria');
 select is((select (decisao, ator, motivo)::text from app.sinais_revisao where sinal_id = :'sinal_id'), format('(liberada,%s,Engano)', :'u_mod'), 'liberar: sinal revisado');
 select max(id) as a3 from app.admin_auditoria \gset
-select is(admin_decidir_conta(:'o1', 'liberar', 'Engano', array[:'sinal_id']::uuid[], '{"em_observacao":true}', :'op3'), (select j from r3), 'liberar: repetir devolve o mesmo');
+select is(admin_decidir_conta(:'o1', 'liberar', 'Engano', array[:'sinal_id']::uuid[], :'e_o1', :'op3'), (select j from r3), 'liberar: repetir devolve o mesmo');
 select is((select max(id) from app.admin_auditoria), :a3::bigint, 'liberar: repetir não audita');
-select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)', :'o1', 'manter', 'Engano', array[:'sinal_id'], '{"em_observacao":true}', :'op3')), 'operacao_reutilizada', 'conta: mesma operação, outra decisão');
-select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', d, 'x', array[:'sinal_id'], '{"em_observacao":true}')), 'estado_mudou', 'conta: tela antiga · ' || d) from unnest(array['liberar', 'manter']) d;
-select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', d, 'x', array[:'sinal_id'], '{"em_observacao":false}')), 'estado_mudou', 'conta: sinal já revisado · ' || d) from unnest(array['liberar', 'manter']) d;
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)', :'o1', 'manter', 'Engano', array[:'sinal_id'], :'e_o1', :'op3')), 'operacao_reutilizada', 'conta: mesma operação, outra decisão');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', d, 'x', array[:'sinal_id'], :'e_o1')), 'estado_mudou', 'conta: tela antiga · ' || d) from unnest(array['liberar', 'manter']) d;
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', d, 'x', array[:'sinal_id'], tests.conta_estado(:'o1'))), 'estado_mudou', 'conta: sinal já revisado · ' || d) from unnest(array['liberar', 'manter']) d;
 rollback to conta;
 -- liberar que não muda nada
 update perfis set banido = true where id = :'o2';
@@ -380,10 +407,47 @@ select is(tests.erro(format('select tests.conta(%L, %L, %L)', :'o1', d, array[:'
 rollback to conta;
 select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'banir', 'x', '{}', '{"em_observacao":true}')), 'decisao_invalida', 'conta: decisão desconhecida');
 select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'liberar', 'x', '{}', e)), 'parametros_invalidos', 'conta: estado esperado inválido · ' || e) from unnest(array['{}', '{"em_observacao":"sim"}', '[]']) e;
-select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o3', 'liberar', 'x', array[:'sinal_id'], '{"em_observacao":false}')), 'parametros_invalidos', 'conta: sinal de outra conta');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o3', 'liberar', 'x', array[:'sinal_id'], tests.conta_estado(:'o3'))), 'parametros_invalidos', 'conta: sinal de outra conta');
 select is(tests.erro(format('select admin_decidir_conta(gen_random_uuid(), %L, %L, %L, %L, gen_random_uuid())', 'liberar', 'x', '{}', '{"em_observacao":false}')), 'nao_encontrado', 'conta: inexistente');
 update perfis set excluido = true where id = :'o1';
 select is(tests.erro(format('select tests.conta(%L, %L)', :'o1', 'liberar')), 'nao_encontrado', 'conta excluída: não se decide');
+rollback to conta;
+
+-- ===== a conta volta ao mesmo ponto: a tela antiga não decide =====
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'liberar', 'x', array[:'sinal_id'], tests.conta_estado(:'o1') - k)), 'parametros_invalidos', 'conta: estado incompleto · ' || k)
+  from jsonb_object_keys(tests.conta_estado(:'o1')) k;
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, null, gen_random_uuid())', :'o1', 'liberar', 'x', array[:'sinal_id'])), 'parametros_invalidos', 'conta: estado nulo');
+select tests.conta(:'o1', 'manter');
+select admin_sinal_detalhe('conta:' || :'o1')->'contas'->0->'estado_esperado' as tela1 \gset
+savepoint volta;
+-- sinal novo, revisado por outra pessoa: a lista de pendentes fica vazia de novo, na mesma hora
+insert into sinais_suspeita (usuario_id, regra, detalhe) values (:'o1', 'problema_falso', '{}');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'liberar', 'x', '{}', :'tela1')), 'estado_mudou', 'conta: sinal novo pendente');
+select tests.ator(:'u_mod2');
+select is(tests.conta(:'o1', 'manter')->>'caso', 'mantida', 'conta: outra pessoa revisa e mantém');
+select tests.ator(:'u_mod');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'liberar', 'x', '{}', :'tela1')), 'estado_mudou', 'conta: a tela de antes não libera contra a decisão que não viu');
+select is(tests.conta(:'o1', 'liberar')->>'caso', 'liberada', 'conta: a tela nova libera');
+rollback to volta;
+-- liberada sem sinal pendente e colocada de novo em observação
+select tests.conta(:'o1', 'liberar');
+select is(tests.conta_estado(:'o1')->'marcador' = :'tela1'::jsonb->'marcador', false, 'liberar sem sinal pendente muda o marcador');
+select is(app.conta_ultima_revisao(:'o1')->>'decisao', 'liberada', 'última revisão: a liberação sem sinal pendente');
+insert into sinais_suspeita (usuario_id, regra, detalhe, criado_em) values (:'o1', 'problema_falso', '{}', app.agora() + interval '1 second');
+select tests.ator(:'u_mod2');
+select is(tests.conta(:'o1', 'manter')->>'caso', 'colocada', 'conta: outra pessoa a coloca de novo em observação');
+select tests.ator(:'u_mod');
+select is(tests.conta_estado(:'o1')->'em_observacao', :'tela1'::jsonb->'em_observacao', 'cenário: em observação e sem pendente, como na tela antiga');
+select is(tests.pendentes(:'o1'), '{}'::uuid[], 'cenário: nenhum sinal pendente');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'liberar', 'x', '{}', :'tela1')), 'estado_mudou', 'conta: liberada e colocada de novo, a tela de antes não libera');
+rollback to volta;
+-- a função antiga também muda o marcador, e a varredura muda o total de sinais
+select admin_liberar(:'o1');
+select is(tests.conta_estado(:'o1')->'marcador' = :'tela1'::jsonb->'marcador', false, 'função antiga de liberar muda o marcador');
+select is(app.conta_ultima_revisao(:'o1') - 'criado_em', '{"decisao":"liberada","rotulo":"Conta liberada da observação","motivo":null}'::jsonb, 'última revisão: a liberação pela função antiga');
+rollback to volta;
+select app.colocar_em_observacao(:'o1', 'rajada', '{}');
+select is((tests.conta_estado(:'o1')->>'sinais')::int, (:'tela1'::jsonb->>'sinais')::int + 1, 'a varredura muda o total de sinais');
 rollback to conta;
 
 -- a situação do painel muda sem mudar o status: Recusado volta a Em validação
@@ -425,6 +489,7 @@ select tests.relatar_em(:'f2', 'lixo_entulho', 1600) as p_dep \gset
 select tests.relatar_em(:'o2', 'lixo_entulho', 1600);
 select tests.relatar_em(:'o3', 'lixo_entulho', 1600);
 select tests.ator(:'u_mod');
+select tests.conta_estado(:'f2') as e_f2 \gset
 savepoint colocar;
 create temp table r4 as select tests.conta(:'f2', 'manter') as j;
 select is((select (j->>'caso') || '|' || (j->>'rotulo') || '|' || (j->>'em_observacao_antes') || '|' || (j->>'em_observacao_depois') || '|' || (j->>'problemas_mudaram') from r4),
@@ -435,7 +500,7 @@ select is((select (em_observacao, observacao_desde = app.agora())::text from per
 select is(((tests.ultima()).contexto->>'rotulo', (tests.ultima()).antes->>'em_observacao', (tests.ultima()).depois->>'em_observacao')::text, '("Conta colocada em observação",false,true)', 'colocar: auditoria com antes e depois');
 select ok(not exists (select 1 from app.fila_itens() where usuario_id = :'f2'), 'colocar: não volta para a fila');
 select is((select count(*)::int from sinais_suspeita where usuario_id = :'f2' and regra = 'decisao_equipe'), 1, 'colocar: o sinal da função interna diz que foi a equipe');
-select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'f2', 'manter', 'x', '{}', '{"em_observacao":false}')), 'estado_mudou', 'colocar: segunda decisão com a tela antiga');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'f2', 'manter', 'x', '{}', :'e_f2')), 'estado_mudou', 'colocar: segunda decisão com a tela antiga');
 -- um sinal novo depois disso volta a pedir revisão
 select tests.em('2026-12-22 20:00-03');
 select app.colocar_em_observacao(:'f2', 'rajada', '{}');

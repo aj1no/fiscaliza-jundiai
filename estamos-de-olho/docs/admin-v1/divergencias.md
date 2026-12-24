@@ -241,9 +241,9 @@ Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirm
 
 - **Número do sinal:** é `uuid`, não `bigint`, porque é assim em `sinais_suspeita`.
 - **Estado esperado nas três decisões:** o plano só o previa na ocorrência, com quatro campos. Agora cobre o que a tela mostrou, e qualquer mudança devolve `estado_mudou`. O detalhe e a ficha já o trazem pronto para devolver.
-   - Ocorrência: também as horas da última recusa e do último "continua", e a quantidade e a hora das contribuições do ciclo. Um relato que chega durante a análise pede nova leitura.
+   - Ocorrência: também o número da última decisão da equipe, as horas da última recusa e do último "continua", e as contribuições do ciclo, com quem ainda vale. Um relato que chega durante a análise, ou um autor posto em observação, pede nova leitura.
    - Relato: as denúncias abertas (`p_estado_esperado` em `admin_decidir_relato`).
-   - Conta: se está em observação (`p_estado_esperado` em `admin_decidir_conta`). Os sinais decididos são sempre os que a tela mostra.
+   - Conta: se está em observação e desde quando, o total de sinais e o número da última decisão da equipe (`p_estado_esperado` em `admin_decidir_conta`). Vale mesmo que a conta tenha voltado ao mesmo ponto. Os sinais decididos são sempre os que a tela mostra.
 - **Verificação na auditoria:** a ação é `decisao`, não `status`, com um rótulo para cada resultado: "Verificação: continua aberto", "Verificação: resolvido pela equipe" e "Verificação: marcado como falso".
 - **Fraudes e duplicidades (D17):** só saem dos sinais de grupo, de contas em sequência e de problema falso. O item sai da fila quando todos os sinais dele foram revisados.
 - **Grupo com conta excluída (D9):** o sinal deixa de citar as ocorrências, porque a lista delas mostraria o que a conta excluída fez. Vale para a fila e para a função antiga `admin_listar_observacao`, que também deixou de listar contas excluídas.

@@ -14,6 +14,9 @@ create table app.sinais_revisao (
 alter table app.sinais_revisao enable row level security;
 revoke all on app.sinais_revisao from public, anon, authenticated;
 
+-- a última decisão sobre uma conta, lida a cada detalhe
+create index admin_auditoria_conta on app.admin_auditoria (objeto_id, id) where objeto_tipo = 'conta';
+
 -- ===== o que um sinal pode mostrar =====
 create function app.uuid_ou_nulo(p text) returns uuid
 language sql immutable
@@ -139,9 +142,28 @@ as $$
   select to_char(p at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.US"Z"')
 $$;
 
+-- O número da última decisão da equipe sobre a ocorrência ou a conta, também pelas funções antigas. Só cresce: quem
+-- decide deixa sempre uma marca nova, mesmo que tudo volte ao que era. Só sai em respostas que pedem moderação R.
+create function app.problema_marcador(p_protocolo bigint) returns bigint
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select max(a.id) from app.admin_auditoria a
+   where a.protocolo = p_protocolo and a.objeto_tipo = 'problema' and a.area = 'moderacao' and a.acao in ('aprovacao', 'recusa', 'decisao')
+$$;
+
+create function app.conta_marcador(p_usuario uuid) returns bigint
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select max(a.id) from app.admin_auditoria a
+   where a.objeto_tipo = 'conta' and a.objeto_id = p_usuario::text and a.area in ('moderacao', 'penalidades')
+$$;
+
 -- Vai no detalhe e volta em p_estado_esperado de admin_decidir_problema. Além da situação, tem o que muda a cada
--- rodada (as horas da última recusa e do último "continua") e a cada contribuição do ciclo: sem isso, uma tela antiga
--- decidiria de novo, ou decidiria sem ter mostrado um relato novo.
+-- decisão (marcador, horas da última recusa e do último "continua") e a cada contribuição do ciclo: sem isso, uma tela
+-- antiga decidiria de novo, ou sem ter mostrado um relato novo. impressao resume quem contribuiu, o que respondeu e se a
+-- conta vale: a quantidade de válidas não muda quando uma conta deixa de valer e outra volta.
 create function app.problema_estado(p_problema public.problemas) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
@@ -149,15 +171,31 @@ as $$
   select jsonb_build_object(
     'status', p_problema.status, 'em_analise', p_problema.em_analise, 'analise_motivo', p_problema.analise_motivo, 'ciclo_atual', p_problema.ciclo_atual,
     'analise_recusada_em', app.instante_texto(p_problema.analise_recusada_em), 'verificacao_zerada_em', app.instante_texto(p_problema.verificacao_zerada_em),
+    'marcador', app.problema_marcador(p_problema.protocolo),
     'contribuicoes', (select jsonb_build_object('relatos', count(*) filter (where x.t = 'r'), 'confirmacoes', count(*) filter (where x.t = 'c'),
-                                                'respostas', count(*) filter (where x.t = 's'), 'ultima', app.instante_texto(max(x.em)))
-      from (select 'r' as t, r.criado_em as em from public.relatos r where r.problema_id = p_problema.id and r.ciclo = p_problema.ciclo_atual
+                                                'respostas', count(*) filter (where x.t = 's'), 'validas', count(*) filter (where v.vale),
+                                                'ultima', app.instante_texto(max(x.em)),
+                                                'impressao', md5(string_agg(concat_ws(' ', x.id, x.resposta, v.vale), ',' order by x.id)))
+      from (select 'r' as t, r.id, r.usuario_id, null as resposta, r.criado_em as em from public.relatos r
+             where r.problema_id = p_problema.id and r.ciclo = p_problema.ciclo_atual
             union all
-            select 'c', c.criado_em from public.confirmacoes_resolucao c
+            select 'c', c.id, c.usuario_id, null, c.criado_em from public.confirmacoes_resolucao c
              where c.problema_id = p_problema.id and c.ciclo = p_problema.ciclo_atual and c.zerada_em is null
             union all
-            select 's', o.respondida_em from public.sorteios o
-             where o.problema_id = p_problema.id and o.ciclo = p_problema.ciclo_atual and o.sorteada and o.resposta is not null) x))
+            select 's', o.id, o.usuario_id, o.resposta, o.respondida_em from public.sorteios o
+             where o.problema_id = p_problema.id and o.ciclo = p_problema.ciclo_atual and o.sorteada and o.resposta is not null) x
+      cross join lateral (select app.conta_valida(x.usuario_id) as vale) v))
+$$;
+
+-- O mesmo para a conta, em admin_decidir_conta: a última decisão da equipe, desde quando está em observação e o total
+-- de sinais, que só cresce. Uma conta pode voltar a "em observação, nada pendente" depois de outra pessoa decidir.
+create function app.conta_estado(p_conta public.perfis) returns jsonb
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select jsonb_build_object('em_observacao', p_conta.em_observacao, 'observacao_desde', app.instante_texto(p_conta.observacao_desde),
+                            'sinais', (select count(*) from public.sinais_suspeita s where s.usuario_id = p_conta.id),
+                            'marcador', app.conta_marcador(p_conta.id))
 $$;
 
 -- ===== a fila =====
@@ -334,18 +372,21 @@ as $$
       (8, 'denuncia', 'ocultar', 'Ocultar relato', 'O texto e a foto deste relato deixam de aparecer no aplicativo. A situação do problema e os outros relatos não mudam.'),
       (9, 'denuncia', 'dispensar', 'Dispensar denúncia', 'O relato continua visível, e as denúncias abertas dele são encerradas.'),
       (10, 'resolucao pendente', 'aprovar', 'Aprovar', 'O problema não está publicado, então não passa a resolvido: sai da análise e continua aguardando confirmação.'),
-      (11, 'resolucao pendente', 'recusar', 'Recusar', 'O conserto será recusado. O problema continua aguardando confirmação.')
+      (11, 'resolucao pendente', 'recusar', 'Recusar', 'O conserto será recusado. O problema continua aguardando confirmação e só é publicado ou volta à análise com relatos novos.')
     ) d(o, motivo, decisao, rotulo, efeito)
    where d.motivo = p_motivo || case when p_motivo = 'resolucao' and p_status = 'pendente' then ' pendente' else '' end
 $$;
 
+-- Da auditoria, e não de sinais_revisao: liberar uma conta sem sinal pendente também é uma decisão. As funções antigas
+-- não gravam motivo.
 create function app.conta_ultima_revisao(p_usuario uuid) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select jsonb_build_object('decisao', v.decisao, 'motivo', v.motivo, 'criado_em', v.criado_em)
-    from app.sinais_revisao v join public.sinais_suspeita s on s.id = v.sinal_id
-   where s.usuario_id = p_usuario order by v.criado_em desc, v.sinal_id limit 1
+  select jsonb_build_object('decisao', coalesce(a.depois->>'decisao', 'liberada'), 'rotulo', a.contexto->>'rotulo', 'motivo', a.motivo, 'criado_em', a.criado_em)
+    from app.admin_auditoria a
+   where a.objeto_tipo = 'conta' and a.objeto_id = p_usuario::text and a.area = 'moderacao' and a.acao = 'decisao'
+   order by a.id desc limit 1
 $$;
 
 -- Contas em observação que não estão na fila, porque todos os sinais já foram revisados. Não são pendências: ficam numa
@@ -378,7 +419,7 @@ as $$
   select jsonb_build_object(
     'conta_id', pf.id, 'apelido', pf.apelido, 'criada_em', pf.criado_em, 'em_observacao', pf.em_observacao,
     'observacao_desde', case when pf.em_observacao then pf.observacao_desde end, 'da_equipe', e.sim,
-    'estado_esperado', jsonb_build_object('em_observacao', pf.em_observacao),
+    'estado_esperado', app.conta_estado(pf),
     'sinais', (select coalesce(jsonb_agg(jsonb_build_object(
                         'sinal_id', t.sinal_id, 'do_item', t.sinal_id = any (p_sinais), 'regra', t.regra, 'rotulo', app.fila_causa_texto(t.regra), 'explicacao', app.fila_explicacao(t.regra),
                         'criado_em', t.criado_em, 'evidencia', app.sinal_evidencia(t.regra, t.detalhe),
@@ -582,7 +623,7 @@ $$;
 revoke all on function app.uuid_ou_nulo(text), app.contas_visiveis(jsonb), app.sinal_problemas(text, jsonb), app.sinal_detalhe_visivel(text, jsonb),
   app.sinal_evidencia(text, jsonb), app.fila_causa_texto(text), app.fila_explicacao(text), app.sinais_pendentes(), app.fila_itens(),
   app.fila_filtros(jsonb, boolean), app.fila_filtrada(jsonb), app.em_analise_decidivel(public.problemas), app.instante_texto(timestamptz),
-  app.problema_estado(public.problemas), app.conta_ultima_revisao(uuid), app.contas_observacao_sem_sinal(), app.fila_historico(jsonb), app.fila_problema_json(uuid), app.conta_da_equipe(uuid),
+  app.problema_estado(public.problemas), app.conta_estado(public.perfis), app.problema_marcador(bigint), app.conta_marcador(uuid), app.conta_ultima_revisao(uuid), app.contas_observacao_sem_sinal(), app.fila_historico(jsonb), app.fila_problema_json(uuid), app.conta_da_equipe(uuid),
   app.decisoes_permitidas(text, public.status_problema), app.fila_conta_json(uuid, uuid[]),
   app.fila_item_json(text, text, text, text, uuid, uuid, text, timestamptz, int), app.ficha_moderacao(uuid)
   from public, anon, authenticated;

@@ -465,7 +465,8 @@ end;
 $$;
 
 -- ===== conta =====
--- p_estado_esperado = {em_observacao}: a mesma decisão tem outro efeito quando a conta está ou não em observação.
+-- p_estado_esperado: app.conta_estado, como vem no detalhe. A mesma decisão tem outro efeito quando a conta está ou não
+-- em observação, e nada do que foi decidido ou sinalizado depois da tela pode passar despercebido.
 --   em observação: liberar = a de sempre, com a reavaliação automática das ocorrências; manter = só revisa os sinais;
 --   fora dela:     liberar = só revisa os sinais escolhidos; manter = uma pessoa a coloca em observação, pela mesma
 --                  função das regras automáticas (o que não vale para membro ativo da equipe).
@@ -482,6 +483,7 @@ declare
   v_sinais uuid[];
   v_pendentes uuid[];
   v_pf public.perfis;
+  v_estado jsonb;
   v_problemas uuid[];
   v_problema uuid;
   v_situacoes jsonb;
@@ -503,7 +505,7 @@ begin
   if p_decisao is null or p_decisao not in ('liberar', 'manter') then
     raise exception 'decisao_invalida';
   end if;
-  if jsonb_typeof(p_estado_esperado->'em_observacao') is distinct from 'boolean' then
+  if jsonb_typeof(p_estado_esperado) is distinct from 'object' then
     raise exception 'parametros_invalidos';
   end if;
 
@@ -522,7 +524,11 @@ begin
   if v_problemas is distinct from (select coalesce(array_agg(t order by t), '{}') from app.problemas_tocados(p_usuario) t) then
     raise exception 'estado_mudou';
   end if;
-  if v_pf.banido or v_pf.em_observacao <> (p_estado_esperado->>'em_observacao')::boolean then
+  v_estado := app.conta_estado(v_pf);
+  if exists (select 1 from jsonb_object_keys(v_estado) k where not p_estado_esperado ? k) then
+    raise exception 'parametros_invalidos';
+  end if;
+  if v_pf.banido or exists (select 1 from jsonb_each(v_estado) e where e.value is distinct from p_estado_esperado->e.key) then
     raise exception 'estado_mudou';
   end if;
   if exists (select 1 from unnest(v_sinais) x where not exists (select 1 from public.sinais_suspeita s where s.id = x and s.usuario_id = p_usuario)) then
@@ -556,6 +562,11 @@ begin
     insert into app.sinais_revisao (sinal_id, decisao, ator, motivo)
     select s.id, v_caso, auth.uid(), v_motivo from public.sinais_suspeita s
      where s.usuario_id = p_usuario and s.regra = 'decisao_equipe' and not exists (select 1 from app.sinais_revisao v where v.sinal_id = s.id);
+  end if;
+  -- uma contribuição da conta não espera a nossa trava: se uma entrou depois da releitura, a função interna a tratou sem
+  -- a ordem de travas e a conta abaixo não a veria. Desfaz tudo
+  if v_problemas is distinct from (select coalesce(array_agg(t order by t), '{}') from app.problemas_tocados(p_usuario) t) then
+    raise exception 'estado_mudou';
   end if;
   select count(*) into v_mudaram from public.problemas pr where pr.id = any (v_problemas) and app.situacao_painel(pr) <> v_situacoes->>pr.id::text;
 

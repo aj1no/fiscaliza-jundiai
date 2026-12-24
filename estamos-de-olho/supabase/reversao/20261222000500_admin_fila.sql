@@ -223,7 +223,8 @@ drop function app.ficha_moderacao(uuid), app.fila_item_json(text, text, text, te
   app.fila_conta_json(uuid, uuid[]), app.decisoes_permitidas(text, public.status_problema), app.contas_observacao_sem_sinal(), app.conta_ultima_revisao(uuid),
   app.conta_da_equipe(uuid), app.fila_problema_json(uuid),
   app.fila_historico(jsonb), app.fila_filtrada(jsonb), app.fila_filtros(jsonb, boolean), app.fila_itens(),
-  app.problema_estado(public.problemas), app.instante_texto(timestamptz), app.em_analise_decidivel(public.problemas), app.sinais_pendentes(),
+  app.problema_estado(public.problemas), app.conta_estado(public.perfis), app.problema_marcador(bigint), app.conta_marcador(uuid), app.instante_texto(timestamptz), app.em_analise_decidivel(public.problemas), app.sinais_pendentes(),
   app.fila_explicacao(text), app.fila_causa_texto(text), app.sinal_evidencia(text, jsonb), app.sinal_detalhe_visivel(text, jsonb),
   app.sinal_problemas(text, jsonb), app.contas_visiveis(jsonb), app.uuid_ou_nulo(text);
+drop index app.admin_auditoria_conta;
 drop table app.sinais_revisao;

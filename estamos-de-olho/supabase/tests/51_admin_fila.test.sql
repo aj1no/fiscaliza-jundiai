@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(171);
+select plan(172);
 
 -- Fila de moderação (lote 05): os quatro tipos, contagens, filtros, ordem, histórico vindo da auditoria, selo,
 -- detalhe do sinal, "Sinalizadas" na lista, bloco moderacao da ficha, conta excluída (D9) e negativas.
@@ -206,11 +206,11 @@ select is(tests.dec(j->'decisoes_permitidas'), case j->>'motivo_fila' when 'veri
   from det where tipo = 'validacao' and j->>'motivo_fila' is not null;
 select is(tests.dec(j->'decisoes_permitidas'), 'ocultar,dispensar', 'D14: denúncia') from det where tipo = 'denuncia';
 select is(j->'decisoes_permitidas', '[]'::jsonb, 'D14: fraude não tem decisão sobre a ocorrência') from det where tipo = 'fraude';
-select is(j->'estado_esperado', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1,"analise_recusada_em":null,"verificacao_zerada_em":null,
-  "contribuicoes":{"relatos":1,"confirmacoes":0,"respostas":0,"ultima":"2026-12-10T13:00:00.000000Z"}}'::jsonb, 'estado esperado da ocorrência, com as contribuições do ciclo') from det where j->>'motivo_fila' = 'publicacao';
+select is(j->'estado_esperado' #- '{contribuicoes,impressao}', '{"status":"pendente","em_analise":true,"analise_motivo":"publicacao","ciclo_atual":1,"analise_recusada_em":null,"verificacao_zerada_em":null,"marcador":null,
+  "contribuicoes":{"relatos":1,"confirmacoes":0,"respostas":0,"validas":1,"ultima":"2026-12-10T13:00:00.000000Z"}}'::jsonb, 'estado esperado da ocorrência, com as contribuições do ciclo') from det where j->>'motivo_fila' = 'publicacao';
 select is((select string_agg(d->>'rotulo', ' | ' order by o) from det, jsonb_array_elements(j->'contas'->0->'decisoes_permitidas') with ordinality t(d, o) where tipo = 'conta'),
   'Liberar conta | Manter em observação', 'conta em observação: rótulos');
-select is(j->'contas'->0->'estado_esperado', '{"em_observacao":true}'::jsonb, 'conta: estado esperado') from det where tipo = 'conta';
+select is(j->'contas'->0->'estado_esperado', '{"em_observacao":true,"observacao_desde":"2026-12-15T12:00:00.000000Z","sinais":2,"marcador":null}'::jsonb, 'conta: estado esperado') from det where tipo = 'conta';
 create temp table cb as select c from det, jsonb_array_elements(j->'contas') c where tipo = 'fraude' and c->>'conta_id' = :'u_g1';
 select is((select string_agg(d->>'rotulo', ' | ' order by o) from cb, jsonb_array_elements(c->'decisoes_permitidas') with ordinality t(d, o)),
   'Sinal revisado, sem restrição | Colocar em observação', 'conta fora de observação: rótulos próprios, nunca "Manter"');
@@ -232,7 +232,7 @@ alter table sinais_suspeita drop constraint sinais_suspeita_regra_check;
 select tests.sinal(:'u_a', 'deslocamento', '{"de_evento":"relato:1","ate_evento":"relato:2","metros":9000,"minutos":1}', '2026-12-18 09:00-03');
 select tests.sinal(:'u_a', 'deslocamento', '{"de_evento":"relato:2","ate_evento":"relato:3","metros":9000,"minutos":1}', '2026-12-19 09:00-03');
 select is((select string_agg(causa, ',') from app.fila_itens() where item = 'conta:' || :'u_a'), 'deslocamento', 'deslocamento: um item por conta, sem observação');
-select is(admin_sinal_detalhe('conta:' || :'u_a')->'contas'->0->'estado_esperado', '{"em_observacao":false}'::jsonb, 'deslocamento: conta fora de observação');
+select is(admin_sinal_detalhe('conta:' || :'u_a')->'contas'->0->'estado_esperado'->'em_observacao', 'false'::jsonb, 'deslocamento: conta fora de observação');
 rollback to desloc;
 
 -- ===== pendência antiga, de cada tipo: nunca some (decisão do proprietário) =====
@@ -265,10 +265,11 @@ rollback to datas;
 savepoint obs;
 select is(admin_contas_em_observacao(1), '{"itens":[],"total":0}'::jsonb, 'observação: quem tem sinal pendente está na fila, não aqui');
 insert into app.sinais_revisao (sinal_id, decisao, ator, motivo) select id, 'mantida', null, 'Conferido' from sinais_suspeita where usuario_id = :'u_obs';
+select app.auditar(null, 'decisao', 'moderacao', 'conta', :'u_obs', null, '{}', '{"decisao":"mantida"}', 'Conferido', '{"rotulo":"Observação mantida"}');
 select ok(not exists (select 1 from app.fila_itens() where usuario_id = :'u_obs'), 'observação: mantida sai da fila');
 select is(admin_contas_em_observacao(1), jsonb_build_object('total', 1, 'itens', jsonb_build_array(jsonb_build_object('item', 'conta:' || :'u_obs', 'conta_id', :'u_obs', 'apelido', 'f51_obs',
   'observacao_desde', '2026-12-15T12:00:00+00:00', 'causa', 'confirmacao_em_massa', 'causa_rotulo', 'Confirmações em massa',
-  'ultima_revisao', jsonb_build_object('decisao', 'mantida', 'motivo', 'Conferido', 'criado_em', app.agora())))), 'observação: aparece na leitura própria');
+  'ultima_revisao', jsonb_build_object('decisao', 'mantida', 'rotulo', 'Observação mantida', 'motivo', 'Conferido', 'criado_em', app.agora())))), 'observação: aparece na leitura própria');
 select is(admin_fila_contagem('{}'), 6, 'observação: não conta como pendência');
 select is((admin_sinal_detalhe('conta:' || :'u_obs')->'pendente')::text || (admin_sinal_detalhe('conta:' || :'u_obs')->'contas'->0->'sinais')::text, 'false[]', 'observação: o detalhe abre sem sinal pendente');
 select is((select string_agg((d->>'decisao') || (d->'sinais')::text, ',') from jsonb_array_elements(admin_sinal_detalhe('conta:' || :'u_obs')->'contas'->0->'decisoes_permitidas') d), 'liberar[]', 'observação: só oferece liberar');
@@ -285,7 +286,7 @@ rollback to obs;
 savepoint voltou;
 update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
 select ok(exists (select 1 from app.fila_itens() where item = 'problema:' || :'p_res' || ':resolucao'), 'pendente com conserto em análise: na fila');
-select ok(admin_sinal_detalhe('problema:' || :'p_res' || ':resolucao')->'decisoes_permitidas'->1->>'efeito' ~ 'continua aguardando confirmação', 'pendente com conserto em análise: efeito certo');
+select ok(admin_sinal_detalhe('problema:' || :'p_res' || ':resolucao')->'decisoes_permitidas'->1->>'efeito' = 'O conserto será recusado. O problema continua aguardando confirmação e só é publicado ou volta à análise com relatos novos.', 'pendente com conserto em análise: efeito certo');
 rollback to voltou;
 
 -- ===== o que a liberação já encerrou não volta =====
@@ -317,6 +318,7 @@ select is((admin_ocorrencia_vizinhas('{"de":"2026-12-01","exibir":"sinalizadas"}
 select admin_exportacao_registrar(:'op_y', 'lista', 'all', 'csv', '{"de":"2026-12-01","exibir":"sinalizadas"}', 'solicitada', null);
 select is((admin_exportar(:'op_y', 'lista', 'all', 1)->>'total')::int, 0, 'só lista: exportação vazia');
 select is(admin_ocorrencia_ficha(:'p_pub')->'moderacao', 'null'::jsonb, 'só lista: ficha sem o bloco de moderação');
+select ok((admin_ocorrencia_ficha(:'p_pub')::text || tests.lista()::text) !~ 'marcador|impressao|estado_esperado', 'só lista: nenhum marcador interno');
 
 -- ===== ficha =====
 select tests.ator(:'u_mod');
