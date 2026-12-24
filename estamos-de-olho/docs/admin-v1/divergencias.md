@@ -76,7 +76,7 @@ Está em `pendencias.md`, com o lote responsável:
   - `do_kit`: o mesmo desenho em outro lugar, conferido pixel a pixel com o lugar de origem.
 - **Tamanho:** fora as deslocadas, cada região ocupa no máximo 1,5% da tela, e a soma delas no máximo 6%.
 - **Região sem diferença nenhuma:** reprova, para sair da lista.
-- **Oscilação do navegador:** o Edge muda alguns pixels de curva de uma abertura para outra, também no kit.
+- **Oscilação do navegador:** pintando pela placa de vídeo, o Edge muda pixels de uma abertura para outra, também no kit. No lote 03 (Visão geral e Mapa) eram até 20.000 pixels a 1/255, e essas telas passaram a ser pintadas pelo processador, dos dois lados. A conferência é a mesma para todas:
   - Cada lado é capturado 5 vezes, e a captura principal do produto é a mais típica.
   - Um pixel vale por uma repetição só se a cor exata apareceu nos dois lados, até 12 pixels por imagem.
   - As capturas do produto têm de concordar entre si (até 4/255 por canal, e o mesmo texto).
@@ -84,12 +84,14 @@ Está em `pendencias.md`, com o lote responsável:
 
 | Captura | Fora das regiões | Total diferente | Oscilam | Curva | Regiões não deslocadas |
 |---|---|---|---|---|---|
-| 29 clara | 0% | 1,2071% | 5 px | 2 px | 2,17% da tela |
-| 30 clara | 0% | 1,2818% | 2 px | 2 px | 2,34% |
-| 32 clara | 0% | 3,6642% | 0 | 0 | 3,21% |
-| 38 escura | 0% | 3,6971% | 0 | 0 | 3,21% |
-| 29 inversa | 0% | 1,2097% | 2 px | 10 px | 2,17% |
-| 30 inversa | 0% | 1,2842% | 2 px | 10 px | 2,34% |
+| 29 clara | 0% | 1,2122% | 0 px | 0 px | 2,17% da tela |
+| 30 clara | 0% | 1,287% | 0 px | 0 px | 2,34% da tela |
+| 32 clara | 0% | 3,6697% | 0 px | 0 px | 3,21% da tela |
+| 38 escura | 0% | 3,6953% | 0 px | 0 px | 3,21% da tela |
+| 29 inversa | 0% | 1,2107% | 0 px | 0 px | 2,17% da tela |
+| 30 inversa | 0% | 1,2852% | 0 px | 0 px | 2,34% da tela |
+
+Números de 24/12/2026, com o Edge 159.0.4402.78 dos dois lados (veja "Navegador", no lote 03).
 
 O kit não traz 29 e 30 no tema escuro. A referência delas é o próprio kit, capturado com o botão de tema.
 
@@ -100,7 +102,7 @@ Diferenças explicadas:
 - **Botão "Sair":** o kit não tem. Ele sobe "Abrir aplicativo" e o tema em 50 px.
 - **Ainda não existem:** contagem da Moderação no menu (lote 05), "Abrir ficha da ocorrência" e setas verdes (lote 04), "Ver como" ativo (lote 10).
 
-O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 34 telas que ainda não existem.
+O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 26 telas que ainda não existem.
 
 ## Telas: o que muda na imagem (lote 03)
 
@@ -110,9 +112,34 @@ Visão geral, Mapa e exportações, ao lado das capturas 01 a 06, 35 e 36. Os n�
 - **"Ver em tabela":** o gráfico ganhou um botão, na linha da legenda, que abre os mesmos números em tabela. Fechado, o cartão tem a altura do kit.
 - **Ocorrência, não relato (D24):** "Ocorrências recebidas" e "Evolução das ocorrências" no lugar de "Relatos recebidos" e "Evolução dos relatos". No Mapa, com bairro e categoria escolhidos, "Situação das ocorrências" no lugar de "Situação dos relatos".
 - **Nota do rodapé:** sem "Base simulada". Diz os consertos do período, as expiradas (quando há), que as recusadas não entram e que a comparação usa a situação de hoje. Por isso ocupa duas linhas na Visão geral. No Mapa, sai o tempo médio, que é dado da Visão geral.
-- **Categorias:** nomes e ordem do app cidadão ("Lixo/entulho", "Calçada danificada", "Árvore (queda/risco/poda)"…). O cabeçalho da matriz passa a duas linhas.
-- **Bairros:** o cadastro real tem 447, e só os que têm contorno são desenhados; o kit pinta de cinza os outros 62 do GeoJundiaí. Os que têm ocorrências e não têm contorno ficam na caixa "Sem contorno no mapa", com os números. Com contornos à mostra, o crédito inclui "Bairros: © OpenStreetMap (ODbL)".
+- **Categorias:** nomes do app cidadão ("Lixo/entulho", "Calçada danificada", "Árvore (queda/risco/poda)"…). Empates saem na ordem do catálogo, como no kit. O cabeçalho da matriz passa a duas linhas.
+- **Bairros:** o cadastro real tem 447, e só os que têm contorno são desenhados, com o traço simplificado em 0,00005° (cerca de 5 m). Nas provas, são os 74 do kit e mais um do cadastro. Os que têm ocorrências e não têm contorno ficam na caixa "Sem contorno no mapa", com os números. Com contornos à mostra, o crédito inclui "Bairros: © OpenStreetMap (ODbL)".
 - **Sem bairro:** linha própria nos rankings, na matriz e na caixa "Sem contorno no mapa", sem filtro ao clicar. O minimapa diz quantas ocorrências ficaram fora dele.
 - **Expiradas:** não existe pino para elas. O mapa usa o emblema da categoria, sem pino, e a legenda explica quando há alguma.
-- **Posição das bolhas e enquadramento:** as bolhas do minimapa ficam no centro do cadastro. O mapa grande é enquadrado pelos centros dos bairros, e os grupos dependem do enquadramento.
+- **Posição das bolhas e enquadramento:** as bolhas do minimapa ficam no centro do cadastro, e o mapa grande é enquadrado pelos centros dos bairros. Com os centros do kit na semente, o resultado é o do kit.
 - **Total da matriz:** com separador de milhar (1.336).
+
+### Como estas telas são comparadas
+
+Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com retângulos, a região teria de cobrir painéis inteiros, o que as regras proíbem. Por isso a referência destas oito telas é o **kit ajustado**:
+
+- cada diferença exigida é uma troca literal no código do kit (`ajustes`, em `divergencias.json`), com id e motivo, feita só na memória da página. Os arquivos do kit não mudam;
+- a troca tem de achar o trecho exatamente uma vez, ou a captura falha, e não pode mexer em classe nem em estilo;
+- a imagem inteira, com o mapa, os contornos, os grupos e a legenda, é comparada pixel a pixel, com tolerância zero. A única região é o botão "Ver em tabela", que o kit não tem.
+
+**Navegador.** As imagens oficiais do kit foram feitas no Edge 159.0.4402.72, que se atualizou para 159.0.4402.78 durante o lote. O próprio kit já não repete as imagens oficiais nesta máquina. Quando a versão é outra, a referência é o kit capturado aqui, pelo mesmo navegador; `provas/resumo.json` guarda também as diferenças contra a imagem oficial.
+
+**Mapa.** Os nomes do mapa surgem aos poucos (`fadeDuration` do MapLibre), e a captura pegava um instante qualquer; nas capturas a transição fica desligada nos dois lados. O Edge também entregava o mapa em branco em algumas capturas de página inteira e, quando a página crescia para a captura, reposicionava as bolhas no meio dela. O que se fotografa é uma cópia parada do mapa, conferida com o que a janela mostrava.
+
+| Captura | Trocas no kit | Diferença antes (produto × kit) | Fora das regiões | Nas regiões | Maior região |
+|---|---|---|---|---|---|
+| 01 | 9 | 76.464 px | 0 px | 488 px | Ver em tabela, 0,06% da tela |
+| 02 | 10 | 32.062 px | 0 px | 0 px | nenhuma |
+| 03 | 10 | 489.529 px | 0 px | 0 px | nenhuma |
+| 04 | 10 | 489.927 px | 0 px | 0 px | nenhuma |
+| 05 | 15 | 508.171 px | 0 px | 0 px | nenhuma |
+| 06 | 16 | 510.502 px | 0 px | 0 px | nenhuma |
+| 35 | 9 | 77.124 px | 0 px | 493 px | Ver em tabela, 0,06% da tela |
+| 36 | 10 | 491.367 px | 0 px | 0 px | nenhuma |
+
+Cada lado foi capturado 5 vezes, e as repetições saíram idênticas.

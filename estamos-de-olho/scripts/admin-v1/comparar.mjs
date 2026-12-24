@@ -1,7 +1,10 @@
 // admin-v1:comparar [ids…] [--tema=inverso] [--gravar] — o produto contra o kit, com tolerância zero fora das
 // regiões explicadas em docs/admin-v1/divergencias.json (regras em regioes.mjs).
-// - Referência: $KIT/capturas/<id>.png. No tema inverso o kit não traz imagens: vale a captura do próprio
-//   kit (admin-v1:capturar -- --alvo=kit --tema=inverso).
+// - Referência (referencia.mjs): $KIT/capturas/<id>.png quando o Edge é o que a fez. No tema inverso (o kit não
+//   traz imagens) e com outra versão do Edge, o próprio kit capturado aqui (admin-v1:capturar -- --alvo=kit). Nas
+//   telas com `ajustes`, o kit com os textos declarados (--alvo=kit-ajustado).
+// - O resumo guarda também, sem folga nem região, quanto o produto difere da imagem oficial e do kit daqui, e
+//   quanto o kit daqui difere da oficial (`bruto`): é o tamanho do que foi explicado.
 // - Roda também o provas/comparar.py do kit, sem alteração, e guarda a saída (reprova por qualquer pixel e
 //   pelas telas que ainda não existem: serve de registro, não de aceite).
 // - Escreve lado a lado e diff na pasta temporária; --gravar põe a captura do produto, o diff e o resumo em
@@ -11,9 +14,10 @@
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { casosDoKit, lerArgumentos, lerExplicacoes, pastaDe, regioesDe } from './capturar.mjs'
+import { ajustesDe, casosDoKit, lerArgumentos, lerExplicacoes, pastaDe, regioesDe } from './capturar.mjs'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar } from './comum.mjs'
 import { gravarPng, lerPng } from './png.mjs'
+import { quantoDifere, referenciaPara } from './referencia.mjs'
 import { caixaDoQueFalta, comparar, desenharDiff, ladoALado } from './regioes.mjs'
 
 const PROVAS = join(RAIZ, 'docs', 'admin-v1', 'provas')
@@ -50,7 +54,10 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
   const kit = exigirKit()
   const produto = pastaDe('produto', inverso)
   const kitDaqui = pastaDe('kit', inverso)
-  const referencia = inverso ? kitDaqui : join(kit, 'capturas')
+  const ajustado = pastaDe('kit-ajustado', inverso)
+  const oficiais = join(kit, 'capturas')
+  const navegador = (pasta) => lerJson(join(pasta, 'resultados.json'), {}).browser ?? null
+  const versoes = { oficial: navegador(oficiais), kit: navegador(kitDaqui), kitAjustado: navegador(ajustado), produto: navegador(produto) }
   const feitas = existsSync(produto) ? readdirSync(produto).filter((f) => f.endsWith('.png')).map((f) => f.slice(0, -4)).sort() : []
   const alvo = ids.length ? ids : feitas
   if (!alvo.length) throw new ErroCurto('Sem capturas do produto: rode admin-v1:capturar antes.')
@@ -61,18 +68,31 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
   const resumo = []
   for (const id of alvo) {
     const nome = id + (inverso ? '-inverso' : '')
-    const ref = join(referencia, id + '.png')
-    if (!feitas.includes(id) || !existsSync(ref)) { resumo.push({ id: nome, ok: false, erros: [feitas.includes(id) ? 'sem referência do kit' : 'sem captura do produto'] }); continue }
+    const ajustes = ajustesDe(explicacoes, id)
+    const qual = referenciaPara({ ajustada: Boolean(ajustes), inverso, ...versoes })
+    const pasta = { oficial: oficiais, kit: kitDaqui, 'kit-ajustado': ajustado }[qual.alvo]
+    const ref = pasta && join(pasta, id + '.png')
+    if (qual.erro || !feitas.includes(id) || !existsSync(ref)) { resumo.push({ id: nome, ok: false, erros: [qual.erro ?? (feitas.includes(id) ? 'sem referência do kit' : 'sem captura do produto')] }); continue }
     const p = lerPng(join(produto, id + '.png'))
     const k = lerPng(ref)
-    const repsDoKit = [...(inverso ? [] : [join(kitDaqui, id + '.png')].filter((f) => existsSync(f))), ...repeticoes(kitDaqui, id)]
+    // A imagem oficial é uma só; o mesmo Edge fez também as daqui, que dizem o que oscila nele.
+    const repsDoKit = qual.alvo === 'oficial' ? [...(versoes.kit === versoes.oficial ? [join(kitDaqui, id + '.png')].filter((f) => existsSync(f)) : []), ...repeticoes(kitDaqui, id)] : repeticoes(pasta, id)
     const regioes = regioesDe(explicacoes, id)
     const r = comparar([p, ...repeticoes(produto, id).map(lerPng)], [k, ...repsDoKit.map(lerPng)], regioes, captura.results.find((x) => x.id === id)?.textos)
     copyFileSync(join(produto, id + '.png'), join(saida, 'produto', nome + '.png'))
     gravarPng(join(saida, 'lado', nome + '.png'), ladoALado(k, p))
     gravarPng(join(saida, 'diff', nome + '.png'), desenharDiff(p, r, regioes))
     const { mapa, ...resto } = r
-    resumo.push({ id: nome, ...resto, falta: caixaDoQueFalta({ mapa }, p.largura) })
+    const daPasta = (d) => { const f = join(d, id + '.png'); return existsSync(f) ? lerPng(f) : null }
+    const oficial = inverso ? null : daPasta(oficiais)
+    const simples = daPasta(kitDaqui)
+    const entre = (a, b) => (a && b ? quantoDifere(a, b) : null)
+    const maior = [...regioes].filter((g) => !g.do_kit).sort((a, b) => b.w * b.h - a.w * a.h)[0]
+    resumo.push({
+      id: nome, referencia: qual.alvo, navegador: versoes.produto, ajustes: ajustes?.length ?? 0, altura: p.altura,
+      bruto: { produto_oficial: entre(p, oficial), produto_kit: entre(p, simples), kit_oficial: entre(simples, oficial) },
+      maior_regiao: maior ? { id: maior.id, pct: (100 * maior.w * maior.h) / (p.largura * p.altura) } : null, ...resto, falta: caixaDoQueFalta({ mapa }, p.largura),
+    })
   }
   const doKit = inverso ? null : compararDoKit(kit, produto)
   if (gravar) {
@@ -98,7 +118,7 @@ if (ehPrincipal(import.meta.url)) {
     const n = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
     for (const x of resumo) {
       if (x.total == null) { console.log(`${x.id}: REPROVOU — ${x.erros.join('; ')}`); continue }
-      console.log(`${x.id}: ${x.ok ? 'OK' : 'REPROVOU'} — fora das regiões ${n(x.pct_fora)}% (${x.fora} px); no total ${n(x.pct_total)}% (${x.total} px); oscilam no navegador ${x.oscilam} px; repetições × principal: produto ${x.repeticoes.join(', ') || '—'} px, kit ${x.repeticoes_kit.join(', ') || '—'} px; curva deslocada ${x.curva} px; regiões não deslocadas ${n(x.pct_livre)}% da tela${x.ok ? '' : ` — ${x.erros.join('; ')}; caixa ${JSON.stringify(x.falta)}`}`)
+      console.log(`${x.id}: ${x.ok ? 'OK' : 'REPROVOU'} — referência ${x.referencia}, ${x.ajustes} ajustes; fora das regiões ${n(x.pct_fora)}% (${x.fora} px); no total ${n(x.pct_total)}% (${x.total} px); oscilam no navegador ${x.oscilam} px; repetições × principal: produto ${x.repeticoes.join(', ') || '—'} px, kit ${x.repeticoes_kit.join(', ') || '—'} px; curva deslocada ${x.curva} px; regiões não deslocadas ${n(x.pct_livre)}% da tela (maior: ${x.maior_regiao ? `${x.maior_regiao.id} ${n(x.maior_regiao.pct)}%` : '—'}); sem explicar nada: produto × oficial ${x.bruto.produto_oficial ?? '—'} px, produto × kit daqui ${x.bruto.produto_kit ?? '—'} px, kit daqui × oficial ${x.bruto.kit_oficial ?? '—'} px${x.ok ? '' : ` — ${x.erros.join('; ')}; caixa ${JSON.stringify(x.falta)}`}`)
     }
     if (doKit) console.log(`comparar.py do kit: ${doKit.filter((x) => x.erro === 'ausente').length} ausentes; ${doKit.filter((x) => x.erro !== 'ausente').map((x) => `${x.arquivo} ${x.erro ?? x.percentual + '%'}`).join('; ')}`)
     if (gravado) console.log('Provas gravadas em docs/admin-v1/provas/.')

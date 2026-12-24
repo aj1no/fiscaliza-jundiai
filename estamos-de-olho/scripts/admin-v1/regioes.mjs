@@ -5,8 +5,10 @@
 // - `texto: '…'`: o texto é outro. O texto que a página mostra ali (lido na captura) tem de ser esse, com o
 //   fundo e a tinta iguais aos do kit no mesmo retângulo, sem cor fora dos dois e com tinta de texto (nem
 //   vazio, nem bloco). Com `opacidade: 0.45` (botão desabilitado), a tinta esperada é a do kit com essa
-//   opacidade. Não dá para recalcular pixel a pixel: sob opacidade o Edge troca a suavização das letras;
-// - `cor: [r, g, b]`: o mesmo desenho do kit, no mesmo lugar, com outra tinta;
+//   opacidade. Onde o kit não tem nada (um botão só do produto), `tinta: [r, g, b]` diz a cor. Não dá para
+//   recalcular pixel a pixel: sob opacidade o Edge troca a suavização das letras;
+// - `cor: [r, g, b]`: o mesmo desenho do kit, no mesmo lugar, com outra tinta. Num traço fino, `tinta_do_kit: [r, g, b]`
+//   diz a cor cheia do kit, que nenhum pixel chega a ter;
 // - `do_kit: [x, y]`: o mesmo desenho, em outro lugar. O retângulo do produto tem de ser igual, pixel a
 //   pixel, ao retângulo do mesmo tamanho que começa em [x, y] no kit. Com `curva: true`, até TETO_CURVA
 //   pixels podem ficar a 1/255 por canal: o Edge desenha a mesma curva com arredondamento diferente em outra
@@ -28,6 +30,7 @@ const iguais = (a, i, b, j) => a.px[i] === b.px[j] && a.px[i + 1] === b.px[j + 1
 const vizinhos = (a, i, b, j) => [0, 1, 2].every((k) => Math.abs(a.px[i + k] - b.px[j + k]) <= 1)
 const CONFERENCIAS = ['vazio', 'texto', 'cor', 'do_kit']
 const tipoDe = (r) => { const t = CONFERENCIAS.filter((c) => r[c] !== undefined); return t.length === 1 ? t[0] : null }
+const PERTO_DA_TINTA = 4 // por canal, entre a tinta declarada do kit e o pixel mais forte (um traço fino não chega a 100%)
 const FOLGA = 2 // por canal, no desenho recalculado com outra tinta: arredondamento
 const TINTA = [0.02, 0.4] // fração do retângulo coberta de tinta num texto
 
@@ -54,6 +57,12 @@ export function conferirRegiao(r, produto, kit, texto) {
     return null
   }
   const k = fundoETinta(kit, r)
+  if (r.tinta && k.tinta.join() !== k.fundo.join()) return 'tem tinta declarada, mas o kit tem desenho ali: a cor é a do kit'
+  if (r.tinta) k.tinta = r.tinta
+  if (r.tinta_do_kit) {
+    if (r.tinta_do_kit.some((v, i) => Math.abs(v - k.tinta[i]) > PERTO_DA_TINTA)) return `a tinta do kit ali é ${k.tinta.join()}, e não ${r.tinta_do_kit.join()}`
+    k.tinta = r.tinta_do_kit
+  }
   if (tipo === 'texto') {
     if (texto !== r.texto) return `texto "${texto ?? ''}", esperado "${r.texto}"`
     const p = fundoETinta(produto, r)

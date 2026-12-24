@@ -97,6 +97,13 @@ describe('comparar', () => {
     const bloco = Object.fromEntries(Array.from({ length: 25 }, (_, i) => [`${10 + (i % 5)},${10 + Math.floor(i / 5)}`, 0]))
     expect(comparar(imagem(bloco), kit, [livre(10, 10)]).erros.join()).toContain('devia estar vazia')
   })
+  it('texto sem par no kit: a cor declarada vale só onde o kit está vazio', () => {
+    const r = { id: 'novo', motivo: 'botão só do produto', x: 10, y: 10, w: 10, h: 5, texto: 'Ver', tinta: [9, 9, 9] }
+    const escrito = (v) => imagem({ '12,12': v, '13,12': v, '14,12': v })
+    expect(comparar(escrito(9), imagem(), [r], { novo: 'Ver' })).toMatchObject({ ok: true })
+    expect(comparar(escrito(30), imagem(), [r], { novo: 'Ver' }).erros.join()).toContain('cores do texto')
+    expect(comparar(escrito(9), escrito(5), [r], { novo: 'Ver' }).erros.join()).toContain('a cor é a do kit')
+  })
   it('texto: confere o texto da página e as cores e a quantidade de tinta', () => {
     const r = { id: 'nome', motivo: 'nome real', x: 10, y: 10, w: 10, h: 5, texto: 'Ana' }
     const kit = imagem({ '11,11': 0, '12,11': 100 })
@@ -114,6 +121,16 @@ describe('comparar', () => {
     const kit = imagem({ '11,11': 0, '12,11': 100 })
     expect(comparar(imagem({ '11,11': 100, '13,11': 150 }), kit, [r], { botao: 'Ver como' }).ok).toBe(true)
     expect(comparar(imagem({ '11,11': 0, '13,11': 150 }), kit, [r], { botao: 'Ver como' }).erros.join()).toContain('cores do texto')
+  })
+  it('cor com a tinta do kit declarada: tem de ser a que está na imagem', () => {
+    const kit = imagem({ '11,11': 3, '12,11': 100 })
+    const r = { id: 'seta', motivo: 'traço fino', x: 10, y: 10, w: 5, h: 5, cor: [40, 40, 40], tinta_do_kit: [0, 0, 0] }
+    const f = imagem()
+    const fundo = f.px[0]
+    const com = (v) => Math.round(fundo + (40 - fundo) * ((v - fundo) / (0 - fundo)))
+    const produto = imagem({ '11,11': com(3), '12,11': com(100) })
+    expect(comparar(produto, kit, [r]).ok).toBe(true)
+    expect(comparar(produto, kit, [{ ...r, tinta_do_kit: [20, 20, 20] }]).erros.join()).toContain('a tinta do kit ali é')
   })
   it('cor: o mesmo desenho do kit com outra tinta', () => {
     const kit = imagem({ '11,11': 0, '12,11': 100 })

@@ -1,4 +1,4 @@
-// admin-v1:capturar [ids…] [--tema=inverso] [--alvo=kit] [--vezes=5] — as capturas do kit, refeitas no produto.
+// admin-v1:capturar [ids…] [--tema=inverso] [--alvo=kit|kit-ajustado] [--vezes=5] — as capturas do kit, refeitas no produto.
 // Os ids, os endereços e os passos vêm de $KIT/capturas/resultados.json. As condições são as do kit
 // (provas/capturar.mjs): Edge, 1440×1000, DPR 1, pt-BR, America/Sao_Paulo, relógio em 22/12/2026 15h30
 // (no navegador e no banco). Sem ids, tenta as 38.
@@ -6,6 +6,10 @@
 //   captura: entra em `ausentes`, com o motivo. Se o id foi pedido, o comando sai com erro.
 // - --tema=inverso: aplica #theme onde a captura não tem, e tira onde tem. O kit não traz essas imagens:
 //   --alvo=kit as tira do próprio kit (só leitura), para servirem de referência.
+// - --alvo=kit-ajustado: o kit com os textos declarados em `ajustes` de divergencias.json, trocados na memória
+//   da página (referencia.mjs diz quando cada referência vale).
+// - No mapa, as condições a mais, iguais para o produto e o kit e só na memória da página: os nomes sem a
+//   transição de surgir e o desenho copiado para um canvas comum (veja fotografar).
 // - --vezes: a mesma tela sai com alguns pixels de curva diferentes de uma abertura do Edge para outra (no
 //   kit também), por isso cada repetição abre o navegador de novo. A mais
 //   típica das capturas vira a principal; as outras ficam em rep/ e dizem à comparação o que é oscilação do navegador.
@@ -14,17 +18,20 @@
 // Saída: pasta temporária (%TEMP%/jdo-admin-v1/capturas/…); comparar.mjs copia para docs/ o que passar.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar } from './comum.mjs'
+import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescartavel } from './comum.mjs'
 import { semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from './previa.mjs'
-import { lerPng } from './png.mjs'
+import { decodificar, lerPng } from './png.mjs'
+import { ajustarArquivo, errosDosAjustes, semTransicaoNosNomes } from './referencia.mjs'
 import { maisTipica } from './regioes.mjs'
 import { AGORA_FIXA_ISO, comRelogioFixo } from './relogio.mjs'
 import { servirKit } from './semear.mjs'
 
 export const EXPLICACOES = join(RAIZ, 'docs', 'admin-v1', 'divergencias.json')
 export const lerExplicacoes = () => JSON.parse(readFileSync(EXPLICACOES, 'utf8'))
-export const regioesDe = (explicacoes, id) => [...explicacoes.todas, ...(explicacoes.telas[id] ?? [])]
+// Uma tela com ajustes leva neles o que é comum a todas: as regiões comuns ficam para as outras.
+export const ajustesDe = ({ ajustes }, id) => ajustes.telas[id]?.flatMap((g) => ajustes.grupos[g]) ?? null
+export const regioesDe = (explicacoes, id) => [...(ajustesDe(explicacoes, id) ? [] : explicacoes.todas), ...(explicacoes.telas[id] ?? [])]
 
 // Na página: as palavras visíveis (e os valores de campos) com o centro dentro de cada região.
 function lerTextos(regioes) {
@@ -76,7 +83,7 @@ export function lerArgumentos(args, casos) {
   let vezes = 5
   for (const a of args) {
     if (a === '--tema=inverso') inverso = true
-    else if (a === '--alvo=kit') alvo = 'kit'
+    else if (a === '--alvo=kit' || a === '--alvo=kit-ajustado') alvo = a.slice(7)
     else if (/^--vezes=[1-9]$/.test(a)) vezes = Number(a.slice(8))
     else if (a.startsWith('--')) throw new ErroCurto(`Opção desconhecida: ${a}`)
     else {
@@ -94,7 +101,89 @@ export const ausenciaDe = (id, motivo, vez) => (vez
   ? { erro: [id, `falha intermitente: a captura principal saiu, e a repetição ${vez} não (${motivo})`] }
   : { ausente: { id, motivo } })
 
+// Os contornos como o servidor os entrega ao painel (admin_bairros_contornos), com a chave do kit.
+const contornosDoBanco = () => sqlDescartavel(`select jsonb_build_object('type', 'FeatureCollection', 'features', jsonb_agg(jsonb_build_object('type', 'Feature',
+  'properties', jsonb_build_object('nmbairro', upper(b.nome)), 'geometry', extensions.ST_AsGeoJSON(extensions.ST_Multi(extensions.ST_SimplifyPreserveTopology(b.geom, 0.00005)), 6)::jsonb)
+  order by b.id >= 9001 desc, b.id)) from public.bairros b where b.geom is not null`)
+
+// Na memória da página: o MapLibre sem a transição dos nomes e, no kit ajustado, os textos declarados.
+async function prepararPagina(page, caso, alvo) {
+  const ajustes = alvo === 'kit-ajustado' ? ajustesDe(lerExplicacoes(), caso.id) : []
+  const errados = errosDosAjustes(ajustes)
+  if (errados.length) throw new ErroCurto(errados.join('; '))
+  const feito = { mapa: false, ajustes: 0 }
+  // O desenho do mapa continua legível depois de mostrado: fotografar() o copia.
+  await page.addInitScript(() => {
+    const original = HTMLCanvasElement.prototype.getContext
+    HTMLCanvasElement.prototype.getContext = function (tipo, o) { return original.call(this, tipo, /webgl/.test(tipo) ? { ...o, preserveDrawingBuffer: true } : o) }
+  })
+  if (alvo === 'kit-ajustado') await page.route('**/contornos-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: contornosDoBanco() }))
+  await page.route((u) => /\.js$|\/(index\.html)?$/.test(u.pathname) && /^(127\.0\.0\.1|localhost)$/.test(u.hostname) && !u.pathname.includes('/rest/'), async (rota) => {
+    const nome = new URL(rota.request().url()).pathname.split('/').at(-1) || 'index.html'
+    const daqui = ajustes.filter((x) => x.arquivo === nome)
+    if (!nome.endsWith('.js') && !daqui.length) return rota.continue()
+    const resposta = await rota.fetch()
+    const original = await resposta.text()
+    let corpo = original
+    try {
+      const semTransicao = nome.endsWith('.js') ? semTransicaoNosNomes(corpo) : null
+      if (semTransicao !== null) { corpo = semTransicao; feito.mapa = true }
+      corpo = ajustarArquivo(corpo, daqui)
+      feito.ajustes += daqui.length
+    } catch (e) { feito.erro = e.message }
+    return rota.fulfill({ response: resposta, body: corpo })
+  })
+  return () => {
+    if (feito.erro) throw new ErroCurto(`${caso.id}: ${feito.erro}`)
+    if (feito.ajustes !== ajustes.length) throw new ErroCurto(`${caso.id}: ${feito.ajustes} de ${ajustes.length} ajustes aplicados`)
+    return feito
+  }
+}
+
+// A imagem que fica. Sem mapa, uma captura só, como no lote 02. Com mapa, três coisas mudavam de uma carga para
+// outra, também no kit:
+// - o Edge às vezes entrega o mapa (WebGL) em branco na captura da página inteira, nunca na da janela. Aqui o
+//   desenho do mapa é copiado para um canvas comum, no mesmo lugar, e conferido com o que a janela mostrava;
+// - o que o navegador já tinha pintado antes de a página mudar de tamanho arredonda sombras, degradês e a borda
+//   de alguns textos de outro jeito. A página é escondida e mostrada, para ser toda pintada de novo.
+// - quando a página cresce para a captura inteira, o MapLibre se redesenha e reposiciona as bolhas no meio dela.
+//   O que se fotografa é uma cópia parada do mapa (cloneNode), sem código por trás.
+async function fotografar(page, arquivo, fullPage) {
+  const foto = (path) => page.screenshot({ path, fullPage, animations: 'disabled' })
+  if (!await page.locator('.maplibregl-map').count()) return foto(arquivo)
+  const janela = decodificar(await page.screenshot({ animations: 'disabled' }))
+  const caixa = await page.locator('.maplibregl-map').first().boundingBox()
+  await page.evaluate(() => {
+    for (const mapa of document.querySelectorAll('.maplibregl-map')) {
+      const parado = mapa.cloneNode(true)
+      const copias = parado.querySelectorAll('canvas')
+      mapa.querySelectorAll('canvas').forEach((c, i) => copias[i].getContext('2d').drawImage(c, 0, 0))
+      mapa.replaceWith(parado)
+    }
+  })
+  await foto()
+  for (const v of ['hidden', '']) {
+    await page.evaluate((x) => { document.documentElement.style.visibility = x }, v)
+    await foto()
+  }
+  if (!mesmoMapa(janela, decodificar(await foto(arquivo)), caixa)) throw new ErroCurto('o mapa da captura não é o que a janela mostrava')
+}
+
+// Num lugar inteiro, os mesmos pixels (até 1/255). Numa posição fracionária (o minimapa), o canvas comum é
+// reamostrado: aí a diferença média tem de ser pequena perto do contraste do próprio mapa. Um mapa em branco dá 1.
+export function mesmoMapa(janela, final, { x, y, width, height }) {
+  const inteiro = Number.isInteger(x) && Number.isInteger(y)
+  const [x0, x1, y0, y1] = [Math.ceil(x), Math.floor(x + width), Math.ceil(y), Math.min(janela.altura, Math.floor(y + height))]
+  const pontos = []
+  for (let l = y0; l < y1; l++) for (let i = (l * janela.largura + x0) * 3; i < (l * janela.largura + x1) * 3; i++) pontos.push(i)
+  if (inteiro) return pontos.every((i) => Math.abs(janela.px[i] - final.px[i]) <= 1)
+  const media = [0, 1, 2].map((c) => { const p = pontos.filter((i) => i % 3 === c); return p.reduce((t, i) => t + janela.px[i], 0) / p.length })
+  const soma = (f) => pontos.reduce((t, i) => t + Math.abs(janela.px[i] - f(i)), 0)
+  return soma((i) => final.px[i]) <= 0.25 * soma((i) => media[i % 3])
+}
+
 async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
+  const conferirPreparo = await prepararPagina(page, caso, alvo)
   await page.clock.setFixedTime(new Date(AGORA_FIXA_ISO))
   await page.goto(base + caso.path)
   await page.waitForSelector('nav .active', { timeout: 20000 })
@@ -127,13 +216,15 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
   if (alvo === 'produto' && info.emails.some((e) => !e.endsWith('@teste.local'))) throw new ErroCurto(`${caso.id}: há e-mail fora de @teste.local; não gravo`)
   const textos = alvo === 'produto' ? await page.evaluate(lerTextos, regioesDe(lerExplicacoes(), caso.id).filter((r) => r.texto !== undefined)) : undefined
   const fullPage = !await page.locator('dialog[open]').count()
-  await page.screenshot({ path: arquivo, fullPage, animations: 'disabled' })
+  if (!conferirPreparo().mapa && await page.locator('.maplibregl-map').count()) throw new ErroCurto(`${caso.id}: há mapa, e a transição dos nomes não foi achada no MapLibre`)
+  await fotografar(page, arquivo, fullPage)
   return { id: caso.id, path: caso.path, steps: passos, fullPage, title: info.title, overflow: info.overflow, dialog: info.dialog, textos }
 }
 
 export async function capturar({ ids = [], inverso = false, alvo = 'produto', vezes = 1 } = {}) {
   const kit = exigirKit()
-  const casos = casosDoKit(kit).filter((c) => !ids.length || ids.includes(c.id))
+  const casos = casosDoKit(kit).filter((c) => (!ids.length || ids.includes(c.id)) && (alvo !== 'kit-ajustado' || ajustesDe(lerExplicacoes(), c.id)))
+  if (alvo === 'kit-ajustado' && ids.some((id) => !casos.some((c) => c.id === id))) throw new ErroCurto('Há tela pedida sem ajustes em divergencias.json.')
   const destino = pastaDe(alvo, inverso)
   rmSync(destino, { recursive: true, force: true })
   mkdirSync(join(destino, 'rep'), { recursive: true })
@@ -147,12 +238,20 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
     return versao
   }
   const rodada = async (base, sessao, antesDeCada, vez) => {
-    const navegador = await abrirNavegador('msedge')
+    // Pintada pela placa de vídeo, a mesma Visão geral ou o mesmo Mapa sai com 74 a 20.000 pixels a 1 ou 2/255 de
+    // uma carga para outra, também no kit; pintada pelo processador, sai sempre igual. As outras telas não têm
+    // isso, e ficam como no lote 02. A regra é da tela: vale igual para o produto e o kit.
+    const explicacoes = lerExplicacoes()
+    const abertos = {}
+    const navegadorDe = async (id) => {
+      const pintura = ajustesDe(explicacoes, id) ? 'processador' : 'video'
+      return abertos[pintura] ??= await abrirNavegador('msedge', pintura === 'processador' ? ['--disable-gpu-rasterization'] : [])
+    }
     try {
       for (const caso of casos) {
         if (ausentes.some((x) => x.id === caso.id)) continue
         antesDeCada()
-        const ctx = await navegador.newContext({
+        const ctx = await (await navegadorDe(caso.id)).newContext({
           locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1,
           ...(alvo === 'produto' ? { serviceWorkers: 'block', storageState: armazenamentoCom(base, sessao) } : {}),
         })
@@ -183,14 +282,14 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
           await ctx.close()
         }
       }
-      return navegador.version()
+      return Object.values(abertos)[0]?.version()
     } finally {
-      await navegador.close()
+      for (const n of Object.values(abertos)) await n.close()
     }
   }
 
   let browser
-  if (alvo === 'kit') {
+  if (alvo !== 'produto') {
     const s = await servirKit(kit)
     try { browser = await tirar(s.url) } finally { s.stop() }
   } else {

@@ -1,27 +1,74 @@
 [
   {
     "arquivo": "01-geral.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1651
+    ],
+    "atual": [
+      1440,
+      1672
+    ]
   },
   {
     "arquivo": "02-exportar.png",
-    "erro": "ausente"
+    "pixels_alterados": 124940,
+    "percentual": 8.676389,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
   },
   {
     "arquivo": "03-mapa.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
   },
   {
     "arquivo": "04-calor.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
   },
   {
     "arquivo": "05-bairros.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
   },
   {
     "arquivo": "06-resolucao.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1716
+    ],
+    "atual": [
+      1440,
+      1742
+    ]
   },
   {
     "arquivo": "07-ocorrencias.png",
@@ -113,24 +160,24 @@
   },
   {
     "arquivo": "29-equipe.png",
-    "pixels_alterados": 19833,
-    "percentual": 1.207092,
+    "pixels_alterados": 39919,
+    "percentual": 2.429582,
     "regiao": [
-      31,
-      31,
-      1178,
-      986
+      16,
+      28,
+      1397,
+      1085
     ]
   },
   {
     "arquivo": "30-cadastrar.png",
-    "pixels_alterados": 21060,
-    "percentual": 1.28177,
+    "pixels_alterados": 40214,
+    "percentual": 2.447536,
     "regiao": [
-      31,
-      31,
-      1224,
-      986
+      16,
+      28,
+      1397,
+      1085
     ]
   },
   {
@@ -139,11 +186,11 @@
   },
   {
     "arquivo": "32-historico.png",
-    "pixels_alterados": 68172,
-    "percentual": 3.664216,
+    "pixels_alterados": 89392,
+    "percentual": 4.804782,
     "regiao": [
-      31,
-      31,
+      16,
+      28,
       1397,
       1214
     ]
@@ -158,11 +205,27 @@
   },
   {
     "arquivo": "35-geral-escuro.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1651
+    ],
+    "atual": [
+      1440,
+      1672
+    ]
   },
   {
     "arquivo": "36-calor-escuro.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
   },
   {
     "arquivo": "37-metas-escuro.png",
@@ -170,11 +233,11 @@
   },
   {
     "arquivo": "38-historico-escuro.png",
-    "pixels_alterados": 68784,
-    "percentual": 3.69711,
+    "pixels_alterados": 96206,
+    "percentual": 5.171031,
     "regiao": [
-      30,
-      31,
+      16,
+      28,
       1397,
       1214
     ]

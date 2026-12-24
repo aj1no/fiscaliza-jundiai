@@ -1,20 +1,45 @@
 [
   {
     "id": "29-equipe-inverso",
+    "referencia": "kit",
+    "navegador": "159.0.4402.78",
+    "ajustes": 0,
+    "altura": 1141,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 19893,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "nota-acesso",
+      "pct": 0.919332456909144
+    },
     "ok": true,
     "erros": [],
-    "total": 19876,
+    "total": 19893,
     "fora": 0,
-    "oscilam": 2,
-    "curva": 10,
-    "pct_total": 1.2097088324082188,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 1.2107434998539293,
     "pct_fora": 0,
     "pct_livre": 2.1666544941084815,
     "regioes": [
       {
         "id": "dados-simulados",
         "tipo": "vazio",
-        "pixels": 2650
+        "pixels": 2642
       },
       {
         "id": "selo-moderacao",
@@ -24,12 +49,12 @@
       {
         "id": "menu-de-baixo",
         "tipo": "do_kit",
-        "pixels": 1878
+        "pixels": 1893
       },
       {
         "id": "sair",
         "tipo": "texto",
-        "pixels": 742
+        "pixels": 748
       },
       {
         "id": "pessoa-nome",
@@ -89,27 +114,52 @@
       {
         "id": "ver-como",
         "tipo": "texto",
-        "pixels": 917
+        "pixels": 923
       }
     ],
     "falta": null
   },
   {
     "id": "30-cadastrar-inverso",
+    "referencia": "kit",
+    "navegador": "159.0.4402.78",
+    "ajustes": 0,
+    "altura": 1141,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 21117,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "nota-acesso",
+      "pct": 0.919332456909144
+    },
     "ok": true,
     "erros": [],
-    "total": 21100,
+    "total": 21117,
     "fora": 0,
-    "oscilam": 2,
-    "curva": 10,
-    "pct_total": 1.284204888499367,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 1.2852395559450773,
     "pct_fora": 0,
     "pct_livre": 2.343886941279579,
     "regioes": [
       {
         "id": "dados-simulados",
         "tipo": "vazio",
-        "pixels": 2650
+        "pixels": 2642
       },
       {
         "id": "selo-moderacao",
@@ -119,12 +169,12 @@
       {
         "id": "menu-de-baixo",
         "tipo": "do_kit",
-        "pixels": 1878
+        "pixels": 1893
       },
       {
         "id": "sair",
         "tipo": "texto",
-        "pixels": 742
+        "pixels": 748
       },
       {
         "id": "pessoa-nome",
@@ -179,7 +229,7 @@
       {
         "id": "ver-como",
         "tipo": "texto",
-        "pixels": 923
+        "pixels": 929
       }
     ],
     "falta": null
