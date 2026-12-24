@@ -165,9 +165,7 @@ Os três ajustes de contornos fazem a referência ler o mesmo banco que o produt
 
 Cada lado foi capturado 5 vezes, e as repetições saíram idênticas.
 
-### Em aberto: esperando decisão do proprietário
+### Decisões do proprietário
 
-Nada disto está aprovado.
-
-1. **Referência trocada.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). Até a resposta, "igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
-2. **Contornos do GeoJundiaí.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, enquanto o crédito na tela diz "Bairros: © OpenStreetMap (ODbL)", que vale para o cadastro real. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** O crédito do produto não foi alterado.
+1. **Referência trocada: aprovada pelo proprietário em 24/12/2026.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). "Igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
+2. **Contornos do GeoJundiaí: em aberto, não aprovado.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, enquanto o crédito na tela diz "Bairros: © OpenStreetMap (ODbL)", que vale para o cadastro real. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** O crédito do produto não foi alterado.
