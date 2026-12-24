@@ -13,7 +13,7 @@ const rascunhoDe = (dados, id) => {
   return rascunhos.get(id)
 }
 export const temRascunho = (id) => Boolean(rascunhos.get(id)?.texto)
-// O que a última tentativa disse, enquanto a nota não for salva.
+// O que a última tentativa disse, enquanto a nota não for salva nem o texto dela apagado.
 export const falhaDaNota = (id) => rascunhos.get(id)?.falha ?? ''
 
 // Junta à ficha as notas salvas daqui que a leitura dela não trouxe (saiu antes da gravação), uma vez cada.
@@ -24,8 +24,9 @@ export function juntarNotas(id, ficha) {
 }
 
 // naTela(): este desenho ainda é o que está à vista. aoSalvar(id): entrega à ficha aberta, seja qual for a aba.
-// aoFalhar(id, protocolo): diz a falha onde a pessoa está. avisar(texto): a linha de aviso desta ficha.
-export function pintarNotas({ dados, id, ficha, altera, naTela, avisar, aoSalvar, aoFalhar }) {
+// aoFalhar(id, protocolo): diz a falha onde a pessoa está. aoDesistir(falha): o texto que falhou foi apagado.
+// avisar(texto): a linha de aviso desta ficha.
+export function pintarNotas({ dados, id, ficha, altera, naTela, avisar, aoSalvar, aoFalhar, aoDesistir }) {
   const daConta = sinalGlobal()
   const log = no('div')
   log.id = 'log'
@@ -57,7 +58,13 @@ export function pintarNotas({ dados, id, ficha, altera, naTela, avisar, aoSalvar
     }
     rascunho.repintar = () => { if (naTela()) { pintarLog(); pintarEnvio() } }
     pintarEnvio()
-    campo.addEventListener('input', () => { rascunho.texto = campo.value })
+    campo.addEventListener('input', () => {
+      rascunho.texto = campo.value
+      if (!rascunho.falha || campo.value.trim()) return
+      const falha = rascunho.falha
+      rascunho.falha = ''
+      aoDesistir(falha)
+    })
     form.addEventListener('submit', async (e) => {
       e.preventDefault()
       const texto = rascunho.texto.trim()

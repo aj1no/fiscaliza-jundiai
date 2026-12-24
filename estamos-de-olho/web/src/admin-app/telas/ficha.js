@@ -274,6 +274,7 @@ export function abrirFicha(primeiro, {
       dados, id: item.id, ficha, altera, avisar: avisarAqui,
       naTela: () => minha === vez && !sinal.aborted,
       aoSalvar: (id) => aberta?.salvou(id),
+      aoDesistir: (falha) => { if (aviso.textContent === falha) avisarAqui('') },
       aoFalhar: (id, jo) => dizerFalha(id, { minha: falhaDaNota(id), outra: `A nota de ${jo} não foi salva. O texto ficou na ficha dela.` }, avisar),
     })
   }
