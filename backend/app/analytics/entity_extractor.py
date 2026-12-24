@@ -81,17 +81,6 @@ TECHNICAL_KEYS = {"id", "hash", "hash_arquivo", "hash_texto", "checksum", "metad
 
 
 def seed_reference_data(db):
-    for item in VEREADORES:
-        normalized = normalize_text(item["nome"])
-        vereador = db.query(models.Vereador).filter(models.Vereador.nome_normalizado == normalized).first()
-        if not vereador:
-            db.add(models.Vereador(
-                nome=item["nome"],
-                nome_normalizado=normalized,
-                partido=item.get("partido"),
-                ativo=True,
-            ))
-
     for item in SECRETARIAS:
         normalized = normalize_text(item["nome"])
         secretaria = db.query(models.Secretaria).filter(models.Secretaria.nome_normalizado == normalized).first()
@@ -221,20 +210,6 @@ def _first_detected_secretaria(normalized_text):
     return None
 
 
-def _first_detected_theme(normalized_text):
-    for tema, terms in TEMAS.items():
-        if _contains_alias(normalized_text, terms):
-            return tema
-    return None
-
-
-def _first_detected_bairro(normalized_text):
-    for bairro in BAIRROS:
-        if re.search(r"\b" + re.escape(normalize_text(bairro)) + r"\b", normalized_text):
-            return bairro
-    return None
-
-
 def _add_entity(db, processed_id, tipo, valor, contexto, confianca):
     db.add(models.EntidadeExtraida(
         documento_processado_id=processed_id,
@@ -253,9 +228,6 @@ def extract_entities_for_document(db, processed_doc, text):
         models.EntidadeExtraida.documento_processado_id == processed_doc.id
     ).delete()
     if doc:
-        db.query(models.AtuacaoVereador).filter(
-            models.AtuacaoVereador.documento_bruto_id == doc.id
-        ).delete()
         db.query(models.Despesa).filter(
             models.Despesa.fonte_documento_id == doc.id
         ).delete()
@@ -266,18 +238,13 @@ def extract_entities_for_document(db, processed_doc, text):
             models.ServidorRemuneracao.fonte_documento_id == doc.id
         ).delete()
 
-    found_themes = []
-    found_bairros = []
-
     for tema, terms in TEMAS.items():
         alias = _contains_alias(normalized, terms)
         if alias:
-            found_themes.append(tema)
             _add_entity(db, processed_doc.id, "tema", tema, _context(text, alias), 0.82)
 
     for bairro in BAIRROS:
         if re.search(r"\b" + re.escape(normalize_text(bairro)) + r"\b", normalized):
-            found_bairros.append(bairro)
             _add_entity(db, processed_doc.id, "bairro", bairro, _context(text, bairro), 0.78)
 
     for item in SECRETARIAS:
@@ -296,28 +263,7 @@ def extract_entities_for_document(db, processed_doc, text):
         if not alias:
             continue
 
-        vereador = db.query(models.Vereador).filter(
-            models.Vereador.nome_normalizado == normalize_text(item["nome"])
-        ).first()
-        if not vereador:
-            continue
-
-        contexto = _context(text, alias, size=260)
-        _add_entity(db, processed_doc.id, "vereador", item["nome"], contexto, 0.86)
-
-        if doc:
-            db.add(models.AtuacaoVereador(
-                vereador_id=vereador.id,
-                documento_bruto_id=doc.id,
-                tipo_atuacao=doc.tipo_documento or "documento",
-                titulo=doc.titulo,
-                descricao=contexto,
-                data_atuacao=doc.data_publicacao or doc.data_coleta,
-                tema=found_themes[0] if found_themes else _first_detected_theme(normalized),
-                bairro=found_bairros[0] if found_bairros else _first_detected_bairro(normalized),
-                url_origem=doc.url_origem,
-                confianca=0.78,
-            ))
+        _add_entity(db, processed_doc.id, "vereador", item["nome"], _context(text, alias, size=260), 0.86)
 
     if doc and doc.fonte == "portal_transparencia":
         if (doc.formato or "").lower() == "csv":

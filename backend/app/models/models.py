@@ -162,31 +162,128 @@ class EntidadeExtraida(Base):
 
 class Vereador(Base):
     __tablename__ = "vereadores"
-    id = Column(Integer, primary_key=True)
+    id = Column(Integer, primary_key=True, autoincrement=False)  # codigo do parlamentar na Camara
     nome = Column(String(255), nullable=False)
-    nome_normalizado = Column(String(255), unique=True, index=True, nullable=False)
+    nome_completo = Column(String(255), nullable=False)
     partido = Column(String(50))
-    ativo = Column(Boolean, default=True)
-    criado_em = Column(DateTime, default=datetime.utcnow)
-
-
-class AtuacaoVereador(Base):
-    __tablename__ = "atuacoes_vereadores"
-    id = Column(Integer, primary_key=True)
-    vereador_id = Column(Integer, ForeignKey("vereadores.id"), index=True)
-    documento_bruto_id = Column(Integer, ForeignKey("documentos_brutos.id"), index=True)
-    tipo_atuacao = Column(String(100))
-    titulo = Column(String(255))
-    descricao = Column(Text)
-    data_atuacao = Column(DateTime)
-    tema = Column(String(100), index=True)
-    bairro = Column(String(120), index=True)
+    cod_autor = Column(Integer)
+    em_exercicio = Column(Boolean, nullable=False, default=False)
+    url_foto = Column(String(500))
     url_origem = Column(String(500))
-    confianca = Column(Float)
-    criado_em = Column(DateTime, default=datetime.utcnow)
+
+    mandatos = relationship("VereadorMandato", order_by="VereadorMandato.ordem", cascade="all, delete-orphan")
+    filiacoes = relationship("VereadorFiliacao", order_by="VereadorFiliacao.ordem", cascade="all, delete-orphan")
+    comissoes = relationship("VereadorComissao", order_by="VereadorComissao.ordem", cascade="all, delete-orphan")
+
+
+class VereadorMandato(Base):
+    __tablename__ = "vereadores_mandatos"
+    vereador_id = Column(Integer, ForeignKey("vereadores.id"), primary_key=True)
+    ordem = Column(Integer, primary_key=True)
+    legislatura = Column(Integer)
+    inicio = Column(Date)
+    fim = Column(Date)
+    natureza = Column(String(50))
+    votos = Column(Integer)
+
+
+class VereadorFiliacao(Base):
+    __tablename__ = "vereadores_filiacoes"
+    vereador_id = Column(Integer, ForeignKey("vereadores.id"), primary_key=True)
+    ordem = Column(Integer, primary_key=True)
+    partido = Column(String(50))
+    inicio = Column(Date)
+    fim = Column(Date)
+
+
+class VereadorComissao(Base):
+    __tablename__ = "vereadores_comissoes"
+    vereador_id = Column(Integer, ForeignKey("vereadores.id"), primary_key=True)
+    ordem = Column(Integer, primary_key=True)
+    comissao = Column(String(255))
+    cargo = Column(String(100))
+    inicio = Column(Date)
+    fim = Column(Date)
+
+
+class Sessao(Base):
+    __tablename__ = "sessoes"
+    id = Column(Integer, primary_key=True, autoincrement=False)
+    titulo = Column(String(255))
+    tipo = Column(String(80))
+    numero = Column(Integer)
+    data = Column(Date, nullable=False, index=True)
+    url_origem = Column(String(500))
+    url_video = Column(String(500))
+    completa = Column(Boolean, nullable=False, default=False)  # falso se faltou ler algum voto
+
+
+class Presenca(Base):
+    __tablename__ = "presencas"
+    sessao_id = Column(Integer, ForeignKey("sessoes.id"), primary_key=True)
+    vereador_id = Column(Integer, ForeignKey("vereadores.id"), primary_key=True, index=True)
+    fase = Column(String(20), primary_key=True)  # abertura, ordem_dia, encerramento
+    situacao = Column(String(30), nullable=False)  # presente, falta, ausencia_justificada
 
     vereador = relationship("Vereador")
-    documento_bruto = relationship("DocumentoBruto")
+
+
+class Proposicao(Base):
+    __tablename__ = "proposicoes"
+    id = Column(String(40), primary_key=True)  # materia-codigo ou emenda-codigo
+    materia_id = Column(String(40), index=True)  # nas emendas, a materia emendada
+    tipo = Column(String(100), nullable=False, index=True)
+    titulo = Column(String(255))
+    ementa = Column(Text)
+    numero = Column(Integer)
+    ano = Column(Integer, index=True)
+    data_apresentacao = Column(Date, index=True)
+    situacao = Column(String(255))
+    data_situacao = Column(Date)
+    em_tramitacao = Column(Boolean, index=True)
+    norma = Column(String(100))
+    url_norma = Column(String(500))
+    url_origem = Column(String(500))
+    texto_busca = Column(Text)
+
+    autorias = relationship("Autoria", order_by="Autoria.ordem", cascade="all, delete-orphan")
+
+
+class Autoria(Base):
+    __tablename__ = "autorias"
+    proposicao_id = Column(String(40), ForeignKey("proposicoes.id"), primary_key=True)
+    ordem = Column(Integer, primary_key=True)
+    nome = Column(Text, nullable=False)
+    vereador_id = Column(Integer, ForeignKey("vereadores.id"), index=True)  # nulo: prefeito, comissao, mesa
+    principal = Column(Boolean)  # nulo: o site nao informa
+
+
+class Votacao(Base):
+    __tablename__ = "votacoes"
+    id = Column(String(60), primary_key=True)  # sessao-fase-ordem
+    sessao_id = Column(Integer, ForeignKey("sessoes.id"), nullable=False, index=True)
+    fase = Column(String(20), nullable=False)
+    cod_ordem = Column(Integer, nullable=False)
+    cod_materia = Column(Integer)
+    proposicao_id = Column(String(40), index=True)  # sem chave: a materia pode ser anterior ao acervo
+    titulo = Column(String(255))
+    ementa = Column(Text)
+    resultado = Column(String(100))
+    nominal = Column(Boolean, nullable=False)
+    votos_registrados = Column(Integer, nullable=False, default=0)  # zero se ninguem chegou a votar
+
+    sessao = relationship("Sessao")
+    votos = relationship("Voto", back_populates="votacao")
+
+
+class Voto(Base):
+    __tablename__ = "votos"
+    votacao_id = Column(String(60), ForeignKey("votacoes.id"), primary_key=True)
+    vereador_id = Column(Integer, ForeignKey("vereadores.id"), primary_key=True, index=True)
+    voto = Column(String(30), nullable=False)
+
+    votacao = relationship("Votacao", back_populates="votos")
+    vereador = relationship("Vereador")
 
 
 class Secretaria(Base):

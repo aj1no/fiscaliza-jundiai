@@ -12,6 +12,7 @@ from app.models import models
 from app.processors.documentos import buscar
 from app.setup_db import init_db
 from app.schemas import schemas
+from app.analytics import camara as camara_service
 from app.analytics import contratos as contratos_service
 from app.analytics import service as analytics_service
 from app.analytics import silver_normalizer
@@ -302,7 +303,7 @@ def trigger_reconciliation_generation(
 
 @app.get("/analytics/vereadores/{nome}")
 def analytics_vereador(nome: str, db: Session = Depends(get_db)):
-    return analytics_service.vereador_analytics(db, nome)
+    return camara_service.vereador_por_nome(db, nome)
 
 
 @app.get("/analytics/gastos/secretaria")
@@ -668,3 +669,86 @@ def processar_ano_pipeline(
         raise HTTPException(status_code=400, detail=str(e))
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Erro ao processar pipeline do ano {ano}: {str(e)}")
+
+
+@app.get("/vereadores")
+def listar_vereadores(em_exercicio: bool | None = None, db: Session = Depends(get_db)):
+    return camara_service.listar_vereadores(db, em_exercicio)
+
+
+@app.get("/vereadores/{vereador_id}")
+def ficha_vereador(vereador_id: int, ano: int | None = Query(None, ge=1990, le=2100), db: Session = Depends(get_db)):
+    return _ou_404(camara_service.ficha_vereador(db, vereador_id, ano))
+
+
+@app.get("/vereadores/{vereador_id}/proposicoes")
+def proposicoes_do_vereador(
+    vereador_id: int,
+    principal: bool | None = None,
+    termo: str | None = None,
+    tipo: str | None = None,
+    ano: int | None = Query(None, ge=1990, le=2100),
+    limite: int = Query(50, ge=1, le=200),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return camara_service.listar_proposicoes(
+        db, termo=termo, tipo=tipo, ano=ano, vereador_id=vereador_id, principal=principal, limite=limite, inicio=inicio)
+
+
+@app.get("/vereadores/{vereador_id}/votos")
+def votos_do_vereador(
+    vereador_id: int,
+    voto: str | None = None,
+    ano: int | None = Query(None, ge=1990, le=2100),
+    limite: int = Query(50, ge=1, le=200),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return _ou_404(camara_service.votos_do_vereador(db, vereador_id, ano, voto, limite, inicio))
+
+
+@app.get("/vereadores/{vereador_id}/presencas")
+def presencas_do_vereador(
+    vereador_id: int, ano: int | None = Query(None, ge=1990, le=2100), db: Session = Depends(get_db)
+):
+    return _ou_404(camara_service.presencas_do_vereador(db, vereador_id, ano))
+
+
+@app.get("/proposicoes")
+def listar_proposicoes(
+    termo: str | None = None,
+    tipo: str | None = None,
+    situacao: str | None = None,
+    ano: int | None = Query(None, ge=1990, le=2100),
+    limite: int = Query(50, ge=1, le=200),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return camara_service.listar_proposicoes(
+        db, termo=termo, tipo=tipo, situacao=situacao, ano=ano, limite=limite, inicio=inicio)
+
+
+@app.get("/proposicoes/{proposicao_id}")
+def ficha_proposicao(proposicao_id: str, db: Session = Depends(get_db)):
+    return _ou_404(camara_service.ficha_proposicao(db, proposicao_id))
+
+
+@app.get("/sessoes")
+def listar_sessoes(
+    ano: int | None = Query(None, ge=1990, le=2100),
+    limite: int = Query(50, ge=1, le=200),
+    inicio: int = Query(0, ge=0),
+    db: Session = Depends(get_db),
+):
+    return camara_service.listar_sessoes(db, ano, limite, inicio)
+
+
+@app.get("/sessoes/{sessao_id}")
+def ficha_sessao(sessao_id: int, db: Session = Depends(get_db)):
+    return _ou_404(camara_service.ficha_sessao(db, sessao_id))
+
+
+@app.get("/votacoes/{votacao_id}")
+def ficha_votacao(votacao_id: str, db: Session = Depends(get_db)):
+    return _ou_404(camara_service.ficha_votacao(db, votacao_id))

@@ -70,6 +70,11 @@ def gerar(db, coletas=(), tratamento=None) -> dict:
         },
         "reconciliacao": _reconciliacoes(db),
         "coletas_limitadas": _coletas_limitadas(db),
+        "camara": {
+            nome: db.query(func.count()).select_from(tabela).scalar()
+            for nome, tabela in (("sessões", models.Sessao), ("votações", models.Votacao), ("votos", models.Voto),
+                                 ("proposições", models.Proposicao), ("vereadores", models.Vereador))
+        },
         "tamanho_mb": round(paginas * tamanho / 1e6, 1),
     }
     relatorio["mudancas"] = _mudancas(anterior, relatorio)
@@ -85,6 +90,10 @@ def _mudancas(anterior, atual) -> list:
         diferenca = dados["total"] - anterior["documentos"].get(fonte, {}).get("total", 0)
         if diferenca:
             mudancas.append(f"{fonte}: {diferenca:+d} documento(s)")
+    for nome, total in atual["camara"].items():
+        diferenca = total - anterior.get("camara", {}).get(nome, 0)
+        if diferenca:
+            mudancas.append(f"Câmara, {nome}: {diferenca:+d}")
     for chave, dados in atual["reconciliacao"].items():
         antes = anterior["reconciliacao"].get(chave)
         if antes and antes["status"] != dados["status"]:
@@ -139,6 +148,7 @@ def em_markdown(r: dict) -> str:
         f"{fonte}: {d['total']} documento(s), desde {d['primeiro_ano'] or 'data desconhecida'}"
         for fonte, d in r["documentos"].items()
     ] + [f"Mandato {m}: {t} documento(s)" for m, t in r["por_mandato"].items()]
+      + [f"Câmara, {nome}: {total}" for nome, total in r["camara"].items()]
       + [f"Tamanho do banco: {r['tamanho_mb']} MB"])
     return "\n".join(linhas)
 

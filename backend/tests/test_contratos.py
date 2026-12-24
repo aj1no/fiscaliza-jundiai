@@ -15,7 +15,7 @@ from app.analytics import contratos, service
 from app.database.database import criar_engine, get_db
 from app.ingestion import conteudo_bruto
 from app.models import models
-from app.setup_db import init_db
+from app.setup_db import SCHEMA_VERSAO, init_db
 
 
 def linha(**campos):
@@ -131,7 +131,7 @@ class MigracaoTest(ContratosTestCase):
         self.db.expire_all()
         self.assertEqual([d.fonte_documento_id for d in self.db.query(models.Despesa)], [resumo.id])
         self.assertEqual(self.db.query(models.Contrato).count(), 1)
-        self.assertEqual(self.db.query(models.SchemaVersao).one().versao, 2)
+        self.assertEqual(self.db.query(models.SchemaVersao).one().versao, SCHEMA_VERSAO)
 
 
 class ConsultasTest(ContratosTestCase):

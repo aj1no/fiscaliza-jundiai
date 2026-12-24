@@ -3,6 +3,7 @@ import json
 from datetime import date
 from pathlib import Path
 
+from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.analytics import contratos
@@ -10,7 +11,7 @@ from app.analytics.entity_extractor import seed_reference_data
 from app.database.database import engine as engine_padrao
 from app.models import models
 
-SCHEMA_VERSAO = 2
+SCHEMA_VERSAO = 3
 ARQUIVO_MANDATOS = Path(__file__).parent / "dados" / "mandatos.json"
 
 
@@ -36,6 +37,18 @@ def _migrar_1_para_2(db) -> None:
     contratos.reconstruir(db)
 
 
+def _migrar_2_para_3(db) -> None:
+    """A lista fixa de vereadores e as mencoes por nome dao lugar aos dados oficiais da Camara."""
+    db.execute(text("DROP TABLE IF EXISTS atuacoes_vereadores"))
+    db.execute(text("DROP TABLE vereadores"))
+    models.Vereador.__table__.create(db.connection())
+    db.query(models.SchemaVersao).update({"versao": 3})
+    db.commit()
+
+
+MIGRACOES = {1: _migrar_1_para_2, 2: _migrar_2_para_3}
+
+
 def init_db(engine=None) -> None:
     engine = engine or engine_padrao
     models.Base.metadata.create_all(bind=engine)
@@ -44,9 +57,10 @@ def init_db(engine=None) -> None:
         if atual is None:
             db.add(models.SchemaVersao(versao=SCHEMA_VERSAO))
             db.commit()
-        elif atual.versao == 1:
-            _migrar_1_para_2(db)
-        elif atual.versao != SCHEMA_VERSAO:
+        while atual and atual.versao in MIGRACOES:
+            MIGRACOES[atual.versao](db)
+            atual = db.query(models.SchemaVersao).first()
+        if atual and atual.versao != SCHEMA_VERSAO:
             raise RuntimeError(
                 f"O banco esta na versao {atual.versao} do schema e o codigo espera a {SCHEMA_VERSAO}. "
                 "E preciso migrar o banco antes de continuar."

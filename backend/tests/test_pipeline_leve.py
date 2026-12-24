@@ -12,7 +12,7 @@ from sqlalchemy.orm import sessionmaker
 
 from app import pipeline, publicacao, relatorio
 from app.analytics import contratos, silver_normalizer
-from app.collectors import camara_sessoes, imprensa_oficial, portal_transparencia
+from app.collectors import camara, imprensa_oficial, portal_transparencia
 from app.database.database import criar_engine
 from app.ingestion import conteudo_bruto
 from app.ingestion.http import FonteBloqueada
@@ -66,7 +66,7 @@ class BancoTestCase(unittest.TestCase):
         init_db(self.engine)
         self.Sessao = sessionmaker(bind=self.engine, autoflush=False)
         self.db = self.Sessao()
-        for modulo in (pipeline, imprensa_oficial, camara_sessoes, portal_transparencia):
+        for modulo in (pipeline, imprensa_oficial, camara, portal_transparencia):
             patcher = patch.object(modulo, "SessionLocal", self.Sessao)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -214,46 +214,6 @@ class ImprensaOficialTest(BancoTestCase):
         self.assertEqual(resultado.status, "bloqueado")
 
 
-class CamaraTest(BancoTestCase):
-    def pagina(self, itens, proxima=None):
-        html = "".join(
-            f'<li class="list-group-item"><a href="/s/{i}"><p class="card-title">Sessão {i}</p></a>'
-            f"{dia} de março de 2025</li>" for i, dia in itens)
-        if proxima:
-            html += f'<ul class="pagination"><a class="page-link" href="{proxima}">&gt;&gt;</a></ul>'
-        return Resposta(html.encode())
-
-    def test_historico_percorre_ate_a_data_e_falha_e_repetida(self):
-        def responder(url, params, quebrado=True):
-            if url.endswith("/p2"):
-                return self.pagina([(2, 5), (1, 1)])
-            if "/s/" in url:
-                return RuntimeError("caiu") if quebrado and url.endswith("/2") else Resposta(f"<p>{url}</p>".encode())
-            return self.pagina([(4, 20), (3, 10)], "/p2")
-
-        def coletar(quebrado):
-            sessao = SessaoFalsa(lambda u, p: responder(u, p, quebrado))
-            return camara_sessoes.CamaraSessoesCollector(sessao).collect(date(2025, 3, 4), date(2025, 3, 15))
-
-        resultado = coletar(True)
-        self.assertEqual((resultado.status, resultado.novos), ("parcial", 1))
-        resultado = coletar(False)
-        self.assertEqual((resultado.status, resultado.novos), ("sucesso", 1))
-
-    def test_pagina_sem_lista_de_sessoes_vira_alerta(self):
-        sessao = SessaoFalsa(lambda u, p: Resposta("<p>Carregando o calendário…</p>".encode()))
-        resultado = camara_sessoes.CamaraSessoesCollector(sessao).collect()
-        self.assertEqual(resultado.status, "erro")
-        self.assertIn("nenhuma sessão", resultado.erros[0])
-        dados = relatorio.gerar(self.db, [resultado], {"documentos": 0, "erros": []})
-        self.assertIn("camara_sessoes: erro", dados["alertas"])
-
-    def test_periodo_sem_sessoes_nao_e_erro(self):
-        sessao = SessaoFalsa(lambda u, p: self.pagina([(4, 20)]))
-        resultado = camara_sessoes.CamaraSessoesCollector(sessao).collect(date(2025, 4, 1), date(2025, 4, 30))
-        self.assertEqual((resultado.status, resultado.novos), ("sucesso", 0))
-
-
 class PortalTest(BancoTestCase):
     def test_resposta_identica_nao_cria_nova_linha_na_bronze(self):
         coletor = portal_transparencia.PortalTransparenciaCollector()
@@ -360,10 +320,10 @@ class HistoricoTest(BancoTestCase):
 
         class Funciona:
             def collect(self, *_):
-                return ResultadoColeta("camara_sessoes")
+                return ResultadoColeta("camara")
 
-        with patch.dict(pipeline.FONTES, {"imprensa_oficial": Quebra, "camara_sessoes": Funciona}):
-            resultados = pipeline.coletar(["imprensa_oficial", "camara_sessoes"])
+        with patch.dict(pipeline.FONTES, {"imprensa_oficial": Quebra, "camara": Funciona}):
+            resultados = pipeline.coletar(["imprensa_oficial", "camara"])
         self.assertEqual([r.status for r in resultados], ["erro", "sucesso"])
 
 
@@ -390,7 +350,7 @@ class RelatorioTest(BancoTestCase):
         return dados
 
     def test_bloqueio_alerta_uma_vez_e_falha_alerta_sempre(self):
-        bloqueio = ResultadoColeta("camara_sessoes", status="bloqueado", erros=["403"])
+        bloqueio = ResultadoColeta("camara", status="bloqueado", erros=["403"])
         falha = ResultadoColeta("imprensa_oficial", status="erro", erros=["x"])
         self.assertEqual(len(self.rodada(bloqueio, falha)["alertas"]), 2)
         self.assertEqual(self.rodada(bloqueio, falha)["alertas"], ["imprensa_oficial: erro"])

@@ -3,7 +3,7 @@ import logging
 from datetime import date
 
 from app.analytics import contratos, gold_indicators, reconciliation, silver_normalizer
-from app.collectors.camara_sessoes import CamaraSessoesCollector
+from app.collectors.camara import CamaraCollector
 from app.collectors.imprensa_oficial import ImprensaOficialCollector
 from app.collectors.portal_transparencia import PortalTransparenciaCollector
 from app.database.database import SessionLocal
@@ -16,7 +16,7 @@ logger = logging.getLogger(__name__)
 FONTES = {
     "portal_transparencia": PortalTransparenciaCollector,
     "imprensa_oficial": ImprensaOficialCollector,
-    "camara_sessoes": CamaraSessoesCollector,
+    "camara": CamaraCollector,
 }
 
 

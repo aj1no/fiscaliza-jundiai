@@ -40,14 +40,14 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 | Verificação | Resultado |
 |---|---|
-| Testes, em ambiente limpo (Python 3.13) | 144 passaram (159 no Windows com Python 3.14, depois das tabelas de contratos) |
+| Testes, em ambiente limpo (Python 3.13) | 144 passaram (173 no Windows com Python 3.14, depois das tabelas da Câmara) |
 | Portal 2025 completo, site real | 3.907 documentos, 0 erros, cerca de 2 min, banco de 59 MB |
 | Mesma carga repetida | 0 novos, 0 atualizados |
 | Portal 2017, site real | 5.079 documentos, 0 erros (antes dos últimos ajustes de tamanho e mandato) |
 | Imprensa Oficial, janeiro de 2025 | 10 edições, todas com texto; 33 MB de PDF viraram 3 MB de banco |
 | Imprensa Oficial, março de 2017 | 3 edições, busca por mandato 2017-2020 funcionando |
 | Painel no navegador com dados de 2025 | Carrega sem erros; receita R$ 3.451.845.217,11, despesa paga observada R$ 3.114.350.993,12 |
-| Câmara (SAPL) | **Sem coleta**: HTTP 403 (desafio anti-robô) na nuvem; no computador do dono o site respondeu em 2026-12-23, mas a página mudou e o coletor não acha as sessões. O relatório mostra `erro` |
+| Câmara (SAPL) | **Coletada no computador do dono** (2025 e 2026). Na nuvem o site responde HTTP 403 e a fonte aparece como `bloqueado` |
 
 **Carga real concluída em 2026-12-23 (2021 a 2026):** 34.070 documentos, 1.083 edições da Imprensa Oficial (4850 a 5932, sem lacunas; a 4981 está com o título "4891" no próprio site), folha de 71 meses, banco de 896 MB, `integrity_check` ok.
 
@@ -66,7 +66,17 @@ Valores nominais, sem correção pela inflação. A despesa é a soma das secret
 
 O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.zip`. Ele contém nomes e salários e **não pode ser publicado**. Extraia-o em `backend/data` (ver `docs/RODAR-NO-COMPUTADOR.md`).
 
-## Tabelas de contratos (schema versão 2)
+## Tabelas da Câmara (schema versão 3)
+
+- Conferido em 2026-12-24, para 2025 e 2026: 19 vereadores, 88 sessões, 8.423 votações, 22.134 votos e 9.073 proposições. O total de cada vereador bate com o site.
+- Tabelas: `vereadores` (com mandatos, filiações e comissões), `sessoes`, `presencas`, `votacoes`, `votos`, `proposicoes` e `autorias`. As antigas menções por nome (`atuacoes_vereadores`) saíram.
+- Rotas: `/vereadores`, `/vereadores/{id}` e suas listas `/proposicoes`, `/votos` e `/presencas`; `/proposicoes`, `/sessoes` e `/votacoes/{id}`.
+- O site muda a ordem entre páginas e pula itens; o coletor divide o período até a contagem fechar.
+- Dois requerimentos de autor único estão no site como "coautor"; aqui contam como autor principal.
+- `nominal` diz como a votação foi marcada; `votos_registrados` diz se há votos por nome.
+- "Compareceu" é ter sido registrado presente em qualquer fase. Boa parte das ausências aparece só na ordem do dia, então mostre as fases.
+
+## Tabelas de contratos (criadas no schema versão 2)
 
 - O primeiro comando com o código novo migra o banco sozinho, em segundos, sem coletar de novo.
 - Conferido em 2026-12-23: 1.229 contratos, 8.844 empenhos, 2.074 aditivos, 16.420 licitações e 675 fornecedores. Valor atual R$ 7.315.947.617,32 e empenhado R$ 3.171.434.691,92.
@@ -79,7 +89,7 @@ O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.z
 1. **Colocar o banco no computador do dono** e conferir busca e painel. Não é preciso repetir as cargas de 2021 a 2026. A de 2017–2020 é opcional: `python -m app.cli historico --desde 2017 --ate 2020`.
 2. **Testar o workflow `Coleta` manualmente.** O botão do GitHub só aparece quando o arquivo está na `main`; o merge depende do dono.
 3. **Ligar o agendamento diário** em `.github/workflows/coleta.yml` depois que o teste manual der certo.
-4. **Vereadores** (pedido do dono, próximo da fila): em 2026-12-23 o site da Câmara respondeu, no computador do dono, a consultas públicas em JSON: `@@calendario_sessao`, `@@agenda_sessao` (presença), `@@painel_votacao` (voto individual), `@@vereadores` e `consultas/materia/materias_legislativas_json`. Os PDFs pedem código contra robôs: não contornar. "Ausente" em uma votação não é falta na sessão.
+4. **Câmara, 2021 a 2024**: falta coletar. Rode no computador do dono `python -m app.cli historico --desde 2021 --ate 2024 --fonte camara`.
 5. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
 6. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
 

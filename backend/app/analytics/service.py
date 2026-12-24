@@ -431,69 +431,6 @@ def _camara_row_payload(row, url_origem):
     }
 
 
-def vereador_analytics(db, nome):
-    target = normalize_text(nome)
-    vereador = db.query(models.Vereador).filter(
-        or_(
-            models.Vereador.nome_normalizado.ilike(f"%{target}%"),
-            models.Vereador.nome.ilike(f"%{nome}%"),
-        )
-    ).first()
-
-    if not vereador:
-        return {
-            "vereador": None,
-            "documentos": [],
-            "atuacoes": [],
-            "temas": [],
-            "linha_tempo": [],
-            "observacao": "Vereador nao encontrado na camada analitica. Reprocesse entidades ou refine o nome.",
-        }
-
-    atuacoes = db.query(models.AtuacaoVereador).filter(
-        models.AtuacaoVereador.vereador_id == vereador.id
-    ).order_by(models.AtuacaoVereador.data_atuacao.desc().nullslast()).limit(50).all()
-
-    tema_counter = Counter(a.tema for a in atuacoes if a.tema)
-    documentos = [_document_payload(a.documento_bruto) for a in atuacoes if a.documento_bruto]
-
-    return {
-        "vereador": {
-            "id": vereador.id,
-            "nome": vereador.nome,
-            "partido": vereador.partido,
-            "ativo": vereador.ativo,
-        },
-        "documentos": documentos,
-        "atuacoes": [
-            {
-                "id": a.id,
-                "tipo_atuacao": a.tipo_atuacao,
-                "titulo": a.titulo,
-                "descricao": a.descricao,
-                "data_atuacao": a.data_atuacao,
-                "tema": a.tema,
-                "bairro": a.bairro,
-                "url_origem": a.url_origem,
-                "confianca": a.confianca,
-                "relacao_provavel": True,
-            }
-            for a in atuacoes
-        ],
-        "temas": [{"tema": tema, "total": total} for tema, total in tema_counter.most_common()],
-        "linha_tempo": [
-            {
-                "data": a.data_atuacao,
-                "titulo": a.titulo,
-                "tipo_atuacao": a.tipo_atuacao,
-                "url_origem": a.url_origem,
-            }
-            for a in atuacoes
-        ],
-        "observacao": "As atuacoes sao extraidas por regras textuais e representam relacoes provaveis com documentos oficiais.",
-    }
-
-
 def gastos_secretaria(db, nome, ano=None):
     normalized_query = normalize_text(nome)
     query = db.query(models.Despesa).join(

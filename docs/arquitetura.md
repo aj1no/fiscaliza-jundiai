@@ -25,7 +25,8 @@ fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> re
 
 - **Portal da Transparência**: receitas, despesas, licitações, contratos e remuneração (JSON e CSV).
 - **Imprensa Oficial**: API pública do WordPress do site, que permite consultar qualquer período.
-- **Câmara (SAPL)**: sessões plenárias. O site usa proteção contra robôs e pode recusar o acesso; nesse caso a fonte aparece como `bloqueado` no relatório. O projeto não contorna essa proteção.
+- **Câmara (SAPL)**: vereadores, sessões, presenças, votações, votos e proposições, pelas consultas públicas em JSON do site (`collectors/camara.py`). O site pode recusar o acesso; nesse caso a fonte aparece como `bloqueado` no relatório. Os PDFs pedem um código contra robôs e não são baixados: o projeto não contorna essa proteção.
+- **Leitura dos dados da Câmara**: "Ausente" em uma votação não é falta na sessão, e "Na Presid." é quem presidia e não vota. Indicação, moção e requerimento ficam separados de projeto de lei. O autor principal vem de uma consulta própria, porque o site lista os autores em ordem alfabética. Não montar ranking.
 
 ## Decisões
 
