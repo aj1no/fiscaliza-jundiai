@@ -86,3 +86,4 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Prova de concorrência:** `npm run admin-v1:decisao-concorrencia`, com a pilha descartável de pé.
 - **Tempos (12.818 ocorrências, um ano):** fila, selo, histórico e detalhe até 0,015 s; lista 0,16 s. Com uma carga artificial de 9 mil sinais e 3 mil denúncias esperando revisão, numa transação desfeita: fila 2,1 s, ficha 4 s, lista só com as sinalizadas 4,3 s. O limite é 8 s; o lote 11 mede de novo.
 - **Semente sem fraude (parte D):** os sinais da semente não citam ocorrência, então o cartão de fraudes vem zerado. O histórico da fila também começa vazio. Os pares visuais da Moderação precisam desses dados.
+- **Semear logo depois dos testes do banco:** `35_emblemas_calculo` faz `analyze` com linhas que depois desfaz, e as estatísticas ficam erradas. Semear em seguida, sem recriar a pilha, pode levar muitos minutos. Rode antes `vacuum analyze` na pilha descartável ou `admin-v1:ambiente -- recriar`.
