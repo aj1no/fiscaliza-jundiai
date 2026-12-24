@@ -220,3 +220,25 @@ Contra as imagens oficiais, sem explicar nada, a 07 difere em 109.080 pixels e a
 - **Foto da ficha:** comparada pixel a pixel, sem região. As fotos sintéticas são barras cinzentas que não mudam na vertical, porque o navegador arredonda de um jeito o corte de uma imagem e de outro o de um fundo. Por isso a captura não prova o corte em cima e embaixo; quem prova é o E4, com uma foto de três faixas.
 - **Mapa da ficha:** é pequeno e tem ruas espaçadas. Com mapa, de 72% a 97% dos blocos têm desenho; em branco, só com o pino e os botões, de 13% a 17%. Na ficha a captura exige 50%; nas outras telas, continua 90%.
 - **Conferência de cor:** mede quanto de tinta há em cada pixel pelo canal de maior contraste, e os outros canais têm de confirmar. A folga é a mesma de antes. A conta antiga, canal por canal, reprovava por arredondamento quando a tinta e o fundo quase não diferem num canal.
+
+## Lote 05, parte A (fila e decisões, só servidor)
+
+### Decisões do coordenador, ainda sem confirmação do proprietário
+
+Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirmar ou mudar.
+
+1. **Liberar uma conta reavalia as ocorrências dela, como já acontecia.** A decisão humana muda só a conta. Depois dela, a regra automática que já existia pode publicar ou resolver ocorrências em que a conta participou. A resposta e a auditoria dizem quantas mudaram (`problemas_mudaram`), e o texto do efeito vem do servidor. "Manter em observação" nunca muda uma ocorrência.
+2. **Conta que não está em observação tem outros rótulos e outros efeitos.** O item de fraude e o de deslocamento podem citar contas sem restrição.
+   - "Sinal revisado, sem restrição": só marca os sinais escolhidos como revisados.
+   - "Colocar em observação" (nunca "Manter"): uma pessoa põe a conta em observação, pela mesma função das regras automáticas. As ações dela deixam de contar até a equipe liberar. A D16 proíbe só a restrição automática. A auditoria diz "Conta colocada em observação", com o estado antes e depois.
+   - Um membro ativo da equipe não pode ser posto em observação por essa decisão (`alvo_da_equipe`), por causa da D10. As regras automáticas continuam valendo para ele como antes, e ele ainda pode liberar a si mesmo.
+
+### O que ficou diferente do plano
+
+- **Número do sinal:** é `uuid`, não `bigint`, porque é assim em `sinais_suspeita`.
+- **Estado esperado também na conta:** `admin_decidir_conta` recebe `p_estado_esperado` (`{"em_observacao": ...}`), que não estava no plano. Sem ele, uma tela antiga faria uma coisa diferente da que mostrou.
+- **Verificação na auditoria:** a ação é `decisao`, não `status`, com um rótulo para cada resultado: "Verificação: continua aberto", "Verificação: resolvido pela equipe" e "Verificação: marcado como falso".
+- **Fraudes e duplicidades (D17):** só saem dos sinais de grupo, de contas em sequência e de problema falso. O item sai da fila quando todos os sinais dele foram revisados.
+- **Grupo com conta excluída (D9):** o sinal deixa de citar as ocorrências, porque a lista delas mostraria o que a conta excluída fez. Vale para a fila e para a função antiga `admin_listar_observacao`, que também deixou de listar contas excluídas.
+- **Quem só lê Ocorrências:** vê `sinalizada` falso, e o filtro "Sinalizadas" vem vazio, sem erro e sem dizer que existe uma fila.
+- **Aprovar não força:** o servidor confere as regras de novo. Se as contribuições não bastarem mais, a ocorrência sai da análise sem ser publicada nem resolvida, e a auditoria diz "sem atingir o mínimo".
