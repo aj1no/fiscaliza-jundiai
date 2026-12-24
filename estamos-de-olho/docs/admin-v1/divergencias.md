@@ -258,18 +258,22 @@ Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirm
 
 ### Decisões do coordenador, ainda sem confirmação do proprietário
 
-Nenhuma das três foi aprovada pelo proprietário. Valem até ele confirmar ou mudar.
+Nenhuma das cinco foi aprovada pelo proprietário. Valem até ele confirmar ou mudar. As duas últimas foram acréscimos de quem implementou, sem ninguém pedir.
 
 1. **O banimento deixa de apagar todos os pontos da conta, mas a regra de sempre continua.** A função antiga apagava todos os pontos de quem era banido. Agora só saem os pontos das ocorrências que perdem a publicação ou o conserto por causa do banimento, como já acontecia com as outras pessoas dela. A conta banida continua sem níveis e fora do perfil público.
 2. **A reversão devolve os pontos de todos os que perderam por causa daquele banimento**, não só os da conta banida.
 3. **A reversão devolve também a ocorrência.** Quando um banimento derruba uma publicação ou um conserto, o servidor guarda o estado (datas, mínimos, dados do sorteio, fim do ciclo, eventos) em `app.penalidade_quedas` e os pontos em `app.penalidade_pontos`, sem nenhum ponto do mapa. Na reversão, tudo volta como era, com as datas e os números de antes, se as contribuições que valem hoje ainda atingem o mínimo **guardado**. Não importa se o mínimo em vigor subiu, se o sorteio foi ligado depois ou se a ocorrência venceu por idade enquanto estava caída.
+4. **Pontos do que aconteceu durante o banimento (acréscimo).** Quem relatou enquanto a ocorrência estava caída pontua, se a conta não estava em observação naquela hora. A conta revertida pontua no que foi publicado ou resolvido sem ela, menos pela resposta à pergunta "continua aí?".
+5. **Índice `eventos_problema` em `eventos (problema_id)` (acréscimo).** Não muda nenhum resultado. Sem ele, banir uma conta com 2.020 ocorrências levava 7,9 s, perto do limite de 8 s.
 
 As regras que decorrem delas:
 
 - Os pontos voltam se, e só se, a publicação ou o conserto a que pertencem voltou, ou já tinha sido refeito no meio. Ninguém recebe em dobro, e os pontos que outras pessoas ganharam no meio não são tocados.
 - Só fica guardado o que caiu por causa do banimento, decidido na hora da queda: a regra se sustentaria se as contas banidas valessem? Se outra causa derrubaria a ocorrência mesmo sem o banimento, na hora ou depois, o guardado é descartado.
 - Com duas contas banidas na mesma ocorrência, o guardado espera até as que restarem não a derrubarem sozinhas, em qualquer ordem.
-- Quem relatou enquanto a ocorrência estava caída pontua. A conta banida também pontua no que foi publicado ou resolvido sem ela durante o banimento, menos pela resposta à pergunta "continua aí?".
+- **Relato novo vale mais do que conserto antigo.** Se alguém relatou de novo enquanto o conserto estava caído, a reversão devolve o conserto e reabre a ocorrência na data desse relato, como teria acontecido sem o banimento: ciclo novo, com esse relato e tudo o que veio depois dele, e estorno dos pontos do conserto dentro de 30 dias. Conta o relato visível de uma conta que não estava em observação quando relatou, mesmo que tenha sido punida ou observada depois.
+- O conserto que se completou durante o banimento, contando com a conta banida, leva a data da confirmação que o completou.
+- Confirmação ou resposta que só coube porque a ocorrência estava caída fica registrada, mas não pontua: sem o banimento, teria sido recusada. Se a ocorrência era publicada por relatos e voltou pelas respostas, a reversão tira os pontos dessas respostas.
 - A verificação que o banimento cancelou volta à fila.
 - Um nível que só voltou não faz festa de novo.
 
@@ -277,7 +281,10 @@ As regras que decorrem delas:
 
 - A ocorrência que outra causa encerrou no meio, com os pontos dela: os "não" dos cidadãos, a equipe (falsa, recusada ou "continua"), a contestação do conserto, ou outra conta posta em observação. Também a que hoje não atinge mais o mínimo guardado.
 - O conserto que a equipe decidiu, ou que já foi reaberto: fica como a equipe ou os cidadãos deixaram, com a data nova. Os pontos voltam, a menos que a reabertura os tenha estornado.
-- O ponto de relato ocultado no meio.
+- O ponto de relato ocultado no meio. Ele também não reabre um conserto. Sem o banimento, teria reaberto antes de ser ocultado, e ocultar não fecha de novo.
+- "Eu também vi" ou resposta "sim, continua" numa ocorrência cujo conserto caiu, sem nenhum relato novo: ficam registrados, mas o conserto volta. Pela regra de sempre, só um relato reabre. **A confirmar com o proprietário.**
+- Quem já tinha relatado no ciclo não consegue relatar de novo enquanto o conserto está caído ("já relatou"). Sem o banimento, conseguiria.
+- Relato novo no lugar de uma ocorrência vencida por idade abre outra ocorrência. A reversão traz a antiga de volta, e as duas ficam separadas.
 - O ponto de quem excluiu a conta.
 - O título de pioneiro que outra pessoa ganhou no meio não sai: as duas ficam com ele.
 - A suspensão que o banimento substituiu.
