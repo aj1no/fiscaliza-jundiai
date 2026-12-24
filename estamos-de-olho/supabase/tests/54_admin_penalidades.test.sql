@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(117);
+select plan(120);
 
 -- Penalidades (lote 05, D6): limites, recusas, término do servidor, substituição, expiração, reversão, idempotência,
 -- auditoria, leitura e função antiga. Os efeitos no aplicativo do cidadão estão no 55.
@@ -46,7 +46,7 @@ create function tests.reverter(p_id bigint, p_versao int, p_op uuid default gen_
 $$;
 create function tests.auditorias(p_uid uuid) returns text language sql as $$
   select coalesce(string_agg(a.acao, ',' order by a.id), '') from app.admin_auditoria a
-   where a.objeto_tipo = 'conta' and a.objeto_id = p_uid::text and a.area = 'penalidades'
+   where a.objeto_tipo = 'conta' and a.objeto_id = p_uid::text and a.area = 'penalidades' and a.acao <> 'consulta'
 $$;
 create function tests.ultima() returns app.admin_auditoria language sql as $$ select * from app.admin_auditoria order by id desc limit 1 $$;
 create function tests.lista(p jsonb default '{}', p_pagina int default 1) returns jsonb language sql as $$ select admin_penalidades_listar(p, p_pagina) $$;
@@ -103,7 +103,11 @@ select ok(not has_table_privilege(r, t, 'select,insert,update,delete'), r || ' n
 select tests.ator(:'u_pen');
 -- ===== limites =====
 select is(tests.erro_aplicar(:'a', 'suspensao', x), 'dias_invalidos', 'dias ' || coalesce(x::text, 'nulo') || ': recusado') from unnest(array[0, 366, -1, null]) x;
-select is(tests.erro('select d from jsonb_to_record(''{"d":1.5}'') as x(d int)'), '22P02', '1,5: o PostgREST lê o argumento assim, e o banco recusa');
+-- como o PostgREST: o corpo JSON é lido com os tipos da assinatura de verdade. Se p_dias virasse numeric, isto passaria a aceitar
+select is(tests.erro((select format('select admin_penalidade_aplicar(%s) from jsonb_to_record(%L) as x(%s)', string_agg('x.' || a.nome, ', ' order by a.o),
+                                    jsonb_build_object('p_usuario', :'a', 'p_tipo', 'suspensao', 'p_dias', 1.5, 'p_motivo', 'x', 'p_operacao', gen_random_uuid()),
+                                    string_agg(a.nome || ' ' || format_type(p.proargtypes[a.o - 1], null), ', ' order by a.o))
+                        from pg_proc p cross join lateral unnest(p.proargnames) with ordinality a(nome, o) where p.proname = 'admin_penalidade_aplicar')), '22P02', '1,5 dia: recusado pela assinatura da função');
 select is(tests.erro_aplicar(:'a', 'banimento', 3), 'dias_invalidos', 'banimento não tem prazo');
 select is(tests.erro_aplicar(:'a', 'castigo', 3), 'parametros_invalidos', 'tipo desconhecido');
 select is(tests.erro_aplicar(:'a', 'suspensao', 3, m), 'motivo_obrigatorio', 'motivo vazio ou longo demais') from unnest(array[null, '  ', repeat('x', 501)]) m;
@@ -218,6 +222,13 @@ select is(tests.lista('{}', 9)->'itens', '[]'::jsonb, 'página depois do fim');
 select is((select jsonb_agg(h->>'acao' order by o) from jsonb_array_elements(admin_penalidade_detalhe(:p_a)->'historico') with ordinality t(h, o)), '["banimento", "reversao"]'::jsonb, 'detalhe: a história desta penalidade');
 select is((select (d->>'aplicada_por_nome', d->>'revertida_por_nome', d->>'situacao', d->>'pode_reverter')::text from (select admin_penalidade_detalhe(:p_a) as d) t), '(Penaliza,Penaliza,revertida,false)', 'detalhe: quem aplicou e quem reverteu');
 select is(tests.lista()::text ~ '@teste.local', false, 'sem e-mail');
+-- cada abertura do detalhe fica na auditoria (D22), sem invalidar a tela de ninguém
+select app.conta_marcador(:'a') as marca \gset
+select count(*) as consultas from app.admin_auditoria where acao = 'consulta' \gset
+select admin_penalidade_detalhe(:p_a) \g /dev/null
+select is((select count(*)::int from app.admin_auditoria where acao = 'consulta') - :consultas, 1, 'abrir o detalhe registra uma consulta');
+select is(((tests.ultima()).objeto_tipo, (tests.ultima()).objeto_id, (tests.ultima()).area, (tests.ultima()).contexto->>'rotulo')::text, format('(conta,%s,penalidades,"Abriu a penalidade da conta")', :'a'), 'da conta, na área Penalidades');
+select is(app.conta_marcador(:'a'), :marca::bigint, 'e não muda o marcador da conta');
 
 -- ===== vínculo com a fila =====
 insert into sinais_suspeita (usuario_id, regra, detalhe) values (:'f', 'rajada', '{"acoes":20,"minutos":5}');

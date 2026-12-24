@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(96);
+select plan(125);
 
 -- Efeitos das penalidades no aplicativo (lote 05, D6): o que a suspensão e o banimento bloqueiam, tirado do catálogo; o
 -- que fica como estava; e a reversão do banimento, que devolve pontos e níveis como se ele não tivesse acontecido.
@@ -57,6 +57,13 @@ create function tests.retrato() returns jsonb language sql as $$
   select jsonb_build_object('pontos', (select coalesce(jsonb_agg(to_jsonb(l) order by l.id), '[]') from pontos_lancamentos l),
                             'niveis', (select coalesce(jsonb_agg(to_jsonb(n) order by n.usuario_id, n.codigo), '[]') from app.emblemas_nivel n))
 $$;
+-- e tudo o que é público das ocorrências: situação, datas, mínimos, ciclos, eventos e estatísticas
+create function tests.mundo() returns jsonb language sql as $$
+  select tests.retrato() || jsonb_build_object(
+    'problemas', (select jsonb_agg(to_jsonb(p) order by p.id) from problemas p), 'ciclos', (select jsonb_agg(to_jsonb(c) order by c.problema_id, c.numero) from ciclos c),
+    'eventos', (select jsonb_agg(to_jsonb(e) order by e.id) from eventos e), 'festas', (select count(*) from app.conquistas_exibicao), 'sorteios', (select count(*) from sorteios),
+    'estatisticas', (select jsonb_agg(estatisticas(x) - 'referencia') from unnest(array['30d', '12m', 'tudo']) x))
+$$;
 create function tests.linhas(p_problema uuid) returns text language sql as $$
   select coalesce(string_agg(pf.apelido || ':' || l.tipo, ',' order by pf.apelido, l.tipo), '') from pontos_lancamentos l join perfis pf on pf.id = l.usuario_id where l.problema_id = p_problema
 $$;
@@ -84,6 +91,7 @@ select tests.em('2026-12-10 10:00-03');
 select tests.confirmam(array['ana', 'bia', 'caio'], :'pr');
 select tests.em('2026-12-22 15:30-03');
 select tests.retrato() as antes \gset
+select tests.mundo() as mundo \gset
 select is(tests.situacao(:'p3') || tests.situacao(:'p4') || tests.situacao(:'pr'), 'abertoabertoresolvido', 'pré: as três situações');
 
 -- ===== quais funções agem: do catálogo =====
@@ -177,13 +185,13 @@ savepoint banida;
 -- ===== reversão simples =====
 select tests.reverter('caio');
 select is(tests.retrato(), :'antes'::jsonb, 'reversão: pontos (id e data) e níveis de todos exatamente como antes');
-select is(tests.situacao(:'p3') || tests.situacao(:'pr'), 'abertoresolvido', 'e a regra de sempre publica e resolve de novo');
+select is(tests.mundo(), :'mundo'::jsonb, 'e as ocorrências também: situação, datas, mínimos, ciclos, eventos (sem repetição) e estatísticas');
 select is((select count(*)::int from app.penalidade_pontos), 0, 'a cópia não sobra');
-select is((select (publicado_em, (select count(*) from eventos e where e.problema_id = p.id and e.tipo = 'publicado'))::text from problemas p where id = :'p3'), '("2026-12-22 18:30:00+00",1)', 'a data de publicação é a da reversão, com um evento só');
+select is((select count(*)::int from app.penalidade_quedas), 0, 'nem o estado guardado');
 -- banir e reverter outra vez
 select tests.punir('caio') \g /dev/null
 select tests.reverter('caio');
-select is(tests.retrato(), :'antes'::jsonb, 'segundo banimento e segunda reversão: igual de novo');
+select is(tests.mundo(), :'mundo'::jsonb, 'segundo banimento e segunda reversão: igual de novo');
 rollback to banida;
 
 -- ===== publicada, resolvida ou expirada antes da reversão =====
@@ -207,9 +215,10 @@ select is(tests.linhas(:'p3'), 'ana:pioneiro,ana:relato,bia:pioneiro,bia:relato,
 rollback to banida;
 update problemas set criado_em = app.agora() - interval '61 days' where id = :'p3';
 select app.expirar_pendentes() \g /dev/null
+select is(tests.situacao(:'p3'), 'expirado', 'pré: venceu por idade enquanto estava caída');
 select tests.reverter('caio');
-select is(tests.situacao(:'p3'), 'expirado', 'expirada antes: a situação não volta');
-select is(tests.retrato(), :'antes'::jsonb, 'mas os pontos e os níveis, sim');
+select is(tests.mundo(), jsonb_set(:'mundo'::jsonb, '{problemas}', (select jsonb_agg(to_jsonb(p) order by p.id) from problemas p)), 'vencida por idade durante o banimento: volta ao mapa, sem o evento do vencimento');
+select is(tests.situacao(:'p3'), 'aberto', 'aberta');
 rollback to banida;
 
 -- ===== outra causa no meio =====
@@ -221,8 +230,8 @@ select is(tests.linhas(:'p3'), 'ana:pioneiro,ana:relato,caio:relato', 'relato oc
 rollback to minimo;
 select tests.como(tests.id('bia')); select excluir_minha_conta(); select tests.como_admin_db();
 select is((select count(*)::int from app.penalidade_pontos c where not exists (select 1 from perfis pf where pf.id = c.usuario_id and not pf.excluido)), 0, 'conta excluída: a cópia dela some na hora');
-insert into app.penalidade_pontos (lancamento_id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
-select gen_random_uuid(), id, :'p3', 1, 'relato', 1, app.agora() from perfis where excluido limit 1;
+insert into app.penalidade_pontos (lancamento_id, queda_id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+select gen_random_uuid(), (select id from app.penalidade_quedas where problema_id = :'p3'), id, :'p3', 1, 'relato', 1, app.agora() from perfis where excluido limit 1;
 select app.encerrar_penalidades() \g /dev/null
 select is((select count(*)::int from app.penalidade_pontos c join perfis pf on pf.id = c.usuario_id and pf.excluido), 0, 'cópia feita durante a exclusão: o cron apaga');
 select tests.reverter('caio');
@@ -282,25 +291,133 @@ rollback to base;
 select tests.punir('caio') \g /dev/null
 update config set valor = 5 where chave in ('relatos_para_publicar', 'confirmacoes_para_resolver');
 select tests.reverter('caio');
-select is(tests.situacao(:'p3') || tests.situacao(:'pr'), 'pendenteaberto', 'mínimo maior: a ocorrência não volta à situação de antes');
-select is(tests.retrato(), :'antes'::jsonb, 'mas pontos e níveis voltam');
+-- vale o mínimo guardado, o de quando ela foi publicada: é por ele que a regra de sempre julga uma ocorrência publicada
+select is(tests.mundo(), :'mundo'::jsonb, 'mínimo maior no meio: tudo volta mesmo assim');
 select app.recalcular_problema(x) from unnest(array[:'p3', :'pr']::uuid[]) x \g /dev/null
-select is(tests.retrato(), :'antes'::jsonb, 'um recálculo depois não os tira, porque a ocorrência já não está publicada');
-select tests.publicado(array['hugo', 'iris'], 0) \g /dev/null
-select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'aberto ana:pioneiro,ana:relato,bia:relato,caio:relato,hugo:relato,iris:relato', 'publicada depois com o mínimo novo: ninguém em dobro');
-select app.colocar_em_observacao(tests.id('iris'), 'rajada', '{}') \g /dev/null
-select is(tests.linhas(:'p3'), '', 'e se cair por outra causa, a regra de sempre tira os pontos');
-select is((select count(*)::int from app.penalidade_pontos), 0, 'sem banida na ocorrência, nada é copiado');
+select is(tests.mundo(), :'mundo'::jsonb, 'e um recálculo depois não derruba');
+select app.colocar_em_observacao(tests.id('bia'), 'rajada', '{}') \g /dev/null
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'se cair depois por outra causa, a regra de sempre tira os pontos');
+select is((select count(*)::int from app.penalidade_quedas), 0, 'sem banida na ocorrência, nada é guardado');
 rollback to base;
 
--- ===== com o sorteio ligado (a regra em vigor), relatos sozinhos não publicam =====
+-- ===== com o sorteio ligado (a regra em vigor) =====
 update config set valor = 1 where chave = 'validacao_sorteio';
+savepoint sorteio;
 select tests.punir('caio') \g /dev/null
 select tests.reverter('caio');
-select is(tests.situacao(:'p3'), 'pendente', 'publicada só por relatos: com o sorteio ligado, não volta ao mapa sozinha');
-select is(tests.retrato(), :'antes'::jsonb, 'mas pontos e níveis voltam');
+select is(tests.mundo(), :'mundo'::jsonb, 'publicada só por relatos: volta ao mapa, embora hoje relatos sozinhos não publiquem');
+select tests.punir('caio') \g /dev/null
 select tests.punir('bia') \g /dev/null
-select is(tests.linhas(:'p3'), 'ana:pioneiro,ana:relato,bia:relato,caio:relato', 'e outro banimento não os tira: a regra só tira pontos de ocorrência publicada');
+select tests.reverter('caio');
+select is(tests.linhas(:'p3') || tests.situacao(:'p3'), 'pendente', 'e o resultado não depende da ordem: outra banida, nada de pontos');
+select tests.reverter('bia');
+select is(tests.mundo(), :'mundo'::jsonb, 'e tudo volta com a última');
+rollback to sorteio;
+select tests.punir('bia') \g /dev/null
+select tests.punir('caio') \g /dev/null
+update problemas set criado_em = app.agora() - interval '61 days' where id = :'p3';
+select app.expirar_pendentes() \g /dev/null
+savepoint vencida;
+select tests.reverter('bia'); select is(tests.situacao(:'p3'), 'expirado', 'duas banidas e vencida: a primeira reversão não basta');
+select tests.reverter('caio');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'aberto ana:pioneiro,ana:relato,bia:relato,caio:relato', 'a segunda traz de volta');
+rollback to vencida;
+select tests.reverter('caio'); select tests.reverter('bia');
+select is((select (publicado_em, status)::text from problemas where id = :'p3'), (select format('("%s",aberto)', (p->>'publicado_em')::timestamptz) from jsonb_array_elements(:'mundo'::jsonb->'problemas') p where p->>'id' = :'p3'), 'na outra ordem também, com a data de publicação original');
+rollback to sorteio;
+-- os "não" dos cidadãos encerram a ocorrência durante o banimento: outra causa
+create function tests.responde(p_quem text[], p uuid, p_resposta text, p_tipo text default 'publicar') returns void language sql as $$
+  insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em)
+  select tests.id(x), p, 1, p_tipo, true, app.agora(), app.agora() + interval '1 hour', p_resposta, app.agora() from unnest(p_quem) x
+$$;
+savepoint causas;
+select tests.punir('caio') \g /dev/null
+select tests.responde(array['edu', 'fabi', 'gil', 'hugo', 'iris'], :'p3', 'nao');
+select app.avaliar_pendente(:'p3');
+select is(tests.situacao(:'p3'), 'expirado', 'pré: descartada pelas respostas');
+select tests.reverter('caio');
+select ok(tests.situacao(:'p3') = 'expirado' and tests.linhas(:'p3') !~ 'relato|pioneiro', 'descartada pelos cidadãos no meio: nem o estado nem os pontos voltam');
+select is((select count(*)::int from app.penalidade_quedas where problema_id = :'p3'), 0, 'e o guardado é descartado');
+rollback to causas;
+select tests.punir('caio') \g /dev/null
+update problemas set analise_recusada_em = app.agora() where id = :'p3';
+select tests.reverter('caio');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'recusada pela equipe no meio: idem');
+rollback to causas;
+select tests.punir('caio') \g /dev/null
+update problemas set verificacao_zerada_em = app.agora() where id = :'pr';
+select tests.reverter('caio');
+select is(tests.situacao(:'pr') || ' ' || tests.linhas(:'pr'), 'aberto edu:pioneiro,edu:relato,fabi:relato,gil:relato', 'a equipe disse que continua: o conserto não volta');
+rollback to causas;
+select tests.punir('caio') \g /dev/null
+update problemas set em_analise = true, analise_motivo = 'verificacao' where id = :'pr';
+select app.decidir_verificacao_interna(:'pr', 'resolvido') \g /dev/null
+select tests.reverter('caio');
+select is(tests.situacao(:'pr') || ' ' || tests.linhas(:'pr'), 'resolvido ana:confirmacao,bia:confirmacao,caio:confirmacao,edu:pioneiro,edu:relato,fabi:relato,gil:relato', 'a equipe resolveu no meio: a decisão dela fica, e os pontos voltam');
+select is((select resolvido_verificacao from ciclos where problema_id = :'pr'), true, 'continua registrada como decisão da equipe');
+rollback to causas;
+-- contestado enquanto o conserto estava caído
+select tests.punir('caio') \g /dev/null
+select tests.contestar_em(tests.id('hugo'), :'pr');
+select tests.reverter('caio');
+select is(tests.situacao(:'pr') || ' ' || tests.linhas(:'pr'), 'aberto edu:pioneiro,edu:relato,fabi:relato,gil:relato', 'contestado no meio: o conserto não volta');
+rollback to causas;
+-- quem relatou enquanto ela estava caída recebe, como quem relata uma ocorrência aberta
+select tests.punir('caio') \g /dev/null
+select tests.relatar_em(tests.id('hugo'), 'iluminacao', 0) \g /dev/null
+select tests.reverter('caio');
+select is(tests.linhas(:'p3'), 'ana:pioneiro,ana:relato,bia:relato,caio:relato,hugo:relato', 'relato feito enquanto ela estava caída também pontua');
+rollback to causas;
+
+-- ===== verificação que o banimento cancelou =====
+select tests.responde(array['gil', 'hugo', 'iris'], :'p4', 'nao', 'continua');
+select app.avaliar_aberto(:'p4');
+select tests.mundo() as em_verificacao \gset
+select is((select analise_motivo from problemas where id = :'p4'), 'verificacao', 'pré: três "não" põem em verificação');
+select tests.punir('gil') \g /dev/null
+select is((select em_analise from problemas where id = :'p4'), false, 'banir uma delas cancela a verificação, como antes');
+select tests.reverter('gil');
+select is(tests.mundo(), :'em_verificacao'::jsonb, 'a reversão a devolve à fila');
+rollback to causas;
+
+-- ===== o que caiu por outra causa não volta =====
+-- edu só confirmou um conserto; quem derruba a publicação é a observação de bia
+select tests.confirmar_em(tests.id('edu'), :'p3');
+savepoint alheia;
+select tests.punir('edu') \g /dev/null
+select app.colocar_em_observacao(tests.id('bia'), 'rajada', '{}') \g /dev/null
+select is(tests.situacao(:'p3') || (select count(*) from app.penalidade_quedas where problema_id = :'p3'), 'pendente0', 'queda alheia ao banimento: nada é guardado');
+select tests.ator(tests.id('adm55')); select admin_liberar(tests.id('bia')) \g /dev/null
+select tests.reverter('edu');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'liberada a outra e revertido o banimento: nada volta, como sem banimento');
+rollback to alheia;
+select app.colocar_em_observacao(tests.id('bia'), 'rajada', '{}') \g /dev/null
+select tests.punir('edu') \g /dev/null
+select tests.ator(tests.id('adm55')); select admin_liberar(tests.id('bia')) \g /dev/null
+select tests.reverter('edu');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'na outra ordem: igual');
+rollback to alheia;
+-- o banimento derruba, e depois outra causa também derrubaria
+select tests.punir('caio') \g /dev/null
+select app.colocar_em_observacao(tests.id('bia'), 'rajada', '{}') \g /dev/null
+select tests.ator(tests.id('adm55')); select admin_liberar(tests.id('bia')) \g /dev/null
+select tests.reverter('caio');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'outra causa depois do banimento: nada volta, como sem banimento');
+rollback to base;
+
+-- ===== ação em andamento quando o banimento é gravado =====
+select tests.punir('hugo') \g /dev/null
+-- o que a corrida deixaria: a de três, publicada contando com a banida
+insert into relatos (problema_id, ciclo, usuario_id, categoria, ponto, criado_em) select id, 1, tests.id('hugo'), categoria, ponto, app.agora() from problemas where id = :'p3';
+update problemas set limiar_publicacao = 4, publicado_em = app.agora() where id = :'p3';
+select is(app.revisar_banimentos(), 0, 'antes de um minuto: espera');
+select tests.em('2026-12-22 15:31-03');
+select is(app.revisar_banimentos(), 1, 'depois, o cron refaz só o que mudou desde o banimento');
+select is(tests.situacao(:'p3'), 'pendente', 'a contribuição da banida não conta');
+select is(app.revisar_banimentos(), 0, 'uma vez por banimento');
+select is((select schedule || ' | ' || command from cron.job where jobname = 'revisar-banimentos'), '* * * * * | select app.revisar_banimentos()', 'cron de um minuto');
+select tests.reverter('hugo');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'aberto ana:pioneiro,ana:relato,bia:relato,caio:relato,hugo:relato', 'e a reversão a devolve, com o ponto que ela teria recebido');
 rollback to base;
 
 -- ===== conta em observação antes do banimento =====
@@ -324,13 +441,35 @@ insert into relatos (problema_id, ciclo, usuario_id, categoria, ponto, criado_em
 insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em)
 select tests.id(x), :'ps', 1, 'publicar', true, app.agora(), app.agora() + interval '1 hour', 'sim', app.agora() from (select unnest(array['iris', 'gil', 'davi', 'fabi', 'edu']) x limit app.cfg('confirmacoes_sorteadas_publicar')::int) t;
 select app.avaliar_pendente(:'ps');
-select tests.retrato() as sorteio \gset
-select matches(tests.situacao(:'ps') || ' ' || tests.linhas(:'ps'), '^aberto .*iris:confirmacao_sorteada', 'pré: publicada pelas respostas');
 select tests.em('2026-12-23 10:00-03');
+select tests.mundo() as sorteio \gset
+select matches(tests.situacao(:'ps') || ' ' || tests.linhas(:'ps'), '^aberto .*iris:confirmacao_sorteada', 'pré: publicada pelas respostas');
 select tests.punir('iris') \g /dev/null
 select is(tests.linhas(:'ps'), '', 'banir quem respondeu derruba a publicação');
 select tests.reverter('iris');
-select is(tests.retrato(), :'sorteio'::jsonb, 'a reversão devolve também os pontos das respostas');
+select is(tests.mundo(), :'sorteio'::jsonb, 'a reversão devolve a publicação e os pontos das respostas');
+select tests.punir('iris') \g /dev/null
+update problemas set criado_em = app.agora() - interval '61 days' where id = :'ps';
+select app.expirar_pendentes() \g /dev/null
+select tests.reverter('iris');
+select is(tests.situacao(:'ps') || (select publicado_sorteio_limiar from problemas where id = :'ps'), 'aberto2', 'também se venceu por idade no meio');
+rollback to base;
+
+-- ===== empate que a equipe aprovou =====
+update config set valor = 1 where chave = 'validacao_sorteio';
+insert into problemas (categoria, ponto, status, criado_em, em_analise, analise_motivo) values ('calcada', app.ponto_de(tests.lat(6000), tests.lng()), 'pendente', app.agora(), true, 'publicacao') returning id as pe \gset
+insert into ciclos (problema_id, numero, inicio) values (:'pe', 1, app.agora());
+insert into relatos (problema_id, ciclo, usuario_id, categoria, ponto, criado_em) select :'pe', 1, tests.id('hugo'), 'calcada', ponto, app.agora() from problemas where id = :'pe';
+insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em)
+select tests.id(x), :'pe', 1, 'publicar', true, app.agora(), app.agora() + interval '1 hour', case when x in ('iris', 'gil') then 'sim' else 'nao' end, app.agora() from unnest(array['iris', 'gil', 'davi', 'fabi']) x;
+select app.decidir_analise_interna(:'pe', true) \g /dev/null
+select tests.mundo() as empate \gset
+select is((select (status, publicado_sorteio_admin)::text from problemas where id = :'pe'), '(aberto,t)', 'pré: empate publicado pela equipe');
+select tests.em('2026-12-23 10:00-03');
+select tests.punir('iris') \g /dev/null
+select is(tests.situacao(:'pe'), 'pendente', 'banir quem disse sim derruba');
+select tests.reverter('iris');
+select is(tests.mundo()->'problemas', :'empate'::jsonb->'problemas', 'a reversão devolve a publicação aprovada, sem pedir nova análise');
 rollback to base;
 
 -- ===== festa =====
@@ -368,7 +507,8 @@ select is(tests.erro_como(:'ana', 'select responder_pergunta(null, null, null, n
 select tests.em('2026-12-30 10:00-03');
 select set_config('request.jwt.claims', '', true);
 select is(app.encerrar_penalidades(), 1, 'a suspensão da excluída termina');
-select is((select objeto_id from app.admin_auditoria where acao = 'expiracao'), null, 'e o registro não diz de quem era');
+select is((select objeto_id from app.admin_auditoria where acao = 'expiracao' order by id desc limit 1), null, 'e o registro não diz de quem era');
+select is((select contexto ? 'penalidade_id' from app.admin_auditoria where acao = 'expiracao' order by id desc limit 1), false, 'nem aponta para a penalidade, que levaria à conta');
 
 select * from finish();
 rollback;

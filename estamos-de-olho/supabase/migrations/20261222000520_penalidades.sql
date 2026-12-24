@@ -1,8 +1,8 @@
 -- Painel administrativo (lote 05): penalidades (D6). Suspensão de 1 a 365 dias e banimento, com motivo, término do
 -- servidor, reversão e expiração. O efeito segue a hora do servidor; o cron só registra o fim.
 --   suspensão: impede ações novas. Perfil, emblemas e o que a conta já fez ficam como estão.
---   banimento: o que já acontecia (perfis.banido), sem apagar pontos. Quando a ocorrência perde a publicação ou o
---   conserto por causa dele, a regra de sempre tira os pontos dela; aqui eles são copiados antes, e a reversão os devolve.
+--   banimento: o que já acontecia (perfis.banido), sem apagar os pontos da conta. Quando uma ocorrência perde a publicação
+--   ou o conserto por causa dele, o estado e os pontos dela ficam guardados, e a reversão os devolve.
 -- Travas: a operação, a penalidade da conta, as ocorrências por id e, por fim, a conta ("for no key update").
 -- Reversão: supabase/reversao/20261222000520_penalidades.sql.
 
@@ -24,6 +24,8 @@ create table app.penalidades (
   -- o banimento encerra a observação; a reversão a devolve, para banir e reverter não liberar a conta
   observacao_antes boolean not null default false,
   observacao_desde_antes timestamptz,
+  -- app.revisar_banimentos já passou por ele
+  revisado_em timestamptz,
   versao int not null default 1,
   check ((tipo = 'suspensao') = (dias is not null and termina_em is not null)),
   check ((encerrada_em is null) = (encerrada_motivo is null)),
@@ -35,29 +37,47 @@ create index penalidades_usuario on app.penalidades (usuario_id, id);
 alter table app.penalidades enable row level security;
 revoke all on app.penalidades from public, anon, authenticated;
 
--- As linhas de pontos_lancamentos que a regra de publicação ou de conserto tirou de uma ocorrência com conta banida. É
--- por ocorrência, e não por banimento: com duas banidas, volta quando as que sobrarem não a derrubariam sozinhas.
--- limiar, sorteio_limiar e sorteio_admin: a regra em vigor quando a ocorrência foi publicada ou resolvida.
+-- O que a regra de sempre derrubou por causa de um banimento: a publicação ou o conserto de uma ocorrência, com as datas,
+-- o mínimo em vigor então e os eventos apagados. É por ocorrência, e não por banimento: com duas banidas, fica guardado até
+-- sair a última que a derruba. Sem o ponto do mapa.
+create table app.penalidade_quedas (
+  id bigint generated always as identity primary key,
+  problema_id uuid not null references public.problemas (id) on delete cascade,
+  parte text not null check (parte in ('publicacao', 'resolucao')),
+  ciclo int not null,
+  em timestamptz,
+  fim timestamptz,
+  limiar int,
+  sorteio_limiar int,
+  sorteio_admin boolean not null default false,
+  eventos jsonb not null,
+  caiu_em timestamptz not null,
+  -- venceu por idade enquanto estava caída
+  expirada_em timestamptz,
+  unique (problema_id, parte, ciclo)
+);
+alter table app.penalidade_quedas enable row level security;
+revoke all on app.penalidade_quedas from public, anon, authenticated;
+
+-- As linhas de pontos_lancamentos que saíram com cada queda, de todas as pessoas.
 create table app.penalidade_pontos (
   lancamento_id uuid primary key,
+  queda_id bigint not null references app.penalidade_quedas (id) on delete cascade,
   usuario_id uuid not null references public.perfis (id) on delete cascade,
-  problema_id uuid not null references public.problemas (id) on delete cascade,
+  problema_id uuid not null,
   ciclo int not null,
   tipo text not null,
   pontos int not null,
   criado_em timestamptz not null,
-  limiar int,
-  sorteio_limiar int,
-  sorteio_admin boolean not null default false,
   relato_oculto boolean not null default false,
-  copiada_em timestamptz not null default app.agora(),
-  unique (problema_id, usuario_id, tipo, ciclo)
+  unique (queda_id, usuario_id, tipo)
 );
 create index penalidade_pontos_usuario on app.penalidade_pontos (usuario_id);
 alter table app.penalidade_pontos enable row level security;
 revoke all on app.penalidade_pontos from public, anon, authenticated;
--- a regra de sempre e a cópia leem os pontos de cada ocorrência da conta; sem ele, cada leitura percorre a tabela inteira
+-- a regra de sempre e a cópia leem os pontos e os eventos de cada ocorrência da conta; sem eles, cada leitura percorre a tabela inteira
 create index pontos_lancamentos_problema on public.pontos_lancamentos (problema_id);
+create index eventos_problema on public.eventos (problema_id);
 
 -- Quem já estava banido entra na lista, para poder ser revertido. Os pontos apagados pela função antiga não voltam.
 insert into app.penalidades (usuario_id, tipo, inicio, motivo, aplicada_por)
@@ -109,10 +129,15 @@ as $$
      and (app.penalidade_ativa(p_usuario)).id is null
 $$;
 
--- ===== pontos que caem por causa de um banimento =====
--- O corpo de sempre passa a se chamar app.recalcular_problema_regra. Em volta dele, a cópia do que ele tirar quando há
--- banida entre as contribuições, também se quem o chamou foi a varredura ou uma observação.
-alter function app.recalcular_problema(uuid) rename to recalcular_problema_regra;
+-- ===== o que cai por causa de um banimento =====
+-- Conta sem levar em conta um banimento que ainda pode ser revertido: a que já estava em observação continua sem valer.
+create function app.conta_valida_sem_banimento(p_usuario uuid) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select exists (select 1 from public.perfis pf where pf.id = p_usuario and not pf.em_observacao)
+     and not coalesce((app.penalidade_ativa(p_usuario)).observacao_antes, false)
+$$;
 
 create function app.problema_tem_banida(p_problema uuid) returns boolean
 language sql stable
@@ -124,14 +149,51 @@ as $$
                                                 union all select s.usuario_id from public.sorteios s where s.problema_id = p_problema and s.sorteada and s.resposta is not null))
 $$;
 
+-- A publicação ou o conserto se sustenta com o mínimo guardado? É a conta de app.recalcular_problema_regra. Com
+-- p_sem_banimento, as contas banidas também valem: é o que haveria se ninguém tivesse sido banido.
+create function app.queda_vale(q app.penalidade_quedas, p_sem_banimento boolean) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  with v as materialized (
+    select x.tipo, x.usuario_id
+      from (select distinct 'relato' as tipo, r.usuario_id from public.relatos r where q.parte = 'publicacao' and r.problema_id = q.problema_id and r.ciclo = 1
+            union all
+            select distinct s.resposta, s.usuario_id from public.sorteios s
+             where q.parte = 'publicacao' and q.sorteio_limiar is not null and s.problema_id = q.problema_id and s.ciclo = 1 and s.tipo = 'publicar'
+               and s.sorteada and s.resposta in ('sim', 'nao')
+            union all
+            select 'confirmacao', c.usuario_id from public.confirmacoes_resolucao c
+             where q.parte = 'resolucao' and c.problema_id = q.problema_id and c.ciclo = q.ciclo and c.zerada_em is null) x
+     where case when p_sem_banimento then app.conta_valida_sem_banimento(x.usuario_id) else app.conta_valida(x.usuario_id) end
+  ),
+  n as (
+    select count(*) filter (where v.tipo = 'relato') as relatos, count(*) filter (where v.tipo = 'sim') as sim,
+           count(*) filter (where v.tipo = 'nao') as nao, count(*) filter (where v.tipo = 'confirmacao') as confirmacoes from v
+  )
+  select case when q.parte = 'resolucao' then n.confirmacoes >= q.limiar
+              when q.sorteio_limiar is null then n.relatos >= q.limiar
+              else n.relatos >= 1 and n.sim >= q.sorteio_limiar and (q.sorteio_admin or n.sim > n.nao) end
+    from n
+$$;
+
+-- O corpo de sempre passa a se chamar app.recalcular_problema_regra. Em volta dele, guarda-se o que ele derrubar por
+-- causa de um banimento, também se quem o chamou foi a varredura ou uma observação. Se cairia mesmo sem banimento, nada é
+-- guardado, e o que já estava guardado se perde: outra causa o teria derrubado.
+alter function app.recalcular_problema(uuid) rename to recalcular_problema_regra;
+
 create function app.recalcular_problema(p_problema uuid) returns void
 language plpgsql
 set search_path = public, app, extensions, pg_temp
 as $$
 declare
   v_pr public.problemas;
-  v_limiar int;
+  v_ci public.ciclos;
+  v_status public.status_problema;
   v_linhas jsonb;
+  v_eventos jsonb;
+  v_parte text;
+  q app.penalidade_quedas;
 begin
   select * into v_pr from public.problemas where id = p_problema for update;
   if not found then
@@ -141,106 +203,205 @@ begin
     perform app.recalcular_problema_regra(p_problema);
     return;
   end if;
-  select c.limiar_resolucao into v_limiar from public.ciclos c where c.problema_id = p_problema and c.numero = v_pr.ciclo_atual;
+  select * into v_ci from public.ciclos c where c.problema_id = p_problema and c.numero = v_pr.ciclo_atual;
   select coalesce(jsonb_agg(to_jsonb(l)), '[]'::jsonb) into v_linhas from public.pontos_lancamentos l where l.problema_id = p_problema;
+  select coalesce(jsonb_agg(to_jsonb(e)), '[]'::jsonb) into v_eventos from public.eventos e where e.problema_id = p_problema;
   perform app.recalcular_problema_regra(p_problema);
-  insert into app.penalidade_pontos (lancamento_id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em, limiar, sorteio_limiar, sorteio_admin, relato_oculto)
-  select x.id, x.usuario_id, x.problema_id, x.ciclo, x.tipo, x.pontos, x.criado_em,
-         case when p.publicacao then v_pr.limiar_publicacao else v_limiar end,
-         case when p.publicacao then v_pr.publicado_sorteio_limiar end, p.publicacao and v_pr.publicado_sorteio_admin,
-         exists (select 1 from public.relatos r where r.problema_id = p_problema and r.usuario_id = x.usuario_id and r.oculto)
-    from jsonb_populate_recordset(null::public.pontos_lancamentos, v_linhas) x
+  select pr.status into v_status from public.problemas pr where pr.id = p_problema;
+
+  foreach v_parte in array array['publicacao', 'resolucao'] loop
+    continue when not case v_parte when 'publicacao' then v_pr.status in ('aberto', 'resolvido') and v_status = 'pendente'
+                                   else v_pr.status = 'resolvido' and v_status <> 'resolvido' end;
+    -- a queda mais antiga ainda guardada é a que vale; os pontos dados depois dela se juntam aos dela
+    insert into app.penalidade_quedas (problema_id, parte, ciclo, em, fim, limiar, sorteio_limiar, sorteio_admin, eventos, caiu_em)
+    select p_problema, v_parte, v_pr.ciclo_atual,
+           case v_parte when 'publicacao' then v_pr.publicado_em else v_pr.resolvido_em end, case v_parte when 'resolucao' then v_ci.fim end,
+           case v_parte when 'publicacao' then v_pr.limiar_publicacao else v_ci.limiar_resolucao end,
+           case v_parte when 'publicacao' then v_pr.publicado_sorteio_limiar end, v_parte = 'publicacao' and v_pr.publicado_sorteio_admin,
+           (select coalesce(jsonb_agg(e), '[]'::jsonb) from jsonb_array_elements(v_eventos) e
+             where e->>'tipo' = case v_parte when 'publicacao' then 'publicado' else 'resolvido' end and not exists (select 1 from public.eventos x where x.id = (e->>'id')::bigint)),
+           app.agora()
+    on conflict (problema_id, parte, ciclo) do nothing;
+    select * into q from app.penalidade_quedas x where x.problema_id = p_problema and x.parte = v_parte and x.ciclo = v_pr.ciclo_atual;
+    insert into app.penalidade_pontos (lancamento_id, queda_id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em, relato_oculto)
+    select x.id, q.id, x.usuario_id, x.problema_id, x.ciclo, x.tipo, x.pontos, x.criado_em,
+           exists (select 1 from public.relatos r where r.problema_id = p_problema and r.usuario_id = x.usuario_id and r.oculto)
+      from jsonb_populate_recordset(null::public.pontos_lancamentos, v_linhas) x
+      join public.perfis pf on pf.id = x.usuario_id and not pf.excluido
+     where (x.tipo in ('relato', 'pioneiro', 'confirmacao_sorteada')) = (v_parte = 'publicacao')
+       and not exists (select 1 from public.pontos_lancamentos l where l.id = x.id)
+    on conflict do nothing;
+  end loop;
+  delete from app.penalidade_quedas x where x.problema_id = p_problema and not app.queda_vale(x, true);
+end;
+$$;
+
+-- A de antes, que também marca o que venceu por idade enquanto estava caído (a reversão desfaz só esse fim) e trava na
+-- ordem das ocorrências, a mesma dos banimentos.
+create or replace function app.expirar_pendentes() returns int
+language plpgsql
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_ids uuid[];
+begin
+  select coalesce(array_agg(x.id), '{}') into v_ids
+    from (select pr.id from public.problemas pr
+           where pr.status = 'pendente' and pr.criado_em < app.agora() - make_interval(days => app.cfg('dias_expirar_pendente')::int)
+           order by pr.id for update) x;
+  update public.problemas set status = 'expirado', em_analise = false, analise_motivo = null where id = any (v_ids);
+  insert into public.eventos (problema_id, ciclo, tipo, criado_em)
+  select pr.id, pr.ciclo_atual, 'expirado', app.agora() from public.problemas pr where pr.id = any (v_ids);
+  update app.penalidade_quedas set expirada_em = app.agora() where problema_id = any (v_ids);
+  return cardinality(v_ids);
+end;
+$$;
+
+-- ===== o que a reversão devolve =====
+-- A regra de sempre sobre uma ocorrência que pode ter voltado a ter contribuições bastantes (a de app.liberar_interna),
+-- em passos: a que volta a ser publicada pode também voltar a resolvida, ou à verificação que o banimento cancelou.
+create function app.reavaliar_problema(p_problema uuid) returns void
+language plpgsql
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_pr public.problemas;
+begin
+  select * into v_pr from public.problemas pr where pr.id = p_problema;
+  if v_pr.status = 'pendente' then
+    if app.cfg('validacao_sorteio') <> 0 then
+      perform app.avaliar_pendente(p_problema);
+    elsif app.relatores_validos(p_problema, v_pr.ciclo_atual) >= app.cfg('relatos_para_publicar') then
+      perform app.tentar_publicar(p_problema);
+    end if;
+    select * into v_pr from public.problemas pr where pr.id = p_problema;
+  end if;
+  -- se a equipe disse que continua enquanto o conserto estava caído, só uma confirmação nova o resolve
+  if v_pr.status = 'aberto' and app.confirmacoes_validas(p_problema, v_pr.ciclo_atual) >= app.cfg('confirmacoes_para_resolver')
+     and not exists (select 1 from app.penalidade_quedas x where x.problema_id = p_problema and x.parte = 'resolucao' and app.queda_outra_causa(x)) then
+    perform app.tentar_resolver(p_problema);
+  end if;
+  if app.cfg('validacao_sorteio') <> 0 then
+    perform app.avaliar_aberto(p_problema);
+  end if;
+end;
+$$;
+
+-- Outra causa encerrou a ocorrência depois da queda: os "não" dos cidadãos ou a equipe (falso, recusa, "continua").
+create function app.queda_outra_causa(q app.penalidade_quedas) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select (pr.status = 'expirado' and q.expirada_em is null)
+      or (pr.status = case q.parte when 'publicacao' then 'pendente' else 'aberto' end::public.status_problema and pr.analise_recusada_em >= q.caiu_em)
+      or (q.parte = 'resolucao' and pr.verificacao_zerada_em >= q.caiu_em)
+    from public.problemas pr where pr.id = q.problema_id
+$$;
+
+-- A publicação ou o conserto de que os pontos dependem está de pé? Conserto reaberto conta, se a reabertura não o estornou.
+create function app.queda_refeita(q app.penalidade_quedas) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select case when q.parte = 'publicacao' then pr.status in ('aberto', 'resolvido')
+              when pr.ciclo_atual = q.ciclo then pr.status = 'resolvido'
+              else pr.status in ('aberto', 'resolvido')
+                   and not exists (select 1 from public.pontos_lancamentos l where l.problema_id = pr.id and l.ciclo = q.ciclo and l.tipo = 'estorno_confirmacao') end
+    from public.problemas pr where pr.id = q.problema_id
+$$;
+
+-- Depois que o banimento de p_usuario (em vigor desde p_desde) saiu; a ocorrência está travada. Primeiro volta o estado
+-- guardado que se sustenta hoje, com as datas e os eventos de antes. Depois, a regra de sempre. Por fim, os pontos: voltam se
+-- e só se a publicação ou o conserto deles está de pé. O que ainda depende de outro banimento fica guardado.
+create function app.restaurar_problema(p_problema uuid, p_usuario uuid, p_desde timestamptz) returns void
+language plpgsql
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  q app.penalidade_quedas;
+  v_pr public.problemas;
+  v_refeito boolean;
+  v_pioneiros uuid[];
+  v_desde timestamptz;
+begin
+  select coalesce(array_agg(l.id), '{}') into v_pioneiros from public.pontos_lancamentos l where l.problema_id = p_problema and l.tipo = 'pioneiro';
+  for q in select * from app.penalidade_quedas x where x.problema_id = p_problema order by x.parte loop
+    continue when app.queda_outra_causa(q) or not app.queda_vale(q, false);
+    select * into v_pr from public.problemas pr where pr.id = p_problema;
+    if q.parte = 'publicacao' then
+      update public.problemas
+         set publicado_em = q.em, limiar_publicacao = q.limiar, publicado_sorteio_limiar = q.sorteio_limiar, publicado_sorteio_admin = q.sorteio_admin,
+             status = case when status in ('pendente', 'expirado') then 'aberto' else status end,
+             em_analise = em_analise and status not in ('pendente', 'expirado'),
+             analise_motivo = case when status not in ('pendente', 'expirado') then analise_motivo end
+       where id = p_problema;
+      delete from public.eventos e where e.problema_id = p_problema
+         and (e.tipo = 'publicado' or (v_pr.status = 'expirado' and e.tipo = 'expirado' and e.criado_em = q.expirada_em));
+    else
+      -- já resolvida pela equipe, ou já em outro ciclo: o que veio depois fica
+      continue when v_pr.ciclo_atual <> q.ciclo or v_pr.status not in ('aberto', 'resolvido')
+                 or (v_pr.status = 'resolvido' and (select c.resolvido_verificacao from public.ciclos c where c.problema_id = p_problema and c.numero = q.ciclo));
+      update public.problemas set status = 'resolvido', resolvido_em = q.em, em_analise = false, analise_motivo = null where id = p_problema;
+      update public.ciclos set fim = q.fim, limiar_resolucao = q.limiar where problema_id = p_problema and numero = q.ciclo;
+      delete from public.eventos e where e.problema_id = p_problema and e.ciclo = q.ciclo and e.tipo = 'resolvido';
+    end if;
+    insert into public.eventos select * from jsonb_populate_recordset(null::public.eventos, q.eventos);
+  end loop;
+  perform app.reavaliar_problema(p_problema);
+
+  for q in select * from app.penalidade_quedas x where x.problema_id = p_problema order by x.parte loop
+    v_refeito := app.queda_refeita(q);
+    if v_refeito then
+      v_desde := least(v_desde, q.caiu_em);
+      -- relato ocultado depois da queda: o ponto dele não volta. O trinco da exclusão de conta pode ter deixado uma cópia
+      delete from app.penalidade_pontos c
+       where c.queda_id = q.id
+         and (exists (select 1 from public.perfis pf where pf.id = c.usuario_id and pf.excluido)
+              or (c.tipo in ('relato', 'pioneiro') and not c.relato_oculto
+                  and exists (select 1 from public.relatos r where r.problema_id = p_problema and r.usuario_id = c.usuario_id and r.oculto)));
+      -- o mesmo crédito dado de novo no meio cede o lugar ao original, e o pioneiro que a reavaliação acabou de dar também
+      delete from public.pontos_lancamentos l using app.penalidade_pontos c
+       where c.queda_id = q.id and l.problema_id = p_problema and l.tipo = c.tipo
+         and ((l.usuario_id = c.usuario_id and (l.ciclo = c.ciclo or l.tipo in ('relato', 'pioneiro')))
+              or (l.tipo = 'pioneiro' and l.id <> all (v_pioneiros)));
+      insert into public.pontos_lancamentos (id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+      select c.lancamento_id, c.usuario_id, c.problema_id, c.ciclo, c.tipo, c.pontos, c.criado_em from app.penalidade_pontos c where c.queda_id = q.id;
+    end if;
+    delete from app.penalidade_quedas x where x.id = q.id and (v_refeito or app.queda_outra_causa(q) or not app.queda_vale(q, true));
+  end loop;
+
+  -- quem contribuiu enquanto ela estava caída, e a própria conta no que foi publicado ou resolvido durante o banimento:
+  -- recebem o que teriam recebido na hora
+  insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
+  select x.usuario_id, p_problema, x.ciclo, x.tipo, x.pontos, greatest(x.em, x.base)
+    from public.problemas pr
+   cross join lateral (
+      select r.usuario_id, r.ciclo, 'relato' as tipo, 10 as pontos, r.criado_em as em, pr.publicado_em as base
+        from public.relatos r where r.problema_id = pr.id and r.ciclo = pr.ciclo_atual and not r.oculto
+      union all
+      select distinct on (s.usuario_id) s.usuario_id, 1, 'confirmacao_sorteada', 5, s.respondida_em, pr.publicado_em
+        from public.sorteios s where s.problema_id = pr.id and s.ciclo = 1 and s.tipo = 'publicar' and s.sorteada and s.resposta = 'sim' and pr.publicado_sorteio_limiar is not null
+      union all
+      select c.usuario_id, c.ciclo, 'confirmacao', 5, c.criado_em, pr.resolvido_em
+        from public.confirmacoes_resolucao c where c.problema_id = pr.id and c.ciclo = pr.ciclo_atual and c.zerada_em is null and pr.status = 'resolvido') x
     join public.perfis pf on pf.id = x.usuario_id and not pf.excluido
-   cross join lateral (select x.tipo in ('relato', 'pioneiro', 'confirmacao_sorteada') as publicacao) p
-   where not exists (select 1 from public.pontos_lancamentos l where l.id = x.id)
+   where pr.id = p_problema and pr.status in ('aberto', 'resolvido') and app.conta_valida(x.usuario_id)
+     and (x.em >= v_desde or (x.usuario_id = p_usuario and x.base >= p_desde))
+     and not exists (select 1 from public.pontos_lancamentos l where l.problema_id = p_problema and l.usuario_id = x.usuario_id and l.tipo = x.tipo
+                        and (x.tipo = 'relato' or l.ciclo = x.ciclo))
   on conflict do nothing;
 end;
 $$;
 
--- A regra de sempre sobre ocorrências que podem ter voltado a ter contribuições bastantes (a de app.liberar_interna),
--- em dois passos: a que volta a ser publicada pode também voltar a resolvida.
-create function app.reavaliar_problemas(p_problemas uuid[]) returns void
-language plpgsql
-set search_path = public, app, extensions, pg_temp
-as $$
-declare
-  v_id uuid;
-  v_pr public.problemas;
-begin
-  foreach v_id in array p_problemas loop
-    select * into v_pr from public.problemas pr where pr.id = v_id;
-    if v_pr.status = 'pendente' then
-      if app.cfg('validacao_sorteio') <> 0 then
-        perform app.avaliar_pendente(v_id);
-      elsif app.relatores_validos(v_id, v_pr.ciclo_atual) >= app.cfg('relatos_para_publicar') then
-        perform app.tentar_publicar(v_id);
-      end if;
-      select * into v_pr from public.problemas pr where pr.id = v_id;
-    end if;
-    if v_pr.status = 'aberto' and app.confirmacoes_validas(v_id, v_pr.ciclo_atual) >= app.cfg('confirmacoes_para_resolver') then
-      perform app.tentar_resolver(v_id);
-    end if;
-  end loop;
-end;
-$$;
-
--- Devolve as linhas copiadas que a ocorrência teria hoje sem o banimento revertido, com o id e a data de antes. Roda
--- depois da reavaliação. p_antes: os pioneiros que já existiam antes dela.
--- Não volta: linha de relato ocultado depois da cópia, de ocorrência decidida como falsa, ou de conserto já estornado
--- por reabertura. A cópia de quem excluiu a conta já não existe. Se ainda há banida na ocorrência, o que não volta fica guardado.
-create function app.devolver_pontos(p_problema uuid, p_antes uuid[]) returns void
-language plpgsql
-set search_path = public, app, extensions, pg_temp
-as $$
-declare
-  v_pr public.problemas;
-  v_ids uuid[];
-begin
-  if not exists (select 1 from app.penalidade_pontos c where c.problema_id = p_problema) then
-    return;
-  end if;
-  select * into v_pr from public.problemas pr where pr.id = p_problema;
-  delete from app.penalidade_pontos c
-   where c.problema_id = p_problema
-     and (exists (select 1 from public.perfis pf where pf.id = c.usuario_id and pf.excluido)
-          or (v_pr.status = 'expirado' and c.ciclo = v_pr.ciclo_atual
-           and exists (select 1 from public.sinais_suspeita s where s.regra = 'problema_falso' and s.detalhe->>'problema' = p_problema::text))
-          or (c.tipo in ('relato', 'pioneiro') and not c.relato_oculto
-              and exists (select 1 from public.relatos r where r.problema_id = p_problema and r.usuario_id = c.usuario_id and r.oculto))
-          or (c.tipo in ('confirmacao', 'verificacao_sorteada')
-              and exists (select 1 from public.pontos_lancamentos l where l.problema_id = p_problema and l.ciclo = c.ciclo and l.tipo = 'estorno_confirmacao')));
-
-  select coalesce(array_agg(c.lancamento_id), '{}') into v_ids from app.penalidade_pontos c
-   where c.problema_id = p_problema
-     and case when c.tipo in ('confirmacao', 'verificacao_sorteada') then app.confirmacoes_validas(p_problema, c.ciclo) >= c.limiar
-              when c.sorteio_limiar is null then app.relatores_validos(p_problema, 1) >= c.limiar
-              else app.publicacao_sorteada_vale(p_problema, c.sorteio_limiar, c.sorteio_admin) end;
-
-  -- o mesmo crédito dado de novo no meio cede o lugar ao original: nada em dobro, e a semana da contribuição é a certa.
-  -- O pioneiro que a própria reavaliação acabou de dar também sai, se o original está voltando
-  delete from public.pontos_lancamentos l using app.penalidade_pontos c
-   where c.lancamento_id = any (v_ids) and l.problema_id = p_problema and l.tipo = c.tipo
-     and ((l.usuario_id = c.usuario_id and (l.ciclo = c.ciclo or l.tipo in ('relato', 'pioneiro')))
-          or (l.tipo = 'pioneiro' and l.id <> all (p_antes)));
-  insert into public.pontos_lancamentos (id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
-  select c.lancamento_id, c.usuario_id, c.problema_id, c.ciclo, c.tipo, c.pontos, c.criado_em
-    from app.penalidade_pontos c where c.lancamento_id = any (v_ids);
-  delete from app.penalidade_pontos c where c.lancamento_id = any (v_ids);
-  -- sem outra banida, o que não voltou caiu por outra causa
-  if not app.problema_tem_banida(p_problema) then
-    delete from app.penalidade_pontos c where c.problema_id = p_problema;
-  end if;
-end;
-$$;
-
--- Quem exclui a conta leva a cópia dos próprios pontos. Trava na ordem das ocorrências, a mesma da reversão.
+-- Quem exclui a conta leva a cópia dos próprios pontos. Não espera por uma reversão em curso: o que estiver travado o
+-- cron apaga depois.
 create function app.penalidade_conta_excluida() returns trigger
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
 begin
-  perform 1 from app.penalidade_pontos c where c.usuario_id = new.id order by c.problema_id, c.lancamento_id for update;
-  delete from app.penalidade_pontos c where c.usuario_id = new.id;
+  delete from app.penalidade_pontos c where c.lancamento_id in
+    (select x.lancamento_id from app.penalidade_pontos x where x.usuario_id = new.id for update skip locked);
   return null;
 end;
 $$;
@@ -268,7 +429,8 @@ begin
   insert into app.admin_auditoria (operacao_id, ator, ator_nome, acao, area, objeto_tipo, objeto_id, antes, depois, contexto, fase)
   values (null, null, null, 'expiracao', 'penalidades', 'conta', case when not v_excluido then v_p.usuario_id::text end,
           jsonb_build_object('tipo', v_p.tipo, 'dias', v_p.dias), jsonb_build_object('tipo', null, 'termina_em', v_p.termina_em),
-          jsonb_build_object('origem', 'sistema', 'rotulo', 'Suspensão encerrada no prazo', 'penalidade_id', v_p.id), 'concluida');
+          jsonb_strip_nulls(jsonb_build_object('origem', 'sistema', 'rotulo', 'Suspensão encerrada no prazo',
+                                               'penalidade_id', case when not v_excluido then v_p.id end)), 'concluida');
 end;
 $$;
 
@@ -297,6 +459,35 @@ begin
 end;
 $$;
 select cron.schedule('encerrar-penalidades', '* * * * *', 'select app.encerrar_penalidades()');
+
+-- Uma ação que já tinha passado da checagem quando o banimento foi gravado ainda pode publicar ou resolver contando com a
+-- conta. Um minuto depois (nenhum pedido dura tanto: o limite é de 8 s), refaz só as ocorrências da conta que foram
+-- publicadas, resolvidas ou postas em análise desde então. Uma vez por banimento.
+create function app.revisar_banimentos() returns int
+language plpgsql
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_penalidades bigint[];
+  v_problemas uuid[];
+  v_problema uuid;
+begin
+  select coalesce(array_agg(p.id), '{}') into v_penalidades from app.penalidades p
+   where p.tipo = 'banimento' and p.encerrada_em is null and p.revisado_em is null and p.inicio <= app.agora() - interval '1 minute';
+  select coalesce(array_agg(distinct pr.id order by pr.id), '{}') into v_problemas
+    from app.penalidades p
+   cross join lateral app.problemas_tocados(p.usuario_id) t
+    join public.problemas pr on pr.id = t
+   where p.id = any (v_penalidades)
+     and (pr.publicado_em >= p.inicio - interval '1 minute' or pr.resolvido_em >= p.inicio - interval '1 minute' or pr.em_analise);
+  foreach v_problema in array v_problemas loop
+    perform app.recalcular_problema(v_problema);
+  end loop;
+  update app.penalidades set revisado_em = app.agora() where id = any (v_penalidades);
+  return cardinality(v_problemas);
+end;
+$$;
+select cron.schedule('revisar-banimentos', '* * * * *', 'select app.revisar_banimentos()');
 
 -- ===== aplicar =====
 -- O item da fila de que a sanção trata, para o histórico da Moderação: o da conta, ou o da ocorrência citada pelo sinal
@@ -455,7 +646,6 @@ declare
   v_p app.penalidades;
   v_problemas uuid[] := '{}';
   v_problema uuid;
-  v_pioneiros uuid[];
   v_situacoes jsonb;
   v_mudaram int := 0;
   v_agora timestamptz := app.agora();
@@ -503,11 +693,8 @@ begin
     update public.perfis set banido = false, em_observacao = v_p.observacao_antes,
                              observacao_desde = case when v_p.observacao_antes then v_p.observacao_desde_antes else observacao_desde end
      where id = v_usuario;
-    -- a regra de sempre primeiro; depois, só o que ainda faltar
-    select coalesce(array_agg(l.id), '{}') into v_pioneiros from public.pontos_lancamentos l where l.problema_id = any (v_problemas) and l.tipo = 'pioneiro';
-    perform app.reavaliar_problemas(v_problemas);
     foreach v_problema in array v_problemas loop
-      perform app.devolver_pontos(v_problema, v_pioneiros);
+      perform app.restaurar_problema(v_problema, v_usuario, v_p.inicio);
     end loop;
     select count(*) into v_mudaram from public.problemas pr where pr.id = any (v_problemas) and app.situacao_painel(pr) <> v_situacoes->>pr.id::text;
   end if;
@@ -599,8 +786,9 @@ begin
 end;
 $$;
 
+-- Uma penalidade, com a história dela. Cada abertura fica na auditoria.
 create function public.admin_penalidade_detalhe(p_penalidade bigint) returns jsonb
-language plpgsql stable security definer
+language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
 as $$
 declare
@@ -613,16 +801,19 @@ begin
     raise exception 'nao_encontrado';
   end if;
   v := app.penalidade_json(v_p);
-  return v || jsonb_build_object(
+  v := v || jsonb_build_object(
     'origem_item', v_p.origem_item,
     'pode_reverter', v->>'situacao' = 'ativa' and v_p.usuario_id <> auth.uid() and app.membro_tem('penalidades', 'w'),
     'historico', (select coalesce(jsonb_agg(jsonb_build_object('acao', a.acao, 'rotulo', a.contexto->>'rotulo', 'ator_nome', a.ator_nome, 'motivo', a.motivo,
                                                                'criado_em', a.criado_em) order by a.id), '[]'::jsonb)
                     from app.admin_auditoria a
-                   where a.objeto_tipo = 'conta' and a.objeto_id = v_p.usuario_id::text and a.contexto->>'penalidade_id' = v_p.id::text),
+                   where a.objeto_tipo = 'conta' and a.objeto_id = v_p.usuario_id::text and a.acao <> 'consulta' and a.contexto->>'penalidade_id' = v_p.id::text),
     'outras', (select coalesce(jsonb_agg(app.penalidade_json(o) - 'conta' order by o.id desc), '[]'::jsonb)
                  from app.penalidades o where o.usuario_id = v_p.usuario_id and o.id <> v_p.id),
     'agora', app.agora());
+  perform app.auditar(null, 'consulta', 'penalidades', 'conta', v_p.usuario_id::text, null, null, null, null,
+                      jsonb_build_object('origem', 'painel', 'rotulo', 'Abriu a penalidade da conta', 'penalidade_id', v_p.id));
+  return v;
 end;
 $$;
 
@@ -771,7 +962,8 @@ AS $function$
                   where u.id = p_usuario and u.email_confirmed_at is not null)
 $function$;
 revoke all on function app.penalidade_ativa(uuid), app.exigir_sem_sancao(uuid), app.conta_pode_agir(uuid), app.problema_tem_banida(uuid), app.recalcular_problema(uuid),
-  app.reavaliar_problemas(uuid[]), app.devolver_pontos(uuid, uuid[]), app.penalidade_conta_excluida(), app.encerrar_penalidade(bigint), app.encerrar_penalidades(),
+  app.conta_valida_sem_banimento(uuid), app.queda_vale(app.penalidade_quedas, boolean), app.queda_outra_causa(app.penalidade_quedas),
+  app.queda_refeita(app.penalidade_quedas), app.reavaliar_problema(uuid), app.restaurar_problema(uuid, uuid, timestamptz), app.revisar_banimentos(), app.penalidade_conta_excluida(), app.encerrar_penalidade(bigint), app.encerrar_penalidades(),
   app.penalidade_origem(uuid), app.aplicar_penalidade(uuid, text, int, text, uuid), app.penalidade_json(app.penalidades) from public, anon, authenticated;
 revoke all on function public.admin_penalidade_aplicar(uuid, text, int, text, uuid), public.admin_penalidade_reverter(bigint, text, int, uuid),
   public.admin_penalidades_listar(jsonb, int), public.admin_penalidade_detalhe(bigint) from public, anon;

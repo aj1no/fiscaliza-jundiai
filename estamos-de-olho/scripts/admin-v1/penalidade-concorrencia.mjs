@@ -1,8 +1,8 @@
 // admin-v1:penalidade-concorrencia [trecho do título] — penalidades em conexões simultâneas. Só na pilha descartável.
 // - Duas sanções, duas reversões, ou uma sanção e uma reversão sobre a mesma conta: B espera A e nunca há duas em aberto.
 //   Com a mesma operação, B devolve a resposta de A.
-// - Banimento e reversão contra a varredura do cron, a decisão da Moderação, a confirmação de um conserto, a exclusão
-//   de conta e outro banimento nas mesmas ocorrências: nenhum cai em deadlock, qualquer que seja o primeiro.
+// - Banimento e reversão contra a varredura do cron, a decisão da Moderação, o relato e a confirmação de outra pessoa, o
+//   vencimento por idade, a exclusão de conta e outro banimento nas mesmas ocorrências: nenhum cai em deadlock, qualquer que seja o primeiro.
 // - O cron que encerra suspensões não espera quem está com a conta travada.
 // O pgTAP não prova isto: cada arquivo é uma conexão só. Cria contas e ocorrências próprias e as apaga no fim, no Ctrl+C
 // e, se a execução foi morta, no começo da seguinte. A auditoria fica (é imutável) até recriar a pilha.
@@ -117,6 +117,7 @@ select public.admin_penalidade_aplicar(${uuid(c[conta])}, ${lit(tipo)}, ${tipo =
     const abertas = (conta) => sqlDescartavel(`select coalesce(string_agg(tipo, ','), 'nenhuma') from app.penalidades where usuario_id = ${uuid(c[conta])} and encerrada_em is null`)
     const auditoria = (acao) => Number(sqlDescartavel(`select count(*) from app.admin_auditoria where objeto_id in (${NOMES.map((n) => lit(c[n])).join(', ')}) and acao = ${lit(acao)}`))
     const pontos = () => sqlDescartavel(`select count(*) from public.pontos_lancamentos where problema_id in (${problemas.map(uuid).join(', ')})`)
+    const abertos = () => sqlDescartavel(`select count(*) from public.problemas where status = 'aberto' and id in (${problemas.map(uuid).join(', ')})`)
     const conferir = (titulo, ok, detalhe) => { if (!ok) throw new ErroCurto(`FALHOU ${titulo}: ${detalhe}`) }
 
     // ===== a mesma conta =====
@@ -219,17 +220,26 @@ select public.admin_decidir_conta(${uuid(c.a)}, 'manter', 'Disputa', array[${lit
     await cruzar('reverter × varredura', () => banir('a'), () => reverter('a'), varredura, semErro(() => abertas('a') === 'nenhuma'))
     await cruzar('banir × decisão', null, () => aplicar('a', 'banimento'), decidir, estadoMudouOu(() => abertas('a') === 'banimento'))
     await cruzar('banir × banir outra', null, () => aplicar('a', 'banimento'), () => `begin;\n${aplicar('b', 'banimento')}\ncommit;`, semErro(() => pontos() === '0'))
-    // com o sorteio ligado, a ocorrência publicada por relatos fica pendente depois da reversão, e a regra só tira pontos de publicada
-    await cruzar('reverter × banir outra', () => banir('a'), () => reverter('a'), () => `begin;\n${aplicar('b', 'banimento')}\ncommit;`, semErro((antes) => pontos() === (antes ? '12' : '0')))
+    await cruzar('reverter × banir outra', () => banir('a'), () => reverter('a'), () => `begin;\n${aplicar('b', 'banimento')}\ncommit;`, semErro(() => pontos() === '0'))
     await cruzar('reverter × reverter outra', () => { banir('a'); banir('b') }, () => reverter('a'), () => `begin;\n${reverter('b')}\ncommit;`, semErro(() => pontos() === '12'))
     await cruzar('banir × confirmação de outra pessoa', null, () => aplicar('a', 'banimento'), confirmar('d'), (s, o) =>
       (s.erros() ? 'a sanção não devia falhar' : !o.erros() || /status_invalido/.test(o.erros()) || 'a confirmação falhou por outro motivo'))
     await cruzar('banir × confirmação da própria conta', null, () => aplicar('a', 'banimento'), confirmar('a'), (s, o) =>
       (s.erros() ? 'a sanção não devia falhar' : !o.erros() || /status_invalido|conta_banida/.test(o.erros()) || 'a confirmação falhou por outro motivo'))
+    // a ocorrência está caída: quem relata no meio dela pontua, chegue antes ou depois da reversão
+    const relatar = (quem) => () => `begin;\n${como(quem)}
+select public.relatar(p_categoria => 'buraco', p_lat => -23.1857, p_lng => -46.8978, p_user_lat => -23.1857, p_user_lng => -46.8978, p_problema_id => ${uuid(problemas[0])}, p_precisao_m => 10);\ncommit;`
+    await cruzar('reverter × relato de outra pessoa', () => banir('a'), () => reverter('a'), relatar('d'), semErro(() => pontos() === '13' && abertos() === String(N)))
+    await cruzar('reverter × confirmação de outra pessoa', () => banir('a'), () => reverter('a'), confirmar('d'), (s, o) =>
+      (s.erros() ? 'a reversão não devia falhar' : (!o.erros() || /status_invalido/.test(o.erros())) && abertos() === String(N)))
+    // vence por idade antes ou depois: a reversão traz de volta nos dois casos
+    const envelhecer = () => { banir('a'); sqlDescartavel(`update public.problemas set criado_em = now() - interval '61 days' where id in (${problemas.map(uuid).join(', ')})`) }
+    await cruzar('reverter × vencimento por idade', envelhecer, () => reverter('a'), () => 'select app.expirar_pendentes();', semErro(() => pontos() === '12' && abertos() === String(N)))
+    await cruzar('banir × vencimento por idade', () => { envelhecer(); sqlDescartavel(`begin;\n${reverter('a')}\ncommit;`) }, () => aplicar('a', 'banimento'), () => 'select app.expirar_pendentes();', semErro(() => pontos() === '0'))
     await cruzar('banir × exclusão da própria conta', null, () => aplicar('a', 'banimento'), excluir('a'), (s, o) =>
       (o.erros() ? 'excluir nunca falha' : !s.erros() || /nao_encontrado/.test(s.erros()) || 'a sanção falhou por outro motivo'))
     await cruzar('reverter × exclusão de outra autora', () => banir('a'), () => reverter('a'), excluir('b'), semErro(() =>
-      sqlDescartavel(`select count(*) from app.penalidade_pontos where usuario_id = ${uuid(c.b)}`) === '0'))
+      sqlDescartavel(`select app.encerrar_penalidades(); select count(*) from app.penalidade_pontos where usuario_id = ${uuid(c.b)}`).endsWith('0')))
     const vencer = () => sqlDescartavel(`insert into app.penalidades (usuario_id, tipo, dias, inicio, termina_em, motivo) values (${uuid(c.a)}, 'suspensao', 1, now() - interval '2 days', now() - interval '1 day', 'Vencida')`)
     await cruzar('banir × cron das vencidas', vencer, () => aplicar('a', 'banimento'), () => 'select app.encerrar_penalidades();', semErro(() =>
       abertas('a') === 'banimento' && auditoria('expiracao') === 1))

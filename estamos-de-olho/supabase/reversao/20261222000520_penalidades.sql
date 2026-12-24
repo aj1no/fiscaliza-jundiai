@@ -1,9 +1,10 @@
 -- Reversão de migrations/20261222000520_penalidades.sql (não é migração: roda à mão ou por
 -- scripts/admin-v1/reversao.mjs, só na pilha descartável). Devolve as funções antigas como eram e apaga as penalidades.
--- Perdem-se: as suspensões (as contas voltam a agir), os motivos e a cópia dos pontos. Quem está banido continua
+-- Perdem-se: as suspensões (as contas voltam a agir), os motivos e o que os banimentos em vigor derrubaram. Quem está banido continua
 -- banido. A auditoria fica.
 
 select cron.unschedule('encerrar-penalidades');
+select cron.unschedule('revisar-banimentos');
 drop function public.admin_penalidade_aplicar(uuid, text, int, text, uuid), public.admin_penalidade_reverter(bigint, text, int, uuid),
   public.admin_penalidades_listar(jsonb, int), public.admin_penalidade_detalhe(bigint);
 drop function app.recalcular_problema(uuid);
@@ -181,10 +182,36 @@ begin
                       p_contexto => jsonb_build_object('origem', 'funcao_antiga', 'funcao', 'admin_banir', 'rotulo', 'Conta banida'));
 end;
 $function$;
+
+CREATE OR REPLACE FUNCTION app.expirar_pendentes()
+ RETURNS integer
+ LANGUAGE plpgsql
+ SET search_path TO 'public', 'pg_temp'
+AS $function$
+declare
+  v_n int;
+begin
+  with exp as (
+    update public.problemas
+       set status = 'expirado', em_analise = false, analise_motivo = null
+     where status = 'pendente'
+       and criado_em < app.agora() - make_interval(days => app.cfg('dias_expirar_pendente')::int)
+    returning id, ciclo_atual
+  ), ev as (
+    insert into public.eventos (problema_id, ciclo, tipo, criado_em)
+    select id, ciclo_atual, 'expirado', app.agora() from exp
+  )
+  select count(*)::int into v_n from exp;
+  return v_n;
+end;
+$function$;
 drop trigger penalidade_conta_excluida on public.perfis;
 drop function app.penalidade_json(app.penalidades), app.aplicar_penalidade(uuid, text, int, text, uuid), app.penalidade_origem(uuid),
-  app.encerrar_penalidades(), app.encerrar_penalidade(bigint), app.penalidade_conta_excluida(), app.devolver_pontos(uuid, uuid[]), app.reavaliar_problemas(uuid[]),
-  app.problema_tem_banida(uuid), app.conta_pode_agir(uuid), app.exigir_sem_sancao(uuid), app.penalidade_ativa(uuid);
+  app.encerrar_penalidades(), app.encerrar_penalidade(bigint), app.penalidade_conta_excluida(), app.revisar_banimentos(),
+  app.restaurar_problema(uuid, uuid, timestamptz), app.reavaliar_problema(uuid), app.queda_refeita(app.penalidade_quedas), app.queda_outra_causa(app.penalidade_quedas),
+  app.queda_vale(app.penalidade_quedas, boolean), app.conta_valida_sem_banimento(uuid), app.problema_tem_banida(uuid), app.conta_pode_agir(uuid), app.exigir_sem_sancao(uuid), app.penalidade_ativa(uuid);
 drop index public.pontos_lancamentos_problema;
+drop index public.eventos_problema;
 drop table app.penalidade_pontos;
+drop table app.penalidade_quedas;
 drop table app.penalidades;
