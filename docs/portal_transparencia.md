@@ -186,25 +186,19 @@ No payload bruto usado para hash, `data_coleta` fica `null` de proposito para ma
 | `PORTAL_TRANSPARENCIA_ANO_INICIAL` | `PORTAL_TRANSPARENCIA_ANO` | 2100 | Inicio da janela de anos |
 | `PORTAL_TRANSPARENCIA_ANO_FINAL` | `PORTAL_TRANSPARENCIA_ANO` | 2100 | Fim da janela de anos |
 | `PORTAL_TRANSPARENCIA_MAX_ANOS_COLETA` | 10 | 15 | Teto de seguranca para backfill |
-| `PORTAL_TRANSPARENCIA_LIMIT` | 100 | 1000 | Licitacoes |
+| `PORTAL_TRANSPARENCIA_LIMIT` | 10000 | 20000 | Licitacoes |
 | `PORTAL_TRANSPARENCIA_PAGE_SIZE` | 100 | 100 | Tamanho fixo da pagina |
-| `PORTAL_TRANSPARENCIA_DESPESAS_SECRETARIA_LIMIT` | 150 | 500 | Despesas por secretaria |
-| `PORTAL_TRANSPARENCIA_CONTRATOS_LIMIT` | 150 | 500 | Contratos |
-| `PORTAL_TRANSPARENCIA_RECEITAS_LIMIT` | 150 | 500 | Receitas |
+| `PORTAL_TRANSPARENCIA_DESPESAS_SECRETARIA_LIMIT` | 10000 | 20000 | Despesas por secretaria |
+| `PORTAL_TRANSPARENCIA_CONTRATOS_LIMIT` | 10000 | 20000 | Contratos |
+| `PORTAL_TRANSPARENCIA_RECEITAS_LIMIT` | 10000 | 20000 | Receitas |
 | `PORTAL_TRANSPARENCIA_MES` | mes de referencia | 12 | Mes unico para remuneracao (modo fixo) |
 | `PORTAL_TRANSPARENCIA_MES_INICIAL` | `PORTAL_TRANSPARENCIA_MES` | 12 | Inicio do intervalo de meses |
 | `PORTAL_TRANSPARENCIA_MES_FINAL` | `PORTAL_TRANSPARENCIA_MES` | 12 | Fim do intervalo de meses |
 | `PORTAL_TRANSPARENCIA_REMUNERACAO_LIMIT` | 10000 | 20000 | Limite CSV remuneracao por consulta |
 
-### Recorte temporal recomendado
+### Recorte temporal
 
-Para fiscalizacao da gestao iniciada em 01/01/2025:
-
-```env
-PORTAL_TRANSPARENCIA_ANO_INICIAL=2025
-PORTAL_TRANSPARENCIA_ANO_FINAL=2026
-PORTAL_TRANSPARENCIA_MAX_ANOS_COLETA=10
-```
+Os anos sao escolhidos pela linha de comando: `python -m app.cli historico --desde 2025 --ate 2026`.
 
 Comportamento da remuneracao sem override de mes:
 
@@ -218,7 +212,7 @@ Se quiser forcar um intervalo fixo para todos os anos, defina `PORTAL_TRANSPAREN
 Com Docker Compose rodando:
 
 ```bash
-curl -X POST http://localhost:8000/collect/manual -H "X-Admin-Token: SEU_TOKEN"
+docker compose exec backend python -m app.cli atualizar --fonte portal_transparencia
 ```
 
 Consultar documentos do portal:
@@ -374,7 +368,7 @@ Conferir no JSON:
 ### 2) Confirmar se o Gold tem os mesmos valores do painel
 
 ```powershell
-docker compose exec db psql -U fiscaliza -d fiscaliza_jundiai -c "SELECT ano, mes, modulo, valor_arrecadado_coletado, total_arrecadado, valor_pago_coletado, total_pago, nivel_confiabilidade, totais_consolidados FROM indicadores_financeiros_mensais WHERE ano = 2026 ORDER BY mes DESC, modulo;"
+sqlite3 backend/data/fiscaliza.db "SELECT ano, mes, modulo, valor_arrecadado_coletado, total_arrecadado, valor_pago_coletado, total_pago, nivel_confiabilidade, totais_consolidados FROM indicadores_financeiros_mensais WHERE ano = 2026 ORDER BY mes DESC, modulo;"
 ```
 
 Regra:
@@ -384,7 +378,7 @@ Regra:
 ### 3) Validar que a fonte RAW foi aceita e nao e template HTML
 
 ```powershell
-docker compose exec db psql -U fiscaliza -d fiscaliza_jundiai -c "SELECT id, modulo, ano, mes, status_http, content_type, passou_validacao, seguro_para_indicador, tem_template_html, tem_dados_tabulares, tem_total_geral FROM raw_portal_responses WHERE ano = 2026 AND modulo IN ('receita_classificacao','despesa_secretaria') ORDER BY id DESC LIMIT 10;"
+sqlite3 backend/data/fiscaliza.db "SELECT id, modulo, ano, mes, status_http, content_type, passou_validacao, seguro_para_indicador, tem_template_html, tem_dados_tabulares, tem_total_geral FROM raw_portal_responses WHERE ano = 2026 AND modulo IN ('receita_classificacao','despesa_secretaria') ORDER BY id DESC LIMIT 10;"
 ```
 
 Regra:
@@ -396,7 +390,7 @@ Regra:
 ### 4) Confirmar linha oficial de receita (sem soma de rubricas)
 
 ```powershell
-docker compose exec db psql -U fiscaliza -d fiscaliza_jundiai -c "SELECT ano, mes, descricao, valor_arrecadado, possui_total_geral, nivel_confiabilidade, observacoes FROM receitas_normalizadas WHERE ano = 2026 AND descricao ILIKE 'TOTAL RECEITA ORCAMENTARIA%' ORDER BY mes DESC;"
+sqlite3 backend/data/fiscaliza.db "SELECT ano, mes, descricao, valor_arrecadado, possui_total_geral, nivel_confiabilidade, observacoes FROM receitas_normalizadas WHERE ano = 2026 AND descricao LIKE 'TOTAL RECEITA ORCAMENTARIA%' ORDER BY mes DESC;"
 ```
 
 Regra:

@@ -1,95 +1,42 @@
-# Arquitetura do Projeto - Fiscaliza Jundiai
+# Arquitetura do Fiscaliza Jundiaí
 
-O Fiscaliza Jundiai e uma aplicacao Docker Compose para coleta, processamento, busca e visualizacao de dados publicos oficiais do municipio.
-
-## Componentes principais
-
-### Frontend
-
-- HTML, CSS e JavaScript estaticos.
-- Servido por Nginx.
-- Painel publico em `http://localhost:8080`.
-- Consome a API FastAPI em `http://localhost:8000`.
-- Exibe documentos, filtros, busca, paginacao e indicadores financeiros.
-
-### Backend
-
-- FastAPI.
-- Endpoints REST para documentos, busca, coleta manual e analytics.
-- Cria tabelas no startup via SQLAlchemy para o MVP.
-- Expoe Swagger em `/docs`.
-
-### Banco de dados
-
-- PostgreSQL.
-- Guarda documentos brutos, documentos processados, logs de coleta e tabelas analiticas.
-- O volume `postgres_data` preserva os dados locais entre reinicios.
-
-### Fila e processamento
-
-- Redis como broker.
-- Celery worker para coletas e processamento de documentos.
-- Celery beat para agendamento:
-  - Imprensa Oficial: a cada 6 horas.
-  - Camara/SAPL: a cada 12 horas.
-  - Portal da Transparencia: diariamente as 03:00.
-
-### Storage
-
-- Arquivos brutos ficam em `storage/raw/` dentro do volume Docker.
-- O `.gitignore` evita subir arquivos coletados para o repositorio.
-
-## Fluxo de dados
+Um programa de linha de comando coleta e trata os dados e grava tudo em um arquivo SQLite. Não há servidor de banco, fila nem processo ligado o tempo todo. A API e o painel só leem esse arquivo.
 
 ```text
-Frontend -> FastAPI -> Celery -> Coletores -> Storage/Banco -> Processamento -> Busca/Analytics -> Frontend
+fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> relatório
+                             -> texto por página -> temas, bairros, busca
 ```
 
-1. O usuario acessa o painel ou dispara `/collect/manual`.
-2. A API enfileira tarefas no Celery.
-3. Os coletores acessam fontes oficiais.
-4. Documentos brutos sao salvos em banco e storage.
-5. O worker processa PDF, HTML, JSON e CSV.
-6. O texto extraido alimenta busca e analytics.
-7. O frontend consulta endpoints para exibir documentos e indicadores.
+## Onde fica cada coisa (`backend/app`)
 
-## Fontes integradas
+| Módulo | Função |
+|---|---|
+| `cli.py` | Comandos `atualizar`, `historico`, `coletar`, `processar`, `relatorio`, `buscar` |
+| `pipeline.py` | Ordem das etapas, isolamento de falhas e retomada da carga histórica |
+| `relatorio.py` | Relatório de qualidade e alertas, comparando com a rodada anterior |
+| `collectors/` | Um coletor por fonte |
+| `ingestion/http.py` | Sessão HTTP com pausa entre acessos e novas tentativas |
+| `ingestion/conteudo_bruto.py` | Respostas originais do Portal, compactadas no banco |
+| `processors/documentos.py` | Texto por página, tratamento e busca (FTS5) |
+| `analytics/` | Prata, Ouro, Reconciliação e consultas do painel |
+| `dados/mandatos.json` | Mandatos; edite aqui para corrigir ou acrescentar |
 
-- Imprensa Oficial: PDF.
-- Camara Municipal/SAPL: HTML.
-- Portal da Transparencia: JSON e CSV.
+## Fontes
 
-## Endpoints principais
+- **Portal da Transparência**: receitas, despesas, licitações, contratos e remuneração (JSON e CSV).
+- **Imprensa Oficial**: API pública do WordPress do site, que permite consultar qualquer período.
+- **Câmara (SAPL)**: vereadores, sessões, presenças, votações, votos e proposições, pelas consultas públicas em JSON do site (`collectors/camara.py`). O site pode recusar o acesso; nesse caso a fonte aparece como `bloqueado` no relatório. Os PDFs pedem um código contra robôs e não são baixados: o projeto não contorna essa proteção.
+- **Leitura dos dados da Câmara**: "Ausente" em uma votação não é falta na sessão, e "Na Presid." é quem presidia e não vota. Indicação, moção e requerimento ficam separados de projeto de lei. O autor principal vem de uma consulta própria, porque o site lista os autores em ordem alfabética. Não montar ranking.
 
-- `GET /health`
-- `POST /collect/manual`
-- `GET /documents`
-- `GET /search`
-- `GET /analytics/receitas`
-- `GET /analytics/gastos/secretarias`
-- `GET /analytics/gastos/secretaria`
-- `GET /analytics/gastos/termo`
-- `GET /ask`
-- `GET /rag`
+## Decisões
 
-## Stack tecnica
-
-- Python 3.11
-- FastAPI
-- SQLAlchemy
-- PostgreSQL 15
-- Redis
-- Celery
-- BeautifulSoup
-- Requests
-- Nginx
-- HTML/CSS/JavaScript
-- Docker Compose
-
-## Decisoes do MVP
-
-- Sem dados simulados.
-- Coletas reais com logs e tratamento de erro.
-- Frontend estatico para reduzir complexidade.
-- Processamento textual local antes de qualquer camada de IA externa.
-- Links oficiais preservados para auditoria.
+- **PDF não é guardado.** Ficam texto por página, SHA-256, tamanho, número de páginas e link oficial. PDF escaneado fica com `tem_texto = 0`.
+- **O texto existe uma vez só**, em `documento_paginas`. O índice de busca lê dessa tabela.
+- **A folha de pagamento não entra na busca textual**: ela já vira linhas em `servidores_remuneracao`.
+- **Banco publicado sem salários**: no GitHub Actions, `COLETAR_REMUNERACAO=0` faz a folha nem ser baixada, e `app/publicacao.py` recusa a publicação se ela aparecer. No uso local a folha continua sendo coletada.
+- **Respostas do Portal**: cada versão diferente é guardada na Bronze; a Prata usa só a mais recente de cada consulta.
+- **Contratos**: o Portal repete o contrato inteiro a cada empenho, secretaria e termo aditivo. Os documentos seguem essa forma; `analytics/contratos.py` monta a partir deles `contratos`, `contratos_secretarias`, `contratos_aditivos`, `empenhos`, `licitacoes` e `fornecedores`, refeitas a cada rodada com os mesmos ids. A chave do contrato é ano + tipo + número, sem a secretaria.
+- **Totais de contrato** são os campos oficiais, contados uma vez. Não some empenhos nem aditivos para chegar a eles: os números do Portal nem sempre fecham, e o valor atual costuma não incluir prorrogações.
+- **Fornecedores** são separados pelo nome, porque o Portal não informa CNPJ.
+- **Sem Alembic**: a tabela `schema_versao` impede o código de abrir um banco de versão diferente. Ao mudar tabelas, aumente `SCHEMA_VERSAO` e escreva a migração.
+- **Mandato** é calculado pela data nas views `vw_documentos_mandato` e `vw_indicadores_mandato`.

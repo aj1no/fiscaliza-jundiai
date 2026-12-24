@@ -1,7 +1,7 @@
 import argparse
 import json
 import logging
-from datetime import datetime
+from datetime import datetime, timedelta
 from decimal import Decimal
 from typing import Dict, Iterable, List, Optional, Tuple
 
@@ -168,6 +168,41 @@ def _annual_context(
     }
 
 
+def _comparar_com_meses(db: Session, ano: int, linhas) -> Optional[Dict[str, object]]:
+    """Soma dos meses contra o valor do ano, os dois do mesmo portal: mostra coerencia, nao e total oficial."""
+    meses = db.query(models.DespesaMensal).filter_by(ano=ano).all()
+    if not meses:
+        return None
+    coleta = meses[0].coletado_em
+    numeros = {m.mes for m in meses}
+    if numeros != set(range(1, max(numeros) + 1)):
+        return None
+    if coleta.year == ano:
+        # O ano corrente muda todo dia: so vale comparar o que foi lido na mesma coleta.
+        anual = linhas[0].fonte_snapshot
+        if anual is None or abs(anual.criado_em - coleta) > timedelta(hours=2):
+            return None
+    elif len(numeros) != 12:
+        return None
+    somas, observacoes = {}, []
+    for campo in ("pago", "empenhado", "liquidado"):
+        somas[campo] = _sum_decimal(getattr(m, f"valor_{campo}") for m in meses)
+        anual = _sum_decimal(getattr(r, f"valor_{campo}_coletado") for r in linhas)
+        diferenca = None if anual is None else somas[campo] - anual
+        if diferenca is None or abs(diferenca) > TOLERANCIA_RECONCILIACAO:
+            observacoes.append(f"{campo}: soma dos meses difere do ano em {diferenca}")
+        if campo == "pago":
+            diferenca_paga, anual_pago = diferenca, anual
+    if diferenca_paga is None:
+        return None
+    return {
+        "soma": somas["pago"],
+        "diferenca": diferenca_paga,
+        "percentual": diferenca_paga / anual_pago * 100 if anual_pago else None,
+        "observacoes": observacoes or ["soma dos meses igual ao ano em empenhado, liquidado e pago"],
+    }
+
+
 def _upsert_reconciliacao(
     db: Session,
     *,
@@ -313,6 +348,13 @@ def gerar_reconciliacao_financeira(
 
                 observations = list(recon_result.get("observacoes", []))
                 observations.append(f"nivel_confiabilidade_origem={merged_level}")
+                if module_name == "despesa_secretaria" and gran == "anual" and recon_result["status"] == "sem_total_oficial":
+                    meses = _comparar_com_meses(db, group_year, monthly_rows)
+                    if meses:
+                        recon_result.update(valor_anual_por_soma_mensal=meses["soma"],
+                                            diferenca_absoluta=meses["diferenca"],
+                                            diferenca_percentual=meses["percentual"])
+                        observations.extend(meses["observacoes"])
                 payload = {
                     "valor_mensal_coletado": recon_result.get("valor_mensal_coletado"),
                     "valor_anual_por_soma_mensal": recon_result.get("valor_anual_por_soma_mensal"),

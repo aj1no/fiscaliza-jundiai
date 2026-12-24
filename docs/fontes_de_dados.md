@@ -11,11 +11,10 @@ O sistema coleta dados reais de fontes publicas oficiais de Jundiai/SP. Nenhum c
 
 ## 2. Camara Municipal de Jundiai / SAPL
 
-- Resumos das sessoes: `https://jundiai.sp.leg.br/atividade-legislativa/resumos-das-sessoes`
-- SAPL: `https://sapl.jundiai.sp.leg.br/consultas/sessao_plenaria/sessao_plenaria_index_html?iframe=1`
-- Conteudo: sessoes plenarias, titulos, datas e links oficiais.
-- Formato principal: HTML.
-- Uso no sistema: busca textual e futura analise por vereador, tema e linha do tempo.
+- SAPL: `https://sapl.jundiai.sp.leg.br/`
+- Conteudo: vereadores, sessoes, presencas, votacoes, votos individuais, proposicoes e autores.
+- Formato principal: JSON (`@@vereadores`, `@@calendario_sessao`, `@@agenda_sessao`, `@@painel_votacao`, `consultas/materia/materias_legislativas_json`).
+- Uso no sistema: ficha de cada vereador, sessoes, votacoes e busca de proposicoes.
 
 ## 3. Portal da Transparencia
 

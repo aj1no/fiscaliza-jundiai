@@ -5,9 +5,7 @@
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io/)
-[![Celery](https://img.shields.io/badge/Celery-Worker-37814A?style=flat-square&logo=celery&logoColor=white)](https://docs.celeryq.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![License MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/aj1no/fiscaliza-jundiai/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/aj1no/fiscaliza-jundiai/actions)
 
@@ -34,7 +32,8 @@ Accessing public accounts and official publications at the municipal level is of
 - **Unified Text Search**: Full-text search engine across PDF, HTML, JSON, and CSV records.
 - **Reliability Checks**: Strict data classification rules (`consolidado`, `parcial`, `inseguro_para_soma`) to prevent displaying partial collections as consolidated annual totals.
 - **Financial Reconciliation**: Automated reconciliation job verifying monthly sum aggregates against official yearly balance statements.
-- **Citizen Search & RAG**: Contextual answering engine powered by Google Gemini API allowing users to ask natural language questions about public spending and municipal themes.
+- **Lightweight by Design**: A single SQLite file, no database server and no queues. PDFs are not stored: only per-page text, hash and official link are kept.
+- **Comparison Across Mayoral Terms**: Every document and indicator is linked to its term of office by date.
 
 ---
 
@@ -65,15 +64,31 @@ The system processes public records through a highly structured, auditable **Lay
 
 ## Tech Stack
 
-- **Backend**: Python 3.11, FastAPI, SQLAlchemy, Alembic (migrations pending)
-- **Frontend**: Vanilla HTML5, CSS3, JavaScript (Nginx static serving)
-- **Database**: PostgreSQL (Persistence), Redis (Broker & Cache)
-- **Asynchronous Tasks**: Celery (Worker & Beat Scheduler)
-- **AI Integration**: Google GenAI (Gemini fallback model pool)
+- **Collection and processing**: Python 3.11 command line (`app.cli`), scheduled by GitHub Actions
+- **API**: FastAPI, SQLAlchemy
+- **Database**: SQLite with FTS5 full-text search
+- **Frontend**: Vanilla HTML5, CSS3, JavaScript
 
 ---
 
-## How to Run
+## Collecting and Querying Data
+
+Only Python 3.11+ is required (`pip install -r backend/requirements.txt`):
+```bash
+cd backend
+python -m app.cli atualizar                          # daily routine: collect, process, report
+python -m app.cli historico --desde 2025 --ate 2026  # past years; resumes where it stopped
+python -m app.cli buscar "merenda escolar"             # text search, accent-insensitive
+python -m app.cli buscar '"frase exata"' --mandato 2021-2024
+```
+
+The database lives in `backend/data/fiscaliza.db` and the quality report in `backend/data/relatorio.md`. Exit code 2 means there is something to look at.
+
+The [collection workflow](.github/workflows/coleta.yml) runs this on GitHub Actions and stores the database in the `dados-latest` Release. It is manual for now; the daily schedule is commented out in the file.
+
+---
+
+## Running the Dashboard
 
 ### 1. Environment Setup
 Copy the environment template file:
@@ -85,7 +100,7 @@ Copy the environment template file:
   ```bash
   cp .env.example .env
   ```
-Configure the variables inside `.env` (such as `ADMIN_TOKEN` and `GEMINI_API_KEY`).
+Configure the variables inside `.env` (such as `ADMIN_TOKEN`).
 
 ### 2. Start Services
 Build and launch the containers:
@@ -128,19 +143,13 @@ python -m unittest discover -s tests
 
 Administrative endpoints require the `X-Admin-Token` header containing your configured `ADMIN_TOKEN`.
 
-### 1. Manual Collection
-Trigger collection of official sources:
-```bash
-curl -X POST http://localhost:8000/collect/manual -H "X-Admin-Token: YOUR_TOKEN"
-```
-
-### 2. Silver Normalization
+### 1. Silver Normalization
 Run the normalization job to parse Bronze data into Silver tables:
 ```bash
 curl -X POST "http://localhost:8000/admin/normalizar/silver?limit=500" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-### 3. Gold Indicators & Reconciliation
+### 2. Gold Indicators & Reconciliation
 Compute Gold metrics and verify reconciliation status:
 ```bash
 # Generate monthly indicators
@@ -150,7 +159,7 @@ curl -X POST "http://localhost:8000/admin/gerar/gold-mensal?ano=2026&mes=1" -H "
 curl -X POST "http://localhost:8000/admin/gerar/reconciliacao?ano=2026&mes=1&modulo=despesa_secretaria" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-### 4. Importing New Years via CSV Ingestion
+### 3. Importing New Years via CSV Ingestion
 If you have a downloaded classification CSV for a previous year (e.g. 2025):
 ```bash
 # Ingest raw CSV

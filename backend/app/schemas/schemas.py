@@ -1,6 +1,6 @@
 from pydantic import BaseModel, ConfigDict
 from datetime import datetime
-from typing import Optional, List
+from typing import Optional
 
 class DocumentoBrutoBase(BaseModel):
     fonte: str
@@ -19,20 +19,6 @@ class DocumentoBruto(DocumentoBrutoBase):
 
     model_config = ConfigDict(from_attributes=True)
 
-class DocumentoProcessadoBase(BaseModel):
-    texto_limpo: Optional[str] = None
-    tema_principal: Optional[str] = None
-    confianca: Optional[float] = None
-    status: Optional[str] = None
-
-class DocumentoProcessado(DocumentoProcessadoBase):
-    id: int
-    documento_bruto_id: int
-    criado_em: datetime
-
-    model_config = ConfigDict(from_attributes=True)
-
 class HealthResponse(BaseModel):
     status: str
     database: str
-    redis: str

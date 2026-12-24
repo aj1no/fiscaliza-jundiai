@@ -8,9 +8,10 @@ import os
 import requests
 from sqlalchemy import func, or_
 
+from app.analytics.contratos import contratos_por_grupos
 from app.analytics.entity_extractor import normalize_text
-from app.analytics import llm_service
 from app.models import models
+from app.processors.documentos import buscar
 
 logger = logging.getLogger(__name__)
 
@@ -69,6 +70,20 @@ def _document_payload(doc):
     }
 
 
+def _contrato_payload(contrato):
+    return {
+        "id": contrato.id,
+        "ano": contrato.ano,
+        "secretaria": ", ".join(s.secretaria for s in contrato.secretarias if s.secretaria),
+        "fornecedor": contrato.fornecedor.nome,
+        "objeto": contrato.objeto,
+        "valor_empenhado": _to_float(contrato.valor_empenhado),
+        "valor_liquidado": None,
+        "valor_pago": None,
+        "url_origem": contrato.url_origem,
+    }
+
+
 def _meaningful_parts(value):
     ignored = {"de", "da", "do", "das", "dos", "e", "mun", "secr"}
     return [part for part in normalize_text(value).split() if len(part) > 3 and part not in ignored]
@@ -99,10 +114,6 @@ def _query_term_groups(text, ignored):
         normalized_aliases = [normalize_text(alias) for alias in aliases if normalize_text(alias)]
         groups.append(sorted(set(normalized_aliases)))
     return groups
-
-
-def _matches_term_group(haystack, group):
-    return any(alias in haystack for alias in group)
 
 
 def _flatten_term_groups(groups):
@@ -420,69 +431,6 @@ def _camara_row_payload(row, url_origem):
     }
 
 
-def vereador_analytics(db, nome):
-    target = normalize_text(nome)
-    vereador = db.query(models.Vereador).filter(
-        or_(
-            models.Vereador.nome_normalizado.ilike(f"%{target}%"),
-            models.Vereador.nome.ilike(f"%{nome}%"),
-        )
-    ).first()
-
-    if not vereador:
-        return {
-            "vereador": None,
-            "documentos": [],
-            "atuacoes": [],
-            "temas": [],
-            "linha_tempo": [],
-            "observacao": "Vereador nao encontrado na camada analitica. Reprocesse entidades ou refine o nome.",
-        }
-
-    atuacoes = db.query(models.AtuacaoVereador).filter(
-        models.AtuacaoVereador.vereador_id == vereador.id
-    ).order_by(models.AtuacaoVereador.data_atuacao.desc().nullslast()).limit(50).all()
-
-    tema_counter = Counter(a.tema for a in atuacoes if a.tema)
-    documentos = [_document_payload(a.documento_bruto) for a in atuacoes if a.documento_bruto]
-
-    return {
-        "vereador": {
-            "id": vereador.id,
-            "nome": vereador.nome,
-            "partido": vereador.partido,
-            "ativo": vereador.ativo,
-        },
-        "documentos": documentos,
-        "atuacoes": [
-            {
-                "id": a.id,
-                "tipo_atuacao": a.tipo_atuacao,
-                "titulo": a.titulo,
-                "descricao": a.descricao,
-                "data_atuacao": a.data_atuacao,
-                "tema": a.tema,
-                "bairro": a.bairro,
-                "url_origem": a.url_origem,
-                "confianca": a.confianca,
-                "relacao_provavel": True,
-            }
-            for a in atuacoes
-        ],
-        "temas": [{"tema": tema, "total": total} for tema, total in tema_counter.most_common()],
-        "linha_tempo": [
-            {
-                "data": a.data_atuacao,
-                "titulo": a.titulo,
-                "tipo_atuacao": a.tipo_atuacao,
-                "url_origem": a.url_origem,
-            }
-            for a in atuacoes
-        ],
-        "observacao": "As atuacoes sao extraidas por regras textuais e representam relacoes provaveis com documentos oficiais.",
-    }
-
-
 def gastos_secretaria(db, nome, ano=None):
     normalized_query = normalize_text(nome)
     query = db.query(models.Despesa).join(
@@ -508,22 +456,20 @@ def gastos_secretaria(db, nome, ano=None):
         lambda item: (item.ano, normalize_text(item.secretaria or "")),
     )
     resumo_dedupe_removed = max(0, len(resumo_secretaria_raw) - len(resumo_secretaria))
+    partes = [part for part in normalized_query.split() if len(part) > 3] or [normalized_query]
     contratos = [
-        item for item in despesas
-        if item.fonte_documento and item.fonte_documento.tipo_documento == "contrato"
+        item for item in contratos_por_grupos(db, [partes], ano)
+        if any(part in normalize_text(s.secretaria) for s in item.secretarias for part in partes)
     ][:50]
     despesas_para_total = resumo_secretaria or despesas
 
     if not despesas_para_total:
-        docs_query = db.query(models.DocumentoBruto).join(
-            models.DocumentoProcessado,
-            models.DocumentoBruto.id == models.DocumentoProcessado.documento_bruto_id,
-        ).filter(
+        ids_com_texto = {item["documento_id"] for item in buscar(db, f'"{nome}"', limite=200)}
+        docs_query = db.query(models.DocumentoBruto).filter(
             models.DocumentoBruto.fonte == "portal_transparencia",
             or_(
                 models.DocumentoBruto.titulo.ilike(f"%{nome}%"),
-                models.DocumentoProcessado.texto_limpo.ilike(f"%{nome}%"),
-                models.DocumentoProcessado.texto_limpo.ilike(f"%{normalized_query}%"),
+                models.DocumentoBruto.id.in_(ids_com_texto),
             ),
         )
         if ano:
@@ -550,6 +496,7 @@ def gastos_secretaria(db, nome, ano=None):
             "valor_pago_coletado": None,
             "totais_consolidados": False,
             "documentos": [_document_payload(doc) for doc in docs],
+            "contratos_relacionados": [_contrato_payload(d) for d in contratos],
             "baseado_em_aproximacao_textual": True,
             "metadados": metadata,
             "observacao": "Nao ha valores monetarios estruturados para esta consulta; foram retornados documentos oficiais relacionados quando encontrados.",
@@ -613,16 +560,7 @@ def gastos_secretaria(db, nome, ano=None):
             for d in despesas_para_total
         ],
         "contratos_relacionados": [
-            {
-                "id": d.id,
-                "ano": d.ano,
-                "secretaria": d.secretaria,
-                "fornecedor": d.fornecedor,
-                "objeto": d.objeto,
-                "valor_empenhado": _to_float(d.valor_empenhado),
-                "valor_pago": _to_float(d.valor_pago),
-                "url_origem": d.url_origem,
-            }
+            _contrato_payload(d)
             for d in contratos
         ],
         "baseado_em_aproximacao_textual": False,
@@ -644,58 +582,24 @@ def gastos_por_termo(db, termo, ano=None):
     term_groups = _query_term_groups(normalized, ignored)
     all_terms = _flatten_term_groups(term_groups)
 
-    query = db.query(models.Despesa).join(
-        models.DocumentoBruto,
-        models.Despesa.fonte_documento_id == models.DocumentoBruto.id,
-        isouter=True,
-    )
-    if ano:
-        query = query.filter(models.Despesa.ano == ano)
+    matches = contratos_por_grupos(db, term_groups, ano)
+    if not matches and len(term_groups) > 1:
+        matches = contratos_por_grupos(db, [all_terms], ano)[:30]
 
-    candidates = query.limit(1500).all()
-    matches = []
-    for item in candidates:
-        if item.fonte_documento and item.fonte_documento.tipo_documento == "despesa_secretaria":
-            continue
-        haystack = normalize_text(" ".join(filter(None, [
-            item.secretaria,
-            item.fornecedor,
-            item.objeto,
-            item.url_origem,
-            item.fonte_documento.titulo if item.fonte_documento else None,
-        ])))
-        if term_groups and all(_matches_term_group(haystack, group) for group in term_groups):
-            matches.append(item)
-
-    if not matches and all_terms:
-        matches = [
-            item for item in candidates
-            if item.fonte_documento and item.fonte_documento.tipo_documento != "despesa_secretaria"
-            and any(
-                term in normalize_text(" ".join(filter(None, [item.objeto, item.fornecedor, item.secretaria])))
-                for term in all_terms
-            )
-        ][:30]
-
-    def total(field):
-        return _sum_numeric(getattr(item, field) for item in matches)
-
-    docs = [item.fonte_documento for item in matches if item.fonte_documento]
+    docs = [item.documento for item in matches if item.documento]
     metadata = _snapshot_metadata(
         db,
         category="contrato",
         ano=ano,
         default_level="parcial",
         fallback_observations=[
-            "consulta baseada em correspondencia textual entre termo e contratos/despesas coletados"
+            "consulta baseada em correspondencia textual entre termo e contratos coletados"
         ],
     )
     metadata = _normalize_finance_metadata(metadata, default_level="parcial")
     if not matches:
         metadata["nivel_confiabilidade"] = "inseguro_para_soma"
-    valor_empenhado = total("valor_empenhado")
-    valor_liquidado = total("valor_liquidado")
-    valor_pago = total("valor_pago")
+    valor_empenhado = _sum_numeric(item.valor_empenhado for item in matches)
     metadata["observacoes"].append(
         "resultado por termo representa amostra textual; valores monetarios exibidos como indicador coletado"
     )
@@ -708,29 +612,19 @@ def gastos_por_termo(db, termo, ano=None):
         "total_liquidado": None,
         "total_pago": None,
         "valor_empenhado_coletado": valor_empenhado,
-        "valor_liquidado_coletado": valor_liquidado,
-        "valor_pago_coletado": valor_pago,
+        "valor_liquidado_coletado": None,
+        "valor_pago_coletado": None,
         "totais_consolidados": False,
         "documentos": [_document_payload(doc) for doc in docs],
         "metadados": metadata,
         "registros": [
-            {
-                "id": item.id,
-                "ano": item.ano,
-                "secretaria": item.secretaria,
-                "fornecedor": item.fornecedor,
-                "objeto": item.objeto,
-                "valor_empenhado": _to_float(item.valor_empenhado),
-                "valor_liquidado": _to_float(item.valor_liquidado),
-                "valor_pago": _to_float(item.valor_pago),
-                "url_origem": item.url_origem,
-            }
+            _contrato_payload(item)
             for item in matches
         ],
         "baseado_em_aproximacao_textual": True,
         "observacao": (
-            "Resultado calculado por correspondencia textual em contratos/despesas oficiais. "
-            "Quando nao houver valor pago/liquidado no endpoint, o campo permanece nulo."
+            "Resultado calculado por correspondencia textual em contratos oficiais, cada um contado uma vez. "
+            "O Portal nao informa valor pago ou liquidado por contrato."
         ),
     }
 
@@ -1864,288 +1758,6 @@ def dashboard_financeiro_gold(db, ano=None, mes=None, include_legacy_fallback=Tr
 
     payload["metadados"]["avisos"] = _unique_texts(payload["metadados"]["avisos"])
     return payload
-
-
-def _chunk_payload(scored_chunk):
-    chunk = scored_chunk["chunk"]
-    payload = scored_chunk.get("payload") or {}
-    if not chunk:
-        return {
-            "score": scored_chunk["score"],
-            "chunk_id": payload.get("chunk_id"),
-            "chunk_index": payload.get("chunk_index"),
-            "trecho": (payload.get("texto") or "")[:900],
-            "documento": {
-                "id": payload.get("documento_bruto_id"),
-                "fonte": payload.get("fonte"),
-                "tipo_documento": payload.get("tipo_documento"),
-                "titulo": payload.get("titulo"),
-                "data_publicacao": payload.get("data_publicacao"),
-                "url_origem": payload.get("url_origem"),
-                "status_processamento": None,
-            },
-            "embedding_model": payload.get("embedding_model"),
-            "vector_store": scored_chunk.get("vector_store"),
-            "baseado_em_vetor_local": True,
-        }
-
-    doc = chunk.documento_bruto
-    return {
-        "score": scored_chunk["score"],
-        "chunk_id": chunk.id,
-        "chunk_index": chunk.chunk_index,
-        "trecho": chunk.texto_limpo[:900],
-        "documento": _document_payload(doc) if doc else None,
-        "embedding_model": chunk.embedding_model,
-        "vector_store": scored_chunk.get("vector_store"),
-        "baseado_em_vetor_local": True,
-    }
-
-
-def retrieve_chunks(db, q, limit=8):
-    from app.analytics.vector_rag import search_chunks
-
-    return [_chunk_payload(item) for item in search_chunks(db, q, limit=limit)]
-
-
-def retrieve_documents(db, q, limit=8):
-    normalized = normalize_text(q)
-    ignored = {"que", "qual", "quanto", "com", "para", "por", "uma", "uns", "das", "dos", "jundiai", "2026"}
-    terms = [term for term in normalized.split() if len(term) > 2 and term not in ignored]
-    docs = db.query(models.DocumentoBruto, models.DocumentoProcessado).join(
-        models.DocumentoProcessado,
-        models.DocumentoBruto.id == models.DocumentoProcessado.documento_bruto_id,
-    ).limit(500).all()
-
-    scored = []
-    for doc, processed in docs:
-        text = normalize_text(" ".join(filter(None, [
-            doc.titulo,
-            doc.fonte,
-            doc.tipo_documento,
-            processed.texto_limpo,
-        ])))
-        score = sum(text.count(term) for term in terms)
-        if score:
-            snippet = (processed.texto_limpo or "")[:700]
-            scored.append((score, doc, snippet))
-
-    scored.sort(key=lambda item: item[0], reverse=True)
-    return [
-        {
-            "score": score,
-            "documento": _document_payload(doc),
-            "trecho": snippet,
-        }
-        for score, doc, snippet in scored[:limit]
-    ]
-
-
-def rag_answer(db, q):
-    evidencias = retrieve_chunks(db, q)
-    fallback_textual = False
-    if not evidencias:
-        evidencias = retrieve_documents(db, q)
-        fallback_textual = True
-
-    structured = None
-    normalized = normalize_text(q)
-    if "quanto" in normalized or "gastou" in normalized or "gasto" in normalized or "gastos" in normalized:
-        structured = gastos_por_termo(db, q, _extract_year(normalized))
-
-    totals = ""
-    if structured:
-        total_parts = []
-        if structured.get("total_pago") and structured["total_pago"] > 0:
-            total_parts.append(f"pago identificado: {_format_brl(structured['total_pago'])}")
-        if structured.get("total_liquidado") and structured["total_liquidado"] > 0:
-            total_parts.append(f"liquidado: {_format_brl(structured['total_liquidado'])}")
-        if structured.get("total_empenhado") and structured["total_empenhado"] > 0:
-            total_parts.append(f"empenhado: {_format_brl(structured['total_empenhado'])}")
-        if total_parts:
-            totals = " Totais estruturados encontrados: " + "; ".join(total_parts) + "."
-
-    # Gerar a resposta final usando a LLM (Gemini) se disponível
-    if evidencias or structured:
-        resposta_final = llm_service.generate_answer(q, evidencias, structured)
-    else:
-        resposta_final = "Nao encontrei documentos oficiais coletados que sustentem uma resposta para essa pergunta."
-
-    return {
-        "tipo": "rag_vetorial_local" if not fallback_textual else "rag_textual_fallback",
-        "consulta": q,
-        "resposta": resposta_final,
-        "evidencias": evidencias,
-        "analise_estruturada": structured,
-        "baseado_em_aproximacao_textual": True,
-        "observacao": (
-            "Esta resposta foi gerada por uma IA (Gemini 1.5 Flash) com base nos documentos oficiais recuperados. "
-            "Sempre confira os trechos originais abaixo para máxima precisão."
-        ),
-    }
-
-
-def interpret_question(db, q):
-    normalized = normalize_text(q)
-
-    if "fez" in normalized or "vereador" in normalized or "vereadora" in normalized:
-        for vereador in db.query(models.Vereador).all():
-            if (
-                vereador.nome_normalizado in normalized 
-                or any(part in normalized for part in _meaningful_parts(vereador.nome_normalizado))
-            ):
-                analytics = vereador_analytics(db, vereador.nome)
-                # Usar a LLM para resumir a atuação do vereador
-                resumo_ia = llm_service.generate_answer(q, [], analytics)
-                return {
-                    "tipo": "analytics_vereador",
-                    "consulta": q,
-                    "resposta": {**analytics, "resumo_ia": resumo_ia},
-                    "baseado_em_aproximacao_textual": True,
-                }
-
-    if any(term in normalized for term in ["arrecadacao", "arrecadou", "receita", "receitas"]):
-        ano = _extract_year(normalized)
-        clean_term = _extract_subject_term(
-            q,
-            {
-                "quanto", "qual", "total", "foi", "foram", "arrecadado", "arrecadada",
-                "arrecadou", "arrecadacao", "receita", "receitas", "com", "em", "de",
-                "da", "do", "das", "dos", "jundiai",
-            },
-        )
-        return {
-            "tipo": "analytics_receitas",
-            "consulta": q,
-            "resposta": receitas_analytics(db, ano=ano, termo=clean_term or None),
-            "baseado_em_aproximacao_textual": False,
-        }
-
-    if any(term in normalized for term in ["servidor", "servidores", "remuneracao", "salario", "salarios", "folha", "funcionalismo"]):
-        secretaria_nome = None
-        for secretaria in db.query(models.Secretaria).all():
-            if secretaria.nome_normalizado in normalized or any(part in normalized for part in _meaningful_parts(secretaria.nome_normalizado)):
-                secretaria_nome = secretaria.nome
-                break
-        ano_consulta = _extract_year(normalized) or datetime.now().year
-        return {
-            "tipo": "analytics_servidores_remuneracao",
-            "consulta": q,
-            "resposta": servidores_remuneracao(
-                db,
-                ano=ano_consulta,
-                mes=_extract_month(normalized),
-                secretaria=secretaria_nome,
-            ),
-            "baseado_em_aproximacao_textual": False,
-        }
-
-    if "quanto" in normalized or "gastou" in normalized or "gasto" in normalized:
-        if any(term in normalized for term in ["cada secretaria", "por secretaria", "secretarias"]):
-            return {
-                "tipo": "analytics_gastos_secretarias",
-                "consulta": q,
-                "resposta": gastos_por_secretarias(db, _extract_year(normalized)),
-                "baseado_em_aproximacao_textual": False,
-            }
-        for secretaria in db.query(models.Secretaria).all():
-            if secretaria.nome_normalizado in normalized or any(part in normalized for part in _meaningful_parts(secretaria.nome_normalizado)):
-                ano = _extract_year(normalized)
-                resposta = gastos_secretaria(db, secretaria.nome, ano)
-                return {
-                    "tipo": "analytics_gastos_secretaria",
-                    "consulta": q,
-                    "resposta": resposta,
-                    "baseado_em_aproximacao_textual": resposta.get("baseado_em_aproximacao_textual", True),
-                }
-        return {
-            "tipo": "analytics_gastos_termo",
-            "consulta": q,
-            "resposta": gastos_por_termo(db, q, _extract_year(normalized)),
-            "baseado_em_aproximacao_textual": True,
-        }
-
-    if "tema" in normalized or "assunto" in normalized:
-        return {
-            "tipo": "analytics_temas",
-            "consulta": q,
-            "resposta": temas_frequentes(db),
-            "baseado_em_aproximacao_textual": False,
-        }
-
-    if "bairro" in normalized:
-        return {
-            "tipo": "analytics_bairros",
-            "consulta": q,
-            "resposta": bairros_frequentes(db),
-            "baseado_em_aproximacao_textual": False,
-        }
-
-    if "secretaria" in normalized or "secretarias" in normalized:
-        if "licitacao" in normalized or "licitacoes" in normalized:
-            return {
-                "tipo": "analytics_secretarias_licitacoes",
-                "consulta": q,
-                "resposta": secretarias_frequentes(db, tipo_documento="licitacao"),
-                "baseado_em_aproximacao_textual": True,
-                "observacao": "Contagem por mencoes textuais de secretarias/siglas em documentos de licitacao.",
-            }
-        return {
-            "tipo": "analytics_secretarias",
-            "consulta": q,
-            "resposta": secretarias_frequentes(db),
-            "baseado_em_aproximacao_textual": True,
-        }
-
-    if any(term in normalized for term in ["contrato", "contratos", "licitacao", "licitacoes"]):
-        for secretaria in db.query(models.Secretaria).all():
-            parts = [part for part in secretaria.nome_normalizado.split() if len(part) > 3]
-            if secretaria.nome_normalizado in normalized or any(part in normalized for part in parts):
-                return {
-                    "tipo": "analytics_documentos_secretaria",
-                    "consulta": q,
-                    "resposta": gastos_secretaria(db, secretaria.nome, _extract_year(normalized)),
-                    "baseado_em_aproximacao_textual": True,
-                    "observacao": "Consulta interpretada como documentos de transparencia relacionados a uma secretaria ou tema.",
-                }
-
-    return rag_answer(db, q)
-
-
-def _extract_year(text):
-    import re
-
-    match = re.search(r"\b(20\d{2})\b", text)
-    return int(match.group(1)) if match else None
-
-
-def _extract_month(text):
-    months = {
-        "janeiro": 1,
-        "fevereiro": 2,
-        "marco": 3,
-        "abril": 4,
-        "maio": 5,
-        "junho": 6,
-        "julho": 7,
-        "agosto": 8,
-        "setembro": 9,
-        "outubro": 10,
-        "novembro": 11,
-        "dezembro": 12,
-    }
-    for name, number in months.items():
-        if name in text:
-            return number
-    return None
-
-
-def _extract_subject_term(text, ignored):
-    import re
-
-    normalized = normalize_text(re.sub(r"\b20\d{2}\b", "", text))
-    parts = [part for part in normalized.split() if len(part) > 2 and part not in ignored]
-    return " ".join(parts).strip()
 
 
 def get_anos_disponiveis(db):
