@@ -69,6 +69,18 @@ export function sql(texto) {
 // Literal SQL seguro para texto.
 export const lit = (v) => `'${String(v).replaceAll("'", "''")}'`
 
+// SQL que apaga as notas do painel feitas em ocorrências de teste (quais: consulta de ids de problemas), para
+// rodar antes de apagar as ocorrências, na mesma transação e só por sql(), que fala com o container local.
+// A tabela é só de acréscimo e segura a ocorrência: o gatilho sai e volta na mesma transação.
+export const apagarNotasDosProblemas = (quais) => `
+do $notas$ begin
+  if to_regclass('app.admin_notas') is not null then
+    alter table app.admin_notas disable trigger user;
+    delete from app.admin_notas where problema_id in (${quais});
+    alter table app.admin_notas enable trigger user;
+  end if;
+end $notas$;`
+
 // supabase-js vem de web/node_modules.
 const requireWeb = createRequire(new URL('../../web/package.json', import.meta.url))
 export function cliente(url, chave) {

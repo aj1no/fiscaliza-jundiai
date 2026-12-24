@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(80);
+select plan(87);
 
 -- Lista de ocorrências (lote 04, D5, D7, D9 e D13): abas, filtros, busca, ordem, páginas e portão.
 select tests.em('2026-12-22 15:30-03');
@@ -161,6 +161,9 @@ select is(tests.ids(tests.lst('{"busca":"Jardim Ângela"}')), array[:'p3', :'p6'
 select is(tests.ids(tests.lst('{"busca":"  jardim angela "}')), tests.ids(tests.lst('{"busca":"Jardim Ângela"}')), 'busca: bairro sem acento, com espaços em volta');
 select is(tests.ids(tests.lst(jsonb_build_object('busca', normalize('Ângela', NFD)))), tests.ids(tests.lst('{"busca":"Ângela"}')), 'busca: acento em forma decomposta');
 select is(tests.ids(tests.lst('{"busca":"escola sao jose"}')), array[:'p1']::uuid[], 'busca: descrição sem acento nem maiúsculas');
+select tests.relato(:'p7', :'u_b', normalize('Galho caído no portão', NFD));
+select is(tests.ids(tests.lst(jsonb_build_object('busca', t))), array[:'p7']::uuid[], 'busca: descrição guardada com acento decomposto, ' || r)
+  from (values ('termo composto', normalize('Caído no Portão', NFC)), ('termo decomposto', normalize('caído no portão', NFD)), ('termo sem acento', 'caido no portao')) v(r, t);
 select is((tests.lst('{"busca":"segredo escondido"}')->>'total')::int, 0, 'busca: relato oculto não entra');
 select is(tests.ids(tests.lst('{"busca":"%"}')), array[:'p2', :'p8']::uuid[], 'busca: % é texto');
 select is(tests.ids(tests.lst('{"busca":"a_s"}')), array[:'p2', :'p8']::uuid[], 'busca: _ é texto');
@@ -177,10 +180,24 @@ select is((tests.lst('{"busca":"50"}')->>'total')::int, 0, 'busca: só números 
 select is(tests.ids(tests.lst('{}', 'registro', 1)), array[:'p1', :'p8', :'p6', :'p3', :'p4', :'p5', :'p2', :'p7']::uuid[], 'ordem: registro');
 select is(tests.ids(tests.lst('{}', 'duracao', -1)), array[:'p1', :'p2', :'p8', :'p3', :'p7', :'p6', :'p5', :'p4']::uuid[], 'ordem: duração, empate por protocolo decrescente');
 select is(tests.ids(tests.lst('{}', 'duracao', 1)), array[:'p4', :'p7', :'p6', :'p5', :'p3', :'p8', :'p2', :'p1']::uuid[], 'ordem: duração crescente, mesmo desempate');
-select is(tests.ids(tests.lst('{}', 'categoria', 1)), array[:'p4', :'p1', :'p2', :'p3', :'p5', :'p6', :'p7', :'p8']::uuid[], 'ordem: categoria na ordem do catálogo');
+select is(tests.ids(tests.lst('{}', 'categoria', 1)), array[:'p7', :'p4', :'p1', :'p6', :'p3', :'p5', :'p2', :'p8']::uuid[], 'ordem: categoria em ordem alfabética, como em Últimas ocorrências');
+select is(tests.ids(tests.lst('{}', 'categoria', -1)), array[:'p8', :'p2', :'p5', :'p3', :'p6', :'p4', :'p1', :'p7']::uuid[], 'ordem: categoria decrescente, mesmo desempate');
 select is(tests.ids(tests.lst('{}', 'local', 1)), array[:'p8', :'p2', :'p5', :'p4', :'p6', :'p3', :'p1', :'p7']::uuid[], 'ordem: bairro sem acento, sem bairro no fim');
 select is(tests.ids(tests.lst('{}', 'local', -1)), array[:'p6', :'p3', :'p1', :'p5', :'p4', :'p8', :'p2', :'p7']::uuid[], 'ordem: bairro decrescente, sem bairro no fim');
-select is(tests.ids(tests.lst('{}', 'apoios', -1)), array[:'p1', :'p2', :'p8', :'p7', :'p6', :'p5', :'p4', :'p3']::uuid[], 'ordem: apoios');
+-- p2: uma pessoa em três dias; p3: duas pessoas; p6: uma pessoa e uma conta banida. Contar dias repetidos
+-- põe p2 na frente de p3; contar a conta banida põe p1 na frente de p3. A ordem e o número saem juntos.
+insert into vistos (problema_id, usuario_id, dia, criado_em) values
+  (:'p2', :'u_b', '2026-12-12', '2026-12-12 10:00-03'), (:'p2', :'u_b', '2026-12-13', '2026-12-13 10:00-03'),
+  (:'p3', :'u_a', '2026-12-06', '2026-12-06 10:00-03'), (:'p3', :'u_b', '2026-12-06', '2026-12-06 11:00-03'),
+  (:'p6', :'u_a', '2026-12-04', '2026-12-04 08:00-03'), (:'p6', :'u_ban', '2026-12-04', '2026-12-04 09:00-03');
+create function tests.apoios(p_dir int) returns text[] language sql as $$
+  select array_agg((x->>'problema_id') || ' ' || (x->>'apoios') order by o)
+    from jsonb_array_elements(tests.lst('{}', 'apoios', p_dir)->'itens') with ordinality t(x, o)
+$$;
+select is(tests.apoios(-1), array[:'p3' || ' 2', :'p1' || ' 2', :'p6' || ' 1', :'p2' || ' 1', :'p8' || ' 0', :'p7' || ' 0', :'p5' || ' 0', :'p4' || ' 0'],
+  'ordem: apoios, pelas pessoas com conta válida que a lista mostra');
+select is(tests.apoios(1), array[:'p8' || ' 0', :'p7' || ' 0', :'p5' || ' 0', :'p4' || ' 0', :'p6' || ' 1', :'p2' || ' 1', :'p3' || ' 2', :'p1' || ' 2'],
+  'ordem: apoios crescente, mesmo desempate');
 select is(tests.ids(tests.lst('{}', 'situacao', 1)), array[:'p8', :'p7', :'p1', :'p2', :'p3', :'p5', :'p4', :'p6']::uuid[], 'ordem: situação na ordem das abas');
 
 -- ===== páginas com empates =====
@@ -195,6 +212,33 @@ select ok((select bool_and(tests.pag(o, d, 1) || tests.pag(o, d, 2) || tests.pag
 select is(cardinality(tests.pag('registro', -1, 3)), 3, 'páginas: a última tem o resto');
 select is(admin_ocorrencias_listar('{"de":"2026-11-10","ate":"2026-11-10"}', 'registro', -1, 9, 10)->'itens', '[]'::jsonb, 'páginas: depois da última, vazia');
 select is((admin_ocorrencias_listar('{"de":"2026-11-10","ate":"2026-11-10"}', 'registro', -1, 9, 10)->>'total')::int, 23, 'páginas: depois da última, o total continua');
+
+-- ===== duração com o relógio andando =====
+-- Começos no mesmo minuto: arredondada, a duração empata no segundo 55 e difere no 30. A ordem não pode mudar.
+select tests.prob('2026-11-20 10:00:10-03', 'outros', 'aberto', 9101) as q1 \gset
+select tests.prob('2026-11-20 10:00:50-03', 'outros', 'aberto', 9101) as q2 \gset
+create function tests.relogio(p_em timestamptz) returns jsonb language plpgsql as $$
+declare
+  f constant jsonb := '{"de":"2026-11-20","ate":"2026-11-20"}';
+  j jsonb;
+begin
+  perform tests.em(p_em);
+  j := admin_ocorrencias_listar(f, 'duracao', -1, 1, 10);
+  return jsonb_build_object(
+    'desc', to_jsonb(tests.ids(j)), 'asc', to_jsonb(tests.ids(admin_ocorrencias_listar(f, 'duracao', 1, 1, 10))),
+    'min', jsonb_path_query_array(j, '$.itens[*].duracao_min'),
+    'proxima', admin_ocorrencia_vizinhas(f, 'duracao', -1, tests.v('q1'))->'proxima',
+    'anterior', admin_ocorrencia_vizinhas(f, 'duracao', -1, tests.v('q2'))->'anterior');
+end;
+$$;
+create function tests.v(p text) returns uuid language sql as $$
+  select id from problemas where criado_em = case p when 'q1' then '2026-11-20 10:00:10-03'::timestamptz else '2026-11-20 10:00:50-03' end
+$$;
+select is(tests.relogio('2026-12-22 15:30:30-03'), jsonb_build_object('desc', array[:'q1', :'q2'], 'asc', array[:'q2', :'q1'],
+  'min', '[46410, 46409]'::jsonb, 'proxima', :'q2'::text, 'anterior', :'q1'::text), 'relógio: no segundo 30, minutos diferentes');
+select is(tests.relogio('2026-12-22 15:30:55-03'), jsonb_build_object('desc', array[:'q1', :'q2'], 'asc', array[:'q2', :'q1'],
+  'min', '[46410, 46410]'::jsonb, 'proxima', :'q2'::text, 'anterior', :'q1'::text), 'relógio: no segundo 55, o mesmo minuto e a mesma ordem');
+select tests.em('2026-12-22 15:30-03');
 
 -- ===== parâmetros =====
 create table tests.ruim (n int, f jsonb, o text, d int, p int, t int, erro text);

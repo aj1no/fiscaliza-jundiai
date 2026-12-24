@@ -18,7 +18,7 @@
 // código na fila de comemorações (app.conquistas_exibicao), para a próxima abertura comemorar.
 import { randomBytes, randomUUID } from 'node:crypto'
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
-import { ambienteLocal, cliente, ehPrincipal, ErroCurto, lit, rodar, sql } from './comum.mjs'
+import { ambienteLocal, apagarNotasDosProblemas, cliente, ehPrincipal, ErroCurto, lit, rodar, sql } from './comum.mjs'
 
 export const EMAIL_RODOLFO = 'rodolfo@teste.local'
 export const APELIDO_RODOLFO = 'Rodolfo'
@@ -157,6 +157,7 @@ create temp table _problemas on commit drop as
    where exists (select 1 from public.relatos r where r.problema_id = pr.id)
      and not exists (select 1 from public.relatos r
                       where r.problema_id = pr.id and r.usuario_id not in (select id from _contas));
+${apagarNotasDosProblemas('select id from _problemas')}
 delete from public.problemas where id in (select id from _problemas);
 delete from public.denuncias where usuario_id in (select id from _contas);
 delete from public.relatos where usuario_id in (select id from _contas);

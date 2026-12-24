@@ -23,7 +23,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { chromium, subirPreview } from './comum.mjs'
 import { contexto, registro } from './contas-teste.mjs'
-import { lit, sql } from '../teste/comum.mjs'
+import { apagarNotasDosProblemas, lit, sql } from '../teste/comum.mjs'
 
 const ARGS = ['--enable-unsafe-swiftshader']
 const { falhas, checar } = registro()
@@ -301,7 +301,7 @@ select count(*) from auth.users u where u.email like '%@teste.local'
   } finally {
     await browser?.close()
     parar()
-    if (problema) sql(`delete from public.problemas where id = ${lit(problema)}::uuid;`)
+    if (problema) sql(`begin;${apagarNotasDosProblemas(`${lit(problema)}::uuid`)}\ndelete from public.problemas where id = ${lit(problema)}::uuid;\ncommit;`)
     definirConfig(original)
     unlinkSync(COPIA)
   }

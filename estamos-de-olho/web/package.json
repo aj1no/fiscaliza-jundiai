@@ -39,6 +39,7 @@
     "admin-v1:capturar": "node ../scripts/admin-v1/capturar.mjs",
     "admin-v1:comparar": "node ../scripts/admin-v1/comparar.mjs",
     "admin-v1:reversao": "node ../scripts/admin-v1/reversao.mjs",
+    "admin-v1:nota-concorrencia": "node ../scripts/admin-v1/nota-concorrencia.mjs",
     "admin-v1:conferir-kit": "node ../scripts/admin-v1/conferir-kit.mjs"
   },
   "devDependencies": {

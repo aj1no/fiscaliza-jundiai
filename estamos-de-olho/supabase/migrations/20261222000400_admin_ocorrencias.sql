@@ -72,8 +72,10 @@ $$;
 -- p vem de app.admin_lista_filtros. Traz o recorte inteiro, com todos os filtros menos a aba (as contagens
 -- das abas saem daqui); posicao é o lugar na aba pedida, nula para quem está fora dela. A lista e as vizinhas
 -- leem esta função: a ordem é uma só. Empate sempre por protocolo decrescente; sem bairro, no fim.
--- duracao_min: do início do ciclo atual (como dias_conserto) até resolver, recusar ou expirar; senão, até agora.
--- Categoria segue a ordem do catálogo (o enum) e situação, a das abas.
+-- Duração: do início do ciclo atual (como dias_conserto) até resolver, recusar ou expirar; senão, até agora.
+-- A ordem usa os segundos: em minutos inteiros, duas abertas empatam ou não conforme a hora da leitura e
+-- trocam de lugar entre uma página e outra. duracao_min é só para mostrar e para o filtro de dias.
+-- Categoria segue a ordem alfabética, como em admin_painel_ultimas, e situação, a das abas.
 create function app.admin_lista_ordenada(p jsonb, p_membro uuid, p_ordem text, p_dir int)
 returns table (problema_id uuid, protocolo bigint, categoria public.categoria, bairro text, situacao text,
                criado_em timestamptz, duracao_min int, acompanhando boolean, posicao bigint)
@@ -94,10 +96,10 @@ as $$
   ),
   d as materialized (
     select r.*, b.nome, b.chave, a.membro_id is not null as acompanhando,
-           greatest(0, floor(extract(epoch from coalesce(
+           greatest(0, extract(epoch from coalesce(
              case r.situacao when 'resolvido' then coalesce(c.fim, pr.resolvido_em)
                              when 'recusado' then coalesce(c.fim, pr.analise_recusada_em)
-                             when 'expirado' then exp.em end, app.agora()) - coalesce(c.inicio, r.criado_em)) / 60))::int as duracao_min
+                             when 'expirado' then exp.em end, app.agora()) - coalesce(c.inicio, r.criado_em))) as duracao_s
       from r
       join public.problemas pr on pr.id = r.problema_id
       left join public.ciclos c on c.problema_id = pr.id and c.numero = pr.ciclo_atual
@@ -116,17 +118,17 @@ as $$
      where p_ordem = 'apoios' group by 1
   ),
   l as (
-    select d.*, p->>'aba' = 'todas' or d.situacao = p->>'aba' as na_aba,
-           case p_ordem when 'categoria' then array_position(enum_range(null::public.categoria), d.categoria)::numeric
-                        when 'registro' then extract(epoch from d.criado_em)
-                        when 'duracao' then d.duracao_min
+    select d.*, m.duracao_min, p->>'aba' = 'todas' or d.situacao = p->>'aba' as na_aba,
+           case p_ordem when 'registro' then extract(epoch from d.criado_em)
+                        when 'duracao' then d.duracao_s
                         when 'apoios' then coalesce(ap.n, 0)
                         when 'situacao' then array_position(array['aberto', 'validacao', 'resolvido', 'recusado', 'expirado'], d.situacao)
            end as num,
-           case p_ordem when 'local' then d.chave end as txt
-      from d left join ap on ap.problema_id = d.problema_id
+           case p_ordem when 'categoria' then d.categoria::text when 'local' then d.chave end as txt
+      from d cross join lateral (select floor(d.duracao_s / 60)::int as duracao_min) m
+      left join ap on ap.problema_id = d.problema_id
      where ((p->>'dias')::int = 0
-            or (d.situacao in ('aberto', 'validacao') and d.duracao_min >= (p->>'dias')::int * 1440))
+            or (d.situacao in ('aberto', 'validacao') and m.duracao_min >= (p->>'dias')::int * 1440))
        and case p->>'exibir'
              when 'acompanhadas' then d.acompanhando
              when 'com_foto' then app.admin_tem_foto(d.problema_id)
@@ -137,7 +139,7 @@ as $$
             or strpos(d.chave, p->>'busca') > 0
             or exists (select 1 from public.relatos re
                         where re.problema_id = d.problema_id and not re.oculto
-                          and strpos(app.sem_acento(re.descricao), p->>'busca') > 0))
+                          and strpos(app.sem_acento(normalize(re.descricao)), p->>'busca') > 0))
   )
   select l.problema_id, l.protocolo, l.categoria, l.nome, l.situacao, l.criado_em, l.duracao_min, l.acompanhando,
          case when l.na_aba then row_number() over (

@@ -59,7 +59,10 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 04 (ocorrências, ficha, notas e fotos)
 
-- **Período:** a lista usa os filtros do recorte, com 30 dias por padrão e no máximo 365. A busca por protocolo também segue o período: uma ocorrência mais antiga não aparece na lista. A ficha abre qualquer uma pelo id.
+- **Período:** a lista usa os filtros do recorte, com 30 dias por padrão e no máximo 365. A busca por protocolo também segue o período, como no protótipo. A ficha abre qualquer uma pelo id.
+- **Decisão do proprietário, ocorrência com mais de 365 dias:** a lista não chega até ela, nem buscando pelo protocolo exato, porque o período vai até 365 dias. Falta decidir se a busca por protocolo passa a ignorar o período ou se o limite fica assim.
+- **Ordem por categoria:** alfabética, como no protótipo e em "Últimas ocorrências" da Visão geral. A ordem do catálogo fica só para desempatar contagens iguais nos gráficos.
+- **Ordem por duração:** usa os segundos; os minutos servem só para mostrar. Assim, a passagem do tempo não troca de lugar duas ocorrências abertas entre uma página e outra.
 - **Sinalizadas (lote 05):** `sinalizada`, `motivo_sinal`, o filtro "Sinalizadas" e o bloco `moderacao` da ficha estão reservados e vazios até a fila nova.
-- **Notas são só de acréscimo:** o banco recusa apagar um membro ou uma ocorrência que tenha nota. Na pilha descartável, `contas.mjs` e `equipe-kit.mjs` apagam antes as notas de quem sai. Os scripts que apagam ocorrências de teste (`teste:limpar`, `teste:rodolfo`, `v5:fluxo`) falham se alguém tiver anotado uma delas.
+- **Notas são só de acréscimo:** o banco recusa apagar um membro ou uma ocorrência que tenha nota. Na pilha descartável, `contas.mjs` e `equipe-kit.mjs` apagam antes as notas de quem sai. Na pilha local, `teste:criar`, `teste:limpar`, `teste:rodolfo` e `v5:fluxo` apagam antes as notas das ocorrências de teste que vão remover.
 - **Tempos (12.818 ocorrências, um ano, página de 50):** cerca de 0,15 s; por apoios, 0,23 s; busca por texto, 0,4 s. O lote 11 mede com 100 mil e decide o índice de `eventos (problema_id)`.

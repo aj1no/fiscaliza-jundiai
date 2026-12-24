@@ -1,10 +1,10 @@
 // teste:limpar — apaga os dados de teste do Supabase local, sem tocar em dado de outras contas.
 // A marca de dado de teste é o e-mail terminando em @teste.local.
-import { ambienteLocal, ehPrincipal, rodar, sql } from './comum.mjs'
+import { ambienteLocal, apagarNotasDosProblemas, ehPrincipal, rodar, sql } from './comum.mjs'
 
 // Numa transação:
 //   1. apaga os problemas em que todos os relatos são de contas de teste (cascateia ciclos,
-//      relatos, eventos, sorteios, vistos e confirmações);
+//      relatos, eventos, sorteios, vistos e confirmações), antes deles as notas do painel;
 //   2. apaga as linhas das contas de teste que sobraram em problemas compartilhados;
 //   3. apaga os perfis e as contas de teste.
 // Devolve quantos problemas e quantas contas saíram.
@@ -19,6 +19,7 @@ create temp table _problemas on commit drop as
      and not exists (select 1 from public.relatos r
                       where r.problema_id = pr.id and r.usuario_id not in (select id from _contas));
 
+${apagarNotasDosProblemas('select id from _problemas')}
 delete from public.problemas where id in (select id from _problemas);
 
 delete from public.denuncias where usuario_id in (select id from _contas);

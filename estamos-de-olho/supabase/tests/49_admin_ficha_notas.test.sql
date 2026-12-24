@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(78);
+select plan(81);
 
 -- Ficha da ocorrência, notas, acompanhamento e vizinhas (lote 04, D9, D17 e D22).
 select tests.em('2026-12-22 15:30-03');
@@ -90,6 +90,8 @@ select tests.prob('2026-12-02 12:00-03', 'calcada', 'aberto', 10) as d_outra \gs
 select tests.prob('2026-12-02 13:00-03', 'buraco', 'resolvido', 20) as d_resolvido \gset
 
 -- ===== ficha =====
+-- o pior caso: o apelido continua no perfil da conta excluída (excluir_minha_conta o apaga)
+update perfis set apelido = 'a49_exc' where id = :'u_exc';
 select max(id) as a0 from app.admin_auditoria \gset
 select tests.como(:'u_r');
 create temp table f as select admin_ocorrencia_ficha(:'p') as j;
@@ -109,7 +111,7 @@ select is((select j->'relatos'->1 from f), jsonb_build_object('relato_id', :'r_e
   'descricao', 'Continua aqui', 'foto_path', null, 'oculto', false, 'criado_em', '2026-12-10T14:00:00+00:00'), 'ficha: conta excluída sem id e sem foto');
 select is((select (j->'relatos'->2->'oculto')::text || (j->'relatos'->2->>'foto_path') from f), 'truea49-b.jpg', 'ficha: relato oculto aparece marcado, com foto');
 select ok((select j::text !~ '@' from f), 'ficha: nenhum e-mail');
-select ok((select strpos(j::text, :'u_exc') = 0 and strpos(j::text, 'a49-exc') = 0 from f), 'ficha: nada identifica a conta excluída');
+select ok((select strpos(j::text, :'u_exc') = 0 and j::text !~ 'a49[-_]exc' from f), 'ficha: nada identifica a conta excluída');
 select is((select j->'linha_do_tempo'->'eventos' from f),
   '[{"tipo":"relatado","ciclo":1,"criado_em":"2026-12-10T13:00:00+00:00"},{"tipo":"publicado","ciclo":1,"criado_em":"2026-12-10T15:00:00+00:00"}]'::jsonb, 'linha do tempo: eventos');
 select is((select j->'linha_do_tempo'->'ciclos' from f), '[{"numero":1,"inicio":"2026-12-10T13:00:00+00:00","fim":null}]'::jsonb, 'linha do tempo: ciclos');
@@ -198,8 +200,22 @@ select ok((select bool_and(c.relrowsecurity and not has_table_privilege(r, c.oid
              from pg_class c, unnest(array['anon', 'authenticated']) r where c.oid in ('app.admin_notas'::regclass, 'app.admin_acompanhamentos'::regclass)),
           'tabelas novas: RLS ligada e sem grant');
 select ok(not has_table_privilege('service_role', 'app.admin_notas', 'update, delete, truncate'), 'nota: nem service_role altera');
-select ok(not exists (select 1 from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname not like 'admin\_%' and p.prosrc ~ 'admin_notas|admin_acompanhamentos'),
-          'nenhuma RPC fora das admin_* lê notas ou acompanhamentos');
+-- toda função de app e public que chega às tabelas, direto ou por outra função
+create temp table alcance as
+  with recursive f as (
+    select p.oid, p.proname::text as nome, p.pronamespace::regnamespace::text as esquema, p.prosrc as corpo
+      from pg_proc p where p.pronamespace in ('app'::regnamespace, 'public'::regnamespace) and p.prokind = 'f'
+       and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
+  ),
+  a as (
+    select f.oid, f.nome, f.esquema from f where f.corpo ~ 'admin_nota|admin_acompanhamentos'
+    union
+    select f.oid, f.nome, f.esquema from a join f on f.corpo ~ ('\m' || a.nome || '\s*\(')
+  )
+  select esquema, nome from a;
+select is((select array_agg(nome order by nome) from alcance where esquema = 'public'),
+          array['admin_acompanhar', 'admin_nota_adicionar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
+          'só as cinco RPCs do painel chegam às notas ou aos acompanhamentos, mesmo por outra função');
 
 -- ===== acompanhar =====
 select max(id) as a0 from app.admin_auditoria \gset
@@ -229,9 +245,8 @@ select is((select array_agg((acao, area, objeto_id, protocolo, antes, depois, co
 -- ===== vizinhas =====
 select count(tests.prob('2026-11-10 10:00-03', 'outros', 'aberto', 5000)) from generate_series(1, 23);
 select tests.ator(:'u_r');
-create function tests.andar(p_ordem text, p_dir int) returns uuid[] language plpgsql as $$
+create function tests.andar(p_ordem text, p_dir int, f jsonb default '{"de":"2026-11-10","ate":"2026-11-10","aba":"aberto"}') returns uuid[] language plpgsql as $$
 declare
-  f jsonb := '{"de":"2026-11-10","ate":"2026-11-10","aba":"aberto"}';
   v uuid := (admin_ocorrencias_listar(f, p_ordem, p_dir, 1, 10)->'itens'->0->>'problema_id')::uuid;
   j jsonb;
   r uuid[] := '{}';
@@ -247,13 +262,30 @@ begin
   return r;
 end;
 $$;
-create function tests.paginas(p_ordem text, p_dir int) returns uuid[] language sql as $$
+create function tests.paginas(p_ordem text, p_dir int, f jsonb default '{"de":"2026-11-10","ate":"2026-11-10","aba":"aberto"}') returns uuid[] language sql as $$
   select array_agg((x->>'problema_id')::uuid order by p, o)
-    from generate_series(1, 3) p, jsonb_array_elements(admin_ocorrencias_listar('{"de":"2026-11-10","ate":"2026-11-10","aba":"aberto"}', p_ordem, p_dir, p, 10)->'itens') with ordinality t(x, o)
+    from generate_series(1, 3) p, jsonb_array_elements(admin_ocorrencias_listar(f, p_ordem, p_dir, p, 10)->'itens') with ordinality t(x, o)
 $$;
 select is(tests.andar('registro', -1), tests.paginas('registro', -1), 'vizinhas: próxima a próxima refaz as três páginas da lista');
 select is(tests.andar('situacao', 1), tests.paginas('situacao', 1), 'vizinhas: em outra ordem também');
 select is(cardinality(tests.andar('duracao', 1)), 23, 'vizinhas: passa por todas');
+-- valores misturados: horários, categorias, situações, apoios e bairros diferentes, dois sem bairro
+insert into bairros (id, nome) values (9102, 'Ágape'), (9103, 'Vila Rio Branco');
+create temp table mistas as
+  select n, tests.prob('2026-11-15 08:00-03'::timestamptz + n * interval '37 minutes',
+                       (array['outros', 'buraco', 'arvore', 'mato_alto'])[1 + n % 4]::categoria,
+                       (array['aberto', 'pendente', 'resolvido'])[1 + n % 3]::status_problema) as id from generate_series(1, 12) n;
+update problemas pr set bairro_id = (array[null, 9101, 9102, 9103, 9102, 9101])[1 + m.n % 6],
+       resolvido_em = case when pr.status = 'resolvido' then pr.criado_em + (20 - m.n) * interval '1 day' end from mistas m where m.id = pr.id;
+insert into vistos (problema_id, usuario_id, dia, criado_em)
+  select m.id, u, '2026-11-16', '2026-11-16 10:00-03' from mistas m, unnest(array[:'u_a', :'u_b', :'u_mod']::uuid[]) with ordinality t(u, k) where k <= m.n % 4;
+select is((select count(*)::int from problemas pr join mistas m using (id) where pr.bairro_id is null), 2, 'vizinhas: há duas sem bairro entre as misturadas');
+select is((select array_agg(o || ' ' || d order by o, d) from unnest(array['categoria', 'local', 'registro', 'duracao', 'apoios', 'situacao']) o, unnest(array[1, -1]) d
+            where tests.andar(o, d, '{"de":"2026-11-15","ate":"2026-11-15"}') is distinct from tests.paginas(o, d, '{"de":"2026-11-15","ate":"2026-11-15"}')
+               or cardinality(tests.andar(o, d, '{"de":"2026-11-15","ate":"2026-11-15"}')) is distinct from 12), null,
+          'vizinhas: com valores misturados e sem bairro, refazem a lista em toda ordem e direção');
+select is((select array_agg(m.n order by t.k) from unnest(tests.andar('local', 1, '{"de":"2026-11-15","ate":"2026-11-15"}')) with ordinality t(id, k) join mistas m using (id)),
+          array[10, 8, 4, 2, 11, 7, 5, 1, 9, 3, 12, 6], 'vizinhas: por bairro, as sem bairro no fim');
 select is(admin_ocorrencia_vizinhas('{"de":"2026-11-10","ate":"2026-11-10"}', 'registro', -1, :'p'),
   '{"anterior":null,"proxima":null,"posicao":null,"total":23,"fora_do_filtro":true}'::jsonb, 'vizinhas: fora do filtro');
 select is(admin_ocorrencia_vizinhas('{"de":"2026-12-10","ate":"2026-12-10"}', 'registro', -1, :'p'),
