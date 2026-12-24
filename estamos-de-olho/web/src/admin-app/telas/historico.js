@@ -13,15 +13,16 @@ import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
 import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
 import { abrirFicha } from './ficha.js'
 
-// Os 12 tipos da tela K (historico.js:10-23), pela ação gravada no servidor: rótulo do filtro, rótulo da
-// linha, ícone e cor.
-const TIPOS = {
+// Os 12 tipos da tela K (historico.js:10-23) e o fim de uma suspensão no prazo, pela ação gravada no servidor:
+// rótulo do filtro, rótulo da linha, ícone e cor.
+export const TIPOS = {
   aprovacao: ['Aprovações', 'Relato aprovado', 'check', 'mint'],
   recusa: ['Recusas', 'Relato recusado', 'x', 'rose'],
   decisao: ['Outras decisões', 'Status alterado', 'clipboard-check', 'blue'],
   suspensao: ['Suspensões', 'Conta suspensa', 'pause', 'amber'],
   banimento: ['Banimentos', 'Conta banida', 'ban', 'rose'],
   reversao: ['Reversões', 'Penalidade revertida', 'undo-2', 'blue'],
+  expiracao: ['Fim no prazo', 'Suspensão encerrada', 'clock-3', 'gray'],
   configuracao: ['Configurações', 'Regras alteradas', 'sliders-horizontal', 'purple'],
   equipe: ['Equipe', 'Equipe atualizada', 'users-round', 'blue'],
   migracao_equipe: ['Equipe', 'Equipe migrada', 'users-round', 'blue'],

@@ -1,8 +1,17 @@
+// O servidor manda o término da suspensão já na hora de Jundiaí (2027-01-15T14:30). Fica guardado porque as telas pedem
+// a mensagem só pelo código.
+let suspensaAte = null
+function dataHora(detalhe) {
+  const m = /^(\d{4})-(\d\d)-(\d\d)T(\d\d):(\d\d)$/.exec(detalhe ?? '')
+  return m && `${m[3]}/${m[2]}/${m[1]} às ${m[4]}h${m[5]}`
+}
+
 export class ErroApp extends Error {
-  constructor(codigo, mensagem) {
+  constructor(codigo, mensagem, detalhe) {
     super(mensagem ?? codigo)
     this.name = 'ErroApp'
     this.codigo = codigo
+    if (codigo === 'conta_suspensa') suspensaAte = dataHora(detalhe)
   }
 }
 
@@ -10,7 +19,8 @@ const MENSAGENS = {
   nao_autenticado: 'Entre na sua conta para continuar.',
   email_nao_confirmado: 'Confirme seu e-mail para continuar.',
   sem_apelido: 'Escolha um apelido antes de continuar.',
-  conta_banida: 'Esta conta foi suspensa.',
+  conta_banida: 'Esta conta foi banida e não pode mais relatar, confirmar nem responder perguntas.',
+  conta_suspensa: 'Esta conta está suspensa. Por enquanto, você pode ver o mapa, mas não pode relatar, confirmar nem responder perguntas.',
   conta_excluida: 'Esta conta foi excluída.',
   fora_do_raio: 'Você precisa estar perto do local para fazer isso.',
   fora_da_area: 'Por enquanto o Juntos de Olho funciona só em Jundiaí.',
@@ -50,6 +60,9 @@ const MENSAGENS = {
 }
 
 export function mensagemDe(codigo) {
+  if (codigo === 'conta_suspensa' && suspensaAte) {
+    return `Esta conta está suspensa até ${suspensaAte}. Até lá, você pode ver o mapa, mas não pode relatar, confirmar nem responder perguntas.`
+  }
   return Object.hasOwn(MENSAGENS, codigo) ? MENSAGENS[codigo] : MENSAGENS.desconhecido
 }
 

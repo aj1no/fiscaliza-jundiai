@@ -69,3 +69,22 @@ describe('textos conferidos com o servidor (auditoria I-27)', () => {
     expect(mensagemDe('apelido_invalido')).toBe('Apelido inválido. Use de 3 a 20 letras, números, ponto, traço ou _.')
   })
 })
+
+describe('conta suspensa e conta banida (D6)', () => {
+  const semData = 'Esta conta está suspensa. Por enquanto, você pode ver o mapa, mas não pode relatar, confirmar nem responder perguntas.'
+  it('a suspensa diz até quando, na hora que o servidor mandou', () => {
+    const e = new ErroApp('conta_suspensa', undefined, '2027-01-15T14:30')
+    expect(mensagemDe(e.codigo)).toBe('Esta conta está suspensa até 15/01/2027 às 14h30. Até lá, você pode ver o mapa, mas não pode relatar, confirmar nem responder perguntas.')
+  })
+  it('vale a data da última resposta; sem data, ou com outra forma, a frase não inventa uma', () => {
+    new ErroApp('conta_suspensa', undefined, '2027-01-16T00:05')
+    expect(mensagemDe('conta_suspensa')).toContain('até 16/01/2027 às 00h05.')
+    for (const detalhe of [undefined, null, '', 'amanhã', '2027-01-15 14:30']) {
+      new ErroApp('conta_suspensa', undefined, detalhe)
+      expect(mensagemDe('conta_suspensa'), String(detalhe)).toBe(semData)
+    }
+  })
+  it('a banida não diz "suspensa"', () => {
+    expect(mensagemDe('conta_banida')).toBe('Esta conta foi banida e não pode mais relatar, confirmar nem responder perguntas.')
+  })
+})

@@ -3,7 +3,7 @@ import { ErroApp } from './erros.js'
 
 function paraErro(error) {
   const msg = String(error?.message ?? '').trim()
-  return new ErroApp(/^[a-z][a-z0-9_]*$/.test(msg) ? msg : 'desconhecido')
+  return new ErroApp(/^[a-z][a-z0-9_]*$/.test(msg) ? msg : 'desconhecido', undefined, error?.details)
 }
 
 async function chamar(consulta) {

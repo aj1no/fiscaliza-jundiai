@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { ordenarEquipe } from './administradores.js'
 import { readFileSync } from 'node:fs'
-import { FASES, mudancasDe } from './historico.js'
+import { FASES, mudancasDe, rotuloDaAtividade, TIPOS } from './historico.js'
+import { ICONES } from '../icones.js'
 
 describe('ordem da equipe', () => {
   it('como no kit: o dono e depois a ordem de cadastro, não a alfabética do servidor', () => {
@@ -24,5 +25,12 @@ describe('fase da atividade', () => {
 describe('mudanças do histórico', () => {
   it('a situação do problema sai com os rótulos do app, não com o código do banco', () => {
     expect(mudancasDe({ status: 'pendente' }, { status: 'aberto' })).toEqual([['Situação', 'Em validação', 'Em aberto']])
+  })
+})
+
+describe('tipos do histórico', () => {
+  it('todo ícone existe no painel, e o fim de uma suspensão no prazo tem rótulo', () => {
+    expect(Object.values(TIPOS).map(([, , ic]) => ic).filter((ic) => !ICONES.includes(ic))).toEqual([])
+    expect(rotuloDaAtividade({ acao: 'expiracao' })).toBe('Suspensão encerrada')
   })
 })
