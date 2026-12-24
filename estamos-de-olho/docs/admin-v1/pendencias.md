@@ -32,7 +32,7 @@ O kit tem estes dados, mas o banco ainda não tem onde guardá-los. Cada lote ac
 | Fila "Fraudes e duplicidades" | 33 | estrutura de duplicidade ou fraude no servidor | 05 |
 | Deslocamentos atípicos | 6 | alerta de deslocamento | 05 |
 | Histórico de decisões e "Recusado" | 0 no estado inicial | decisões motivadas | 05 |
-| Notas e "Acompanhar" | 0 no estado inicial | notas e acompanhamento | 04 |
+| Notas e "Acompanhar" | 0 no estado inicial | nada: as tabelas existem desde o lote 04 e começam vazias, como no kit | 04 |
 | Equipe e histórico de auditoria do kit | 4 membros e 17 atividades | feito só para as capturas, por `equipe-kit.mjs`; no uso normal valem as 8 contas de teste | 02 |
 | Versões de configuração | as do kit | versionamento de config | 09 |
 | Fotos | ~75% dos registros (`número mod 4 ≠ 0`) | envio ao bucket privado na pilha descartável | 04 |
@@ -56,3 +56,10 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Autor posto em observação depois:** um problema que estava na fila de publicação e expirou pode aparecer como "recusado" se quem o registrou for posto em observação mais tarde. Nesse caso ele sai das contagens.
 - **Custo da `impressao` da exportação detalhada:** cobre também os valores das linhas e é calculada em cada página. Com 100 mil problemas numa transação desfeita, de 0,45 a 0,7 s por página (só com os protocolos, 0,12 s).
 - **E1 e E7:** cobrem a Visão geral e o Mapa (conteúdo, exportação e o membro sem o Mapa). Cada lote que entregar uma tela tira a área dela da espera por "Área em preparação" no E1 (`PRONTAS`) e acrescenta os tipos de exportação dela no E7.
+
+## Lote 04 (ocorrências, ficha, notas e fotos)
+
+- **Período:** a lista usa os filtros do recorte, com 30 dias por padrão e no máximo 365. A busca por protocolo também segue o período: uma ocorrência mais antiga não aparece na lista. A ficha abre qualquer uma pelo id.
+- **Sinalizadas (lote 05):** `sinalizada`, `motivo_sinal`, o filtro "Sinalizadas" e o bloco `moderacao` da ficha estão reservados e vazios até a fila nova.
+- **Notas são só de acréscimo:** o banco recusa apagar um membro ou uma ocorrência que tenha nota. Na pilha descartável, `contas.mjs` e `equipe-kit.mjs` apagam antes as notas de quem sai. Os scripts que apagam ocorrências de teste (`teste:limpar`, `teste:rodolfo`, `v5:fluxo`) falham se alguém tiver anotado uma delas.
+- **Tempos (12.818 ocorrências, um ano, página de 50):** cerca de 0,15 s; por apoios, 0,23 s; busca por texto, 0,4 s. O lote 11 mede com 100 mil e decide o índice de `eventos (problema_id)`.

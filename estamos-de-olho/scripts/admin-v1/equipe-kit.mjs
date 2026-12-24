@@ -10,7 +10,7 @@ import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
 import { AQUI, ErroCurto, exigirKit, lerAmbiente, lit, sqlDescartavel } from './comum.mjs'
-import { emailDe } from './contas.mjs'
+import { apagarNotasDe, emailDe } from './contas.mjs'
 import { AGORA_MS } from './semear.mjs'
 
 const FIXTURE = JSON.parse(readFileSync(join(AQUI, 'fixtures', 'permissoes.json'), 'utf8'))
@@ -52,7 +52,8 @@ insert into app.admin_equipe (email, nome, perfil, convite, criado_em) values
 insert into app.admin_permissoes (membro_id, area, ler, alterar, exportar)
   select e.id, x.key, x.value like '%R%', x.value like '%W%', x.value like '%X%'
     from app.admin_equipe e, jsonb_each_text(${lit(JSON.stringify(FIXTURE.perfis[m.perfil]))}::jsonb) x where e.email = ${lit(emailDoMembro(m.nome))};`)
-  sqlDescartavel(`begin;\ndelete from app.admin_equipe where not proprietario;
+  sqlDescartavel(`begin;${apagarNotasDe('select id from app.admin_equipe where not proprietario')}
+delete from app.admin_equipe where not proprietario;
 update app.admin_equipe set nome = 'Dono Teste' where proprietario;${linhas.join('')}\ncommit;`)
 }
 

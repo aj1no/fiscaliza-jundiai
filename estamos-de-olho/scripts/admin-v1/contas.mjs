@@ -30,6 +30,13 @@ export function matrizDe(conta) {
   return c.matriz ?? FIXTURE.perfis[c.perfil] ?? {}
 }
 
+// SQL que apaga as notas de quem está saindo da equipe de prova (quais: consulta de ids de admin_equipe).
+// A tabela é só de acréscimo e segura o autor: o gatilho sai e volta na mesma transação.
+export const apagarNotasDe = (quais) => `
+alter table app.admin_notas disable trigger user;
+delete from app.admin_notas where autor in (${quais});
+alter table app.admin_notas enable trigger user;`
+
 // Apaga as contas de teste do painel (e o que elas deixaram) na pilha descartável.
 export function apagar(nomes = CONTAS) {
   const emails = nomes.map((n) => lit(emailDe(n))).join(', ')
@@ -39,6 +46,7 @@ begin;
 -- manutenção só nesta conexão direta como postgres
 set local app.manutencao_equipe = '1';
 create temp table _c on commit drop as select id from auth.users where lower(email) in (${emails});
+${apagarNotasDe(`select id from app.admin_equipe where lower(email::text) in (${emails}) or usuario_id in (select id from _c)`)}
 delete from app.admin_equipe where lower(email::text) in (${emails}) or usuario_id in (select id from _c);
 delete from public.pontos_lancamentos where usuario_id in (select id from _c);
 delete from public.relatos where usuario_id in (select id from _c);
