@@ -19,7 +19,6 @@
 /* Os nomes reais são mais longos que os 12 do kit: os seletores ficam na largura dele e crescem com a escolha. */
 .filter select{field-sizing:content;max-width:300px;text-overflow:ellipsis}
 .filter [data-filter=b]{min-width:190px}.filter [data-filter=c]{min-width:207px}.filter [data-filter=s]{min-width:199px}
-#filters select:disabled{opacity:.6;cursor:default}
 [aria-busy=true]{transition:opacity .15s .25s;opacity:.6}
 .metric:disabled,.rank button:disabled,.matrix .sem-filtro:disabled{opacity:1}
 .metric:disabled:hover,.rank button:disabled:hover{filter:none;text-decoration:none}
