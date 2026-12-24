@@ -253,3 +253,38 @@ Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirm
 - **Contas mantidas ou colocadas em observação:** saem da fila, mas ficam numa leitura à parte (`admin_contas_em_observacao`), e o detalhe delas abre para a equipe liberar. Não contam como pendência.
 - **Conserto em análise de problema que voltou a pendente:** aparece na fila para ser encerrado. Aprovar não resolve, porque o problema não está publicado.
 - **Painel antigo:** a contagem de contas em observação (`admin_resumo`) também deixou de fora as excluídas, e o motivo novo aparece como "Colocada em observação pela equipe".
+
+## Lote 05, parte B (penalidades e deslocamentos, só servidor)
+
+### Decisões do coordenador, ainda sem confirmação do proprietário
+
+Nenhuma das duas foi aprovada pelo proprietário. Valem até ele confirmar ou mudar.
+
+1. **O banimento deixa de apagar todos os pontos da conta, mas a regra de sempre continua.** A função antiga apagava todos os pontos de quem era banido. Agora só saem os pontos das ocorrências que perdem a publicação ou o conserto por causa do banimento, como já acontecia com as outras pessoas dela. O servidor guarda uma cópia exata dessas linhas (`app.penalidade_pontos`), sem ponto no mapa, e a reversão as devolve com o mesmo número e a mesma data. A conta banida continua sem níveis e fora do perfil público.
+2. **A reversão devolve os pontos de todos os que perderam por causa daquele banimento**, não só os da conta banida.
+
+O princípio é que, depois da reversão, pontos e níveis fiquem como se o banimento não tivesse acontecido, e que nada tirado por outra causa volte:
+
+- Primeiro o banimento sai, depois a regra de sempre reavalia as ocorrências, e só então volta o que ainda faltar. Ninguém recebe em dobro, e os pontos que outras pessoas ganharam no meio não são tocados.
+- Não volta: ponto de relato ocultado no meio, de ocorrência decidida como falsa, de conserto estornado por reabertura, nem de quem excluiu a conta (a cópia dessa pessoa é apagada na exclusão).
+- Com duas contas banidas na mesma ocorrência, os pontos voltam quando as que restarem não a derrubariam sozinhas, qualquer que seja a ordem.
+- Um nível que só voltou não faz festa de novo.
+
+**O que a reversão não devolve.** Nenhum texto da tela pode prometer o contrário:
+
+- A data de publicação ou de conserto. Se a ocorrência volta a ser publicada, a data é a da reversão.
+- A situação da ocorrência, quando a regra de hoje não a publica mais. Com o sorteio ligado (a regra em vigor), relatos sozinhos não publicam: uma ocorrência antiga, publicada só por relatos, fica pendente depois de banir e reverter. O mesmo vale se o mínimo subiu ou se ela expirou no meio. Os pontos e os níveis voltam mesmo assim.
+- Esses pontos de ocorrência que ficou pendente só saem se ela for publicada de novo e cair depois. A regra de sempre só tira pontos de ocorrência publicada, e continua assim.
+- A suspensão que o banimento substituiu.
+- Os pontos de quem foi banido pela função antiga, antes desta migração: já tinham sido apagados.
+
+### O que ficou diferente do plano
+
+- **Observação:** banir encerra a observação, como antes. A reversão a devolve, com a data original. Senão, banir e reverter seria um jeito de liberar a conta.
+- **Banimento sobre suspensão:** a suspensão fica como "substituída" numa linha só de auditoria, a do banimento. Suspender quem já está suspenso ou banido é recusado (`ja_penalizada`).
+- **Quem foi punido e depois entrou na equipe:** a conta suspensa pode ser vinculada e usa o painel, mas continua sem agir no aplicativo. Ela não reverte a própria penalidade. A banida não entra no painel até outra pessoa reverter.
+- **Trocar o apelido:** a conta suspensa pode, a banida não.
+- **Pergunta sorteada:** a conta suspensa não é sorteada, e responder ou enviar foto também é recusado. Essas duas ações não conferiam nem o banimento.
+- **Deslocamento:** conta relatos e confirmações de conserto, nunca "Eu também vi" nem perguntas sorteadas. "Eu também vi" aparece na atividade da conta, com hora e sem ponto. A conta é a do contrato (metros × 0,06 ÷ (minutos + 1), acima de 120), sobre os horários sem segundos.
+- **Trecho que cruza a meia-noite:** aparece no dia em que termina, com o evento da véspera marcado (`do_dia` falso).
+- **Consulta sem ponto na auditoria:** abrir a atividade ou um trecho fica registrado com a conta, o grupo ou o dia, sem nenhuma coordenada.
