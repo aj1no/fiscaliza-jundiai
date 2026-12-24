@@ -1,0 +1,284 @@
+// Tela B · Ocorrências: o que vai ao servidor, abas, busca, paginação, respostas fora de ordem e permissões.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { adiada, assentar, comDado, comTexto, instalarDom } from '../../teste/dom-painel.js'
+import { criarRecorte } from '../filtros.js'
+import { ErroPainel } from '../erros.js'
+import { desmontarTudo } from '../sessao.js'
+import { fecharTodos } from '../dialogo.js'
+
+const ficha = vi.hoisted(() => ({ abertas: [], acompanhar: null }))
+vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
+vi.mock('./ficha.js', async (original) => ({
+  ...(await original()),
+  abrirFicha: (item, o) => { ficha.abertas.push({ item, ...o }) },
+}))
+const { duracao } = await import('../formato.js')
+const { ehProtocolo, filtrosDaLista, montarLista } = await import('./lista.js')
+
+const HOJE = '2026-12-22'
+const linha = (n, extra = {}) => ({
+  problema_id: 'id-' + n, protocolo: n, categoria: 'buraco', bairro: 'Centro', registrado_em: '2026-12-22T17:49:00Z',
+  situacao: 'validacao', duracao_min: 41, apoios: 10, tem_foto: true, sinalizada: false, motivo_sinal: null, acompanhando: false, ...extra,
+})
+const abas = { todas: 1336, aberto: 579, validacao: 156, resolvido: 601, recusado: 0, expirado: 0 }
+const resposta = (itens = [linha(43817)], total = 1336) => ({ itens, total, abas })
+
+let pedidos
+let responder
+let barra
+let recorte
+let mudancas
+let raiz
+let tela
+let avisos
+let esquecido
+const listagens = () => pedidos.filter((p) => p.nome === 'admin_ocorrencias_listar')
+const ultima = () => listagens().at(-1).args
+
+function abrir({ letras = { lista: 'RWX', geral: 'R' }, params = {}, inicial = {}, origem } = {}) {
+  recorte = criarRecorte({ hoje: HOJE })
+  recorte.mudar(inicial)
+  if (origem) recorte.guardarOrigem(origem)
+  raiz = document.createElement('div')
+  document.body.append(raiz)
+  const ops = () => { let k, o, n = 0; return { operacao: (c) => { if (c !== k) { k = c; o = `op-${++n}-${c}` } return o }, concluir: () => { k = null } } }
+  tela = montarLista({
+    raiz, recorte, rota: { params }, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()),
+    dados: { intencao: ops, rpc: async (nome, args, o = {}) => { pedidos.push({ nome, args, ...o }); return responder(nome, args, o) } },
+    navegar() {}, avisar: (t) => avisos.push(t), definirBairros() {},
+    mudar: (m) => { mudancas.push(m); recorte.mudar(m); tela.aoMudarRecorte() },
+    personalizarFiltros: (b) => { barra = b; return () => { barra = null } },
+    esquecerParametros: () => { esquecido++ },
+  })
+  return tela
+}
+
+beforeEach(() => {
+  pedidos = []; mudancas = []; avisos = []; ficha.abertas = []; esquecido = 0; barra = null
+  responder = (nome) => (nome === 'admin_ocorrencias_listar' ? resposta() : nome === 'admin_mapa_bairros' ? [] : { acompanhando: true })
+  instalarDom()
+})
+afterEach(() => { tela?.dispose(); fecharTodos(); desmontarTudo(); vi.useRealTimers(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+const campo = () => barra.antes[0].querySelector('input')
+const digitar = (t) => { campo().value = t; campo().disparar('input') }
+
+describe('o pedido', () => {
+  it('a situação do recorte vira a aba, e nunca vai como situacao', () => {
+    const r = { de: 'a', ate: 'b', bairro: 3, categoria: 'buraco', situacao: 'aberto', agrupamento: 'D' }
+    expect(filtrosDaLista(r, { busca: ' x ', dias: 15, exibir: 'com_foto' })).toEqual({
+      de: 'a', ate: 'b', bairro: 3, categoria: 'buraco', situacao: null, aba: 'aberto', busca: 'x', dias_sem_resolucao: 15, exibir: 'com_foto',
+    })
+    expect(filtrosDaLista({ ...r, situacao: null }, { busca: '', dias: 0, exibir: '' })).toMatchObject({ aba: 'todas', busca: null, dias_sem_resolucao: 0, exibir: null })
+  })
+  it('abre por registro decrescente, página 1, 10 linhas', async () => {
+    abrir()
+    await assentar()
+    expect(ultima()).toMatchObject({ p_ordem: 'registro', p_dir: -1, p_pagina: 1, p_tamanho: 10, p_filtros: { aba: 'todas', de: '2026-11-23', ate: HOJE } })
+  })
+  it('cabeçalho: outra coluna começa crescente, a mesma inverte, com aria-sort', async () => {
+    abrir()
+    await assentar()
+    const th = () => raiz.querySelectorAll('th').map((t) => t.getAttribute('aria-sort'))
+    expect(th().slice(0, 6)).toEqual([null, null, 'descending', null, null, null])
+    comDado(raiz, 'foco', 'ordem-local').click()
+    await assentar()
+    expect(ultima()).toMatchObject({ p_ordem: 'local', p_dir: 1 })
+    expect(th()[1]).toBe('ascending')
+    comDado(raiz, 'foco', 'ordem-local').focus()
+    comDado(raiz, 'foco', 'ordem-local').click()
+    await assentar()
+    expect(ultima()).toMatchObject({ p_ordem: 'local', p_dir: -1 })
+    expect(document.activeElement.dataset.foco).toBe('ordem-local')
+  })
+  it('os seis cabeçalhos usam os nomes do contrato', async () => {
+    abrir()
+    await assentar()
+    for (const o of ['categoria', 'local', 'registro', 'duracao', 'apoios', 'situacao']) expect(comDado(raiz, 'foco', 'ordem-' + o), o).toBeTruthy()
+  })
+})
+
+describe('abas, busca e filtros', () => {
+  it('seis abas com as contagens; a escolhida muda o recorte e volta à página 1', async () => {
+    abrir()
+    await assentar()
+    const textos = raiz.querySelector('.case-tabs').children.map((b) => b.textContent)
+    expect(textos).toEqual(['Todas 1.336', 'Em aberto 579', 'Em validação 156', 'Resolvidas 601', 'Recusadas 0', 'Expiradas 0'])
+    comDado(raiz, 'foco', 'pagina-proxima').click()
+    await assentar()
+    expect(ultima().p_pagina).toBe(2)
+    comDado(raiz, 'foco', 'aba-resolvido').click()
+    await assentar()
+    expect(mudancas).toEqual([{ situacao: 'resolvido' }])
+    expect(ultima()).toMatchObject({ p_pagina: 1, p_filtros: { aba: 'resolvido', situacao: null } })
+  })
+  it('a busca espera a pessoa parar de digitar e pede uma vez só', async () => {
+    abrir()
+    await assentar()
+    vi.useFakeTimers()
+    for (const t of ['b', 'bu', 'bur']) digitar(t)
+    expect(listagens()).toHaveLength(1)
+    vi.advanceTimersByTime(400)
+    expect(listagens()).toHaveLength(2)
+    expect(ultima()).toMatchObject({ p_pagina: 1, p_filtros: { busca: 'bur' } })
+  })
+  it('protocolo sem resultado: diz que a busca olha só o período', async () => {
+    responder = () => resposta([], 0)
+    abrir()
+    await assentar()
+    expect(raiz.textContent).toContain('Nenhuma ocorrência encontrada.')
+    expect(raiz.textContent).not.toContain('só o período')
+    digitar('jo-00123')
+    campo().disparar('keydown', { key: 'Enter', preventDefault() {} })
+    await assentar()
+    expect(raiz.textContent).toContain('Nenhuma ocorrência com o protocolo JO-00123 de 23/11/2026 a 22/12/2026.')
+    expect(raiz.textContent).toContain('A busca olha só o período escolhido')
+  })
+  it.each([['JO-123', true], ['jo 123', true], ['00123', true], ['Rua 12', false], ['', false]])('ehProtocolo(%j) = %s', (t, v) => expect(ehProtocolo(t)).toBe(v))
+  it('Limpar volta tudo ao padrão', async () => {
+    abrir({ inicial: { bairro: 3, situacao: 'aberto' } })
+    digitar('x')
+    barra.depois.find((b) => b.textContent === 'Limpar').click()
+    await assentar()
+    expect(campo().value).toBe('')
+    expect(ultima().p_filtros).toMatchObject({ bairro: null, aba: 'todas', busca: null, dias_sem_resolucao: 0, exibir: null })
+  })
+  it('dias sem resolução tira a aba de resolvidas; o resumo do filtro aparece', async () => {
+    abrir({ inicial: { situacao: 'resolvido' } })
+    await assentar()
+    barra.depois.find((b) => b.textContent.startsWith('Mais filtros')).click()
+    const d = document.querySelector('dialog')
+    d.querySelector('select#delay').value = '15'
+    d.querySelector('select#special').value = 'com_foto'
+    d.querySelector('form').disparar('submit', { preventDefault() {} })
+    await assentar()
+    expect(ultima().p_filtros).toMatchObject({ aba: 'todas', dias_sem_resolucao: 15, exibir: 'com_foto' })
+    expect(barra.depois.map((x) => x.textContent).join('|')).toContain('Sem resolução há 15 dias ou mais · Com foto')
+  })
+  it('"Sinalizadas" não é oferecida enquanto o servidor não sabe responder', () => {
+    abrir()
+    barra.depois.find((b) => b.textContent.startsWith('Mais filtros')).click()
+    expect(document.querySelector('dialog').textContent).not.toContain('Sinalizadas')
+  })
+  it('"Voltar à análise" só para quem veio das Estatísticas', () => {
+    abrir()
+    expect(barra.depois.some((x) => x.textContent === 'Voltar à análise')).toBe(false)
+    tela.dispose()
+    abrir({ origem: 'estatisticas' })
+    expect(barra.depois.find((x) => x.textContent === 'Voltar à análise').href).toBe('#estatisticas')
+  })
+  it('bairros: pede pela área que a pessoa lê; sem nenhuma, esconde o seletor', async () => {
+    abrir({ letras: { lista: 'R', mapa: 'R' } })
+    expect(pedidos.find((p) => p.nome === 'admin_mapa_bairros').args.p_area).toBe('mapa')
+    tela.dispose()
+    pedidos = []
+    abrir({ letras: { lista: 'R' } })
+    expect(pedidos.some((p) => p.nome === 'admin_mapa_bairros')).toBe(false)
+    expect(barra.semBairro).toBe(true)
+  })
+})
+
+describe('respostas e páginas', () => {
+  it('resposta atrasada do filtro anterior não aparece', async () => {
+    const lenta = adiada()
+    const rapida = adiada()
+    const fila = [lenta, rapida]
+    responder = (nome) => (nome === 'admin_ocorrencias_listar' ? fila.shift().promessa : [])
+    abrir()
+    tela.aoMudarRecorte()
+    rapida.ok(resposta([linha(2)], 1))
+    await assentar()
+    lenta.ok(resposta([linha(1)], 1))
+    await assentar()
+    expect(raiz.textContent).toContain('JO-00002')
+    expect(raiz.textContent).not.toContain('JO-00001')
+  })
+  it('página além do fim volta à última', async () => {
+    abrir()
+    await assentar()
+    responder = (_n, a) => (a.p_pagina > 2 ? resposta([], 12) : resposta([linha(5)], 12))
+    comDado(raiz, 'foco', 'pagina-proxima').click()
+    await assentar()
+    comDado(raiz, 'foco', 'pagina-proxima').click()
+    await assentar()
+    expect(ultima().p_pagina).toBe(2)
+    expect(raiz.textContent).toContain('11–12 de 12 ocorrências')
+  })
+  it('erro no lugar da tabela, com nova tentativa', async () => {
+    responder = () => { throw new ErroPainel('rede') }
+    abrir()
+    await assentar()
+    expect(raiz.textContent).toContain('Sem conexão')
+    responder = () => resposta()
+    comTexto(raiz, 'button', 'Tentar novamente').click()
+    await assentar()
+    expect(raiz.textContent).toContain('JO-43817')
+  })
+  it('sem rua e sem frase de dados ilustrativos', async () => {
+    abrir()
+    await assentar()
+    expect(raiz.querySelector('.street')).toBe(null)
+    expect(raiz.textContent).not.toMatch(/ilustrativ/i)
+  })
+})
+
+describe('permissões e acompanhar', () => {
+  it('sem Alterar não há marcador', async () => {
+    abrir({ letras: { lista: 'R', geral: 'R' } })
+    await assentar()
+    expect(raiz.querySelector('.mark')).toBe(null)
+  })
+  it('acompanhar grava com operação, só pinta depois do sucesso e a nova tentativa repete a operação', async () => {
+    abrir()
+    await assentar()
+    const pedidosDe = () => pedidos.filter((p) => p.nome === 'admin_acompanhar')
+    responder = () => { throw new ErroPainel('rede') }
+    raiz.querySelector('.mark').click()
+    await assentar()
+    expect(raiz.querySelector('.mark').getAttribute('aria-pressed')).toBe('false')
+    expect(avisos).toEqual(['Sem conexão. Confira sua internet e tente de novo.'])
+    responder = () => ({ acompanhando: true })
+    raiz.querySelector('.mark').click()
+    await assentar()
+    expect(raiz.querySelector('.mark').getAttribute('aria-pressed')).toBe('true')
+    expect(pedidosDe().map((p) => p.escrita)).toEqual([true, true])
+    expect(pedidosDe()[0].operacao).toBe(pedidosDe()[1].operacao)
+    expect(listagens()).toHaveLength(1)
+  })
+})
+
+describe('abrir a ficha', () => {
+  it('a linha e o botão abrem a mesma ficha; as vizinhas usam os filtros, a ordem e a aba da lista', async () => {
+    abrir({ inicial: { situacao: 'validacao' } })
+    await assentar()
+    raiz.querySelector('tbody').children[0].click()
+    comDado(raiz, 'foco', 'abrir-id-43817').click()
+    expect(ficha.abertas.map((f) => f.item.id)).toEqual(['id-43817', 'id-43817'])
+    responder = () => ({ anterior: 'a', proxima: 'p', posicao: 21, total: 1336, fora_do_filtro: false })
+    const { sequencia } = ficha.abertas[0]
+    const l = await sequencia.lugar({ id: 'id-43817' })
+    expect(l).toMatchObject({ anterior: { id: 'a' }, proxima: { id: 'p' }, fora: false, rotulo: '21 de 1.336' })
+    expect(pedidos.at(-1)).toMatchObject({ nome: 'admin_ocorrencia_vizinhas', args: { p_ordem: 'registro', p_dir: -1, p_problema: 'id-43817', p_filtros: { aba: 'validacao', situacao: null } } })
+    responder = () => resposta()
+    sequencia.aoMostrar({ id: 'x' }, l)
+    expect(ultima().p_pagina).toBe(3)
+  })
+  it('#lista?protocolo=N abre a ficha dela dentro do período', async () => {
+    abrir({ params: { protocolo: '43817' } })
+    await assentar()
+    expect(listagens().some((p) => p.args.p_filtros.busca === 'JO-43817' && p.args.p_filtros.aba === 'todas')).toBe(true)
+    expect(ficha.abertas.map((f) => f.item.id)).toEqual(['id-43817'])
+  })
+  it('protocolo do endereço fora do período: a busca fica preenchida e a tela explica', async () => {
+    responder = (_n, a) => (a.p_filtros?.busca ? resposta([], 0) : resposta())
+    abrir({ params: { protocolo: '123' } })
+    await assentar(); await assentar()
+    expect(ficha.abertas).toEqual([])
+    expect(campo().value).toBe('JO-00123')
+    expect(raiz.textContent).toContain('Nenhuma ocorrência com o protocolo JO-00123')
+    expect(esquecido).toBe(1)
+  })
+})
+
+describe('duração', () => {
+  it.each([[41, 'aberto', '41 min'], [60, 'aberto', '1 h'], [1439, 'aberto', '23 h'], [1440, 'aberto', '1 dia'], [30000, 'resolvido', '20 dias'], [90, 'recusado', '< 1 dia']])('%i min, %s = %s', (m, s, t) => expect(duracao(m, s)).toBe(t))
+})

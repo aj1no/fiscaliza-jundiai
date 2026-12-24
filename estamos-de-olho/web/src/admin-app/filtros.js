@@ -93,6 +93,7 @@ export function criarRecorte({ hoje }) {
     },
     // O recorte de agora volta quando a pessoa sair da lista de volta para `tela` (kit: statsReturn).
     guardarOrigem(tela) { origem = { tela, recorte: { ...r } } },
+    origem: () => origem?.tela ?? null,
     // Chegada a uma tela: as exceções de cada central.
     entrar(tela) {
       if (origem && telaAtual === 'lista' && tela !== 'lista') {

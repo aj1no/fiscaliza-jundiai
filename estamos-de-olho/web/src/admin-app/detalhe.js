@@ -7,7 +7,7 @@ import { icone } from './icones.js'
 import { SEM_BAIRRO, data, protocoloTexto, rotuloCategoria, rotuloSituacao } from './formato.js'
 import { AVISO_AREA } from './rotas.js'
 
-const CLASSE = { aberto: 's0', validacao: 's1', resolvido: 's2' }
+const CLASSE = { aberto: 's0', validacao: 's1', resolvido: 's2', recusado: 's3' }
 export const etiqueta = (situacao) => no('span', 'pill ' + (CLASSE[situacao] ?? 'expirado'), rotuloSituacao(situacao))
 
 // Emblema da categoria, como no kit (art()).

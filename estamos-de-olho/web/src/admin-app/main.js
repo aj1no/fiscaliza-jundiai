@@ -2,6 +2,7 @@
 // telas/segunda-etapa.js), permissões reais (admin_sessao) e as telas do kit. Não registra service worker:
 // o painel vai sempre pela rede (public/sw.js barra admin.html e assets/admin-*).
 import './css/dash.css'
+import './css/central.css'
 import './css/administradores.css'
 import './css/historico.css'
 import './css/segunda-etapa.css'
@@ -24,9 +25,10 @@ import { montarEquipe } from './telas/administradores.js'
 import { montarHistorico } from './telas/historico.js'
 import { montarGeral } from './telas/geral.js'
 import { montarMapa } from './telas/mapa.js'
+import { montarLista } from './telas/lista.js'
 
 // Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
-const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa }
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
@@ -117,7 +119,7 @@ function renderizar() {
   // Como no kit (dash.js:438), Administradores e Histórico vivem em #team: o CSS deles é escopado a ele.
   const equipe = no('div')
   equipe.id = 'team'
-  const contexto = { raiz: equipe, cabecalho: shell.cabecalho(), dados, sessao: estado.sessao, avisar: shell.avisar, rota }
+  const contexto = { raiz: equipe, cabecalho: shell.cabecalho(), dados, cliente: supabase, can, sessao: estado.sessao, avisar: shell.avisar, rota }
   if (d.tela === 'administradores') {
     registrarVisita(d.historico ? null : 'equipe')
     work.replaceChildren(equipe)
@@ -129,7 +131,10 @@ function renderizar() {
     const pagina = no('div', 'pagina')
     work.replaceChildren(pagina)
     tela = montar({
-      raiz: pagina, dados, can, recorte, rota, navegar, mudar, guardarCamada,
+      raiz: pagina, dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada,
+      personalizarFiltros: shell.personalizarFiltros,
+      // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
+      esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
       avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
       exportarDados: ({ total, tipo }) => {
         const r = recorte.atual()

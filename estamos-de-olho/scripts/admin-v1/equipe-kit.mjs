@@ -4,6 +4,8 @@
 // - o dono é a conta dono_teste, com outro nome: prova que o painel não tem identidade fixa. O nome é curto
 //   para não alargar o seletor de pessoas, que tem a largura da maior opção;
 // - os e-mails viram <nome>@teste.local;
+// - a aprovação e a recusa apontam para a ocorrência mais antiga da semente: os protocolos dos exemplos do kit
+//   não existem no banco, e sem o id a atividade não abre a ficha (setas verdes e botão das capturas 32 e 38);
 // - a situação vai como o servidor grava (status: pendente, aberto…).
 // Troca a equipe das contas de teste: depois das capturas, `admin-v1:contas` a devolve.
 import { readFileSync } from 'node:fs'
@@ -65,11 +67,12 @@ export function semearAtividadesDoKit(dados = lerEquipeDoKit()) {
     const nome = dados.membros.find((m) => m.id === e.ator)?.nome
     const email = e.ator === 'owner' ? dono : emailDoMembro(nome)
     const protocolo = /^JO-(\d+)$/.exec(e.alvo)?.[1]
+    const alvo = protocolo && ['approve', 'reject'].includes(e.tipo) ? "'problema', (select id::text from public.problemas order by protocolo limit 1)" : 'null, null'
     const [campo, antes, depois] = e.mudanca ?? []
     const lado = (v) => (campo ? lit(JSON.stringify(campo === 'Situação' && STATUS[v] ? { status: STATUS[v] } : { [campo]: v })) : 'null')
     const contexto = { origem: 'semente', ...(protocolo ? {} : { alvo: e.alvo }), ...(e.mudanca ? {} : { detalhe: e.texto }) }
-    return `insert into app.admin_auditoria (ator, ator_nome, acao, protocolo, antes, depois, motivo, contexto, criado_em)
-  select coalesce(e.usuario_id, e.id), e.nome, ${lit(ACOES[e.tipo])}, ${protocolo ?? 'null'}, ${lado(antes)}, ${lado(depois)}, ${e.mudanca ? lit(e.texto) : 'null'}, ${lit(JSON.stringify(contexto))}, ${lit(new Date(e.ms).toISOString())}
+    return `insert into app.admin_auditoria (ator, ator_nome, acao, objeto_tipo, objeto_id, protocolo, antes, depois, motivo, contexto, criado_em)
+  select coalesce(e.usuario_id, e.id), e.nome, ${lit(ACOES[e.tipo])}, ${alvo}, ${protocolo ?? 'null'}, ${lado(antes)}, ${lado(depois)}, ${e.mudanca ? lit(e.texto) : 'null'}, ${lit(JSON.stringify(contexto))}, ${lit(new Date(e.ms).toISOString())}
     from app.admin_equipe e where e.email = ${lit(email)};`
   })
   sqlDescartavel(`begin;

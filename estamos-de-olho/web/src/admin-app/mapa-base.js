@@ -10,7 +10,7 @@ import { no } from '../dom.js'
 
 export { maplibregl }
 
-const LOCAL = { 'Map.Title': 'Mapa', 'NavigationControl.ZoomIn': 'Aproximar', 'NavigationControl.ZoomOut': 'Afastar' }
+const LOCAL = { 'Map.Title': 'Mapa', 'NavigationControl.ZoomIn': 'Aproximar', 'NavigationControl.ZoomOut': 'Afastar', 'Marker.Title': 'Local da ocorrência' }
 
 const link = (texto, href) => {
   const a = no('a', null, texto)
@@ -36,6 +36,13 @@ export function criarMapaDoPainel(caixa, opcoes) {
   credito.append(dosBairros)
   caixa.append(credito)
   return { mapa: m, creditarBairros: (v) => { dosBairros.hidden = !v } }
+}
+
+// O mapa pequeno da ficha (dash.js:851-853): um ponto só, sem controles; o crédito fica na linha embaixo dele.
+export function criarMapaDaFicha(caixa, ponto) {
+  const m = criarMapa(caixa, { center: ponto, zoom: 15.6, scrollZoom: false, locale: LOCAL, style: estiloCidade(document.body.classList.contains('dark')) })
+  new maplibregl.Marker({ color: '#03594d' }).setLngLat(ponto).addTo(m)
+  return m
 }
 
 export function marcador(elemento, ponto, mapa) {

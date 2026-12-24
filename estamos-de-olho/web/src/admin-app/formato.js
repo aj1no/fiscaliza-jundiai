@@ -50,6 +50,13 @@ export const dias = (n) => (n == null ? '—' : contagem(n, 'dia', 'dias'))
 // Parte do todo com uma casa: "20,1%"; sem total não há taxa, e travessão não é 0% (kit: pct).
 export const parte = (v, total) => (total ? numero(Math.round((1000 * v) / total) / 10) + '%' : '—')
 
+// Tempo decorrido na lista (kit: duration): minutos, horas e depois dias inteiros.
+export function duracao(min, situacao) {
+  if (min >= 1440) return contagem(Math.floor(min / 1440), 'dia', 'dias')
+  if (situacao === 'recusado') return '< 1 dia'
+  return min < 60 ? `${min} min` : `${Math.floor(min / 60)} h`
+}
+
 // Rótulos do catálogo do app cidadão, pelos códigos do servidor (validacao é o "pendente" do banco).
 // Um código novo aparece como veio, nunca como outra coisa.
 const SITUACAO = { aberto: ESTADOS.aberto, validacao: ESTADOS.pendente, resolvido: ESTADOS.resolvido, expirado: ROTULOS_STATUS.expirado, recusado: 'Recusado' }

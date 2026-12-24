@@ -31,9 +31,9 @@ export async function abrir(page, base, hash) {
   await assentar(page)
 }
 
-// O total à mostra na tela (Visão geral: o cartão; Mapa: a contagem da lateral), depois de os dados chegarem.
+// O total à mostra na tela (Visão geral: o cartão; Mapa: a contagem da lateral; Ocorrências: a aba Todas), depois de os dados chegarem.
 export async function totalDaTela(page, area) {
-  const alvo = area === 'geral' ? '.metric[data-status=""] strong' : '#sidegeo .sidecount strong'
+  const alvo = { geral: '.metric[data-status=""] strong', mapa: '#sidegeo .sidecount strong', lista: '.case-tabs [data-foco="aba-todas"] b' }[area]
   await page.waitForFunction((s) => /^[\d.]+$/.test(document.querySelector(s)?.textContent ?? '') && !document.querySelector('#work [aria-busy=true]'), alvo)
   return Number((await page.locator(alvo).textContent()).replaceAll('.', ''))
 }

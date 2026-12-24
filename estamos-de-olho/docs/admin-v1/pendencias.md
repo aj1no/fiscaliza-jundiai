@@ -43,7 +43,7 @@ As diferenças que já existem estão em `divergencias.md`.
 
 - **E1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
 - **Capturas:** existem 01 a 06, 29, 30, 32, 35, 36 e 38. As outras 26 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
-- **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10), contagem da Moderação no menu (lote 05), setas verdes e "Abrir ficha da ocorrência" (lote 04). Quando a diferença some, a comparação reprova a região que ficou sem uso.
+- **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10) e contagem da Moderação no menu (lote 05). As setas verdes e "Abrir ficha da ocorrência" saíram no lote 04. Quando a diferença some, a comparação reprova a região que ficou sem uso.
 
 ## Lote 03 (recorte comum, visão geral, mapa e exportações)
 
@@ -66,3 +66,8 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Sinalizadas (lote 05):** `sinalizada`, `motivo_sinal`, o filtro "Sinalizadas" e o bloco `moderacao` da ficha estão reservados e vazios até a fila nova.
 - **Notas são só de acréscimo:** o banco recusa apagar um membro ou uma ocorrência que tenha nota. Na pilha descartável, `contas.mjs` e `equipe-kit.mjs` apagam antes as notas de quem sai. Na pilha local, `teste:criar`, `teste:limpar`, `teste:rodolfo` e `v5:fluxo` apagam antes as notas das ocorrências de teste que vão remover.
 - **Tempos (12.818 ocorrências, um ano, página de 50):** cerca de 0,15 s; por apoios, 0,23 s; busca por texto, 0,4 s. O lote 11 mede com 100 mil e decide o índice de `eventos (problema_id)`.
+- **Exportar da lista (precisa de migração):** `app.exportacoes_permitidas()` só conhece `geral` e `mapa`, e o contrato da exportação não leva aba, busca, dias sem resolução nem "exibir". Quem tem a letra de exportar em Ocorrências ainda não exporta por esta tela. Exportar por `geral` daria um arquivo diferente do que está na tela.
+- **Nomes dos bairros sem Visão geral nem Mapa (precisa de migração):** `admin_mapa_bairros` não aceita a área `lista`. Quem só tem Ocorrências fica sem o seletor de bairro.
+- **Moderação na ficha (lote 05):** preencher `moderacao`, mostrar a decisão em `#review-box` e devolver "Sinalizadas para revisão" a "Mais filtros".
+- **Detalhe das decisões no histórico (lote 10):** as decisões das funções antigas mostram campos crus (`em_analise`, `analise_motivo`, `aprovar`). Falta dar nome a eles.
+- **Casos de prova da ficha:** `npm run admin-v1:casos-ficha` cria fotos sintéticas, dois relatos, relato oculto, conta excluída, recusada, expirada, nota e acompanhamento, só na pilha descartável. Ele muda as contagens das abas; para voltar, `admin-v1:ambiente -- recriar`, `admin-v1:semear -- --aplicar` e `admin-v1:contas`.

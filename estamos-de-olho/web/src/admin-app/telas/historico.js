@@ -1,7 +1,7 @@
 // Tela K · Histórico de atividades (kit: historico.js, captura 32). Só o dono. Filtros (pessoa, tipo,
 // período, busca), cabeçalhos por dia, paginação de 10 e o detalhe da atividade, tudo do servidor
-// (admin_auditoria_listar e admin_auditoria_item). A ficha da ocorrência a partir de uma decisão chega
-// com as fichas (lote 04). A própria leitura do histórico não é registrada.
+// (admin_auditoria_listar e admin_auditoria_item). Uma aprovação ou recusa de ocorrência abre a ficha por cima,
+// com a decisão no topo (captura 33). A própria leitura do histórico não é registrada.
 import { no } from '../../dom.js'
 import { ESTADOS } from '../../v5/pinos.js'
 import { icone } from '../icones.js'
@@ -11,6 +11,7 @@ import { mensagemDe } from '../erros.js'
 import { dataHora, diaDe, hora, iniciais, numero, rotuloDia, somarDias } from '../formato.js'
 import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
 import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
+import { abrirFicha } from './ficha.js'
 
 // Os 12 tipos da tela K (historico.js:10-23), pela ação gravada no servidor: rótulo do filtro, rótulo da
 // linha, ícone e cor.
@@ -33,6 +34,10 @@ const TAMANHO = 10
 // Valores de app.admin_auditoria.fase que ganham etiqueta; tentativa e concluida não.
 export const FASES = { solicitada: 'Solicitada', falhou: 'Falhou' }
 
+// Como no kit, só a aprovação e a recusa abrem a ficha; o id é o que a auditoria gravou.
+const decide = (e) => e.acao === 'aprovacao' || e.acao === 'recusa'
+export const abreFicha = (e) => decide(e) && e.objeto_tipo === 'problema' && Boolean(e.objeto_id)
+
 export const quemDe = (e) => (e.ator == null ? 'Sistema' : e.ator_nome || 'Administrador anterior')
 export const rotuloDaAtividade = (e) => e.rotulo || TIPOS[e.acao]?.[1] || 'Atividade'
 export function alvoDe(e) {
@@ -45,13 +50,14 @@ export function alvoDe(e) {
   return e.objeto_id || '—'
 }
 
-const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso' }
+const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso', acompanhando: 'Acompanhando' }
 const valor = (k, v) => {
   if (v == null) return '—'
   if (k === 'status') return ESTADOS[v] ?? String(v)
   if (k === 'perfil') return NOMES_PERFIS[v] ?? String(v)
   if (k === 'ativo') return v ? 'Ativo' : 'Desativado'
   if (k === 'convite') return v === 'vinculado' ? 'Feito' : v === 'pendente' ? 'Aguardando' : String(v)
+  if (k === 'acompanhando') return v ? 'Sim' : 'Não'
   return typeof v === 'object' ? JSON.stringify(v) : String(v)
 }
 // Antes → Depois, só com os campos gravados (antes/depois do servidor). A matriz vira uma linha por área.
@@ -73,7 +79,7 @@ export function mudancasDe(antes, depois) {
   return r
 }
 
-export function montarHistorico({ raiz, cabecalho, dados, sessao, rota }) {
+export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, sessao, rota }) {
   const controle = new AbortController()
   const hoje = diaDe(sessao.agora ?? Date.now())
   let consulta = null
@@ -153,6 +159,7 @@ export function montarHistorico({ raiz, cabecalho, dados, sessao, rota }) {
       b.type = 'button'
       b.dataset.audit = String(i)
       b.setAttribute('aria-pressed', String(e === escolhido))
+      if (abreFicha(e)) { b.setAttribute('aria-haspopup', 'dialog'); b.title = 'Abrir ficha da ocorrência ' + alvoDe(e) }
       const glifo = no('span', 'au-glyph ' + cor)
       glifo.append(icone(ic))
       const texto = no('span')
@@ -201,6 +208,13 @@ export function montarHistorico({ raiz, cabecalho, dados, sessao, rota }) {
     const mudancas = q('.au-mudancas')
     const extra = q('.au-extra')
     if (e.motivo) extra.append(no('h3', null, 'Motivo'), no('p', null, e.motivo))
+    if (abreFicha(e)) {
+      const abrir = no('button', 'primary')
+      abrir.type = 'button'
+      abrir.id = 'au-open'
+      abrir.append(icone('file-text'), 'Abrir ficha da ocorrência')
+      q('#au-filter').before(abrir)
+    } else if (decide(e) && e.protocolo_texto) q('#au-filter').before(no('p', null, 'Ficha indisponível para este protocolo.'))
     painel.replaceChildren(f)
     detalhe = new AbortController()
     const sinal = AbortSignal.any([controle.signal, detalhe.signal])
@@ -215,11 +229,39 @@ export function montarHistorico({ raiz, cabecalho, dados, sessao, rota }) {
         bloco.append(no('strong', null, titulo), linha)
         mudancas.append(bloco)
       }
+      if (e.acao === 'nota' && typeof item.contexto?.texto === 'string') extra.append(no('h3', null, 'Nota interna'), no('p', null, item.contexto.texto))
       if (typeof item.contexto?.detalhe === 'string') extra.append(no('h3', null, 'Contexto'), no('p', null, item.contexto.detalhe))
     } catch (err) {
       if (sinal.aborted || err.codigo === 'abortado') return
       mudancas.append(no('p', 'au-indisponivel', mensagemDe(err.codigo)))
     }
+  }
+
+  // A ficha por cima do histórico: a página, os filtros, a escolha e a rolagem ficam como estavam. Anterior e
+  // Próxima andam pelas decisões desta página da lista, em que a mesma ocorrência pode aparecer duas vezes.
+  function abrirEscolhida() {
+    const decisoes = itens.filter(abreFicha)
+    const itemDe = (i) => (decisoes[i] ? { id: decisoes[i].objeto_id, protocolo: decisoes[i].protocolo, i } : null)
+    const inicio = decisoes.indexOf(escolhido)
+    if (inicio < 0) return
+    abrirFicha(itemDe(inicio), {
+      modo: 'historico', dados, cliente, can, avisar,
+      contexto: ({ i }) => decisaoNoTopo(decisoes[i]),
+      sequencia: {
+        lugar: async ({ i }) => (i == null
+          ? { anterior: null, proxima: null, fora: true, rotulo: 'Fora do histórico' }
+          : { anterior: itemDe(i - 1), proxima: itemDe(i + 1), fora: false, rotulo: `Ficha ${i + 1} de ${decisoes.length} nesta página` }),
+      },
+    })
+  }
+  function decisaoNoTopo(e) {
+    if (!e) return null // uma possível duplicata aberta a partir da ficha: a decisão não é dela
+    const caixa = no('div', 'activity-source au-decision' + (e.acao === 'recusa' ? ' au-refused' : ''))
+    const texto = no('div')
+    texto.append(no('b', null, rotuloDaAtividade(e)), no('small', null, `${quemDe(e)} · ${dataHora(e.criado_em)}`))
+    if (e.motivo) texto.append(no('p', null, e.motivo))
+    caixa.append(icone(e.acao === 'recusa' ? 'circle-x' : 'circle-check'), texto)
+    return caixa
   }
 
   // Filtrar por quem fez: o servidor aceita o id do membro ou o da conta (o ator gravado).
@@ -250,8 +292,10 @@ export function montarHistorico({ raiz, cabecalho, dados, sessao, rota }) {
       escolhido = itens[Number(b.dataset.audit)]
       for (const x of raiz.querySelectorAll('.au-item')) x.setAttribute('aria-pressed', String(x === b))
       mostrarDetalhe()
+      if (abreFicha(escolhido)) { b.focus({ preventScroll: true }); abrirEscolhida(); return }
       if (innerWidth < 970) painel.scrollIntoView({ block: 'start' })
     }
+    if (b.id === 'au-open') abrirEscolhida()
     if (b.id === 'au-refresh') carregar()
     if (b.id === 'au-prev' || b.id === 'au-next') { pagina += b.id === 'au-next' ? 1 : -1; escolhido = null; listar(); raiz.scrollIntoView() }
     if ((b.id === 'au-actor' || b.id === 'au-filter') && escolhido) filtrarPor(escolhido)

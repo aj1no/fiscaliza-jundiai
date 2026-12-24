@@ -17,6 +17,7 @@ const MENSAGENS = {
   versao_conflito: 'A equipe mudou em outra aba. Recarregue para continuar.',
   estado_mudou: 'Este registro mudou enquanto você olhava. Atualize e tente de novo.',
   nao_encontrado: 'Não encontramos este registro. Atualize a lista.',
+  nota_invalida: 'Escreva a nota com até 600 caracteres.',
   operacao_reutilizada: 'Não foi possível concluir. Tente de novo.',
   operacao_obrigatoria: 'Não foi possível concluir. Tente de novo.',
   periodo_invalido: 'Período inválido. Escolha datas entre hoje e um ano atrás.',

@@ -100,7 +100,7 @@ Diferenças explicadas:
 - **Rótulos de simulação retirados:** "Dados simulados", "Exemplo", "Só ações locais", "Cadastro de demonstração" e os trechos do rodapé e da nota que falavam de dados locais.
 - **Identidade real:** nome, papel e iniciais vêm da sessão, e os e-mails das provas são `@teste.local`.
 - **Botão "Sair":** o kit não tem. Ele sobe "Abrir aplicativo" e o tema em 50 px.
-- **Ainda não existem:** contagem da Moderação no menu (lote 05), "Abrir ficha da ocorrência" e setas verdes (lote 04), "Ver como" ativo (lote 10).
+- **Ainda não existem:** contagem da Moderação no menu (lote 05) e "Ver como" ativo (lote 10). "Abrir ficha da ocorrência" e as setas verdes chegaram no lote 04.
 
 O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 26 telas que ainda não existem.
 
@@ -169,3 +169,27 @@ Cada lado foi capturado 5 vezes, e as repetições saíram idênticas.
 
 1. **Referência trocada: aprovada pelo proprietário em 24/12/2026.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). "Igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
 2. **Contornos do GeoJundiaí: em aberto, não aprovado.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, enquanto o crédito na tela diz "Bairros: © OpenStreetMap (ODbL)", que vale para o cadastro real. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** O crédito do produto não foi alterado.
+
+## Lote 04 (ocorrências e ficha)
+
+O desenho é o do kit (`central.css`, com uma troca só: a foto real no lugar da folha de fotos ilustrativas). O que muda, e por quê:
+
+**Lista (captura 07)**
+- **Sem rua (D7):** a coluna Localização mostra só o bairro. O campo de busca diz "Protocolo, bairro ou descrição", que é o que o servidor procura. Sem a linha da rua, as colunas ficam com outra largura.
+- **Aba "Expiradas" (D13):** o kit não tem.
+- **"Exportar dados" não aparece:** o servidor ainda não aceita a área `lista` nem os filtros dela. Veja `pendencias.md`.
+- **"Sinalizadas para revisão" fora de "Mais filtros":** até o lote 05 o servidor responderia sempre zero, e isso pareceria "não há nada para revisar".
+- **Protocolo não encontrado:** a tela diz que a busca olhou só o período escolhido. O kit mostra o mesmo texto de qualquer busca vazia.
+- **Nota do rodapé:** sai "Fotos, endereços e relatos são ilustrativos"; entram a recusa e a expiração no texto da duração.
+- **Sem a letra de alterar**, o marcador de acompanhar não existe. **Sem Visão geral nem Mapa**, o seletor de bairro também não: os nomes vêm dessas áreas. A busca por bairro continua.
+
+**Ficha (capturas 08 e 33)**
+- **Sem decisão:** aprovar e recusar chegam no lote 05, em `#review-box`. "Sem pendências de moderação" não aparece, porque o servidor ainda não informa isso à ficha. Em validação continua "Aguardando validação da comunidade".
+- **Vários relatos:** o kit tem um por ocorrência. Os outros vêm abaixo do primeiro, com apelido, número interno e hora. O autor do primeiro está na aba Histórico; conta excluída é só "conta excluída" (D9).
+- **Fotos:** "Foto do relato" no lugar de "Foto ilustrativa · IA". "Sem foto anexada", "Foto indisponível" (com nova tentativa) e "Foto indisponível: conta excluída" são três avisos. Ampliada, a foto aparece inteira.
+- **Possíveis duplicatas (D17):** lista abaixo do mapa, só quando há, com o aviso de que proximidade não é prova.
+- **Notas:** "Só a equipe vê. Uma nota salva não pode ser editada nem apagada." no lugar de "Salvas apenas neste navegador". O texto não salvo fica com a ficha até salvar ou sair da conta.
+- **Histórico da ocorrência:** eventos e decisões reais, na ordem em que aconteceram.
+- **A partir do histórico de atividades:** Anterior e Próxima andam pelas aprovações e recusas da página aberta ("Ficha 1 de 3 nesta página"), porque a lista vem do servidor em páginas.
+
+**Capturas 32 e 38:** as setas verdes e o botão "Abrir ficha da ocorrência" ficaram iguais aos do kit, e as cinco regiões que explicavam a falta deles saíram de `divergencias.json`. Os protocolos dos exemplos do kit não existem no banco: só para essas capturas, `equipe-kit.mjs` liga a aprovação e a recusa à ocorrência mais antiga da semente.

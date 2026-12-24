@@ -57,6 +57,7 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
   const filtros = $('#filters')
   const toast = $('#toast')
   let bairros = []
+  let propria = null // a barra da tela aberta (personalizarFiltros)
   let relogio
 
   function avisar(texto) {
@@ -142,7 +143,11 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
       escolherOpcao(s, v, s.dataset.filter === 'b' ? 'Bairro selecionado' : rotuloSituacao(v))
       s.parentElement.className = 'filter' + (v == null ? '' : ' on')
     }
-    $('#reset', filtros).hidden = recorte.padrao()
+    $('#reset', filtros).hidden = Boolean(propria) || recorte.padrao()
+    $('.count', filtros).hidden = Boolean(propria)
+    $('[data-filter=s]', filtros).parentElement.hidden = Boolean(propria)
+    // Sem de onde ler os nomes, o seletor não tem o que oferecer; com um bairro já no recorte, ele fica para tirar.
+    $('[data-filter=b]', filtros).parentElement.hidden = Boolean(propria?.semBairro) && r.bairro == null
     $('.count', filtros).textContent = `${dataDoDia(r.de)} — ${dataDoDia(r.ate)}`
   }
 
@@ -178,6 +183,22 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
     definirBairros(lista) {
       bairros = lista.filter((b) => b.bairro_id != null).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
       pintarBairros()
+    },
+    // A lista troca a barra (dash.js: filtersCases): busca antes; "Mais filtros", "Limpar" e o resto depois.
+    // Situação, "Limpar" comum e período por extenso saem. Devolve como desfazer.
+    personalizarFiltros(barra) {
+      propria = barra
+      filtros.prepend(...barra.antes)
+      filtros.append(...barra.depois)
+      document.body.classList.add(barra.classe)
+      pintarRecorte()
+      return () => {
+        if (propria !== barra) return
+        propria = null
+        for (const el of [...barra.antes, ...barra.depois]) el.remove()
+        document.body.classList.remove(barra.classe)
+        pintarRecorte()
+      }
     },
     nomeDoBairro: (id) => bairros.find((b) => b.bairro_id === id)?.nome ?? null,
     // Modo taxa do mapa (dash.js:160-162): a situação não se aplica.

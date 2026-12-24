@@ -1,0 +1,364 @@
+// Tela B · Central de ocorrências (kit: central, centralTable e filtersCases, dash.js:528-582; captura 07).
+// Abas, busca, ordem e páginas são do servidor (admin_ocorrencias_listar). A situação do recorte vira a aba:
+// enviada como situacao, ela filtraria também as contagens das outras abas. Sair da tela solta a busca e os
+// filtros extras, como no kit; a ordem e o tamanho da página ficam até a troca de conta.
+import { no } from '../../dom.js'
+import { criarBloco } from '../bloco.js'
+import { arte, etiqueta } from '../detalhe.js'
+import { abrirDialogo, dialogosAbertos } from '../dialogo.js'
+import { paraServidor } from '../filtros.js'
+import { SEM_BAIRRO, contagem, data, dataDoDia, duracao, hora, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
+import { icone } from '../icones.js'
+import { botao, carregando, estadoDoErro, linhaInfo } from '../pecas.js'
+import { registrarCache } from '../sessao.js'
+import { abrirFicha, acompanhar, botaoMarca } from './ficha.js'
+
+const ABAS = [['todas', 'Todas'], ['aberto', 'Em aberto', 'st0'], ['validacao', 'Em validação', 'st1'], ['resolvido', 'Resolvidas', 'st2'], ['recusado', 'Recusadas', 'st3'], ['expirado', 'Expiradas', 'expirado']]
+const COLUNAS = [['categoria', 'Ocorrência'], ['local', 'Localização'], ['registro', 'Registro'], ['duracao', 'Duração'], ['apoios', 'Apoios'], ['situacao', 'Situação']]
+const TAMANHOS = [10, 25, 50]
+const ESPERAS = [[0, 'Qualquer duração'], [7, '7 dias ou mais'], [15, '15 dias ou mais'], [30, '30 dias ou mais']]
+// "Sinalizadas para revisão" entra com a fila nova (lote 05): até lá o servidor responderia sempre zero.
+const EXIBIR = [['', 'Todas as ocorrências'], ['acompanhadas', 'Somente as que acompanho'], ['com_foto', 'Com foto']]
+const RESUMO = { acompanhadas: 'Acompanhando', com_foto: 'Com foto' }
+const DEMORA = 15 * 1440 // minutos: pendente há 15 dias ou mais ganha destaque
+const ESPERA_BUSCA = 300
+
+const PADRAO = { ordem: 'registro', dir: -1, tamanho: 10 }
+const preferencias = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) } })
+
+export const filtrosDaLista = (r, { busca, dias, exibir }) => ({
+  ...paraServidor(r), situacao: null, aba: r.situacao ?? 'todas', busca: busca.trim() || null, dias_sem_resolucao: dias, exibir: exibir || null,
+})
+// O que o servidor lê como protocolo exato (app.admin_lista_filtros).
+export const ehProtocolo = (t) => /^(jo[- ]?)?\d{1,18}$/i.test(t.trim())
+
+export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, definirBairros, personalizarFiltros, esquecerParametros }) {
+  const controle = new AbortController()
+  const sinal = controle.signal
+  const altera = can('lista', 'w')
+  const extra = { busca: '', dias: 0, exibir: '' }
+  let pagina = 1
+  let resposta = null
+  let espera
+
+  const filtros = () => filtrosDaLista(recorte.atual(), extra)
+
+  // ===== moldura =====
+  const caixa = no('section', 'box central')
+  const area = no('div')
+  area.id = 'case-data'
+  area.append(carregando())
+  caixa.append(area)
+  raiz.replaceChildren(caixa, linhaInfo('Duração até a resolução, a recusa ou a expiração, ou até agora para casos pendentes. Apoios são registros de “Eu também vi”.'))
+
+  // ===== barra de filtros =====
+  const campo = no('input')
+  campo.id = 'findcase'
+  campo.type = 'search'
+  campo.maxLength = 100
+  campo.placeholder = 'Protocolo, bairro ou descrição'
+  campo.setAttribute('aria-label', 'Buscar protocolo, bairro ou descrição')
+  const buscar = no('label', 'case-search')
+  buscar.append(icone('search'), campo)
+  const mais = botao('btn')
+  mais.id = 'morecase'
+  mais.addEventListener('click', maisFiltros)
+  const limparTudo = botao('clear-report', 'Limpar')
+  limparTudo.addEventListener('click', limpar)
+  const ativos = no('div', 'activeCase')
+  const depois = [mais, limparTudo, ativos]
+  if (recorte.origem() === 'estatisticas') {
+    const volta = no('a', 'btn')
+    volta.href = '#estatisticas'
+    volta.append(icone('arrow-left'), 'Voltar à análise')
+    depois.push(volta)
+  }
+  const fonte = ['geral', 'mapa'].find((a) => can(a, 'r'))
+  const desfazer = personalizarFiltros({ classe: 'in-cases', antes: [buscar], depois, semBairro: !fonte })
+  if (fonte) {
+    // Só os nomes para o seletor; uma falha aqui não impede a lista (a busca por bairro continua).
+    dados.rpc('admin_mapa_bairros', { p_filtros: { ...paraServidor(recorte.atual()), situacao: null }, p_area: fonte }, { sinal })
+      .then((l) => { if (!sinal.aborted) definirBairros(l) }).catch(() => {})
+  }
+
+  function pintarExtras() {
+    mais.replaceChildren(icone('sliders-horizontal'), 'Mais filtros' + (extra.dias || extra.exibir ? ' •' : ''))
+    ativos.textContent = [extra.dias && `Sem resolução há ${extra.dias} dias ou mais`, RESUMO[extra.exibir]].filter(Boolean).join(' · ')
+    ativos.hidden = !ativos.textContent
+  }
+  pintarExtras()
+
+  const recomecar = () => { clearTimeout(espera); pagina = 1; return bloco.carregar() }
+  campo.addEventListener('input', () => {
+    extra.busca = campo.value
+    clearTimeout(espera)
+    espera = setTimeout(recomecar, ESPERA_BUSCA)
+  })
+  campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); recomecar() } })
+
+  function limpar() {
+    Object.assign(extra, { busca: '', dias: 0, exibir: '' })
+    campo.value = ''
+    pintarExtras()
+    recorte.limpar()
+    mudar({})
+  }
+
+  function maisFiltros() {
+    const seletor = (rotulo, id, opcoes, valor) => {
+      const s = no('select')
+      s.id = id
+      for (const [v, t] of opcoes) { const o = no('option', null, t); o.value = String(v); s.append(o) }
+      s.value = String(valor)
+      const l = no('label', null, rotulo)
+      l.append(s)
+      return [l, s]
+    }
+    const [l1, dias] = seletor('Tempo sem resolução', 'delay', ESPERAS, extra.dias)
+    const [l2, exibir] = seletor('Exibir', 'special', EXIBIR, extra.exibir)
+    const form = no('form')
+    form.append(l1, l2, no('button', 'primary', 'Aplicar filtros'))
+    const { fechar } = abrirDialogo({ titulo: 'Mais filtros', corpo: [form] })
+    form.addEventListener('submit', (e) => {
+      e.preventDefault()
+      extra.dias = Number(dias.value)
+      extra.exibir = exibir.value
+      fechar()
+      pintarExtras()
+      // Só o que está pendente tem tempo sem resolução.
+      if (extra.dias && !['aberto', 'validacao', null].includes(recorte.atual().situacao)) mudar({ situacao: null })
+      else recomecar()
+    })
+  }
+
+  // ===== tabela =====
+  const comFoco = (el, chave) => { el.dataset.foco = chave; return el }
+  const acharFoco = (chave) => [...area.querySelectorAll('button')].find((b) => b.dataset.foco === chave)
+
+  function pintar(r) {
+    const paginas = Math.max(1, Math.ceil(r.total / preferencias.tamanho))
+    // A lista encolheu enquanto a pessoa estava no fim dela.
+    if (pagina > paginas) { pagina = paginas; bloco.carregar(); return }
+    resposta = r
+    const chave = area.contains(document.activeElement) ? document.activeElement.dataset.foco : null
+    area.replaceChildren(pintarAbas(r.abas), ...(r.itens.length ? [pintarTabela(r.itens), pintarPe(r, paginas)] : [pintarVazio()]))
+    if (!chave) return
+    const alvo = chave === 'tamanho' ? area.querySelector('select') : acharFoco(chave)
+    const vivo = [alvo, acharFoco('pagina-anterior'), acharFoco('pagina-proxima'), acharFoco('aba-todas')].find((b) => b && !b.disabled)
+    vivo?.focus({ preventScroll: true })
+  }
+
+  function pintarAbas(abas) {
+    const atual = recorte.atual().situacao ?? 'todas'
+    const linha = no('div', 'case-tabs')
+    for (const [id, rotulo, cor] of ABAS) {
+      const b = comFoco(botao('', ...(cor ? [no('i', 'st ' + cor)] : []), rotulo + ' ', no('b', null, numero(abas[id]))), 'aba-' + id)
+      b.setAttribute('aria-pressed', String(id === atual))
+      b.addEventListener('click', () => mudar({ situacao: id === 'todas' ? null : id }))
+      linha.append(b)
+    }
+    return linha
+  }
+
+  function pintarTabela(itens) {
+    const topo = no('tr')
+    for (const [id, rotulo] of COLUNAS) {
+      const { ordem, dir } = preferencias
+      const th = no('th')
+      th.scope = 'col'
+      if (id === ordem) th.setAttribute('aria-sort', dir === 1 ? 'ascending' : 'descending')
+      const b = comFoco(botao('', rotulo, icone(id === ordem ? (dir === 1 ? 'arrow-up' : 'arrow-down') : 'arrow-up-down')), 'ordem-' + id)
+      b.addEventListener('click', () => {
+        preferencias.dir = preferencias.ordem === id ? -preferencias.dir : 1
+        preferencias.ordem = id
+        recomecar()
+      })
+      th.append(b)
+      topo.append(th)
+    }
+    const acoes = no('th')
+    acoes.colSpan = altera ? 2 : 1
+    acoes.setAttribute('aria-label', 'Ações')
+    topo.append(acoes)
+    const thead = no('thead')
+    thead.append(topo)
+    const tbody = no('tbody')
+    tbody.append(...itens.map(pintarLinha))
+    const t = no('table', 'cases')
+    t.append(thead, tbody)
+    const rolagem = no('div', 'scroll')
+    rolagem.append(t)
+    return rolagem
+  }
+
+  function pintarLinha(x) {
+    const jo = protocoloTexto(x.protocolo)
+    const tr = no('tr')
+    tr.dataset.record = jo
+    const abrir = (e) => { e.stopPropagation?.(); abrirUma(x) }
+    tr.addEventListener('click', abrir)
+
+    const pequeno = no('small', null, jo)
+    if (x.tem_foto) pequeno.append(comRotulo('camera', 'Com foto'))
+    if (x.sinalizada) pequeno.append(comRotulo('flag', 'Revisão manual' + (x.motivo_sinal ? ' · ' + x.motivo_sinal : '')))
+    const nome = no('span', null, rotuloCategoria(x.categoria))
+    nome.append(pequeno)
+    const principal = comFoco(botao('opencase', arte(x.categoria), nome), 'abrir-' + x.problema_id)
+    principal.addEventListener('click', abrir)
+    const registro = no('span', null, data(x.registrado_em))
+    registro.append(no('small', null, hora(x.registrado_em)))
+    const apoios = no('span', 'supports')
+    apoios.append(icone('users'), numero(x.apoios))
+    const seta = comFoco(botao('', icone('chevron-right')), 'seta-' + x.problema_id)
+    seta.setAttribute('aria-label', 'Abrir ' + jo)
+    seta.addEventListener('click', abrir)
+
+    const pendente = x.situacao === 'aberto' || x.situacao === 'validacao'
+    const celulas = [
+      [principal], [no('b', null, x.bairro ?? SEM_BAIRRO)], [registro],
+      [duracao(x.duracao_min, x.situacao), pendente && x.duracao_min >= DEMORA ? 'old' : null],
+      [apoios], [etiqueta(x.situacao)],
+      ...(altera ? [[comFoco(botaoMarca(x.protocolo, x.acompanhando, (b) => marcar(x, b)), 'marca-' + x.problema_id)]] : []),
+      [seta],
+    ]
+    for (const [conteudo, classe] of celulas) {
+      const td = no('td', classe)
+      td.append(conteudo)
+      tr.append(td)
+    }
+    return tr
+  }
+  function comRotulo(nomeDoIcone, texto) {
+    const s = no('span')
+    s.title = texto
+    s.setAttribute('role', 'img')
+    s.setAttribute('aria-label', texto)
+    s.append(icone(nomeDoIcone))
+    return s
+  }
+
+  function pintarPe(r, paginas) {
+    const { tamanho } = preferencias
+    const inicio = (pagina - 1) * tamanho
+    const linhas = no('select', 'compact')
+    linhas.id = 'case-size'
+    linhas.dataset.foco = 'tamanho'
+    linhas.setAttribute('aria-label', 'Linhas por página')
+    for (const v of TAMANHOS) { const o = no('option', null, v + ' por página'); o.value = String(v); linhas.append(o) }
+    linhas.value = String(tamanho)
+    linhas.addEventListener('change', () => { preferencias.tamanho = Number(linhas.value); recomecar() })
+    const passo = (n, rotulo, chave, desenho) => {
+      const b = comFoco(botao('', icone(desenho)), chave)
+      b.setAttribute('aria-label', rotulo)
+      b.disabled = pagina + n < 1 || pagina + n > paginas
+      b.addEventListener('click', () => { pagina += n; bloco.carregar(); caixa.scrollIntoView({ block: 'start' }) })
+      return b
+    }
+    const ferramentas = no('div', 'tools')
+    ferramentas.append(linhas, passo(-1, 'Anterior', 'pagina-anterior', 'chevron-left'), `${numero(pagina)} / ${numero(paginas)}`, passo(1, 'Próxima', 'pagina-proxima', 'chevron-right'))
+    const pe = no('div', 'row footcase')
+    pe.append(no('span', null, `${numero(inicio + 1)}–${numero(Math.min(r.total, inicio + tamanho))} de ${contagem(r.total, 'ocorrência', 'ocorrências')}`), ferramentas)
+    return pe
+  }
+
+  function pintarVazio() {
+    const r = recorte.atual()
+    const limparAqui = botao('', 'Limpar filtros')
+    limparAqui.addEventListener('click', limpar)
+    if (!ehProtocolo(extra.busca)) {
+      const v = no('div', 'empty', 'Nenhuma ocorrência encontrada. ')
+      v.append(limparAqui)
+      return v
+    }
+    const v = no('div', 'empty protocolo')
+    const jo = protocoloTexto(extra.busca.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))
+    const outros = r.bairro != null || r.categoria != null || r.situacao != null || extra.dias || extra.exibir
+    v.append(
+      no('p', null, `Nenhuma ocorrência com o protocolo ${jo} de ${dataDoDia(r.de)} a ${dataDoDia(r.ate)}.`),
+      no('p', null, `A busca olha só o período escolhido${outros ? ' e os outros filtros' : ''}. Se a ocorrência for mais antiga, mude o período.`),
+      limparAqui,
+    )
+    return v
+  }
+
+  const bloco = criarBloco({
+    alvos: [caixa],
+    sinal,
+    pedir: (s) => dados.rpc('admin_ocorrencias_listar', {
+      p_filtros: filtros(), p_ordem: preferencias.ordem, p_dir: preferencias.dir, p_pagina: pagina, p_tamanho: preferencias.tamanho,
+    }, { sinal: s }),
+    pintar,
+    aoFalhar: (e, tentar) => { resposta = null; area.replaceChildren(estadoDoErro(e, tentar)) },
+  })
+
+  // ===== acompanhar e ficha =====
+  // true: com "Somente as que acompanho", marcar muda quem está na lista.
+  function aoMarcar(id, ligado) {
+    const x = resposta?.itens.find((i) => i.problema_id === id)
+    if (x) x.acompanhando = ligado
+    if (sinal.aborted) return false
+    if (extra.exibir === 'acompanhadas') { bloco.carregar(); return true }
+    if (x) pintar(resposta)
+    return false
+  }
+  async function marcar(x, b) {
+    b.setAttribute('aria-busy', 'true')
+    try {
+      aoMarcar(x.problema_id, await acompanhar(dados, x.problema_id, !x.acompanhando))
+    } catch (e) {
+      if (sinal.aborted || e.codigo === 'abortado') return
+      b.removeAttribute('aria-busy')
+      avisar(e.message)
+    }
+  }
+
+  function abrirUma(x, aoSairDaPrimeira) {
+    abrirFicha({ id: x.problema_id, protocolo: x.protocolo }, {
+      modo: 'lista', dados, cliente, can, avisar, aoSairDaPrimeira,
+      foco: (item) => acharFoco('abrir-' + item.id),
+      sequencia: {
+        async lugar(item, s) {
+          const v = await dados.rpc('admin_ocorrencia_vizinhas', { p_filtros: filtros(), p_ordem: preferencias.ordem, p_dir: preferencias.dir, p_problema: item.id }, { sinal: s })
+          return {
+            anterior: v.anterior ? { id: v.anterior } : null, proxima: v.proxima ? { id: v.proxima } : null, posicao: v.posicao,
+            fora: v.fora_do_filtro, rotulo: v.fora_do_filtro ? 'Fora do filtro' : `${numero(v.posicao)} de ${numero(v.total)}`,
+          }
+        },
+        // A lista por baixo acompanha a página da ficha aberta.
+        aoMostrar(_item, l) {
+          const p = l.posicao ? Math.ceil(l.posicao / preferencias.tamanho) : pagina
+          if (p !== pagina && !sinal.aborted) { pagina = p; bloco.carregar() }
+        },
+        aoMarcar,
+      },
+    })
+  }
+
+  // #lista?protocolo=N (o detalhe da Visão geral e do Mapa): a ficha só abre pelo id, que sai da própria lista.
+  async function abrirDoEndereco(n) {
+    const jo = protocoloTexto(n)
+    let r
+    try {
+      r = await dados.rpc('admin_ocorrencias_listar', {
+        p_filtros: { ...filtros(), aba: 'todas', busca: jo }, p_ordem: 'registro', p_dir: -1, p_pagina: 1, p_tamanho: 10,
+      }, { sinal })
+    } catch (e) {
+      if (!sinal.aborted && e.codigo !== 'abortado') avisar(e.message)
+      return
+    }
+    if (sinal.aborted || dialogosAbertos() || extra.busca) return
+    const x = r.itens.find((i) => i.protocolo === n)
+    if (x) return abrirUma(x, () => { if (!sinal.aborted) esquecerParametros() })
+    esquecerParametros()
+    extra.busca = campo.value = jo
+    recomecar()
+  }
+
+  bloco.carregar()
+  if (/^\d{1,15}$/.test(rota.params?.protocolo ?? '')) abrirDoEndereco(Number(rota.params.protocolo))
+
+  return {
+    aoMudarRecorte: recomecar,
+    dispose() { clearTimeout(espera); controle.abort(); desfazer() },
+  }
+}

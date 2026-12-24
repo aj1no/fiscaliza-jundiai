@@ -466,8 +466,8 @@
     "ajustes": 0,
     "altura": 1292,
     "bruto": {
-      "produto_oficial": 89392,
-      "produto_kit": 68274,
+      "produto_oficial": 49345,
+      "produto_kit": 27365,
       "kit_oficial": 30457
     },
     "maior_regiao": {
@@ -476,7 +476,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 68274,
+    "total": 27365,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -492,9 +492,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 3.6696981424148607,
+    "pct_total": 1.470856983144135,
     "pct_fora": 0,
-    "pct_livre": 3.2083118335053324,
+    "pct_livre": 3.196701926384589,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -592,21 +592,6 @@
         "pixels": 510
       },
       {
-        "id": "seta-ficha-1",
-        "tipo": "cor",
-        "pixels": 40
-      },
-      {
-        "id": "seta-ficha-2",
-        "tipo": "cor",
-        "pixels": 40
-      },
-      {
-        "id": "seta-ficha-3",
-        "tipo": "cor",
-        "pixels": 40
-      },
-      {
         "id": "nome-do-dono-1",
         "tipo": "texto",
         "pixels": 1451
@@ -620,16 +605,6 @@
         "id": "nome-do-dono-3",
         "tipo": "texto",
         "pixels": 1586
-      },
-      {
-        "id": "botao-historico",
-        "tipo": "do_kit",
-        "pixels": 17999
-      },
-      {
-        "id": "fundo-sob-o-detalhe",
-        "tipo": "do_kit",
-        "pixels": 22790
       },
       {
         "id": "rodape-linha-1",
@@ -732,8 +707,8 @@
     "ajustes": 0,
     "altura": 1292,
     "bruto": {
-      "produto_oficial": 96206,
-      "produto_kit": 68750,
+      "produto_oficial": 57148,
+      "produto_kit": 27786,
       "kit_oficial": 40305
     },
     "maior_regiao": {
@@ -742,7 +717,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 68750,
+    "total": 27786,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -758,9 +733,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 3.695282937736498,
+    "pct_total": 1.493485552115583,
     "pct_fora": 0,
-    "pct_livre": 3.2083118335053324,
+    "pct_livre": 3.196701926384589,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -858,21 +833,6 @@
         "pixels": 515
       },
       {
-        "id": "seta-ficha-1",
-        "tipo": "cor",
-        "pixels": 40
-      },
-      {
-        "id": "seta-ficha-2",
-        "tipo": "cor",
-        "pixels": 40
-      },
-      {
-        "id": "seta-ficha-3",
-        "tipo": "cor",
-        "pixels": 40
-      },
-      {
         "id": "nome-do-dono-1",
         "tipo": "texto",
         "pixels": 1471
@@ -886,16 +846,6 @@
         "id": "nome-do-dono-3",
         "tipo": "texto",
         "pixels": 1615
-      },
-      {
-        "id": "botao-historico",
-        "tipo": "do_kit",
-        "pixels": 18054
-      },
-      {
-        "id": "fundo-sob-o-detalhe",
-        "tipo": "do_kit",
-        "pixels": 22790
       },
       {
         "id": "rodape-linha-1",

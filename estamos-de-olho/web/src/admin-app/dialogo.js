@@ -6,10 +6,27 @@ import { icone } from './icones.js'
 const pilha = []
 let seq = 0
 
+// Põe um <dialog> já montado (a ficha, a foto ampliada) na pilha e devolve como fechar. foco(): para onde o
+// foco volta, quando quem abriu pode ter sido redesenhado.
+export function abrirCamada(d, { aoFechar, foco } = {}) {
+  const anterior = document.activeElement
+  d.addEventListener('close', () => {
+    const i = pilha.indexOf(d)
+    if (i >= 0) pilha.splice(i, 1)
+    d.remove()
+    const volta = [foco?.(), anterior].find((e) => typeof e?.focus === 'function' && e.isConnected)
+    volta?.focus({ preventScroll: true })
+    aoFechar?.()
+  })
+  document.body.append(d)
+  pilha.push(d)
+  d.showModal()
+  return () => { if (d.open) d.close() }
+}
+
 // abrirDialogo({titulo, corpo: [nós], classe}) → {dialogo, conteudo, fechar}. Mesmo desenho do kit
 // (dash.js:42-46): .row com h2 e o botão .close, depois o corpo.
 export function abrirDialogo({ titulo, corpo = [], classe = '', aoFechar } = {}) {
-  const anterior = document.activeElement
   const d = no('dialog', classe || null)
   const id = `dlg-${++seq}`
   d.setAttribute('aria-labelledby', id)
@@ -24,18 +41,8 @@ export function abrirDialogo({ titulo, corpo = [], classe = '', aoFechar } = {})
   linha.append(h2, fecharBotao)
   conteudo.append(linha, ...corpo)
   d.append(conteudo)
-  const fechar = () => { if (d.open) d.close() }
+  const fechar = abrirCamada(d, { aoFechar })
   fecharBotao.addEventListener('click', fechar)
-  d.addEventListener('close', () => {
-    const i = pilha.indexOf(d)
-    if (i >= 0) pilha.splice(i, 1)
-    d.remove()
-    if (anterior && typeof anterior.focus === 'function' && anterior.isConnected) anterior.focus({ preventScroll: true })
-    aoFechar?.()
-  })
-  document.body.append(d)
-  pilha.push(d)
-  d.showModal()
   return { dialogo: d, conteudo, fechar }
 }
 

@@ -59,6 +59,12 @@ import {
   Layers,
   LocateFixed,
   Info,
+  Camera,
+  Flag,
+  ChevronLeft,
+  Expand,
+  ImageOff,
+  Maximize2,
 } from 'lucide'
 
 const MAPA = {
@@ -119,6 +125,12 @@ const MAPA = {
   'layers': Layers,
   'locate-fixed': LocateFixed,
   'info': Info,
+  'camera': Camera,
+  'flag': Flag,
+  'chevron-left': ChevronLeft,
+  'expand': Expand,
+  'image-off': ImageOff,
+  'maximize-2': Maximize2,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

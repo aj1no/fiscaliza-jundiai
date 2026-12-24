@@ -1,0 +1,385 @@
+// A ficha única: sequência, Escape, foco, respostas atrasadas, notas, acompanhar e limpeza das fotos.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { adiada, assentar, comDado, comTexto, instalarDom } from '../../teste/dom-painel.js'
+import { criarDados } from '../dados.js'
+import { desmontarTudo, configurarDesmontagem } from '../sessao.js'
+import { abrirDialogo, dialogosAbertos, fecharTodos } from '../dialogo.js'
+
+vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
+const { abrirFicha } = await import('./ficha.js')
+
+const relato = (extra = {}) => ({ relato_id: 'r1', autor: { conta_id: 'abcdef12-0000-0000-0000-000000000000', apelido: 'ana' }, descricao: 'Buraco <b>fundo</b>', foto_path: 'f1.jpg', oculto: false, criado_em: '2026-12-20T05:34:00Z', ...extra })
+const fichaDe = (n, extra = {}) => ({
+  protocolo: n, categoria: 'buraco', bairro: 'Centro', situacao: 'aberto', registrado_em: '2026-12-20T05:34:00Z', apoios: 3, ponto: { lat: -23.18, lng: -46.88 },
+  relatos: [relato()], linha_do_tempo: { eventos: [{ tipo: 'relatado', ciclo: 1, criado_em: '2026-12-20T05:34:00Z' }], ciclos: [], decisoes: [] },
+  notas: [], acompanhando: false, moderacao: null, possiveis_duplicatas: [], ...extra,
+})
+
+let chamadas
+let responder
+let mapas
+let opcoes
+let abridor
+let assinaturas
+const sheet = () => document.querySelector('dialog#sheet')
+const nomes = () => chamadas.map((c) => c.nome)
+const aba = (t) => comDado(sheet(), 'pane', t).click()
+const item = (n) => ({ id: 'id-' + n })
+const carregarFotos = async () => { await assentar(); for (const i of document.querySelectorAll('img')) if (i.src?.startsWith('https://assinada')) i.disparar('load'); await assentar() }
+
+function abrir(extra = {}, letras = 'RW') {
+  const cliente = {
+    rpc: (nome, args) => { chamadas.push({ nome, args }); const r = Promise.resolve().then(() => responder(nome, args)); return r.then((data) => ({ data }), (e) => ({ error: { message: e.message } })) },
+    storage: { from: () => ({ createSignedUrls: async (ps) => { assinaturas.push(ps); return { data: ps.map((p) => ({ path: p, signedUrl: 'https://assinada/' + p, error: null })) } } }) },
+  }
+  opcoes = {
+    dados: criarDados({ cliente }), cliente, can: (_a, l) => letras.includes(l.toUpperCase()), avisar: vi.fn(),
+    importar: async () => ({ criarMapaDaFicha: () => { const m = { remove: vi.fn(), resize() {} }; mapas.push(m); return m } }),
+    sequencia: {
+      lugar: vi.fn(async (i) => { const n = Number(i.id.slice(3)); return { anterior: n > 1 ? item(n - 1) : null, proxima: n < 3 ? item(n + 1) : null, fora: false, rotulo: `${n} de 3` } }),
+      aoMostrar: vi.fn(), aoMarcar: vi.fn(),
+    },
+    ...extra,
+  }
+  abrirFicha(item(1), opcoes)
+}
+
+beforeEach(() => {
+  chamadas = []; mapas = []; assinaturas = []
+  responder = (nome, a) => (nome === 'admin_ocorrencia_ficha' ? fichaDe(Number(a.p_problema.slice(3))) : nome === 'admin_nota_adicionar' ? { autor_nome: 'Dono', criado_em: '2026-12-22T18:00:00Z', texto: a.p_texto } : { acompanhando: a.p_ligado })
+  instalarDom()
+  configurarDesmontagem({ fecharDialogos: fecharTodos, revogar() {} })
+  abridor = document.createElement('button')
+  document.body.append(abridor)
+  abridor.focus()
+})
+afterEach(async () => { desmontarTudo(); await assentar(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('abrir, navegar e fechar', () => {
+  it('uma leitura por ficha, sem admin_registrar_acesso e sem buscar as vizinhas antes', async () => {
+    abrir()
+    await assentar()
+    expect(nomes()).toEqual(['admin_ocorrencia_ficha'])
+    expect(sheet().textContent).toContain('JO-00001')
+    expect(sheet().textContent).toContain('1 de 3')
+    expect(sheet().getAttribute('aria-labelledby')).toBe('case-title')
+  })
+  it('o texto do cidadão entra como texto', async () => {
+    abrir()
+    await assentar()
+    expect(sheet().textContent).toContain('Buraco <b>fundo</b>')
+  })
+  it('Próxima mantém a aba e avisa a lista; nas pontas o botão desliga', async () => {
+    abrir()
+    await assentar()
+    expect(sheet().querySelector('#prevrec').disabled).toBe(true)
+    aba('Histórico')
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    expect(sheet().textContent).toContain('JO-00002')
+    expect(comDado(sheet(), 'pane', 'Histórico').getAttribute('aria-pressed')).toBe('true')
+    expect(opcoes.sequencia.aoMostrar.mock.calls.map((c) => c[0].id)).toEqual(['id-1', 'id-2'])
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    expect(sheet().querySelector('#nextrec').disabled).toBe(true)
+  })
+  it('ficha atrasada não escreve por cima da mais nova', async () => {
+    const lenta = adiada()
+    abrir()
+    await assentar()
+    responder = (_n, a) => (a.p_problema === 'id-2' ? lenta.promessa : fichaDe(3))
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    lenta.ok(fichaDe(2))
+    await assentar()
+    expect(sheet().textContent).toContain('JO-00003')
+    expect(sheet().textContent).not.toContain('JO-00002')
+  })
+  it('o foco vai para a aba escolhida e, ao fechar, volta para quem abriu', async () => {
+    abrir()
+    await assentar()
+    aba('Notas')
+    expect(document.activeElement.dataset.pane).toBe('Notas')
+    document.teclarEscape()
+    await assentar()
+    expect(sheet()).toBe(null)
+    expect(document.activeElement).toBe(abridor)
+  })
+  it('a lista pode dizer para onde o foco volta', async () => {
+    const outro = document.createElement('button')
+    document.body.append(outro)
+    abrir({ foco: () => outro })
+    await assentar()
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    expect(document.activeElement).toBe(outro)
+  })
+  it('Escape fecha a foto primeiro, depois a ficha', async () => {
+    abrir()
+    await carregarFotos()
+    sheet().querySelector('button.photo').click()
+    expect(dialogosAbertos()).toBe(2)
+    document.teclarEscape()
+    await assentar()
+    expect(document.querySelector('dialog.fullpic')).toBe(null)
+    expect(sheet().open).toBe(true)
+    document.teclarEscape()
+    await assentar()
+    expect(dialogosAbertos()).toBe(0)
+  })
+  it('clique no fundo, à esquerda da ficha, fecha; dentro dela, não', async () => {
+    abrir()
+    await assentar()
+    const s = sheet()
+    s.disparar('click', { clientX: 950 })
+    expect(s.open).toBe(true)
+    s.disparar('click', { clientX: 100 })
+    expect(s.open).toBe(false)
+  })
+  it('falha ao abrir: o erro com nova tentativa', async () => {
+    responder = () => { throw new Error('nao_encontrado') }
+    abrir()
+    await assentar()
+    expect(sheet().textContent).toContain('Não encontramos este registro.')
+    responder = () => fichaDe(1)
+    comTexto(sheet(), 'button', 'Tentar novamente').click()
+    await assentar()
+    expect(sheet().textContent).toContain('JO-00001')
+  })
+})
+
+describe('conteúdo honesto', () => {
+  it('sem decisão e sem afirmar que a moderação está em dia', async () => {
+    abrir()
+    await assentar()
+    expect(sheet().textContent).not.toMatch(/Sem pendências|Aprovar|Recusar/)
+    expect(sheet().querySelector('#review-box').hidden).toBe(true)
+  })
+  it('em validação: aguardando a comunidade', async () => {
+    responder = () => fichaDe(1, { situacao: 'validacao' })
+    abrir()
+    await assentar()
+    expect(sheet().querySelector('#review-box').textContent).toBe('Aguardando validação da comunidade')
+  })
+  it('sem foto, foto que não assina e conta excluída são três coisas', async () => {
+    responder = () => fichaDe(1, { relatos: [relato({ foto_path: null })] })
+    abrir()
+    await assentar()
+    expect(sheet().textContent).toContain('Sem foto anexada')
+    fecharTodos(); await assentar()
+    responder = () => fichaDe(1, { relatos: [relato({ autor: { excluida: true }, foto_path: null })] })
+    abrir()
+    await assentar()
+    expect(sheet().textContent).toContain('Foto indisponível: conta excluída')
+    fecharTodos(); await assentar()
+    responder = () => fichaDe(1)
+    abrir({ cliente: { storage: { from: () => ({ createSignedUrls: async () => ({ data: null, error: {} }) }) } } })
+    await assentar()
+    expect(sheet().textContent).toContain('Foto indisponível')
+    expect(sheet().textContent).not.toContain('Sem foto anexada')
+  })
+  it('a linha do tempo junta eventos e decisões em ordem, com autor e motivo', async () => {
+    responder = () => fichaDe(1, { situacao: 'recusado', linha_do_tempo: { ciclos: [], eventos: [{ tipo: 'relatado', ciclo: 1, criado_em: '2026-12-20T05:34:00Z' }, { tipo: 'expirado', ciclo: 1, criado_em: '2026-12-22T05:34:00Z' }],
+      decisoes: [{ acao: 'recusa', rotulo: 'Análise recusada', ator_nome: null, criado_em: '2026-12-21T05:34:00Z', motivo: 'Foto de outro lugar', de: 'pendente', para: 'expirado', decisao: null, relato_id: null }] } })
+    abrir()
+    await assentar()
+    aba('Histórico')
+    const eventos = sheet().querySelectorAll('.event')
+    expect(eventos.map((e) => e.querySelector('b').textContent)).toEqual(['Relato recebido', 'Análise recusada', 'Expirada'])
+    expect(eventos[1].textContent).toContain('Sistema')
+    expect(eventos[1].textContent).toContain('Foto de outro lugar')
+  })
+  it('possíveis duplicatas são só contexto e abrem a outra ficha', async () => {
+    responder = (_n, a) => fichaDe(Number(a.p_problema.slice(3)), a.p_problema === 'id-1' ? { possiveis_duplicatas: [{ problema_id: 'id-3', protocolo: 3, situacao: 'aberto', registrado_em: '2026-12-20T05:34:00Z', distancia_m: 40 }] } : {})
+    abrir()
+    await assentar()
+    comTexto(sheet(), 'button', 'JO-00003').click()
+    await assentar()
+    expect(sheet().querySelector('.protocol').textContent).toBe('JO-00003')
+  })
+})
+
+describe('notas', () => {
+  const escrever = (t) => { sheet().querySelector('textarea').value = t; sheet().querySelector('textarea').disparar('input') }
+  const salvar = () => sheet().querySelector('form#draft').disparar('submit', { preventDefault() {} })
+  const notas = () => chamadas.filter((c) => c.nome === 'admin_nota_adicionar').map((c) => c.args)
+  it('falha guarda o texto, e a nova tentativa usa a mesma operação; texto novo, outra', async () => {
+    abrir()
+    await assentar()
+    aba('Notas')
+    const certo = responder
+    responder = () => { throw new Error('Failed to fetch') }
+    escrever('Primeira')
+    salvar()
+    await assentar()
+    expect(sheet().querySelector('textarea').value).toBe('Primeira')
+    expect(sheet().querySelector('#log').textContent).not.toContain('Primeira')
+    expect(sheet().textContent).toContain('Sem conexão')
+    responder = certo
+    salvar()
+    await assentar()
+    expect(sheet().querySelector('textarea').value).toBe('')
+    expect(sheet().querySelector('#log').textContent).toContain('Primeira')
+    escrever('Segunda')
+    salvar()
+    await assentar()
+    const [a, b, c] = notas()
+    expect(a.p_operacao).toBe(b.p_operacao)
+    expect(c.p_operacao).not.toBe(b.p_operacao)
+    expect(nomes().filter((n) => n === 'admin_ocorrencia_ficha')).toHaveLength(1)
+  })
+  it('dois cliques seguidos gravam uma vez', async () => {
+    abrir()
+    await assentar()
+    aba('Notas')
+    escrever('Uma')
+    salvar(); salvar()
+    await assentar()
+    expect(notas()).toHaveLength(1)
+  })
+  it('o rascunho fica com a ficha dele: outra ficha abre vazia, e na volta o texto está lá', async () => {
+    abrir()
+    await assentar()
+    aba('Notas')
+    escrever('Rascunho da 1')
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    expect(sheet().querySelector('textarea').value).toBe('')
+    sheet().querySelector('#prevrec').click()
+    await assentar()
+    expect(sheet().querySelector('textarea').value).toBe('Rascunho da 1')
+  })
+  it('a nota que chega depois da troca de ficha não aparece na outra', async () => {
+    const lenta = adiada()
+    abrir()
+    await assentar()
+    aba('Notas')
+    const certo = responder
+    responder = (n, a) => (n === 'admin_nota_adicionar' ? lenta.promessa : certo(n, a))
+    escrever('Da primeira')
+    salvar()
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    lenta.ok({ autor_nome: 'Dono', criado_em: '2026-12-22T18:00:00Z', texto: 'Da primeira' })
+    await assentar()
+    expect(sheet().textContent).not.toContain('Da primeira')
+  })
+  it('fechar e reabrir com a nota ainda indo: ela aparece uma vez, e o campo esvazia', async () => {
+    const lenta = adiada()
+    abrir()
+    await assentar()
+    aba('Notas')
+    const certo = responder
+    responder = (n, a) => (n === 'admin_nota_adicionar' ? lenta.promessa : certo(n, a))
+    escrever('Em trânsito')
+    salvar()
+    fecharTodos(); await assentar()
+    abrir()
+    await assentar()
+    aba('Notas')
+    expect(sheet().querySelector('textarea').value).toBe('Em trânsito')
+    lenta.ok({ autor_nome: 'Dono', criado_em: '2026-12-22T18:00:00Z', texto: 'Em trânsito' })
+    await assentar()
+    expect(sheet().querySelector('#log').querySelectorAll('article')).toHaveLength(1)
+    expect(sheet().querySelector('textarea').value).toBe('')
+  })
+  it('sem Alterar: lê as notas, sem formulário e sem marcador', async () => {
+    responder = () => fichaDe(1, { notas: [{ autor_nome: 'Dono', criado_em: '2026-12-22T18:00:00Z', texto: 'Nota lida' }] })
+    abrir({}, 'R')
+    await assentar()
+    aba('Notas')
+    expect(sheet().textContent).toContain('Nota lida')
+    expect(sheet().querySelector('form')).toBe(null)
+    expect(sheet().querySelector('.mark')).toBe(null)
+  })
+})
+
+describe('acompanhar', () => {
+  it('só muda depois do sucesso, repete a operação e não relê a ficha', async () => {
+    abrir()
+    await assentar()
+    const certo = responder
+    responder = () => { throw new Error('Failed to fetch') }
+    sheet().querySelector('.mark').click()
+    await assentar()
+    expect(sheet().querySelector('.mark').getAttribute('aria-pressed')).toBe('false')
+    responder = certo
+    sheet().querySelector('.mark').click()
+    await assentar()
+    expect(sheet().querySelector('.mark').getAttribute('aria-pressed')).toBe('true')
+    const ops = chamadas.filter((c) => c.nome === 'admin_acompanhar').map((c) => c.args.p_operacao)
+    expect(ops[0]).toBe(ops[1])
+    expect(opcoes.sequencia.aoMarcar).toHaveBeenCalledWith('id-1', true)
+    expect(nomes().filter((n) => n === 'admin_ocorrencia_ficha')).toHaveLength(1)
+  })
+})
+
+describe('fotos e saída', () => {
+  const comSrc = () => document.querySelectorAll('img').filter((i) => i.src?.startsWith('https://assinada'))
+  it('uma assinatura para todas as fotos da ficha', async () => {
+    responder = () => fichaDe(1, { relatos: [relato(), relato({ relato_id: 'r2', foto_path: 'f2.jpg' })] })
+    abrir()
+    await carregarFotos()
+    expect(assinaturas).toEqual([['f1.jpg', 'f2.jpg']])
+    expect(comSrc()).toHaveLength(2)
+  })
+  it('trocar de ficha ou fechar limpa os src e desfaz o mapa', async () => {
+    abrir()
+    await carregarFotos()
+    const [img] = comSrc()
+    sheet().querySelector('#nextrec').click()
+    expect(img.src).toBe('')
+    expect(mapas[0].remove).toHaveBeenCalled()
+    await carregarFotos()
+    const [outra] = comSrc()
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    expect(outra.src).toBe('')
+  })
+  it('sair da conta esvazia na hora, também a foto aberta, e o que chegar depois não pinta', async () => {
+    abrir()
+    await carregarFotos()
+    sheet().querySelector('button.photo').click()
+    await carregarFotos()
+    const s = sheet()
+    const imgs = comSrc()
+    expect(imgs).toHaveLength(2)
+    desmontarTudo()
+    expect(imgs.map((i) => i.src)).toEqual(['', ''])
+    expect(s.textContent).toBe('')
+    expect(dialogosAbertos()).toBe(0)
+  })
+  it('a assinatura que chega depois de fechar não vira src', async () => {
+    const lenta = adiada()
+    abrir({ cliente: { storage: { from: () => ({ createSignedUrls: () => lenta.promessa }) } } })
+    await assentar()
+    const img = sheet().querySelector('button.photo').querySelector('img')
+    desmontarTudo()
+    lenta.ok({ data: [{ path: 'f1.jpg', signedUrl: 'https://assinada/f1.jpg', error: null }] })
+    await assentar()
+    expect(img.src ?? '').toBe('')
+  })
+})
+
+describe('a partir do histórico', () => {
+  it('"Voltar ao histórico", a decisão no topo e o autor do relato original', async () => {
+    const contexto = document.createElement('div')
+    contexto.textContent = 'Relato aprovado'
+    abrir({ modo: 'historico', contexto: () => contexto })
+    await assentar()
+    expect(sheet().querySelector('#back-member').textContent).toBe('Voltar ao histórico')
+    expect(sheet().querySelector('.casebody').textContent).toMatch(/^Relato aprovado/)
+    expect(sheet().textContent).toContain('Relato original · Conta #abcdef12')
+    expect(sheet().querySelector('#review-box')).toBe(null)
+    sheet().querySelector('#back-member').click()
+    await assentar()
+    expect(document.activeElement).toBe(abridor)
+  })
+})
+
+it('abrirDialogo continua igual', async () => {
+  const { dialogo } = abrirDialogo({ titulo: 'Oi' })
+  expect(dialogo.querySelector('h2').textContent).toBe('Oi')
+})

@@ -36,3 +36,26 @@
 .metric small{min-height:23px}
 .loading-geo[role=alert]{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(320px,86%);padding:16px;text-align:center;line-height:1.5;pointer-events:auto}
 .parcial{margin:10px 0 0}
+
+/* ===== Ocorrências e ficha (lote 04) ===== */
+/* De comunidade.css do kit, só o que a ficha aberta a partir de outra tela usa. */
+#sheet.from-member::backdrop{background:#052c275c}
+#back-member{color:var(--line);padding-block:8px;font-size:13px}
+.activity-source{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--soft);border-radius:16px;margin-bottom:18px;font-size:13px}
+.activity-source>svg{color:var(--line);width:21px;height:21px}
+.activity-source small{margin-top:3px;font-size:12px}
+@media(max-width:540px){.from-member .shead{padding-inline:15px}}
+/* A aba que o kit não tem (D13), e a foto inteira na ampliação: as reais não são quadradas. */
+.st.expirado{background:var(--mute)}
+.fullpic .photo img{object-fit:contain}
+.ficha-aviso{margin:0;padding:10px 0 0;font-size:13px;line-height:1.5;color:#a03b22}.dark .ficha-aviso{color:#ffb39e}
+.casebody .descricao{white-space:pre-wrap;overflow-wrap:anywhere}
+.casebody .relato+.relato{border-top:1px solid var(--edge);margin-top:20px;padding-top:16px}
+.casebody .absent+.btn{margin-top:10px}
+.maplabel button{color:var(--line)}
+#smallmap{position:relative;overflow:hidden}
+.duplicata{display:flex;width:100%;justify-content:flex-start;text-align:left;gap:10px;flex-wrap:wrap;padding:11px 4px;border-bottom:1px solid var(--edge);font-size:13px}
+.duplicata small{margin:0 0 0 auto}
+.empty.protocolo{line-height:1.7}
+.emblema{display:contents}
+.cases small span{display:inline-flex}
