@@ -17,7 +17,7 @@
 // - Recusa gravar se a página mostrar QR code ou segredo da segunda etapa, ou um e-mail fora de @teste.local.
 // Saída: pasta temporária (%TEMP%/jdo-admin-v1/capturas/…); comparar.mjs copia para docs/ o que passar.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { basename, join } from 'node:path'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescartavel } from './comum.mjs'
 import { folhaDoKit } from './fotos-prova.mjs'
 import { semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
@@ -191,10 +191,17 @@ async function fotografar(page, arquivo, fullPage) {
     await foto()
   }
   if (!temDesenho(inteiro.imagem, inteiro.caixa, minimo)) throw new ErroCurto('o mapa está em branco na janela')
-  // Mais abaixo que a parte à vista, não há o que comparar na captura: o mapa todo já foi conferido.
-  if (naFoto.height < BLOCO) { await foto(arquivo); return }
+  if (mapaForaDaVista({ altura: naFoto.height, noDialogo: await page.locator('dialog .maplibregl-map').count() > 0 })) {
+    console.log(`${basename(arquivo, '.png')}: o mapa está fora da parte à vista do diálogo; conferido inteiro na janela, e não na captura`)
+    await foto(arquivo)
+    return
+  }
   if (!mesmoMapa(naJanela.imagem, naJanela.caixa, decodificar(await foto(arquivo)), naFoto, minimo)) throw new ErroCurto('o mapa da captura não é o que a janela mostrava')
 }
+
+// Num diálogo que rola, o mapa pode ficar abaixo da parte à vista: com menos de um bloco à mostra, não há o que
+// conferir na captura. Fora de um diálogo, isso é sempre erro.
+export const mapaForaDaVista = ({ altura, noDialogo }) => noDialogo && altura < BLOCO
 
 const caixaDoMapa = (page) => page.locator('.maplibregl-map').first().boundingBox()
 

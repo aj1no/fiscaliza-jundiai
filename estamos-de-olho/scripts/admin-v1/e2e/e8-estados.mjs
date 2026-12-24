@@ -3,19 +3,20 @@
 // 2. Erro do servidor e falta de conexão, na lista e na ficha, com a volta pelo "Tentar novamente".
 // 3. Sessão que expira com a ficha aberta.
 // 4. Foto que não abre, conta excluída (a foto não abre para ninguém) e relato oculto.
-// Os números esperados saem das tabelas, sem as funções do painel. O que a prova muda volta.
-// Para rodar só algumas partes: node e8-estados.mjs vazio foto
+// Os números esperados saem das tabelas, sem as funções do painel. O que a prova muda volta, também se
+// ela for interrompida (guarda.mjs).
+// Para rodar só algumas partes: node e8-estados.mjs vazio fotos
 import { randomUUID } from 'node:crypto'
 import { cliente, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel, statusDescartavel } from '../comum.mjs'
 import { desenharFotos } from '../fotos-prova.mjs'
 import { entrar } from '../previa.mjs'
 import {
-  abrir, abrirDaLista, abrirLista, buscarNaLista, comPainel, contarNo, criarConferencia, digitalDasFichas, esperarFicha, fecharFicha,
-  guardarFichas, linhas, noPeriodo, numeroDe, procurar, rpc, SITUACAO, totalDaTela,
+  abrir, abrirDaLista, abrirLista, buscarNaLista, contarNo, criarConferencia, esperarFicha, fecharFicha,
+  linhas, noPeriodo, numeroDe, procurar, rodarPartes, rpc, SITUACAO, totalDaTela,
 } from './apoio.mjs'
 
 const contador = criarConferencia()
-const { igual, conferir, falhas, porParte, em } = contador
+const { igual, conferir } = contador
 const LISTAR = '**/rpc/admin_ocorrencias_listar'
 const FICHA = '**/rpc/admin_ocorrencia_ficha'
 
@@ -38,8 +39,10 @@ async function vazio({ base, contexto }) {
   await buscarNaLista(page, 'zzz nada tem isto')
   igual('busca sem resultado', [await contagens(page), (await vazia.textContent()).trim(), await page.locator('tr[data-record]').count()], [[0, 0, 0, 0, 0, 0], 'Nenhuma ocorrência encontrada. Limpar filtros', 0])
   await vazia.getByRole('button', { name: 'Limpar filtros' }).click()
-  await page.locator('tr[data-record]').first().waitFor()
   const trinta = contarNo("select count(*) from public.problemas where (criado_em at time zone 'America/Sao_Paulo')::date > (now() at time zone 'America/Sao_Paulo')::date - 30")
+  // A semente acaba em 22/12/2026: um mês depois, os últimos 30 dias estão vazios, e a tela tem de dizer.
+  await page.waitForFunction((n) => document.querySelector('#findcase').value === '' && document.querySelector('[data-foco="aba-todas"] b')?.textContent === n
+    && document.querySelector(n === '0' ? '#case-data .empty' : 'tr[data-record]'), trinta.toLocaleString('pt-BR'))
   igual('"Limpar filtros" volta aos últimos 30 dias, com a busca vazia', [await totalDaTela(page, 'lista'), await page.inputValue('#findcase')], [trinta, ''])
 
   const [velha, bairro] = sqlDescartavel("select protocolo || '|' || bairro_id from public.problemas where criado_em between '2026-02-01' and '2026-09-01' and bairro_id is not null order by protocolo limit 1").split('|')
@@ -129,10 +132,11 @@ async function sessao({ base, contexto }) {
   await ctx.close()
 }
 
-// Assinar a foto como cada um: 'abre' só se o endereço devolvido entrega o arquivo.
+// Assinar a foto como cada um: 'abre' só se o endereço devolvido entrega o arquivo. `arquivo` é o controle, com a
+// chave de serviço: sem ele, "não abre" também seria o resultado de um arquivo que falta ou do serviço fora do ar.
 async function quemAbre(sessoes, caminho) {
   const s = statusDescartavel()
-  const r = {}
+  const r = { arquivo: (await cliente(s.url, s.service).storage.from('fotos').download(caminho)).error ? 'falta' : 'existe' }
   for (const [nome, sessaoDe] of Object.entries(sessoes)) {
     const c = cliente(s.url, s.anon)
     if (sessaoDe) await c.auth.setSession({ access_token: sessaoDe.access_token, refresh_token: sessaoDe.refresh_token })
@@ -154,64 +158,46 @@ async function fotos({ base, contas, contexto, guarda }) {
   const problema = sqlDescartavel(`select id from public.problemas where protocolo = ${jo.slice(3)}`)
   const autor = sqlDescartavel(`select usuario_id from public.relatos where problema_id = '${problema}'`)
   guarda.lembrar('public.relatos', 'foto_path, oculto', `problema_id = '${problema}'`)
+  guarda.lembrarFoto(caminho)
   guarda.lembrar('public.perfis', 'excluido, apelido', `id = '${autor}'`)
   const { ctx, page } = await contexto('gestao_teste')
   const pedidas = []
   page.on('request', (r) => { if (r.url().includes('/object/sign/')) pedidas.push(r.method()) })
   const camera = () => page.locator(`tr[data-record="${jo}"] [aria-label="Com foto"]`).count()
   const abrirAFicha = async () => { await abrirLista(page, base); await buscarNaLista(page, jo); pedidas.length = 0; await abrirDaLista(page, jo) }
-  try {
-    sqlDescartavel(`update public.relatos set foto_path = ${lit(caminho)}, oculto = false where problema_id = '${problema}'`)
-    await abrirAFicha()
-    await page.locator('#sheet .absent', { hasText: 'Foto indisponível' }).waitFor()
-    igual('foto que falta: a ficha diz e o resto abre', [await page.locator('#sheet .descricao').count(), await page.locator('#sheet button.photo').count()], [1, 0])
-    const { error } = await bucket.upload(caminho, bytes, { contentType: 'image/jpeg' })
-    if (error) throw new ErroCurto(`foto da prova: ${error.message}`)
-    await page.locator('#sheet .relato').getByRole('button', { name: 'Tentar novamente' }).click()
-    await page.waitForFunction(() => document.querySelector('#sheet button.photo:not([aria-busy]) img')?.naturalWidth > 0)
-    igual('com o arquivo de volta, tentar de novo mostra a foto', await page.locator('#sheet .absent').count(), 0)
-    await fecharFicha(page)
+  sqlDescartavel(`update public.relatos set foto_path = ${lit(caminho)}, oculto = false where problema_id = '${problema}'`)
+  await abrirAFicha()
+  await page.locator('#sheet .absent', { hasText: 'Foto indisponível' }).waitFor()
+  igual('foto que falta: a ficha diz e o resto abre', [await page.locator('#sheet .descricao').count(), await page.locator('#sheet button.photo').count()], [1, 0])
+  const { error } = await bucket.upload(caminho, bytes, { contentType: 'image/jpeg' })
+  if (error) throw new ErroCurto(`foto da prova: ${error.message}`)
+  await page.locator('#sheet .relato').getByRole('button', { name: 'Tentar novamente' }).click()
+  await page.waitForFunction(() => document.querySelector('#sheet button.photo:not([aria-busy]) img')?.naturalWidth > 0)
+  igual('com o arquivo de volta, tentar de novo mostra a foto', await page.locator('#sheet .absent').count(), 0)
+  await fecharFicha(page)
 
-    const sessoes = { equipe: await entrar(contas.gestao_teste), dono: await entrar(contas.dono_teste), cidadao: await entrar(contas.cidadao_teste, 'aal1'), visitante: null }
-    const aberta = await quemAbre(sessoes, caminho)
-    igual('controle: antes, a foto abre para a equipe e para o cidadão', [aberta.equipe, aberta.dono, aberta.cidadao], ['abre', 'abre', 'abre'])
+  const sessoes = { equipe: await entrar(contas.gestao_teste), dono: await entrar(contas.dono_teste), cidadao: await entrar(contas.cidadao_teste, 'aal1'), visitante: null }
+  igual('controle: antes, a foto de uma ocorrência aberta abre para todos', await quemAbre(sessoes, caminho), { arquivo: 'existe', equipe: 'abre', dono: 'abre', cidadao: 'abre', visitante: 'abre' })
 
-    sqlDescartavel(`update public.relatos set oculto = true where problema_id = '${problema}'`)
-    await abrirAFicha()
-    await page.locator('#sheet button.photo:not([aria-busy])').waitFor()
-    igual('relato oculto: a equipe vê, com a marca, e a lista não anuncia a foto', [await page.locator('#sheet .relato small').allTextContents(), await camera()], [['Oculto no aplicativo pela moderação.'], 0])
-    igual('a foto do relato oculto só abre para a equipe', await quemAbre(sessoes, caminho), { equipe: 'abre', dono: 'abre', cidadao: 'não abre', visitante: 'não abre' })
-    await fecharFicha(page)
+  sqlDescartavel(`update public.relatos set oculto = true where problema_id = '${problema}'`)
+  await abrirAFicha()
+  await page.locator('#sheet button.photo:not([aria-busy])').waitFor()
+  igual('relato oculto: a equipe vê, com a marca, e a lista não anuncia a foto', [await page.locator('#sheet .relato small').allTextContents(), await camera()], [['Oculto no aplicativo pela moderação.'], 0])
+  igual('a foto do relato oculto só abre para a equipe', await quemAbre(sessoes, caminho), { arquivo: 'existe', equipe: 'abre', dono: 'abre', cidadao: 'não abre', visitante: 'não abre' })
+  await fecharFicha(page)
 
-    sqlDescartavel(`update public.relatos set oculto = false where problema_id = '${problema}'; update public.perfis set excluido = true, apelido = null where id = '${autor}'`)
-    await abrirAFicha()
-    igual('conta excluída: a ficha diz, sem imagem e sem pedir a foto', [await page.locator('#sheet .absent').textContent(), await page.locator('#sheet .relato img').count(), pedidas.length, await camera()], ['Conta excluída: fotos não são exibidas', 0, 0, 0])
-    const doServidor = await rpc(page, 'admin_ocorrencia_ficha', { p_problema: problema })
-    igual('o servidor não manda o caminho nem a conta', [doServidor.data.relatos[0].foto_path, doServidor.data.relatos[0].autor], [null, { excluida: true }])
-    igual('a foto de conta excluída não abre para ninguém', await quemAbre(sessoes, caminho), { equipe: 'não abre', dono: 'não abre', cidadao: 'não abre', visitante: 'não abre' })
-  } finally {
-    await bucket.remove([caminho])
-  }
+  sqlDescartavel(`update public.relatos set oculto = false where problema_id = '${problema}'; update public.perfis set excluido = true, apelido = null where id = '${autor}'`)
+  await abrirAFicha()
+  igual('conta excluída: a ficha diz, sem imagem e sem pedir a foto', [await page.locator('#sheet .absent').textContent(), await page.locator('#sheet .relato img').count(), pedidas.length, await camera()], ['Conta excluída: fotos não são exibidas', 0, 0, 0])
+  const doServidor = await rpc(page, 'admin_ocorrencia_ficha', { p_problema: problema })
+  igual('o servidor não manda o caminho nem a conta', [doServidor.data.relatos[0].foto_path, doServidor.data.relatos[0].autor], [null, { excluida: true }])
+  igual('a foto de conta excluída não abre para ninguém', await quemAbre(sessoes, caminho), { arquivo: 'existe', equipe: 'não abre', dono: 'não abre', cidadao: 'não abre', visitante: 'não abre' })
   await ctx.close()
 }
 
 const PARTES = { vazio, falhas: falhasDeLeitura, sessao, fotos }
 
-export async function e8(so = Object.keys(PARTES)) {
-  const guarda = guardarFichas()
-  try {
-    await comPainel(contador, async (o) => {
-      for (const p of so) {
-        em(p)
-        await PARTES[p]({ ...o, guarda })
-        console.log(`${p}: ${porParte[p]} conferências`)
-      }
-    })
-  } finally { guarda.desfazer() }
-  em('banco')
-  igual('ocorrências, relatos, contas, notas, acompanhamentos e fotos voltaram ao que eram', digitalDasFichas(), guarda.antes)
-  return { total: contador.total, falhas, porParte }
-}
+export const e8 = (so) => rodarPartes(contador, PARTES, so)
 
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {

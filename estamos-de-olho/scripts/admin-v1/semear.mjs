@@ -337,8 +337,9 @@ if (ehPrincipal(import.meta.url)) {
     console.log(`semente.sql: ${bytes} bytes, SHA-256 ${hash}`)
     console.log(JSON.stringify(resumo))
     if (aplicarTambem) {
-      const r = aplicar()
+      // As fotos vão primeiro: se o envio falhar, o banco ainda está vazio, e basta repetir o comando.
       await enviarFotos(CATEGORIAS)
+      const r = aplicar()
       console.log(`Aplicada na pilha descartável em ${r.segundos} s: ${JSON.stringify(r.conferencia)}`)
     }
   })

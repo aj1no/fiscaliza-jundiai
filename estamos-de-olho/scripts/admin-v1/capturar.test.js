@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { mesmoMapa, regioesDe, temDesenho } from './capturar.mjs'
+import { ajustesDe, lerExplicacoes, mapaForaDaVista, mesmoMapa, PAR_DEPOIS, regioesDe, temDesenho } from './capturar.mjs'
 
 const L = 200
 const imagem = (cor, altura = 200) => {
@@ -42,6 +42,12 @@ describe('capturar', () => {
     expect(temDesenho(soPino, inteira, naFicha)).toBe(false)
     expect(mesmoMapa(soPino, inteira, soPino, inteira, naFicha)).toBe(false)
   })
+  it('só um mapa dentro de um diálogo pode ficar fora da vista', () => {
+    expect(mapaForaDaVista({ altura: 39, noDialogo: true })).toBe(true)
+    expect(mapaForaDaVista({ altura: -200, noDialogo: true })).toBe(true)
+    expect(mapaForaDaVista({ altura: 40, noDialogo: true })).toBe(false)
+    expect(mapaForaDaVista({ altura: 0, noDialogo: false })).toBe(false)
+  })
   it('mapa que passa da janela não é conferido pela metade: reprova', () => {
     const baixo = { x: 10, y: 100, width: 160, height: 160 }
     const todo = { x: 10, y: 60.0, width: 160, height: 80 }
@@ -58,4 +64,15 @@ describe('capturar', () => {
     e.telas['t1-inverso'] = [{ id: 'd' }]
     expect([regioesDe(e, 't1', true), regioesDe(e, 't2', true), regioesDe(e, 't1')].map((l) => l.map((r) => r.id))).toEqual([['d'], ['a', 'c'], ['b']])
   })
+})
+
+// Quem declara ajustes ou regiões para uma tela tem de tirá-la de PAR_DEPOIS: senão a execução completa a pularia.
+const comPar = (e) => Object.keys(PAR_DEPOIS).filter((id) => ajustesDe(e, id) || e.telas[id] || e.telas[id + '-inverso'])
+it('tela que fica para depois não tem ajuste nem região', () => {
+  const e = lerExplicacoes()
+  expect(comPar(e)).toEqual([])
+  const [id] = Object.keys(PAR_DEPOIS)
+  expect(comPar({ ...e, telas: { ...e.telas, [id]: [] } })).toEqual([id])
+  expect(comPar({ ...e, telas: { ...e.telas, [id + '-inverso']: [] } })).toEqual([id])
+  expect(comPar({ ...e, ajustes: { ...e.ajustes, telas: { ...e.ajustes.telas, [id]: ['menu'] } } })).toEqual([id])
 })

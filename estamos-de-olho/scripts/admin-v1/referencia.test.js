@@ -33,6 +33,35 @@ describe('ajustes do kit: o tipo declarado, no lugar exato', () => {
     expect(tipo('layout', rua, "'<b class=\"street\">'+b+'</b>'").join()).toMatch(/classe, estilo/)
     expect(tipo('layout', "'<b>'+b+'</b>'", rua).join()).toMatch(/classe, estilo/) // entrar com classe, também não
   })
+  it('só sai um elemento, de uma vez, com o conteúdo dele', () => {
+    const recusa = (de, para) => expect(tipo('layout', `'${de}'`, `'${para}'`).join(), `${de} → ${para}`).toMatch(/classe, estilo/)
+    const aceita = (de, para) => expect(tipo('layout', `'${de}'`, `'${para}'`), `${de} → ${para}`).toEqual([])
+    recusa('<div><b class="x">Um texto</b></div>', '<div>Um texto</div>') // sai a caixa, fica o texto
+    recusa('<div><b class="x">Um texto</b></div>', '<div>Um texto</b></div>') // sai só a abertura
+    recusa('<b class="grande">A Um</b><b class="pequeno">B Dois</b>', '<b class="grande">B Dois</b>') // o texto muda de classe
+    recusa('<b class="x">Um</b> A <b class="x">Dois</b> B', ' A  B') // dois elementos
+    recusa('<b class="x">Um</b> A Dois', ' A Três') // sai um e muda outra coisa
+    aceita('<p>A Um</p><b class="x">Um</b>', '<p>A Um</p>')
+    // vazios e que se fecham
+    aceita('<p>A Um</p><img class="x" src="a">', '<p>A Um</p>')
+    aceita('<p>A Um</p><svg class="x"><path class="y" d="M0"/></svg>', '<p>A Um</p>')
+    aceita('<b class="x">Um<br>Dois</b><p>A Um</p>', '<p>A Um</p>')
+    recusa('<p>A Um<b class="x"/> B Dois</p>', '<p>A Um B Dois</p>') // em HTML, <b/> só abre
+    // o mesmo nome, um dentro do outro
+    aceita('<div class="x">A<div class="y">B</div>C</div><p>A Um</p>', '<p>A Um</p>')
+    recusa('<div class="x">A<div class="y">B</div>C Dois</div><p>A Um</p>', 'C Dois</div><p>A Um</p>')
+    recusa('<div class="x"><b>A Um</div></b><p>A Um</p>', '<p>A Um</p>') // etiquetas cruzadas
+  })
+  it('classe e estilo também não mudam por código nem com outras aspas', () => {
+    for (const para of ["e.className='x'", "e.classList.add('x')", "e.classList.toggle('x')", "e.style.top='0'", "e['style'].top='0'", "e.setAttribute('class','x')", "e.style='top:0'", "e.style.cssText='top:0'"]) {
+      expect(tipo('estado', 'x()', para).join(), para).toMatch(/classe, estilo/)
+      expect(tipo('estado', para, 'x()').join(), para).toMatch(/classe, estilo/)
+    }
+    for (const [de, para] of [['"<b>Um</b>"', '"<b class=\'x\'>Um</b>"'], ['"<b class=\'x\'>Um</b>"', '"<b class=\'y\'>Um</b>"'], ["'<b class=\\'x\\'>Um</b>'", "'<b class=\\'y\\'>Um</b>'"], ["'<b class=x>Um</b>'", "'<b class=y>Um</b>'"], ["'<b>Um</b>'", "'<b style=\\'top:0\\'>Um</b>'"]]) {
+      expect(tipo('layout', de, para).join(), para).toMatch(/classe, estilo/)
+    }
+    expect(tipo('layout', "'<p>A Um</p><style>p{top:0}</style>'", "'<p>A Um</p>'").join()).toMatch(/classe, estilo/)
+  })
   it('a folha de fotos só se troca inteira, como dado', () => {
     const folha = { id: 'x', motivo: 'm', tipo: 'dado', arquivo: 'exemplos.png' }
     expect(errosDosAjustes([folha])).toEqual([])

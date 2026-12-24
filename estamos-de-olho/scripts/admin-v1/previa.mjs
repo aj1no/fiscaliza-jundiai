@@ -78,9 +78,9 @@ export const armazenamentoCom = (base, sessao) => ({
   origins: sessao ? [{ origin: new URL(base).origin, localStorage: [{ name: chaveDaSessao(), value: JSON.stringify(sessao) }] }] : [],
 })
 
-export async function abrirNavegador(canal, args = []) {
+export async function abrirNavegador(canal, args = [], opcoes = {}) {
   try {
-    return await chromium.launch({ channel: canal, headless: true, args })
+    return await chromium.launch({ channel: canal, headless: true, args, ...opcoes })
   } catch (e) {
     throw new ErroCurto(`Não abri o navegador ${canal}: ${String(e.message).split('\n')[0]}`)
   }

@@ -36,7 +36,7 @@ O kit tem estes dados, mas o banco ainda não tem onde guardá-los. Cada lote ac
 | Equipe e histórico de auditoria do kit | 4 membros e 17 atividades | feito só para as capturas, por `equipe-kit.mjs`; no uso normal valem as 8 contas de teste | 02 |
 | Versões de configuração | as do kit | versionamento de config | 09 |
 
-As fotos entraram no lote 04: `admin-v1:semear -- --aplicar` envia nove desenhos sintéticos ao bucket privado da pilha descartável.
+As fotos entraram no lote 04: `admin-v1:semear -- --aplicar` envia nove desenhos sintéticos ao bucket privado da pilha descartável, antes dos dados: se o envio falhar, basta repetir o comando.
 
 As diferenças que já existem estão em `divergencias.md`.
 
@@ -73,5 +73,5 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Casos de prova da ficha:** `npm run admin-v1:casos-ficha` cria fotos sintéticas, dois relatos, relato oculto, conta excluída, recusada, expirada, nota e acompanhamento, só na pilha descartável. Ele muda as contagens das abas; para voltar, `admin-v1:ambiente -- recriar`, `admin-v1:semear -- --aplicar` e `admin-v1:contas`.
 - **Capturas 33 e 34 (lote 10):** a ficha já abre pelo histórico, então `admin-v1:capturar` consegue fotografá-las. Hoje elas não batem com o kit, porque faltam os ajustes (rua, foto, dados reais). O plano põe esses pares no lote 10: até lá contam como ausentes numa execução completa, e pedir pelo id compara de verdade. O E4 prova que a decisão abre a própria ocorrência.
 - **Captura 23 do kit:** `capturar --alvo=kit` ainda diz "o mapa está em branco na janela" nessa tela. Quem entregar a tela 23 resolve isso na captura.
-- **Provas no navegador:** `admin-v1:e4` cobre a lista, a ficha, notas, acompanhamento, a ficha pelo histórico e a saída da conta; `admin-v1:e8`, os estados vazios, de erro, sem conexão, de sessão expirada e das fotos. As duas desfazem o que mudam na pilha descartável, menos a auditoria, que só acrescenta. O lote 05 acrescenta a decisão na ficha ao E4.
+- **Provas no navegador:** `admin-v1:e4` cobre a lista, a ficha, notas, acompanhamento, a ficha pelo histórico e a saída da conta; `admin-v1:e8`, os estados vazios, de erro, sem conexão, de sessão expirada e das fotos. As duas desfazem o que mudam na pilha descartável, menos a auditoria, que só acrescenta. O estado original fica num arquivo da pasta de trabalho da pilha, fora do repositório: depois de um Ctrl+C ou de uma prova morta, ele volta na hora ou no começo da execução seguinte, que avisa. Se a pilha foi recriada no meio, o arquivo é descartado, e ela também avisa. O lote 05 acrescenta a decisão na ficha ao E4.
 - **Ordem das provas:** as capturas trocam a equipe pela do kit. O E1, o E4, o E7 e o E8 refazem as contas quando precisam. `casos-ficha` muda as contagens das abas: rode as capturas antes dele.

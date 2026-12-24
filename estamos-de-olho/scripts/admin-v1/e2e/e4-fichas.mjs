@@ -7,19 +7,20 @@
 // 5. Acompanhar é de cada membro e fica depois de recarregar. Análise só lê.
 // 6. Decisões de verdade (admin_decidir_analise) abrem a própria ocorrência pelo histórico, também na outra página.
 // 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior.
-// O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta; a auditoria fica (só acrescenta).
+// O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta, também se ela for interrompida
+// (guarda.mjs); a auditoria fica (só acrescenta).
 // Para rodar só algumas partes: node e4-fichas.mjs navegacao nota
 import { randomUUID } from 'node:crypto'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { decodificar } from '../png.mjs'
 import { entrar } from '../previa.mjs'
 import {
-  abaDaFicha, abrir, abrirDaLista, abrirLista, buscarNaLista, comPainel, contarNo, criarConferencia, digitalDasFichas, eDe, esperarFicha,
-  fecharFicha, focoAtual, guardarFichas, idDoMembro, linhas, lugarNaFicha, nomeDoMembro, noPeriodo, numeroDe, procurar, rpc, SITUACAO, totalDaTela, trocarConta,
+  abaDaFicha, abrir, abrirDaLista, abrirLista, buscarNaLista, comPrazo, contarNo, criarConferencia, eDe, esperarFicha,
+  fecharFicha, focoAtual, idDoMembro, linhas, lugarNaFicha, nomeDoMembro, noPeriodo, numeroDe, procurar, rodarPartes, rpc, SITUACAO, totalDaTela, trocarConta,
 } from './apoio.mjs'
 
 const contador = criarConferencia()
-const { conferir, igual, falhas, porParte, em } = contador
+const { conferir, igual } = contador
 const pt = (n) => n.toLocaleString('pt-BR')
 
 // Os protocolos na ordem da tela (registro, do mais novo ao mais velho).
@@ -412,7 +413,7 @@ async function saida({ base, contas, contexto, guarda }) {
   const pediu = new Promise((ok) => { avisarPedido = ok })
   await d.page.route('**/rpc/admin_sessao', async (rota) => { avisarPedido(); await preso; await rota.continue() })
   const entrou = trocarConta(d.page, await entrar(contas.moderacao_teste), { esperar: false })
-  await pediu
+  await comPrazo(pediu, 20000, 'troca de conta: admin_sessao não foi pedida')
   await vazio('troca direta: nada fica, antes da resposta do servidor', d)
   soltar()
   await entrou
@@ -443,21 +444,7 @@ async function saida({ base, contas, contexto, guarda }) {
 
 const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida }
 
-export async function e4(so = Object.keys(PARTES)) {
-  const guarda = guardarFichas()
-  try {
-    await comPainel(contador, async (o) => {
-      for (const p of so) {
-        em(p)
-        await PARTES[p]({ ...o, guarda })
-        console.log(`${p}: ${porParte[p]} conferências`)
-      }
-    })
-  } finally { guarda.desfazer() }
-  em('banco')
-  igual('ocorrências, relatos, contas, notas e acompanhamentos voltaram ao que eram', digitalDasFichas(), guarda.antes)
-  return { total: contador.total, falhas, porParte }
-}
+export const e4 = (so) => rodarPartes(contador, PARTES, so)
 
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {

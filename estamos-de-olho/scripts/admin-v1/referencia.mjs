@@ -13,7 +13,8 @@
 //    - `estado`: muda o código que decide o estado da tela (o que ainda não existe, o que depende de corrida).
 //    O que muda é lido da própria troca, e tem de bater com o declarado. Só não dá para distinguir `dado` de
 //    `estado` pela troca: os dois mudam código, e a escolha é conferida na revisão. Classe, estilo e CSS não
-//    mudam em tipo nenhum; um elemento que sai inteiro (`layout`) leva a classe dele.
+//    mudam em tipo nenhum, nem por código (className, classList, style). Só um `layout` pode tirar uma classe,
+//    e só junto com o elemento dela: um elemento inteiro, com o conteúdo, e nada mais no mesmo ajuste.
 //    A folha de fotos (FOLHA) é a única imagem que se troca, sempre como `dado`.
 import { ErroCurto } from './comum.mjs'
 
@@ -22,15 +23,41 @@ const ARQUIVOS = ['index.html', 'dash.js']
 export const FOLHA = 'exemplos.png'
 const vezesEm = (texto, de) => texto.split(de).length - 1
 const etiquetas = (t) => t.match(/<\/?[a-z][^>]*>?/gi) ?? []
-const atributos = (t) => (t.match(/\b(?:class|style)="[^"]*"/g) ?? []).sort().join()
+const atributos = (t) => (t.match(/\b(?:class|style)\s*=\s*(?:\\?"[^"]*"|\\?'[^']*'|[^\s"'>]+)/gi) ?? []).sort().join()
 // Cada classe ou estilo com o elemento que o leva: a classe que passa de um para outro também é mudança.
 const desenho = (t) => etiquetas(t).filter(atributos).map((e) => /^<\/?\w+/.exec(e)[0] + atributos(e)).sort().join() + atributos(t)
-// Só saem elementos inteiros: as etiquetas que ficam são as mesmas, na mesma ordem.
-function soTira(de, para) {
-  const ficam = etiquetas(para)
-  let i = 0
-  for (const e of etiquetas(de)) if (e === ficam[i]) i++
-  return i === ficam.length && ficam.length < etiquetas(de).length
+// Código que mexe em classe, estilo ou CSS, e os elementos que trazem CSS ou código.
+const MEXE_NO_ESTILO = /<\/?(?:style|link|script)\b|\b(?:className|classList|cssText|styleSheets?|adoptedStyleSheets)\b|[.\]]\s*style\b|\[\s*\\?['"`](?:class|style)\b|Attribute(?:NS|Node)?\([^)]*['"`](?:class|style)\b/i
+
+// O trecho é um elemento só, da abertura ao fechamento dele, com o conteúdo? Em HTML, <b/> é só a abertura de <b>:
+// a barra só fecha dentro de um <svg>.
+const VAZIOS = new Set(['area', 'base', 'br', 'col', 'embed', 'hr', 'img', 'input', 'meta', 'source', 'track', 'wbr'])
+function umElemento(t) {
+  const abertas = []
+  let fim = -1 // onde o primeiro elemento acaba
+  for (const m of t.matchAll(/<(\/?)([a-z][\w-]*)((?:"[^"]*"|'[^']*'|[^'">])*)>/gi)) {
+    if (fim >= 0 || (!abertas.length && m.index !== 0)) return false
+    const nome = m[2].toLowerCase()
+    if (m[1]) {
+      if (abertas.pop() !== nome) return false
+    } else if (!VAZIOS.has(nome) && !(m[3].endsWith('/') && (nome === 'svg' || abertas.includes('svg')))) abertas.push(nome)
+    if (!abertas.length) fim = m.index + m[0].length
+  }
+  return fim === t.length
+}
+// `para` é `de` sem um elemento inteiro, e mais nada mudou. O mesmo resultado pode sair de cortes deslocados
+// (`<b>a</b><b>b</b>`): basta um deles ser o elemento.
+function tiraUmElemento(de, para) {
+  const n = de.length - para.length
+  if (n <= 0) return false
+  for (let i = 0; i <= para.length && de.slice(0, i) === para.slice(0, i); i++) {
+    if (de.slice(i + n) === para.slice(i) && umElemento(de.slice(i, i + n))) return true
+  }
+  return false
+}
+function mudaDesenho({ tipo, de = '', para = '' }) {
+  if (MEXE_NO_ESTILO.test(de) || MEXE_NO_ESTILO.test(para)) return true
+  return desenho(de) !== desenho(para) && !([tipo].flat().includes('layout') && tiraUmElemento(de, para))
 }
 
 const TIPOS = ['texto', 'dado', 'estado', 'layout']
@@ -93,7 +120,7 @@ export function errosDosAjustes(ajustes) {
     !x.id || !x.motivo ? `ajuste sem id ou motivo: ${JSON.stringify(x)}` : null,
     !ARQUIVOS.includes(x.arquivo) ? `${x.id}: arquivo que não se ajusta (${x.arquivo})` : null,
     !x.de || x.de === x.para ? `${x.id}: não muda nada` : null,
-    (desenho(x.de ?? '') !== desenho(x.para ?? '') && !([x.tipo].flat().includes('layout') && soTira(x.de ?? '', x.para ?? ''))) || /<style|<link|<script|\.style\b/.test(x.para ?? '') ? `${x.id}: um ajuste não muda classe, estilo nem CSS` : null,
+    mudaDesenho(x) ? `${x.id}: um ajuste não muda classe, estilo nem CSS` : null,
     erroDoTipo(x),
   ]).filter(Boolean))
 }

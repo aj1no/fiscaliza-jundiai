@@ -1,0 +1,105 @@
+// O que o E4 e o E8 mudam no banco descartável, e como volta. O estado original vai para um arquivo antes da primeira
+// mudança (como em scripts/teste/criar.mjs): se a prova for interrompida, ou até morta, a execução seguinte desfaz o
+// que ficou. O arquivo mora na pasta de trabalho da pilha, fora do repositório, sem senha, token nem endereço
+// assinado, e só some quando o banco confere com o original.
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { cliente, DIR_TRABALHO, ErroCurto, lit, sqlDescartavel, statusDescartavel } from '../comum.mjs'
+
+export const ARQUIVO_GUARDA = join(DIR_TRABALHO, 'fichas-originais.json')
+
+// O retrato do que se confere. Só as contas de teste têm login: o perfil delas só se compara enquanto não são
+// refeitas. A nota entra com o autor, e o acompanhamento, com o membro: os de uma conta apagada depois não têm como voltar.
+const impressao = (tabela, onde = 'true') => `(select md5(coalesce(string_agg(x::text, ',' order by x.id), '')) from ${tabela} x where ${onde})`
+const retrato = () => JSON.parse(sqlDescartavel(`select json_build_object(
+  'pilha', (select system_identifier::text from pg_control_system()) || '/' || (select created_at::text from storage.buckets where id = 'fotos'),
+  'membros', (select coalesce(json_agg(id), '[]') from app.admin_equipe),
+  'linhas', json_build_object('ocorrências', ${impressao('public.problemas')}, 'relatos', ${impressao('public.relatos')},
+    'contas', ${impressao('public.perfis', 'x.id not in (select id from auth.users)')}),
+  'testes', json_build_object('ids', (select coalesce(json_agg(id order by id), '[]') from auth.users), 'md5', ${impressao('public.perfis', 'x.id in (select id from auth.users)')}),
+  'notas', (select coalesce(json_agg(json_build_object('id', n.id, 'membro_id', n.autor, 'md5', md5(n::text)) order by n.id), '[]') from app.admin_notas n),
+  'seguindo', (select coalesce(json_agg(a order by a.membro_id, a.problema_id), '[]') from app.admin_acompanhamentos a),
+  'fotos', (select coalesce(json_agg(name order by name), '[]') from storage.objects where bucket_id = 'fotos'))`))
+
+// O que não é mais como no original: nomes, para a conferência dizer.
+export function diferencas(antes, agora) {
+  const vivos = (l) => l.filter((x) => agora.membros.includes(x.membro_id))
+  const igual = (a, b) => JSON.stringify(a) === JSON.stringify(b)
+  return [
+    ...Object.keys(antes.linhas).filter((k) => antes.linhas[k] !== agora.linhas[k]),
+    ...(igual(antes.testes.ids, agora.testes.ids) && antes.testes.md5 !== agora.testes.md5 ? ['contas de teste'] : []),
+    ...(igual(vivos(antes.notas), agora.notas) ? [] : ['notas']),
+    ...(igual(vivos(antes.seguindo), agora.seguindo) ? [] : ['acompanhamentos']),
+    ...(igual(antes.fotos, agora.fotos) ? [] : ['fotos']),
+  ]
+}
+
+const TABELAS = ['public.problemas', 'public.relatos', 'public.perfis']
+const conferirNomes = ({ tabela, colunas }) => {
+  if (!TABELAS.includes(tabela) || !/^[a-z_]+(, [a-z_]+)*$/.test(colunas)) throw new ErroCurto(`guarda: tabela ou coluna recusada (${tabela}: ${colunas})`)
+}
+
+// Volta tudo e devolve o que ainda difere. A auditoria das ações fica: é só de acréscimo. A nota é imutável, e o
+// gatilho dela sai e volta na mesma transação.
+async function restaurar({ antes, mudadas, arquivos }) {
+  mudadas.forEach(conferirNomes)
+  // Da mais nova para a mais velha: vale o que havia no começo.
+  const voltas = [...mudadas].reverse().map(({ tabela, colunas, linhas }) =>
+    `update ${tabela} t set ${colunas.split(', ').map((c) => `${c} = v.${c}`).join(', ')} from json_populate_recordset(null::${tabela}, ${lit(JSON.stringify(linhas))}::json) v where t.id = v.id;`)
+  sqlDescartavel(`begin;
+alter table app.admin_notas disable trigger user;
+delete from app.admin_notas where id <> all (array[${antes.notas.map((n) => Number(n.id)).join(', ')}]::bigint[]);
+alter table app.admin_notas enable trigger user;
+delete from app.admin_acompanhamentos;
+insert into app.admin_acompanhamentos select v.* from json_populate_recordset(null::app.admin_acompanhamentos, ${lit(JSON.stringify(antes.seguindo))}::json) v
+  where exists (select 1 from app.admin_equipe e where e.id = v.membro_id);
+${voltas.join('\n')}
+commit;`)
+  if (arquivos.length) {
+    const s = statusDescartavel()
+    const { error } = await cliente(s.url, s.service).storage.from('fotos').remove(arquivos)
+    if (error) throw new ErroCurto(`apagar a foto da prova: ${error.message}`)
+  }
+  const falta = diferencas(antes, retrato())
+  if (!falta.length) rmSync(ARQUIVO_GUARDA, { force: true })
+  return falta
+}
+
+// No começo de cada execução: desfaz o que uma interrompida deixou. O arquivo de uma pilha que já foi recriada não
+// serve para a de agora: é descartado, e a tela diz.
+export async function recuperarFichas() {
+  if (!existsSync(ARQUIVO_GUARDA)) return
+  const guardado = JSON.parse(readFileSync(ARQUIVO_GUARDA, 'utf8'))
+  if (guardado.antes.pilha !== retrato().pilha) {
+    rmSync(ARQUIVO_GUARDA)
+    console.log('Uma execução anterior foi interrompida em outra pilha, que já foi recriada: o estado guardado não foi aplicado, e o arquivo dele saiu.')
+    return
+  }
+  const falta = await restaurar(guardado)
+  if (falta.length) throw new ErroCurto(`Uma execução anterior foi interrompida, e isto não voltou ao original: ${falta.join(', ')}. Recrie a pilha (admin-v1:ambiente -- recriar) e semeie de novo.`)
+  console.log('Uma execução anterior foi interrompida; o estado original do banco foi restaurado e conferido.')
+}
+
+// Guarda o original (chame depois de as contas estarem prontas, e antes de qualquer mudança).
+export function guardarFichas() {
+  const estado = { antes: retrato(), mudadas: [], arquivos: [] }
+  // Troca atômica: morta no meio da escrita, a prova deixa o arquivo anterior inteiro.
+  const gravar = () => {
+    writeFileSync(ARQUIVO_GUARDA + '.novo', JSON.stringify(estado) + '\n')
+    renameSync(ARQUIVO_GUARDA + '.novo', ARQUIVO_GUARDA)
+  }
+  gravar()
+  let volta = null
+  return {
+    // Antes de mudar linhas de problemas, relatos ou perfis: as colunas que a prova vai trocar.
+    lembrar(tabela, colunas, onde) {
+      conferirNomes({ tabela, colunas })
+      estado.mudadas.push({ tabela, colunas, linhas: JSON.parse(sqlDescartavel(`select coalesce(json_agg(x), '[]') from (select id, ${colunas} from ${tabela} where ${onde}) x`)) })
+      gravar()
+    },
+    // Antes de enviar uma foto ao bucket.
+    lembrarFoto(caminho) { estado.arquivos.push(caminho); gravar() },
+    // Uma vez só, mesmo que o fim da prova e o Ctrl+C peçam juntos. Devolve o que não voltou.
+    desfazer: () => (volta ??= restaurar(estado)),
+  }
+}

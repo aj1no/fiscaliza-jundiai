@@ -4,6 +4,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import { ARQUIVO_CONTAS, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
 import { CONTAS, criarContas } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
+import { guardarFichas, recuperarFichas } from './guarda.mjs'
 
 // O supabase-js da página: o mesmo módulo que o painel importou (o import() da mesma URL devolve a mesma
 // instância), achado entre os pedaços que a página já carregou.
@@ -120,43 +121,6 @@ export const idDoMembro = (conta) => sqlDescartavel(`select ${membroDe(conta)}`)
 // O ator gravado na auditoria é o membro ou a conta dele.
 export const eDe = (conta) => `ator in (select unnest(array[id, usuario_id]) from app.admin_equipe where email = ${lit(conta + '@teste.local')})`
 
-// Guarda o que estas provas mudam e devolve como desfazer. Só na pilha descartável: a nota é imutável, e o gatilho
-// dela sai e volta na mesma transação. A auditoria das ações fica, porque é só de acréscimo.
-const TABELAS = { 'public.problemas': 'id', 'public.relatos': 'id', 'public.perfis': 'id', 'app.admin_notas': 'id', 'app.admin_acompanhamentos': 'membro_id, problema_id' }
-export const digitalDasFichas = () => sqlDescartavel(`select ${Object.entries(TABELAS).map(([t, k]) => `(select md5(coalesce(string_agg(x::text, ',' order by ${k}), '')) from ${t} x)`).join(` || '/' || `)}
-  || '/' || (select count(*) from storage.objects where bucket_id = 'fotos')`)
-export function guardarFichas() {
-  const nota = contarNo('select coalesce(max(id), 0) from app.admin_notas')
-  const json = (sql) => sqlDescartavel(`select coalesce(json_agg(x), '[]') from (${sql}) x`)
-  const seguindo = json('select * from app.admin_acompanhamentos')
-  const antes = digitalDasFichas()
-  const mudadas = new Map()
-  return {
-    antes,
-    // Antes de mudar linhas de problemas, relatos ou perfis: as colunas que a prova vai trocar.
-    lembrar(tabela, colunas, onde) {
-      const chave = `${tabela}|${colunas}`
-      mudadas.set(chave, [...(mudadas.get(chave) ?? []), json(`select id, ${colunas} from ${tabela} where ${onde}`)])
-    },
-    desfazer() {
-      const voltas = [...mudadas].flatMap(([chave, guardadas]) => {
-        const [tabela, colunas] = chave.split('|')
-        const cs = colunas.split(', ')
-        // Da mais nova para a mais velha: vale o que havia no começo.
-        return [...guardadas].reverse().map((j) => `update ${tabela} t set ${cs.map((c) => `${c} = v.${c}`).join(', ')} from json_populate_recordset(null::${tabela}, ${lit(j)}::json) v where t.id = v.id;`)
-      })
-      sqlDescartavel(`begin;
-alter table app.admin_notas disable trigger user;
-delete from app.admin_notas where id > ${nota};
-alter table app.admin_notas enable trigger user;
-delete from app.admin_acompanhamentos;
-insert into app.admin_acompanhamentos select * from json_populate_recordset(null::app.admin_acompanhamentos, ${lit(seguindo)}::json);
-${voltas.join('\n')}
-commit;`)
-    },
-  }
-}
-
 // O recorte das provas, fixo e dentro da semente. A situação sai das colunas, sem app.situacao_painel.
 export const DE = '2026-09-24'
 export const ATE = '2026-12-20'
@@ -217,14 +181,21 @@ export async function procurar(page, segredos, falado) {
   return Object.fromEntries(Object.entries(segredos).map(([nome, s]) => [nome, Object.keys(lugares).filter((l) => lugares[l].includes(s))]).filter(([, l]) => l.length))
 }
 
-// Prévia, navegador e contextos das contas; fecha tudo no fim. partes: {nome: função}; so: nomes para rodar só alguns.
-export async function comPainel(contador, fazer) {
-  const contas = await contasDeTeste()
+// Espera com limite: o que nunca chega vira falha, e não uma prova parada.
+export function comPrazo(promessa, ms, oque) {
+  let relogio
+  const limite = new Promise((_, falhar) => { relogio = setTimeout(() => falhar(new ErroCurto(`${oque}: nada em ${ms / 1000} s`)), ms) })
+  return Promise.race([promessa, limite]).finally(() => clearTimeout(relogio))
+}
+
+// Prévia, navegador e contextos das contas; fecha tudo no fim. aoAbrir(navegador): quem trata o Ctrl+C é rodarPartes.
+async function comPainel(contador, contas, fazer, aoAbrir) {
   const previa = await subirPrevia()
   const problemas = []
   let navegador
   try {
-    navegador = await abrirNavegador('chrome')
+    navegador = await abrirNavegador('chrome', [], { handleSIGINT: false })
+    aoAbrir(navegador)
     const contexto = async (conta, { sessao } = {}) => {
       const ctx = await navegador.newContext({
         locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block',
@@ -247,4 +218,44 @@ export async function comPainel(contador, fazer) {
     await navegador?.close()
     previa.parar()
   }
+}
+
+// Roda as partes de uma prova ({nome: função}; so: nomes, para rodar só alguns) e devolve o banco como estava.
+// A ordem importa: primeiro volta o que uma execução interrompida deixou; depois as contas, que as capturas apagam e
+// aqui são refeitas; só então se guarda o original.
+const PRAZO_DO_FIM = 15000
+export async function rodarPartes(contador, partes, so = Object.keys(partes)) {
+  await recuperarFichas()
+  const contas = await contasDeTeste()
+  const guarda = guardarFichas()
+  let navegador
+  let interrompida = false
+  // Ctrl+C: sem navegador, a parte em curso falha e passa pelo `finally`, que desfaz. Se ela não cair, desfaz daqui.
+  const aoInterromper = () => {
+    interrompida = true
+    console.log('Interrompida: desfazendo o que a prova mudou…')
+    navegador?.close().catch(() => {})
+    setTimeout(() => guarda.desfazer().finally(() => process.exit(130)), PRAZO_DO_FIM)
+  }
+  process.once('SIGINT', aoInterromper)
+  let falta
+  try {
+    await comPainel(contador, contas, async (o) => {
+      for (const p of so) {
+        contador.em(p)
+        await partes[p]({ ...o, guarda })
+        console.log(`${p}: ${contador.porParte[p]} conferências`)
+      }
+    }, (n) => { navegador = n })
+  } finally {
+    falta = await guarda.desfazer()
+    process.off('SIGINT', aoInterromper)
+    if (interrompida) {
+      console.log(falta.length ? `Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.` : 'Banco de volta ao original.')
+      process.exit(130)
+    }
+  }
+  contador.em('banco')
+  contador.igual('ocorrências, relatos, contas, notas, acompanhamentos e fotos voltaram ao que eram', falta, [])
+  return { total: contador.total, falhas: contador.falhas, porParte: contador.porParte }
 }
