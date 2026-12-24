@@ -4,7 +4,7 @@ A semente das provas (`scripts/admin-v1/semear.mjs`) roda o gerador do próprio 
 
 Onde uma regra do servidor não aceita o dado do kit, vale a regra do servidor. Nenhuma regra foi afrouxada, e nenhum valor de `config` muda. Cada diferença está listada abaixo.
 
-Os números são os da execução de 22/12/2026, com SHA-256 da semente `3be454d9…0a17d9`.
+Os números são os da execução de 22/12/2026. O SHA-256 da semente é `ff992798…34dd9` desde 23/12/2026 (era `3be454d9…0a17d9`); a troca mexeu só nos bairros de teste (item 5), e todas as contagens de ocorrências, relatos, contas e filas continuam iguais.
 
 ## Igual ao kit
 
@@ -36,7 +36,8 @@ Os números são os da execução de 22/12/2026, com SHA-256 da semente `3be454d
    - Apoios que cairiam depois de agora, ou depois da expiração, não entram.
    - As contas dos apoios são escolhidas pelo número do protocolo entre as 1.850 do diretório do kit.
 5. **Bairros (D4).**
-   - Os 12 bairros do kit entram com o contorno de `bairros.json` (GeoJundiaí) como bairros de teste, com ids 9001 a 9012, só na pilha descartável.
+   - Os 12 bairros do kit entram com o contorno de `bairros.json` (GeoJundiaí) e o centro de `busca.json`, os mesmos que o mapa do kit usa, como bairros de teste, com ids 9001 a 9012, só na pilha descartável.
+   - Os outros 62 contornos de `bairros.json` entram com ids 9013 a 9074, sem ocorrências e sem centro (o kit também não tem centro nem nome no mapa para eles). O kit os pinta de "Sem dados".
    - Os 447 bairros OSM da carga normal continuam lá. Nomes como "Centro" aparecem duas vezes, mas as ocorrências da semente apontam só para os de teste.
 6. **Contas (D9 e Identidade).**
    - As contas do kit viram perfis com apelido `conta_<número>`, sem os nomes fictícios do protótipo. As 1.850 do diretório e as 6 das penalidades de exemplo dão 1.856 perfis.

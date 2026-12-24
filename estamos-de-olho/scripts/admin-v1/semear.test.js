@@ -12,6 +12,7 @@ const registro = (id, extra = {}) => ({
 })
 const dados = (db, penalidades = []) => ({
   db, penalidades, descricoes: Array(9).fill("Descrição d'exemplo"), bairros: ['Centro'], categorias: [], contornos: [quadrado],
+  centros: [[-46.85, -23.15]], outros: [{ nome: 'ALVORADA', contorno: quadrado }],
 })
 
 describe('uuid v5', () => {
@@ -67,6 +68,11 @@ describe('traduzir', () => {
     expect(r.sql).toContain(`'${new Date(Math.min(criadoEm(db[2]) + 5 * DIA, AGORA_MS)).toISOString()}'`)
     expect(r.sql).toContain(`(${BAIRRO_BASE}, 'Centro', `)
     expect(r.sql).toContain("Descrição d''exemplo")
+  })
+  it('bairros: os do kit com o centro do kit; os outros contornos sem centro nem ocorrência', () => {
+    expect(r.sql).toMatch(new RegExp(`\\(${BAIRRO_BASE}, 'Centro', .*'SRID=4326;POINT\\(-46\\.8500000 -23\\.1500000\\)'\\)`))
+    expect(r.sql).toMatch(new RegExp(`\\(${BAIRRO_BASE + 1}, 'ALVORADA', .*, null\\)`))
+    expect(r.resumo.bairros).toBe(2)
   })
   it('cria perfis para o diretório do kit e para as contas das penalidades', () => {
     expect(r.resumo.perfis).toBe(1852)

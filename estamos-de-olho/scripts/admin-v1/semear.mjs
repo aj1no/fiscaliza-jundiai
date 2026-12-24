@@ -102,7 +102,7 @@ export async function extrairKit(kit = exigirKit()) {
     await page.route('**/painel/dash.js', async (route) => {
       const resposta = await route.fetch()
       const corpo = await resposta.text()
-      await route.fulfill({ response: resposta, body: corpo + '\n;window.__db=db;window.__kit={examplePenalties,exampleBase,descriptions,bairros,cats}\n' })
+      await route.fulfill({ response: resposta, body: corpo + '\n;window.__db=db;window.__kit={examplePenalties,exampleBase,descriptions,bairros,cats,coords}\n' })
     })
     await page.goto(servidor.url + 'index.html#geral')
     await page.waitForFunction(() => Array.isArray(window.__db) && window.__kit, null, { timeout: 60000 })
@@ -118,6 +118,7 @@ export async function extrairKit(kit = exigirKit()) {
       descricoes: window.__kit.descriptions,
       bairros: window.__kit.bairros,
       categorias: window.__kit.cats,
+      centros: window.__kit.coords,
     }))
     if (erros.length) throw new ErroCurto('Erros na página do kit: ' + erros.slice(0, 3).join(' | '))
     if (dados.agora !== AGORA_MS) throw new ErroCurto('O relógio do navegador não ficou fixo.')
@@ -127,6 +128,8 @@ export async function extrairKit(kit = exigirKit()) {
       if (!f) throw new ErroCurto(`bairros.json sem o bairro ${nome}`)
       return f.geometry
     })
+    const usados = new Set(dados.bairros.map((nome) => nome.toUpperCase()))
+    dados.outros = geo.features.filter((g) => !usados.has(g.properties.nmbairro)).map((g) => ({ nome: g.properties.nmbairro, contorno: g.geometry }))
     return dados
   } finally {
     await navegador?.close()
@@ -163,8 +166,13 @@ export function traduzir(dados) {
   const marcar = (u, ms) => { if (!primeiraAcao.has(u) || primeiraAcao.get(u) > ms) primeiraAcao.set(u, ms) }
   const perfil = (u) => idDe('perfil', u)
 
+  const geom = (g) => `extensions.st_multi(extensions.st_setsrid(extensions.st_geomfromgeojson(${q(JSON.stringify(g))}), 4326))`
   dados.bairros.forEach((nome, i) => {
-    t.bairros.push(`(${BAIRRO_BASE + i}, ${q(nome)}, extensions.st_multi(extensions.st_setsrid(extensions.st_geomfromgeojson(${q(JSON.stringify(dados.contornos[i]))}), 4326)))`)
+    t.bairros.push(`(${BAIRRO_BASE + i}, ${q(nome)}, ${geom(dados.contornos[i])}, ${ponto(dados.centros[i])})`)
+  })
+  // Os outros contornos que o mapa do kit pinta de "Sem dados". O kit não tem centro (nem nome no mapa) para eles.
+  dados.outros.forEach(({ nome, contorno }, i) => {
+    t.bairros.push(`(${BAIRRO_BASE + dados.bairros.length + i}, ${q(nome)}, ${geom(contorno)}, null)`)
   })
 
   for (const x of registros) {
@@ -254,9 +262,9 @@ export function traduzir(dados) {
     '-- gerador do kit (semente 2026, relógio 22/12/2026 15h30 America/Sao_Paulo). Só na pilha descartável.',
     'begin;',
     "set local search_path = public, extensions, app, pg_temp;",
-    '-- bairros de teste (D4): os 12 do kit, com o contorno de bairros.json; ids 9001-9012',
-    lote('insert into public.bairros (id, nome, geom) values', t.bairros),
-    'update public.bairros set centro = extensions.st_pointonsurface(geom)::extensions.geography where id between 9001 and 9012;',
+    '-- bairros de teste (D4), ids a partir de 9001: os 12 do kit, com o contorno de bairros.json e o centro de',
+    '-- busca.json, e os outros contornos do mesmo arquivo, sem ocorrências',
+    lote('insert into public.bairros (id, nome, geom, centro) values', t.bairros),
     lote('insert into public.perfis (id, apelido, criado_em, banido, em_observacao, observacao_desde) values', t.perfis),
     lote('insert into public.problemas (id, protocolo, categoria, ponto, bairro_id, status, criado_em, publicado_em, resolvido_em, em_analise, analise_motivo) values', t.problemas),
     `select setval('public.problemas_protocolo_seq', ${maxProtocolo});`,
