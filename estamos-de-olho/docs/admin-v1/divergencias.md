@@ -258,25 +258,30 @@ Nenhuma das duas foi aprovada pelo proprietário. As duas valem até ele confirm
 
 ### Decisões do coordenador, ainda sem confirmação do proprietário
 
-Nenhuma das duas foi aprovada pelo proprietário. Valem até ele confirmar ou mudar.
+Nenhuma das três foi aprovada pelo proprietário. Valem até ele confirmar ou mudar.
 
-1. **O banimento deixa de apagar todos os pontos da conta, mas a regra de sempre continua.** A função antiga apagava todos os pontos de quem era banido. Agora só saem os pontos das ocorrências que perdem a publicação ou o conserto por causa do banimento, como já acontecia com as outras pessoas dela. O servidor guarda uma cópia exata dessas linhas (`app.penalidade_pontos`), sem ponto no mapa, e a reversão as devolve com o mesmo número e a mesma data. A conta banida continua sem níveis e fora do perfil público.
+1. **O banimento deixa de apagar todos os pontos da conta, mas a regra de sempre continua.** A função antiga apagava todos os pontos de quem era banido. Agora só saem os pontos das ocorrências que perdem a publicação ou o conserto por causa do banimento, como já acontecia com as outras pessoas dela. A conta banida continua sem níveis e fora do perfil público.
 2. **A reversão devolve os pontos de todos os que perderam por causa daquele banimento**, não só os da conta banida.
+3. **A reversão devolve também a ocorrência.** Quando um banimento derruba uma publicação ou um conserto, o servidor guarda o estado (datas, mínimos, dados do sorteio, fim do ciclo, eventos) em `app.penalidade_quedas` e os pontos em `app.penalidade_pontos`, sem nenhum ponto do mapa. Na reversão, tudo volta como era, com as datas e os números de antes, se as contribuições que valem hoje ainda atingem o mínimo **guardado**. Não importa se o mínimo em vigor subiu, se o sorteio foi ligado depois ou se a ocorrência venceu por idade enquanto estava caída.
 
-O princípio é que, depois da reversão, pontos e níveis fiquem como se o banimento não tivesse acontecido, e que nada tirado por outra causa volte:
+As regras que decorrem delas:
 
-- Primeiro o banimento sai, depois a regra de sempre reavalia as ocorrências, e só então volta o que ainda faltar. Ninguém recebe em dobro, e os pontos que outras pessoas ganharam no meio não são tocados.
-- Não volta: ponto de relato ocultado no meio, de ocorrência decidida como falsa, de conserto estornado por reabertura, nem de quem excluiu a conta (a cópia dessa pessoa é apagada na exclusão).
-- Com duas contas banidas na mesma ocorrência, os pontos voltam quando as que restarem não a derrubariam sozinhas, qualquer que seja a ordem.
+- Os pontos voltam se, e só se, a publicação ou o conserto a que pertencem voltou, ou já tinha sido refeito no meio. Ninguém recebe em dobro, e os pontos que outras pessoas ganharam no meio não são tocados.
+- Só fica guardado o que caiu por causa do banimento, decidido na hora da queda: a regra se sustentaria se as contas banidas valessem? Se outra causa derrubaria a ocorrência mesmo sem o banimento, na hora ou depois, o guardado é descartado.
+- Com duas contas banidas na mesma ocorrência, o guardado espera até as que restarem não a derrubarem sozinhas, em qualquer ordem.
+- Quem relatou enquanto a ocorrência estava caída pontua. A conta banida também pontua no que foi publicado ou resolvido sem ela durante o banimento, menos pela resposta à pergunta "continua aí?".
+- A verificação que o banimento cancelou volta à fila.
 - Um nível que só voltou não faz festa de novo.
 
-**O que a reversão não devolve.** Nenhum texto da tela pode prometer o contrário:
+**O que ainda não volta com a reversão.** Nenhum texto da tela pode prometer o contrário:
 
-- A data de publicação ou de conserto. Se a ocorrência volta a ser publicada, a data é a da reversão.
-- A situação da ocorrência, quando a regra de hoje não a publica mais. Com o sorteio ligado (a regra em vigor), relatos sozinhos não publicam: uma ocorrência antiga, publicada só por relatos, fica pendente depois de banir e reverter. O mesmo vale se o mínimo subiu ou se ela expirou no meio. Os pontos e os níveis voltam mesmo assim.
-- Esses pontos de ocorrência que ficou pendente só saem se ela for publicada de novo e cair depois. A regra de sempre só tira pontos de ocorrência publicada, e continua assim.
+- A ocorrência que outra causa encerrou no meio, com os pontos dela: os "não" dos cidadãos, a equipe (falsa, recusada ou "continua"), a contestação do conserto, ou outra conta posta em observação. Também a que hoje não atinge mais o mínimo guardado.
+- O conserto que a equipe decidiu, ou que já foi reaberto: fica como a equipe ou os cidadãos deixaram, com a data nova. Os pontos voltam, a menos que a reabertura os tenha estornado.
+- O ponto de relato ocultado no meio.
+- O ponto de quem excluiu a conta.
+- O título de pioneiro que outra pessoa ganhou no meio não sai: as duas ficam com ele.
 - A suspensão que o banimento substituiu.
-- Os pontos de quem foi banido pela função antiga, antes desta migração: já tinham sido apagados.
+- Os pontos e as ocorrências que caíram com banimentos anteriores a esta migração.
 
 ### O que ficou diferente do plano
 
