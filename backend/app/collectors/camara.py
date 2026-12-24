@@ -18,8 +18,11 @@ logger = logging.getLogger(__name__)
 
 BASE = "https://sapl.jundiai.sp.leg.br/"
 MATERIAS = "consultas/materia/materias_legislativas_json"
+# Codigos de tipo que o site usa no filtro; os que nao existem voltam vazios.
+TIPOS_DE_MATERIA = range(1, 21)
 NOMINAL = 2
 GRAFIAS = {"Nao": "Não", "Abstencao": "Abstenção"}  # o site usa as duas formas
+SEM_VOTO = (None, "", "0")  # em 2021 e 2022 o campo vazio vem como "0"
 FASES_PRESENCA = ("abertura", "ordem_dia", "encerramento")
 SITUACOES = {"presentes": "presente", "faltas": "falta", "ausencias_justificadas": "ausencia_justificada"}
 
@@ -68,25 +71,34 @@ class CamaraCollector:
             raise RuntimeError(f"{caminho} respondeu fora do formato esperado; o site pode ter mudado")
         return dados
 
-    def _materias(self, **filtros):
-        """
-        Todas as paginas de uma consulta. O site as vezes repete um item em duas paginas e pula outro;
-        quando a conta nao fecha, o periodo e dividido ate fechar.
-        """
+    def _paginas(self, **filtros):
         itens, pagina, total, paginas = {}, 1, 0, 1
         while pagina <= paginas:
             dados = self._json(MATERIAS, "data", "total", "total_pages", pagina=pagina, itens_por_pagina=24, **filtros)
             total, paginas = dados["total"], dados["total_pages"] or 0
             itens.update({self._id(m): m for m in dados["data"]})
             pagina += 1
+        return itens, total
+
+    def _materias(self, **filtros):
+        """
+        Todas as paginas de uma consulta. O site as vezes repete um item em duas paginas e pula outro;
+        quando a conta nao fecha, o periodo e dividido ate fechar. Um dia so e consultado por tipo de projeto.
+        """
+        itens, total = self._paginas(**filtros)
         if len(itens) >= total:
             return itens
         inicio, fim = dia(filtros.get("dat_apresentacao")), dia(filtros.get("dat_apresentacao2"))
-        if not inicio or not fim or inicio >= fim:
-            raise RuntimeError(f"a consulta de projetos anunciou {total} e entregou {len(itens)} ({inicio})")
-        meio = inicio + (fim - inicio) // 2
-        return {**self._materias(**{**filtros, **self._periodo(inicio, meio)}),
-                **self._materias(**{**filtros, **self._periodo(meio + timedelta(days=1), fim)})}
+        if inicio and fim and inicio < fim:
+            meio = inicio + (fim - inicio) // 2
+            return {**self._materias(**{**filtros, **self._periodo(inicio, meio)}),
+                    **self._materias(**{**filtros, **self._periodo(meio + timedelta(days=1), fim)})}
+        if inicio:
+            for tipo in TIPOS_DE_MATERIA:
+                itens.update(self._paginas(**filtros, tip_id_basica=tipo)[0])
+                if len(itens) >= total:
+                    return itens
+        raise RuntimeError(f"a consulta de projetos anunciou {total} e entregou {len(itens)} ({inicio})")
 
     @staticmethod
     def _periodo(inicio, fim):
@@ -281,7 +293,7 @@ class CamaraCollector:
         if recebida is None or (esperada and recebida != esperada) or (outra and recebida == outra):
             raise RuntimeError("o painel não trouxe a votação pedida")
         votos = [(self._garantir_vereador(db, p), GRAFIAS.get(p["vot_parlamentar"], p["vot_parlamentar"]))
-                 for p in painel["parlamentares"] if p.get("vot_parlamentar")]
+                 for p in painel["parlamentares"] if p.get("vot_parlamentar") not in SEM_VOTO]
         sim = sum(voto == "Sim" for _, voto in votos)
         if sim != ficha.get("num_votos_sim"):
             logger.warning("Votacao %s: %s votos Sim por nome e %s no total do site",
@@ -340,6 +352,9 @@ class CamaraCollector:
             else:
                 novas = [(n, v, pid not in coautorias[v] if pid in rever and v in coautorias else None)
                          for n, v in lista]
+                if all(principal is False for *_, principal in novas):
+                    # Em 2021 e 2022 o site marca ate autor unico como coautor: aqui falta a informacao.
+                    novas = [(n, v, None) for n, v, _ in novas]
             campos = self._campos(pid, m)
             p = db.get(models.Proposicao, pid)
             if p is None:

@@ -50,7 +50,7 @@ class Site:
             "expediente": [self.item(1, 12, 1, 901, "Despachada", "Indicação")]}
         self.votos = {ANA: "Na Presid.", BIA: "Sim", CAIO: "Ausente"}
         self.quebrar, self.chamadas, self.ignora_emenda = None, [], False
-        self.repete_item = False
+        self.repete_item = self.repete_no_dia = False
 
     def item(self, ordem, cod, tipo, votacao, resultado, des="Projeto de Lei"):
         return {"cod_ordem": ordem, "cod_materia": cod, "des_tipo_materia": des, "num_ident_basica": cod,
@@ -96,9 +96,12 @@ class Site:
         else:
             ini, fim = (camara.dia(p[k]) for k in ("dat_apresentacao", "dat_apresentacao2"))
             itens = [m for m in itens if ini <= camara.dia(m["dat_apresentacao"]) <= fim]
+        if "tip_id_basica" in p:
+            itens = [m for m in itens if m["des_tipo_materia"] == {1: "Projeto de Lei", 8: "Indicação"}.get(p["tip_id_basica"])]
         n, tam = p["pagina"], 2
         pagina = itens[(n - 1) * tam:n * tam]
-        if self.repete_item and n == 2 and p.get("dat_apresentacao") != p.get("dat_apresentacao2"):
+        um_dia = p.get("dat_apresentacao") == p.get("dat_apresentacao2")
+        if n == 2 and (self.repete_no_dia if um_dia else self.repete_item):
             pagina = itens[1:2] + pagina[1:]
         return Resposta({"data": pagina, "total": len(itens), "total_pages": -(-len(itens) // tam)})
 
@@ -151,6 +154,12 @@ class ColetaTest(CamaraTestCase):
         autores = {a.nome: a.principal for a in self.db.query(models.Autoria).filter_by(proposicao_id="materia-11")}
         self.assertEqual(autores, {"Ana Lima": False, "Bia Souza": True})
 
+    def test_sem_autor_principal_no_site_a_autoria_fica_nao_informada(self):
+        self.site.coautorias = {ANA: [11], BIA: [11]}
+        self.coletar()
+        self.assertEqual({a.principal for a in self.db.query(models.Autoria).filter_by(proposicao_id="materia-11")}, {None})
+        self.assertEqual(self.coletar().atualizados, 0)
+
     def test_emenda_nao_se_confunde_com_materia_de_mesmo_codigo(self):
         self.coletar()
         emenda = self.db.get(models.Proposicao, "emenda-12")
@@ -168,11 +177,26 @@ class ColetaTest(CamaraTestCase):
         self.site.repete_item = True
         self.assertEqual((self.coletar().status, self.db.query(models.Proposicao).count()), ("sucesso", 4))
 
+    def test_item_pulado_num_dia_so_e_recuperado_pelo_tipo(self):
+        self.site.repete_item = self.site.repete_no_dia = True
+        self.assertEqual((self.coletar().status, self.db.query(models.Proposicao).count()), ("sucesso", 4))
+
+    def test_dia_que_nao_fecha_nem_pelo_tipo_deixa_a_coleta_parcial(self):
+        self.site.repete_item = self.site.repete_no_dia = True
+        self.site.materias[2]["des_tipo_materia"] = "Outro"
+        self.assertEqual(self.coletar().status, "parcial")
+
     def test_grafias_do_mesmo_voto_sao_unidas(self):
         self.site.votos[BIA] = "Nao"
         self.coletar()
         votacao = self.db.get(models.Votacao, "7-ordem_dia-1")
         self.assertEqual((votacao.votos_registrados, {v.voto for v in votacao.votos}), (3, {"Na Presid.", "Não", "Ausente"}))
+
+    def test_zero_no_lugar_do_voto_e_campo_vazio(self):
+        self.site.votos = {ANA: "0", BIA: "0", CAIO: "0"}
+        self.coletar()
+        votacao = self.db.get(models.Votacao, "7-ordem_dia-1")
+        self.assertEqual((votacao.nominal, votacao.votos_registrados, votacao.votos), (True, 0, []))
 
     def com_emendas(self):
         self.site.agenda["ordem_dia"][0]["emendas"] = [

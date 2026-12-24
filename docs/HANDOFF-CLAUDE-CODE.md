@@ -40,14 +40,14 @@ Código de saída: 0 tudo certo, 2 há alertas, 1 o programa falhou.
 
 | Verificação | Resultado |
 |---|---|
-| Testes, em ambiente limpo (Python 3.13) | 144 passaram (173 no Windows com Python 3.14, depois das tabelas da Câmara) |
+| Testes, em ambiente limpo (Python 3.13) | 144 passaram (177 no Windows com Python 3.14, depois das tabelas da Câmara) |
 | Portal 2025 completo, site real | 3.907 documentos, 0 erros, cerca de 2 min, banco de 59 MB |
 | Mesma carga repetida | 0 novos, 0 atualizados |
 | Portal 2017, site real | 5.079 documentos, 0 erros (antes dos últimos ajustes de tamanho e mandato) |
 | Imprensa Oficial, janeiro de 2025 | 10 edições, todas com texto; 33 MB de PDF viraram 3 MB de banco |
 | Imprensa Oficial, março de 2017 | 3 edições, busca por mandato 2017-2020 funcionando |
 | Painel no navegador com dados de 2025 | Carrega sem erros; receita R$ 3.451.845.217,11, despesa paga observada R$ 3.114.350.993,12 |
-| Câmara (SAPL) | **Coletada no computador do dono** (2025 e 2026). Na nuvem o site responde HTTP 403 e a fonte aparece como `bloqueado` |
+| Câmara (SAPL) | **Coletada no computador do dono** (2021 a 2026). Na nuvem o site responde HTTP 403 e a fonte aparece como `bloqueado` |
 
 **Carga real concluída em 2026-12-23 (2021 a 2026):** 34.070 documentos, 1.083 edições da Imprensa Oficial (4850 a 5932, sem lacunas; a 4981 está com o título "4891" no próprio site), folha de 71 meses, banco de 896 MB, `integrity_check` ok.
 
@@ -68,11 +68,12 @@ O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.z
 
 ## Tabelas da Câmara (schema versão 3)
 
-- Conferido em 2026-12-24, para 2025 e 2026: 19 vereadores, 88 sessões, 8.423 votações, 22.134 votos e 9.073 proposições. O total de cada vereador bate com o site.
+- Conferido em 2026-12-24, de 2021 a 2026: 28 vereadores (19 em exercício), 272 sessões, 28.814 votações, 63.475 votos e 30.610 proposições. O total de proposições de cada vereador bate com o site.
 - Tabelas: `vereadores` (com mandatos, filiações e comissões), `sessoes`, `presencas`, `votacoes`, `votos`, `proposicoes` e `autorias`. As antigas menções por nome (`atuacoes_vereadores`) saíram.
 - Rotas: `/vereadores`, `/vereadores/{id}` e suas listas `/proposicoes`, `/votos` e `/presencas`; `/proposicoes`, `/sessoes` e `/votacoes/{id}`.
-- O site muda a ordem entre páginas e pula itens; o coletor divide o período até a contagem fechar.
-- Dois requerimentos de autor único estão no site como "coautor"; aqui contam como autor principal.
+- O site muda a ordem entre páginas e pula itens; o coletor divide o período até a contagem fechar e, num dia só, consulta por tipo de projeto.
+- O site marca como "coautor" muitos projetos de autor único, quase todos de 2021 e 2022; aqui contam como autor principal. Quando há vários autores e nenhum é o principal no site, `principal` fica nulo (não informado).
+- Voto "0" no site (2021 e 2022) é campo vazio e não é gravado. Em três votações de 28/02/2023 (51220 a 51222) o site lista 19 votos Sim por nome, mas informa 11 no total.
 - `nominal` diz como a votação foi marcada; `votos_registrados` diz se há votos por nome.
 - "Compareceu" é ter sido registrado presente em qualquer fase. Boa parte das ausências aparece só na ordem do dia, então mostre as fases.
 
@@ -89,9 +90,8 @@ O banco não está no repositório: o dono o recebeu como `fiscaliza-2021-2026.z
 1. **Colocar o banco no computador do dono** e conferir busca e painel. Não é preciso repetir as cargas de 2021 a 2026. A de 2017–2020 é opcional: `python -m app.cli historico --desde 2017 --ate 2020`.
 2. **Testar o workflow `Coleta` manualmente.** O botão do GitHub só aparece quando o arquivo está na `main`; o merge depende do dono.
 3. **Ligar o agendamento diário** em `.github/workflows/coleta.yml` depois que o teste manual der certo.
-4. **Câmara, 2021 a 2024**: falta coletar. Rode no computador do dono `python -m app.cli historico --desde 2021 --ate 2024 --fonte camara`.
-5. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
-6. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
+4. **Reconciliação das despesas**: aparece `sem_total_oficial`, porque a coleta é anual e a exportação não traz total. Comparar soma mensal com o ano exige `PORTAL_TRANSPARENCIA_GRANULARIDADE=mensal`, ainda não testado com o novo pipeline.
+5. Mais tarde: correção pelo IPCA para comparar mandatos e painel estático no GitHub Pages.
 
 ## Decisões do dono (2026-12-23)
 
