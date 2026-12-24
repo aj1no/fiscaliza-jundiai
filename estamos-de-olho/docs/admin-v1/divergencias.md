@@ -112,24 +112,45 @@ Visão geral, Mapa e exportações, ao lado das capturas 01 a 06, 35 e 36. Os n�
 - **"Ver em tabela":** o gráfico ganhou um botão, na linha da legenda, que abre os mesmos números em tabela. Fechado, o cartão tem a altura do kit.
 - **Ocorrência, não relato (D24):** "Ocorrências recebidas" e "Evolução das ocorrências" no lugar de "Relatos recebidos" e "Evolução dos relatos". No Mapa, com bairro e categoria escolhidos, "Situação das ocorrências" no lugar de "Situação dos relatos".
 - **Nota do rodapé:** sem "Base simulada". Diz os consertos do período, as expiradas (quando há), que as recusadas não entram e que a comparação usa a situação de hoje. Por isso ocupa duas linhas na Visão geral. No Mapa, sai o tempo médio, que é dado da Visão geral.
-- **Categorias:** nomes do app cidadão ("Lixo/entulho", "Calçada danificada", "Árvore (queda/risco/poda)"…). Empates saem na ordem do catálogo, como no kit. O cabeçalho da matriz passa a duas linhas.
+- **Categorias:** nomes do app cidadão ("Lixo/entulho", "Calçada danificada", "Árvore (queda/risco/poda)"…). Empates saem na ordem do catálogo, como no kit. O cabeçalho da matriz passa a duas linhas, e as colunas mudam de largura: o nome "Jardim Pacaembu" quebra em duas linhas na matriz, e a linha dele fica mais alta. Na tabela "Últimas ocorrências" da Visão geral, as colunas se deslocam até cerca de 24 px.
 - **Bairros:** o cadastro real tem 447, e só os que têm contorno são desenhados, com o traço simplificado em 0,00005° (cerca de 5 m). Nas provas, são os 74 do kit e mais um do cadastro. Os que têm ocorrências e não têm contorno ficam na caixa "Sem contorno no mapa", com os números. Com contornos à mostra, o crédito inclui "Bairros: © OpenStreetMap (ODbL)".
 - **Sem bairro:** linha própria nos rankings, na matriz e na caixa "Sem contorno no mapa", sem filtro ao clicar. O minimapa diz quantas ocorrências ficaram fora dele.
 - **Expiradas:** não existe pino para elas. O mapa usa o emblema da categoria, sem pino, e a legenda explica quando há alguma.
 - **Posição das bolhas e enquadramento:** as bolhas do minimapa ficam no centro do cadastro, e o mapa grande é enquadrado pelos centros dos bairros. Com os centros do kit na semente, o resultado é o do kit.
 - **Total da matriz:** com separador de milhar (1.336).
+- **Ícones que o kit às vezes desenha no Mapa:** depois de um clique com o mapa já carregado, o kit põe a seta em "Ver lista" e o ícone de informação na nota do mapa. No produto eles não aparecem, nem depois do clique. Vale o estado das capturas oficiais, que não os têm (decisão R16 do lote 03b).
 
 ### Como estas telas são comparadas
 
 Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com retângulos, a região teria de cobrir painéis inteiros, o que as regras proíbem. Por isso a referência destas oito telas é o **kit ajustado**:
 
-- cada diferença exigida é uma troca literal no código do kit (`ajustes`, em `divergencias.json`), com id e motivo, feita só na memória da página. Os arquivos do kit não mudam;
-- a troca tem de achar o trecho exatamente uma vez, ou a captura falha, e não pode mexer em classe nem em estilo;
+- cada diferença exigida é uma troca literal no código do kit (`ajustes`, em `divergencias.json`), com id, motivo e tipo, feita só na memória da página. Os arquivos do kit não mudam;
+- a troca tem de achar o trecho exatamente uma vez, ou a captura falha;
+- **nem todas trocam só texto.** O tipo diz o que muda: `texto` (só o que se lê), `layout` (entra, sai ou muda um elemento), `dado` (código que escolhe ou escreve um dado) ou `estado` (código que decide o estado da tela). `errosDosAjustes` lê o que a troca muda e recusa a que não tem tipo, a que muda código ou elementos sem dizer e a que diz mais do que muda. Entre `dado` e `estado` ele não distingue, porque os dois mudam código: essa escolha é da revisão. Classe, estilo e CSS não mudam em tipo nenhum;
 - a imagem inteira, com o mapa, os contornos, os grupos e a legenda, é comparada pixel a pixel, com tolerância zero. A única região é o botão "Ver em tabela", que o kit não tem.
+
+**Ajustes que não são só texto** (12 de 20):
+
+| Ajuste | Tipo | Telas | O que muda no kit |
+|---|---|---|---|
+| `dados-simulados` | layout | 01, 02, 03, 04, 05, 06, 35, 36 | no lugar da etiqueta entra um espaço vazio de 25 px, a altura que o cabeçalho do painel mantém |
+| `sair` | layout | 01, 02, 03, 04, 05, 06, 35, 36 | entra o botão "Sair" |
+| `contagem-moderacao` | estado e layout | 01, 02, 03, 04, 05, 06, 35, 36 | sai a contagem da fila no menu, até o lote 05 |
+| `filtro-de-categorias` | dado | 01, 02, 03, 04, 05, 06, 35, 36 | as opções do seletor ficam com os nomes do kit, para ele ter a largura do kit. Por isso as opções do produto não são provadas pela imagem |
+| `nota-mapa` | dado | 03, 04, 05, 06, 36 | além do texto, sai o cálculo do tempo médio |
+| `total-da-matriz` | dado | 03, 04, 05, 06, 36 | o total passa a ser escrito com separador de milhar |
+| `pontos-do-banco` | dado | 03, 04, 05, 06, 36 | os pontos do kit são arredondados em 7 casas, como na semente |
+| `credito-dos-bairros` | layout | 05, 06 | entra o crédito dos contornos do cadastro |
+| `contornos-do-banco` | dado | 05, 06 | o kit busca os contornos que o servidor entrega |
+| `contornos-no-mapa` | dado | 05, 06 | e os desenha no mapa |
+| `contornos-no-enquadramento` | dado | 05, 06 | e enquadra o mapa por eles |
+| `sem-icones-depois-do-clique` | estado | 06 | sai a chamada que desenha ícones depois do clique em "Taxa de resolução"; a referência fica no estado da imagem oficial |
+
+Os três ajustes de contornos fazem a referência ler o mesmo banco que o produto, então a imagem sozinha não provaria um contorno errado. Isso é provado à parte: `scripts/admin-v1/contornos.test.js` compara o que o servidor entrega com o `bairros.json` do kit, nos 74 bairros, com limite de 0,00005°.
 
 **Navegador.** As imagens oficiais do kit foram feitas no Edge 159.0.4402.72, que se atualizou para 159.0.4402.78 durante o lote. O próprio kit já não repete as imagens oficiais nesta máquina. Quando a versão é outra, a referência é o kit capturado aqui, pelo mesmo navegador; `provas/resumo.json` guarda também as diferenças contra a imagem oficial.
 
-**Mapa.** Os nomes do mapa surgem aos poucos (`fadeDuration` do MapLibre), e a captura pegava um instante qualquer; nas capturas a transição fica desligada nos dois lados. O Edge também entregava o mapa em branco em algumas capturas de página inteira e, quando a página crescia para a captura, reposicionava as bolhas no meio dela. O que se fotografa é uma cópia parada do mapa, conferida com o que a janela mostrava.
+**Mapa.** Os nomes do mapa surgem aos poucos (`fadeDuration` do MapLibre), e a captura pegava um instante qualquer; nas capturas a transição fica desligada nos dois lados. O Edge também entregava o mapa em branco em algumas capturas de página inteira e, quando a página crescia para a captura, reposicionava as bolhas no meio dela. O que se fotografa é uma cópia parada do mapa, conferida com o que a janela mostrava. A conferência olha o mapa inteiro, na janela e na captura, e reprova o mapa em branco mesmo com as bolhas e os botões por cima. Na 02, com o diálogo aberto, a captura é só da janela: o mapa inteiro é conferido antes, sem o diálogo, e na captura vale a parte que aparece.
 
 | Captura | Trocas no kit | Diferença antes (produto × kit) | Fora das regiões | Nas regiões | Maior região |
 |---|---|---|---|---|---|
@@ -143,3 +164,10 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 | 36 | 10 | 491.367 px | 0 px | 0 px | nenhuma |
 
 Cada lado foi capturado 5 vezes, e as repetições saíram idênticas.
+
+### Em aberto: esperando decisão do proprietário
+
+Nada disto está aprovado.
+
+1. **Referência trocada.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). Até a resposta, "igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
+2. **Contornos do GeoJundiaí.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, enquanto o crédito na tela diz "Bairros: © OpenStreetMap (ODbL)", que vale para o cadastro real. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** O crédito do produto não foi alterado.
