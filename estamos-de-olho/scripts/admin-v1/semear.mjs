@@ -6,13 +6,15 @@
 // 2. Traduz os registros para linhas do esquema real, com uuids derivados (uuid v5 sobre
 //    "jdo-admin-v1:<tipo>:<id>"), protocolos iguais aos do kit e horários absolutos.
 // 3. Grava scripts/admin-v1/semente.sql (git-ignorado) e o SHA-256. Duas execuções dão o mesmo hash.
-// 4. Com --aplicar, roda a semente na pilha descartável (nunca na pilha de uso).
+// 4. Com --aplicar, roda a semente na pilha descartável (nunca na pilha de uso) e envia as fotos sintéticas
+//    (fotos-prova.mjs), uma por categoria, para o bucket privado dela.
 // As diferenças forçadas pelas regras reais estão em docs/admin-v1/divergencias.md.
 import { createHash } from 'node:crypto'
 import { readFileSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { pathToFileURL } from 'node:url'
+import { FOTO_DA_CATEGORIA, enviarFotos } from './fotos-prova.mjs'
 import { AQUI, ehPrincipal, ErroCurto, exigirKit, lerAmbiente, portaProibida, rodar, sqlDescartavel, WEB } from './comum.mjs'
 
 export const ARQUIVO_SEMENTE = join(AQUI, 'semente.sql')
@@ -146,6 +148,8 @@ const numeroDe = (x) => Number(x.id.slice(3))
 // Hora do registro igual à do kit (dash.js:519): minutos do dia derivados do número.
 export const minutosDoRegistro = (x) => (numeroDe(x) * 17) % Math.max(1, x.i ? 1440 : MINUTOS_AGORA)
 export const criadoEm = (x) => MEIA_NOITE_HOJE - x.i * DIA + minutosDoRegistro(x) * MIN
+// Quem tem foto no kit (dash.js:515): três em cada quatro.
+export const temFotoNoKit = (x) => numeroDe(x) % 4 !== 0
 // Apoios ("Eu também vi") do kit (dash.js:516), com a situação inicial.
 export const apoiosDoKit = (x) => (numeroDe(x) * 7 % 13) + (x.initial?.s === 1 ? 0 : 1)
 // Primeira execução do app.expirar_pendentes() (06h20 em São Paulo) depois do prazo.
@@ -193,7 +197,7 @@ export function traduzir(dados) {
     t.problemas.push(`(${q(pid)}, ${n}, ${q(cat)}, ${ponto(x.pt)}, ${BAIRRO_BASE + x.b}, ${q(status)}, ${ts(criado)}, ${ts(publicado)}, ${ts(resolvido)}, ${analise}, ${analise ? q('publicacao') : 'null'})`)
     t.ciclos.push(`(${q(pid)}, 1, ${ts(criado)}, ${ts(resolvido)}, ${resolvido ? REGRAS.confirmacoes_para_resolver : 'null'})`)
     const rid = idDe('relato', x.id)
-    t.relatos.push(`(${q(rid)}, ${q(pid)}, 1, ${q(perfil(x.user))}, ${q(cat)}, ${ponto(x.pt)}, ${q(dados.descricoes[x.c])}, ${ts(criado)})`)
+    t.relatos.push(`(${q(rid)}, ${q(pid)}, 1, ${q(perfil(x.user))}, ${q(cat)}, ${ponto(x.pt)}, ${q(dados.descricoes[x.c])}, ${temFotoNoKit(x) ? q(FOTO_DA_CATEGORIA(cat)) : 'null'}, ${ts(criado)})`)
     marcar(x.user, criado)
     t.eventos.push(`(${q(pid)}, 1, 'relatado', ${ts(criado)})`)
     if (publicado) {
@@ -269,7 +273,7 @@ export function traduzir(dados) {
     lote('insert into public.problemas (id, protocolo, categoria, ponto, bairro_id, status, criado_em, publicado_em, resolvido_em, em_analise, analise_motivo) values', t.problemas),
     `select setval('public.problemas_protocolo_seq', ${maxProtocolo});`,
     lote('insert into public.ciclos (problema_id, numero, inicio, fim, limiar_resolucao) values', t.ciclos),
-    lote('insert into public.relatos (id, problema_id, ciclo, usuario_id, categoria, ponto, descricao, criado_em) values', t.relatos),
+    lote('insert into public.relatos (id, problema_id, ciclo, usuario_id, categoria, ponto, descricao, foto_path, criado_em) values', t.relatos),
     lote('insert into public.eventos (problema_id, ciclo, tipo, criado_em) values', t.eventos),
     lote('insert into public.pontos_lancamentos (id, usuario_id, problema_id, ciclo, tipo, pontos, criado_em) values', t.pontos),
     lote('insert into public.vistos (id, problema_id, usuario_id, dia, criado_em) values', t.vistos),
@@ -281,7 +285,7 @@ export function traduzir(dados) {
   const resumo = {
     registros: registros.length,
     ultimos30: registros.filter((x) => x.i <= 29).length,
-    bairros: t.bairros.length, perfis: t.perfis.length, problemas: t.problemas.length, relatos: t.relatos.length,
+    bairros: t.bairros.length, perfis: t.perfis.length, problemas: t.problemas.length, relatos: t.relatos.length, com_foto: registros.filter(temFotoNoKit).length,
     eventos: t.eventos.length, pontos: t.pontos.length, vistos: t.vistos.length, denuncias: t.denuncias.length,
     sinais: t.sinais.length, banidos: banidos.size, ...contagem,
   }
@@ -315,7 +319,7 @@ export function aplicar(sql = readFileSync(ARQUIVO_SEMENTE, 'utf8')) {
     'em_analise', (select count(*) from public.problemas where em_analise),
     'fora_da_area', (select count(*) from public.problemas where not app.dentro_da_area(ponto)),
     'fora_do_bairro', (select count(*) from public.problemas p join public.bairros b on b.id = p.bairro_id where not extensions.st_covers(b.geom, p.ponto::extensions.geometry)),
-    'relatos', (select count(*) from public.relatos), 'vistos', (select count(*) from public.vistos),
+    'relatos', (select count(*) from public.relatos), 'com_foto', (select count(foto_path) from public.relatos), 'vistos', (select count(*) from public.vistos),
     'perfis', (select count(*) from public.perfis), 'denuncias', (select count(*) from public.denuncias),
     'sinais', (select count(*) from public.sinais_suspeita), 'em_observacao', (select count(*) from public.perfis where em_observacao),
     'banidos', (select count(*) from public.perfis where banido),
@@ -334,6 +338,7 @@ if (ehPrincipal(import.meta.url)) {
     console.log(JSON.stringify(resumo))
     if (aplicarTambem) {
       const r = aplicar()
+      await enviarFotos(CATEGORIAS)
       console.log(`Aplicada na pilha descartável em ${r.segundos} s: ${JSON.stringify(r.conferencia)}`)
     }
   })

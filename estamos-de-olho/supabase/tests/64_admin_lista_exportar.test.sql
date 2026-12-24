@@ -21,11 +21,11 @@ $$;
 create function tests.ator(p_uid uuid) returns void language sql as $$
   select set_config('request.jwt.claims', json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', 'aal2')::text, true)
 $$;
-select tests.criar_usuario('a60_tudo', true, '2026-01-01') as u_tudo \gset
-select tests.criar_usuario('a60_x', true, '2026-01-01') as u_x \gset
-select tests.criar_usuario('a60_r', true, '2026-01-01') as u_r \gset
-select tests.criar_usuario('a60_geral', true, '2026-01-01') as u_geral \gset
-select tests.criar_usuario('a60_cid', true, '2026-01-01') as u_cid \gset
+select tests.criar_usuario('a64_tudo', true, '2026-01-01') as u_tudo \gset
+select tests.criar_usuario('a64_x', true, '2026-01-01') as u_x \gset
+select tests.criar_usuario('a64_r', true, '2026-01-01') as u_r \gset
+select tests.criar_usuario('a64_geral', true, '2026-01-01') as u_geral \gset
+select tests.criar_usuario('a64_cid', true, '2026-01-01') as u_cid \gset
 select tests.membro(:'u_tudo', 'Tudo', '{"lista":"RWX","geral":"RX","mapa":"RX"}') as m_tudo \gset
 select tests.membro(:'u_x', 'Só lista', '{"lista":"RX"}') as m_x \gset
 select tests.membro(:'u_r', 'Consulta', '{"lista":"R"}') as m_r \gset
@@ -42,11 +42,11 @@ insert into ciclos (problema_id, numero, inicio, fim, limiar_resolucao)
 select id, 1, criado_em, coalesce(resolvido_em, case when status = 'expirado' then criado_em end), case when status = 'resolvido' then 3 end from problemas;
 insert into relatos (problema_id, ciclo, usuario_id, categoria, ponto, descricao, foto_path, criado_em)
 select id, 1, :'u_cid', categoria, ponto, case when protocolo % 4 = 0 then 'Perto da Praça' else 'Sem referência' end,
-       case when protocolo % 3 = 0 then 'a60-' || protocolo || '.jpg' end, criado_em from problemas;
+       case when protocolo % 3 = 0 then 'a64-' || protocolo || '.jpg' end, criado_em from problemas;
 insert into vistos (problema_id, usuario_id, dia, criado_em)
 select id, :'u_geral', '2026-12-21', '2026-12-21 10:00-03' from problemas where protocolo % 6 = 0;
 insert into app.admin_acompanhamentos (membro_id, problema_id) select :'m_tudo', id from problemas where protocolo % 10 = 0;
-insert into app.admin_notas (problema_id, autor, texto) select id, :'m_tudo', 'Recado-secreto-60' from problemas limit 3;
+insert into app.admin_notas (problema_id, autor, texto) select id, :'m_tudo', 'Recado-secreto-64' from problemas limit 3;
 select min(protocolo) as pmin from problemas \gset
 select count(*) as nbairros from bairros \gset
 
@@ -130,7 +130,7 @@ select is((select count(*)::int from tests.linhas('lista', 'all', '{"de":"2026-1
                or (x->>'em_analise')::boolean is distinct from p.em_analise), 0, 'detalhado: apoios, foto, acompanhamento e análise certos em toda linha');
 select ok((select bool_or((x->>'apoios')::int > 0) from tests.linhas('lista', 'all', '{"de":"2026-10-20"}') x), 'detalhado: há linhas com apoio');
 select is((select array_agg(distinct x->>'duracao_dias') from tests.linhas('lista', 'all', '{"de":"2026-10-20","aba":"resolvido"}') x), array['1.3'], 'detalhado: duração em dias, com uma casa');
-select ok((select strpos(string_agg(x::text, ''), 'Recado-secreto-60') = 0 from tests.linhas('lista', 'all', '{"de":"2026-10-20"}') x), 'detalhado: nenhuma nota da equipe');
+select ok((select strpos(string_agg(x::text, ''), 'Recado-secreto-64') = 0 from tests.linhas('lista', 'all', '{"de":"2026-10-20"}') x), 'detalhado: nenhuma nota da equipe');
 select is(tests.cols(tests.exp('d', '{}')), array['data','recebidos','abertos','validacao','resolvidos','recusados','expirados'], 'por dia: colunas');
 select is(tests.cols(tests.exp('c', '{}')), array['categoria','recebidos','abertos','validacao','resolvidos','recusados','expirados','taxa_resolucao','tempo_medio','tempo_mediano'], 'por categoria: colunas');
 select is((tests.cols(tests.exp('b', '{}')))[1], 'bairro', 'por bairro: colunas');

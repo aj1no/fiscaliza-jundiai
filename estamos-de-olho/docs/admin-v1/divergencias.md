@@ -4,7 +4,7 @@ A semente das provas (`scripts/admin-v1/semear.mjs`) roda o gerador do próprio 
 
 Onde uma regra do servidor não aceita o dado do kit, vale a regra do servidor. Nenhuma regra foi afrouxada, e nenhum valor de `config` muda. Cada diferença está listada abaixo.
 
-Os números são os da execução de 22/12/2026. O SHA-256 da semente é `ff992798…34dd9` desde 23/12/2026 (era `3be454d9…0a17d9`); a troca mexeu só nos bairros de teste (item 5), e todas as contagens de ocorrências, relatos, contas e filas continuam iguais.
+Os números são os da execução de 22/12/2026. O SHA-256 da semente é `daf504b3…9ea1d` desde 24/12/2026. Antes foi `ff992798…34dd9` (23/12, quando mudaram só os bairros de teste, item 5) e `3be454d9…0a17d9`. A última troca pôs o caminho da foto nos relatos; todas as contagens de ocorrências, relatos, contas e filas continuam iguais.
 
 ## Igual ao kit
 
@@ -16,6 +16,7 @@ Os números são os da execução de 22/12/2026. O SHA-256 da semente é `ff9927
   - os horários são gravados como instantes absolutos.
 - **Categoria, bairro e ponto:** os do kit. O ponto é arredondado em 7 casas, cerca de 1 cm. Todos os 12.818 pontos ficam dentro da área atendida e dentro do contorno do seu bairro (conferido no banco: 0 fora).
 - **Situações iniciais:** "Em aberto" vira `aberto`, "Em validação" vira `pendente` e "Resolvido" vira `resolvido`.
+- **Quem tem foto:** 9.613 registros, os mesmos do kit (`número mod 4 ≠ 0`). As imagens são outras: nove desenhos sintéticos, um por categoria (`fotos-prova.mjs`), no bucket privado da pilha descartável. A folha ilustrativa do kit não entra no projeto.
 - **Apoios ("Eu também vi"):** a contagem segue a fórmula do kit, `(número × 7 mod 13) + 1`, sem o +1 quando o registro nasceu em validação. Cada apoio é uma linha de `vistos`.
 
 ## Diferenças forçadas pelas regras reais
@@ -62,7 +63,6 @@ Está em `pendencias.md`, com o lote responsável:
 - notas e acompanhamento;
 - histórico de decisões;
 - versões de configuração;
-- fotos (o kit marca ~75% dos registros com foto);
 - "Recusado", que o gerador do kit não produz no estado inicial.
 
 ## Telas: o que muda na imagem (lote 02)
@@ -86,8 +86,8 @@ Está em `pendencias.md`, com o lote responsável:
 |---|---|---|---|---|---|
 | 29 clara | 0% | 1,2122% | 0 px | 0 px | 2,17% da tela |
 | 30 clara | 0% | 1,287% | 0 px | 0 px | 2,34% da tela |
-| 32 clara | 0% | 3,6697% | 0 px | 0 px | 3,21% da tela |
-| 38 escura | 0% | 3,6953% | 0 px | 0 px | 3,21% da tela |
+| 32 clara | 0% | 1,4709% | 0 px | 0 px | 3,21% da tela |
+| 38 escura | 0% | 1,4935% | 0 px | 0 px | 3,21% da tela |
 | 29 inversa | 0% | 1,2107% | 0 px | 0 px | 2,17% da tela |
 | 30 inversa | 0% | 1,2852% | 0 px | 0 px | 2,34% da tela |
 
@@ -102,7 +102,7 @@ Diferenças explicadas:
 - **Botão "Sair":** o kit não tem. Ele sobe "Abrir aplicativo" e o tema em 50 px.
 - **Ainda não existem:** contagem da Moderação no menu (lote 05) e "Ver como" ativo (lote 10). "Abrir ficha da ocorrência" e as setas verdes chegaram no lote 04.
 
-O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 26 telas que ainda não existem.
+O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 24 telas que ainda não existem.
 
 ## Telas: o que muda na imagem (lote 03)
 
@@ -122,29 +122,35 @@ Visão geral, Mapa e exportações, ao lado das capturas 01 a 06, 35 e 36. Os n�
 
 ### Como estas telas são comparadas
 
-Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com retângulos, a região teria de cobrir painéis inteiros, o que as regras proíbem. Por isso a referência destas oito telas é o **kit ajustado**:
+Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com retângulos, a região teria de cobrir painéis inteiros, o que as regras proíbem. Por isso a referência destas oito telas, e das 07 e 08 (lote 04), é o **kit ajustado**:
 
 - cada diferença exigida é uma troca literal no código do kit (`ajustes`, em `divergencias.json`), com id, motivo e tipo, feita só na memória da página. Os arquivos do kit não mudam;
 - a troca tem de achar o trecho exatamente uma vez, ou a captura falha;
-- **nem todas trocam só texto.** O tipo diz o que muda: `texto` (só o que se lê), `layout` (entra, sai ou muda um elemento), `dado` (código que escolhe ou escreve um dado) ou `estado` (código que decide o estado da tela). `errosDosAjustes` lê o que a troca muda e recusa a que não tem tipo, a que muda código ou elementos sem dizer e a que diz mais do que muda. Entre `dado` e `estado` ele não distingue, porque os dois mudam código: essa escolha é da revisão. Classe, estilo e CSS não mudam em tipo nenhum;
+- **nem todas trocam só texto.** O tipo diz o que muda: `texto` (só o que se lê), `layout` (entra, sai ou muda um elemento), `dado` (código que escolhe ou escreve um dado) ou `estado` (código que decide o estado da tela). `errosDosAjustes` lê o que a troca muda e recusa a que não tem tipo, a que muda código ou elementos sem dizer e a que diz mais do que muda. Entre `dado` e `estado` ele não distingue, porque os dois mudam código: essa escolha é da revisão. Classe, estilo e CSS não mudam em tipo nenhum. Um elemento pode sair inteiro, com a classe dele, só como `layout`;
+- uma imagem do kit é trocada, e só uma: a folha de fotos (`exemplos.png`), pelas fotos sintéticas que estão no banco;
 - a imagem inteira, com o mapa, os contornos, os grupos e a legenda, é comparada pixel a pixel, com tolerância zero. A única região é o botão "Ver em tabela", que o kit não tem.
 
-**Ajustes que não são só texto** (12 de 20):
+**Ajustes que não são só texto** (17 de 28):
 
 | Ajuste | Tipo | Telas | O que muda no kit |
 |---|---|---|---|
-| `dados-simulados` | layout | 01, 02, 03, 04, 05, 06, 35, 36 | no lugar da etiqueta entra um espaço vazio de 25 px, a altura que o cabeçalho do painel mantém |
-| `sair` | layout | 01, 02, 03, 04, 05, 06, 35, 36 | entra o botão "Sair" |
-| `contagem-moderacao` | estado e layout | 01, 02, 03, 04, 05, 06, 35, 36 | sai a contagem da fila no menu, até o lote 05 |
-| `filtro-de-categorias` | dado | 01, 02, 03, 04, 05, 06, 35, 36 | as opções do seletor ficam com os nomes do kit, para ele ter a largura do kit. Por isso as opções do produto não são provadas pela imagem |
+| `dados-simulados` | layout | 01 a 08, 35, 36 | no lugar da etiqueta entra um espaço vazio de 25 px, a altura que o cabeçalho do painel mantém |
+| `sair` | layout | 01 a 08, 35, 36 | entra o botão "Sair" |
+| `contagem-moderacao` | estado e layout | 01 a 08, 35, 36 | sai a contagem da fila no menu, até o lote 05 |
+| `filtro-de-categorias` | dado | 01 a 08, 35, 36 | as opções do seletor ficam com os nomes do kit, para ele ter a largura do kit. Por isso as opções do produto não são provadas pela imagem |
 | `nota-mapa` | dado | 03, 04, 05, 06, 36 | além do texto, sai o cálculo do tempo médio |
 | `total-da-matriz` | dado | 03, 04, 05, 06, 36 | o total passa a ser escrito com separador de milhar |
-| `pontos-do-banco` | dado | 03, 04, 05, 06, 36 | os pontos do kit são arredondados em 7 casas, como na semente |
+| `pontos-do-banco` | dado | 03, 04, 05, 06, 08, 36 | os pontos do kit são arredondados em 7 casas, como na semente |
 | `credito-dos-bairros` | layout | 05, 06 | entra o crédito dos contornos do cadastro |
 | `contornos-do-banco` | dado | 05, 06 | o kit busca os contornos que o servidor entrega |
 | `contornos-no-mapa` | dado | 05, 06 | e os desenha no mapa |
 | `contornos-no-enquadramento` | dado | 05, 06 | e enquadra o mapa por eles |
 | `sem-icones-depois-do-clique` | estado | 06 | sai a chamada que desenha ícones depois do clique em "Taxa de resolução"; a referência fica no estado da imagem oficial |
+| `aba-expiradas` | dado | 07, 08 | "Expiradas" entra na lista de abas do kit (D13) |
+| `sem-rua` | dado e layout | 07, 08 | sai a linha da rua (D7) |
+| `apoios-do-banco` | dado | 07, 08 | nos registros mais novos, só os apoios que já aconteceram, como na semente (item 4) |
+| `foto-da-semente` | dado | 08 | a folha de fotos do kit dá lugar às fotos sintéticas do banco |
+| `localizacao-sem-rua` | dado | 08 | sai a rua da linha de localização (D7) |
 
 Os três ajustes de contornos fazem a referência ler o mesmo banco que o produto, então a imagem sozinha não provaria um contorno errado. Isso é provado à parte: `scripts/admin-v1/contornos.test.js` compara o que o servidor entrega com o `bairros.json` do kit, nos 74 bairros, com limite de 0,00005°.
 
@@ -167,7 +173,7 @@ Cada lado foi capturado 5 vezes, e as repetições saíram idênticas.
 
 ### Decisões do proprietário
 
-1. **Referência trocada: aprovada pelo proprietário em 24/12/2026.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). "Igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
+1. **Referência trocada: aprovada pelo proprietário em 24/12/2026.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. As telas 07 e 08 vieram depois da aprovação, com o mesmo método; os ajustes delas estão na tabela acima. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). "Igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
 2. **Contornos do GeoJundiaí: em aberto, não aprovado.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, enquanto o crédito na tela diz "Bairros: © OpenStreetMap (ODbL)", que vale para o cadastro real. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** O crédito do produto não foi alterado.
 
 ## Lote 04 (ocorrências e ficha)
@@ -192,7 +198,25 @@ O desenho é o do kit (`central.css`, com uma troca só: a foto real no lugar da
 - **Histórico da ocorrência:** eventos e decisões reais, na ordem em que aconteceram. Cada relato depois do original entra como "Novo relato", com autor e hora.
 - **Localização sem a rua (D7):** o kit mostra "Rua Luiz Piovesan · Ponte São João"; a ficha mostra só o bairro.
 - **"Ponto simulado" saiu do crédito do mapa:** o ponto é o do relato. Fica "GeoJundiaí · © OpenStreetMap".
-- **Apoios e ícones de câmera diferentes nas imagens:** são dados. A semente tem os apoios e as fotos dela, não os do kit.
+- **Apoios e foto diferentes das imagens oficiais:** são dados. A semente não grava apoio que ainda não aconteceu e tem fotos sintéticas no lugar das ilustrativas.
 - **Avisos dentro da ficha:** o kit nunca falha ao salvar. Aqui, a falha ao salvar uma nota ou acompanhar aparece no topo da ficha aberta e diz o protocolo quando é de outra ocorrência. Se só a posição na lista não chega, o rodapé diz "Posição indisponível" e oferece nova tentativa.
 
 **Capturas 32 e 38:** as setas verdes e o botão "Abrir ficha da ocorrência" ficaram iguais aos do kit, e as cinco regiões que explicavam a falta deles saíram de `divergencias.json`. Os protocolos dos exemplos do kit não existem no banco: só para essas capturas, `equipe-kit.mjs` liga a aprovação e a recusa à ocorrência mais antiga da semente.
+
+### Como as telas 07 e 08 são comparadas
+
+O método é o das telas do lote 03: kit ajustado, tolerância zero fora das regiões e, além do tema claro, o tema inverso.
+
+| Captura | Trocas no kit | Diferença antes (produto × kit) | Fora das regiões | Nas regiões | Maior região |
+|---|---|---|---|---|---|
+| 07 clara | 11 | 70.707 px | 0 px | 60 px | bolinha de "Expiradas", 0,0085% da tela |
+| 08 clara | 15 | 137.632 px | 0 px | 0 px | nenhuma |
+| 07 inversa | 11 | 71.655 px | 0 px | 60 px | bolinha de "Expiradas", 0,0085% da tela |
+| 08 inversa | 15 | 138.458 px | 0 px | 0 px | nenhuma |
+
+Contra as imagens oficiais, sem explicar nada, a 07 difere em 109.080 pixels e a 08 em 184.525. O próprio kit, nesta máquina, já difere delas em 71.979 e 142.574.
+
+- **Única região:** a bolinha da aba "Expiradas". O desenho é o do kit, e a cor é a de texto apagado; sem cor própria, o kit a pintaria como "Em aberto". A cor declarada é uma para cada tema.
+- **Foto da ficha:** comparada pixel a pixel, sem região. As fotos sintéticas são barras cinzentas que não mudam na vertical, porque o navegador arredonda de um jeito o corte de uma imagem e de outro o de um fundo. Por isso a captura não prova o corte em cima e embaixo; quem prova é o E4, com uma foto de três faixas.
+- **Mapa da ficha:** é pequeno e tem ruas espaçadas. Com mapa, de 72% a 97% dos blocos têm desenho; em branco, só com o pino e os botões, de 13% a 17%. Na ficha a captura exige 50%; nas outras telas, continua 90%.
+- **Conferência de cor:** mede quanto de tinta há em cada pixel pelo canal de maior contraste, e os outros canais têm de confirmar. A folga é a mesma de antes. A conta antiga, canal por canal, reprovava por arredondamento quando a tinta e o fundo quase não diferem num canal.

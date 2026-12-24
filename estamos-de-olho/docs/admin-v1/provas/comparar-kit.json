@@ -72,11 +72,25 @@
   },
   {
     "arquivo": "07-ocorrencias.png",
-    "erro": "ausente"
+    "pixels_alterados": 109080,
+    "percentual": 6.408629,
+    "regiao": [
+      15,
+      28,
+      1397,
+      1124
+    ]
   },
   {
     "arquivo": "08-ficha.png",
-    "erro": "ausente"
+    "pixels_alterados": 184525,
+    "percentual": 12.814236,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
   },
   {
     "arquivo": "09-revisao.png",

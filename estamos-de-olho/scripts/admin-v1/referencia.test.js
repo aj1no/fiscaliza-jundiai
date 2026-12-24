@@ -26,6 +26,21 @@ describe('ajustes do kit: o tipo declarado, no lugar exato', () => {
     expect(tipo('texto', "'Um'", "'Dois'", { motivo: '' })[0]).toMatch(/motivo/)
     expect(tipo('texto', "'Um'", "'Um'")[0]).toMatch(/não muda/)
   })
+  it('um elemento pode sair inteiro, com a classe dele, só como layout; trocar a classe de um que fica, não', () => {
+    const rua = "'<b>'+b+'</b><small class=\"street\">Rua X</small>'"
+    expect(tipo('layout', rua, "'<b>'+b+'</b>'")).toEqual([])
+    expect(tipo('dado', rua, "'<b>'+b+'</b>'").join()).toMatch(/classe, estilo/)
+    expect(tipo('layout', rua, "'<b class=\"street\">'+b+'</b>'").join()).toMatch(/classe, estilo/)
+    expect(tipo('layout', "'<b>'+b+'</b>'", rua).join()).toMatch(/classe, estilo/) // entrar com classe, também não
+  })
+  it('a folha de fotos só se troca inteira, como dado', () => {
+    const folha = { id: 'x', motivo: 'm', tipo: 'dado', arquivo: 'exemplos.png' }
+    expect(errosDosAjustes([folha])).toEqual([])
+    expect(errosDosAjustes([{ ...folha, tipo: 'texto' }]).join()).toMatch(/é dado/)
+    expect(errosDosAjustes([{ ...folha, motivo: '' }]).join()).toMatch(/motivo/)
+    expect(errosDosAjustes([{ ...folha, de: 'a', para: 'b' }]).join()).toMatch(/não se edita/)
+    expect(errosDosAjustes([{ ...folha, arquivo: 'outra.png' }]).length).toBeGreaterThan(0)
+  })
   it('recusa ajuste sem tipo ou com tipo desconhecido', () => {
     expect(tipo(undefined, "'Um'", "'Dois'").join()).toMatch(/sem tipo/)
     expect(tipo('outro', "'Um'", "'Dois'").join()).toMatch(/sem tipo/)
@@ -70,8 +85,8 @@ describe('ajustes do kit: o tipo declarado, no lugar exato', () => {
     const todos = Object.values(lerExplicacoes().ajustes.grupos).flat()
     expect(errosDosAjustes(todos)).toEqual([])
     for (const x of todos) {
-      expect(errosDosAjustes([{ ...x, tipo: undefined }]).length, x.id).toBe(1)
-      expect(errosDosAjustes([{ ...x, tipo: x.tipo === 'texto' ? 'dado' : 'texto' }]).length, x.id).toBe(1)
+      expect(errosDosAjustes([{ ...x, tipo: undefined }]).length, x.id).toBeGreaterThan(0)
+      expect(errosDosAjustes([{ ...x, tipo: x.tipo === 'texto' ? 'dado' : 'texto' }]).length, x.id).toBeGreaterThan(0)
     }
   })
 })

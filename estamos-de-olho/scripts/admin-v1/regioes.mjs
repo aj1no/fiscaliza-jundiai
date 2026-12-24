@@ -79,10 +79,15 @@ export function conferirRegiao(r, produto, kit, texto) {
     const fracao = coberto / (r.w * r.h)
     return fracao < TINTA[0] || fracao > TINTA[1] ? `${(100 * fracao).toFixed(1)}% de tinta: não parece texto` : null
   }
+  // Quanto de tinta há em cada pixel do kit sai do canal de maior contraste: num canal em que a tinta e o fundo quase
+  // não diferem, o arredondamento de 1/255 já seria um erro de vários por cento. Os outros canais têm de confirmar.
+  const vao = k.tinta.map((v, i) => v - k.fundo[i])
+  const forte = vao.reduce((m, v, i) => (Math.abs(v) > Math.abs(vao[m]) ? i : m), 0)
   const erra = cada((x, y) => {
     const doKit = cor(kit, x, y)
-    const previsto = doKit.map((v, i) => k.fundo[i] + (r.cor[i] - k.fundo[i]) * ((v - k.fundo[i]) / ((k.tinta[i] - k.fundo[i]) || 1)))
-    return cor(produto, x, y).every((v, i) => Math.abs(v - previsto[i]) <= FOLGA)
+    const coberto = (doKit[forte] - k.fundo[forte]) / (vao[forte] || 1)
+    const bate = (c, tinta) => c.every((v, i) => Math.abs(v - (k.fundo[i] + (tinta[i] - k.fundo[i]) * coberto)) <= FOLGA)
+    return bate(doKit, k.tinta) && bate(cor(produto, x, y), r.cor)
   })
   return erra ? `não é o desenho do kit com outra tinta em ${erra}` : null
 }

@@ -13,12 +13,25 @@
 //    - `estado`: muda o código que decide o estado da tela (o que ainda não existe, o que depende de corrida).
 //    O que muda é lido da própria troca, e tem de bater com o declarado. Só não dá para distinguir `dado` de
 //    `estado` pela troca: os dois mudam código, e a escolha é conferida na revisão. Classe, estilo e CSS não
-//    mudam em tipo nenhum.
+//    mudam em tipo nenhum; um elemento que sai inteiro (`layout`) leva a classe dele.
+//    A folha de fotos (FOLHA) é a única imagem que se troca, sempre como `dado`.
 import { ErroCurto } from './comum.mjs'
 
 const ARQUIVOS = ['index.html', 'dash.js']
+// A folha de fotos ilustrativas do kit: trocada inteira pelas fotos sintéticas que estão no banco (fotos-prova.mjs).
+export const FOLHA = 'exemplos.png'
 const vezesEm = (texto, de) => texto.split(de).length - 1
-const desenho = (t) => (t.match(/\b(?:class|style)="[^"]*"/g) ?? []).sort().join()
+const etiquetas = (t) => t.match(/<\/?[a-z][^>]*>?/gi) ?? []
+const atributos = (t) => (t.match(/\b(?:class|style)="[^"]*"/g) ?? []).sort().join()
+// Cada classe ou estilo com o elemento que o leva: a classe que passa de um para outro também é mudança.
+const desenho = (t) => etiquetas(t).filter(atributos).map((e) => /^<\/?\w+/.exec(e)[0] + atributos(e)).sort().join() + atributos(t)
+// Só saem elementos inteiros: as etiquetas que ficam são as mesmas, na mesma ordem.
+function soTira(de, para) {
+  const ficam = etiquetas(para)
+  let i = 0
+  for (const e of etiquetas(de)) if (e === ficam[i]) i++
+  return i === ficam.length && ficam.length < etiquetas(de).length
+}
 
 const TIPOS = ['texto', 'dado', 'estado', 'layout']
 
@@ -72,13 +85,17 @@ function erroDoTipo(x) {
 }
 
 export function errosDosAjustes(ajustes) {
-  return ajustes.flatMap((x) => [
+  return ajustes.flatMap((x) => (x.arquivo === FOLHA ? [
+    !x.id || !x.motivo ? `ajuste sem id ou motivo: ${JSON.stringify(x)}` : null,
+    x.tipo !== 'dado' ? `${x.id}: trocar as fotos é dado` : null,
+    'de' in x || 'para' in x ? `${x.id}: a folha de fotos não se edita, só se troca pela das provas` : null,
+  ] : [
     !x.id || !x.motivo ? `ajuste sem id ou motivo: ${JSON.stringify(x)}` : null,
     !ARQUIVOS.includes(x.arquivo) ? `${x.id}: arquivo que não se ajusta (${x.arquivo})` : null,
     !x.de || x.de === x.para ? `${x.id}: não muda nada` : null,
-    desenho(x.de ?? '') !== desenho(x.para ?? '') || /<style|<link|<script|\.style\b/.test(x.para ?? '') ? `${x.id}: um ajuste não muda classe, estilo nem CSS` : null,
+    (desenho(x.de ?? '') !== desenho(x.para ?? '') && !([x.tipo].flat().includes('layout') && soTira(x.de ?? '', x.para ?? ''))) || /<style|<link|<script|\.style\b/.test(x.para ?? '') ? `${x.id}: um ajuste não muda classe, estilo nem CSS` : null,
     erroDoTipo(x),
-  ].filter(Boolean))
+  ]).filter(Boolean))
 }
 
 // Um ajuste que não acha o texto dele (ou acha mais lugares que o declarado) reprova.

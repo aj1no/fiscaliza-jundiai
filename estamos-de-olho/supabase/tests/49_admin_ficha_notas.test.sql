@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(81);
+select plan(82);
 
 -- Ficha da ocorrência, notas, acompanhamento e vizinhas (lote 04, D9, D17 e D22).
 select tests.em('2026-12-22 15:30-03');
@@ -200,7 +200,8 @@ select ok((select bool_and(c.relrowsecurity and not has_table_privilege(r, c.oid
              from pg_class c, unnest(array['anon', 'authenticated']) r where c.oid in ('app.admin_notas'::regclass, 'app.admin_acompanhamentos'::regclass)),
           'tabelas novas: RLS ligada e sem grant');
 select ok(not has_table_privilege('service_role', 'app.admin_notas', 'update, delete, truncate'), 'nota: nem service_role altera');
--- toda função de app e public que chega às tabelas, direto ou por outra função
+-- toda função de app e public que chega a cada tabela, direto ou por outra função. As duas em separado: a exportação
+-- da lista pode ler os acompanhamentos (só os de quem pede) e nunca as notas.
 create temp table alcance as
   with recursive f as (
     select p.oid, p.proname::text as nome, p.pronamespace::regnamespace::text as esquema, p.prosrc as corpo
@@ -208,14 +209,17 @@ create temp table alcance as
        and not exists (select 1 from pg_depend d where d.objid = p.oid and d.deptype = 'e')
   ),
   a as (
-    select f.oid, f.nome, f.esquema from f where f.corpo ~ 'admin_nota|admin_acompanhamentos'
+    select t.tabela, f.oid, f.nome, f.esquema from f join (values ('admin_notas'), ('admin_acompanhamentos')) t(tabela) on f.corpo ~ ('\m' || t.tabela || '\M')
     union
-    select f.oid, f.nome, f.esquema from a join f on f.corpo ~ ('\m' || a.nome || '\s*\(')
+    select a.tabela, f.oid, f.nome, f.esquema from a join f on f.corpo ~ ('\m' || a.nome || '\s*\(')
   )
-  select esquema, nome from a;
-select is((select array_agg(nome order by nome) from alcance where esquema = 'public'),
-          array['admin_acompanhar', 'admin_exportar', 'admin_nota_adicionar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
-          'só as cinco RPCs do painel e a exportação da lista (o acompanhamento de quem pede) chegam às notas ou aos acompanhamentos, mesmo por outra função');
+  select tabela, esquema, nome from a;
+select is((select array_agg(nome order by nome) from alcance where esquema = 'public' and tabela = 'admin_notas'),
+          array['admin_nota_adicionar', 'admin_ocorrencia_ficha'],
+          'notas: só a RPC que as grava e a ficha chegam a elas, mesmo por outra função (a exportação, não)');
+select is((select array_agg(nome order by nome) from alcance where esquema = 'public' and tabela = 'admin_acompanhamentos'),
+          array['admin_acompanhar', 'admin_exportar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
+          'acompanhamentos: só as RPCs do painel que mostram os de quem pede');
 
 -- ===== acompanhar =====
 select max(id) as a0 from app.admin_auditoria \gset

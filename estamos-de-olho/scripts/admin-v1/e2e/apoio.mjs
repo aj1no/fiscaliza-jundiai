@@ -1,7 +1,9 @@
 // O que as provas E2E do painel dividem: a chamada pelo supabase-js da própria página, a exportação pela tela
 // com o arquivo de verdade, e a leitura estrita do CSV.
-import { readFileSync } from 'node:fs'
-import { ErroCurto, sqlDescartavel } from '../comum.mjs'
+import { existsSync, readFileSync } from 'node:fs'
+import { ARQUIVO_CONTAS, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
+import { CONTAS, criarContas } from '../contas.mjs'
+import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
 
 // O supabase-js da página: o mesmo módulo que o painel importou (o import() da mesma URL devolve a mesma
 // instância), achado entre os pedaços que a página já carregou.
@@ -99,4 +101,150 @@ export function criarConferencia() {
   }
   const igual = (nome, veio, esperado) => conferir(nome, JSON.stringify(veio) === JSON.stringify(esperado), `veio ${JSON.stringify(veio)?.slice(0, 400)}, esperado ${JSON.stringify(esperado)?.slice(0, 400)}`)
   return { conferir, igual, falhas, porParte, em(p) { parte = p }, get parte() { return parte }, get total() { return total } }
+}
+
+// ===== o que as provas das fichas (E4) e dos estados (E8) dividem =====
+export const linhas = (sql) => sqlDescartavel(sql).split(/\r?\n/).filter(Boolean)
+export const contarNo = (sql) => Number(sqlDescartavel(sql))
+export const numeroDe = (t) => Number(String(t).replaceAll('.', ''))
+
+// As capturas trocam a equipe pela do kit: sem os 7 membros de teste, as contas são refeitas.
+export async function contasDeTeste() {
+  const membros = contarNo(`select count(*) from app.admin_equipe where email::text in (${CONTAS.map((n) => lit(n + '@teste.local')).join(', ')})`)
+  if (!existsSync(ARQUIVO_CONTAS) || membros !== CONTAS.length - 1) await criarContas()
+  return lerContas()
+}
+const membroDe = (conta) => `(select id from app.admin_equipe where email = ${lit(conta + '@teste.local')})`
+export const nomeDoMembro = (conta) => sqlDescartavel(`select nome from app.admin_equipe where email = ${lit(conta + '@teste.local')}`)
+export const idDoMembro = (conta) => sqlDescartavel(`select ${membroDe(conta)}`)
+// O ator gravado na auditoria é o membro ou a conta dele.
+export const eDe = (conta) => `ator in (select unnest(array[id, usuario_id]) from app.admin_equipe where email = ${lit(conta + '@teste.local')})`
+
+// Guarda o que estas provas mudam e devolve como desfazer. Só na pilha descartável: a nota é imutável, e o gatilho
+// dela sai e volta na mesma transação. A auditoria das ações fica, porque é só de acréscimo.
+const TABELAS = { 'public.problemas': 'id', 'public.relatos': 'id', 'public.perfis': 'id', 'app.admin_notas': 'id', 'app.admin_acompanhamentos': 'membro_id, problema_id' }
+export const digitalDasFichas = () => sqlDescartavel(`select ${Object.entries(TABELAS).map(([t, k]) => `(select md5(coalesce(string_agg(x::text, ',' order by ${k}), '')) from ${t} x)`).join(` || '/' || `)}
+  || '/' || (select count(*) from storage.objects where bucket_id = 'fotos')`)
+export function guardarFichas() {
+  const nota = contarNo('select coalesce(max(id), 0) from app.admin_notas')
+  const json = (sql) => sqlDescartavel(`select coalesce(json_agg(x), '[]') from (${sql}) x`)
+  const seguindo = json('select * from app.admin_acompanhamentos')
+  const antes = digitalDasFichas()
+  const mudadas = new Map()
+  return {
+    antes,
+    // Antes de mudar linhas de problemas, relatos ou perfis: as colunas que a prova vai trocar.
+    lembrar(tabela, colunas, onde) {
+      const chave = `${tabela}|${colunas}`
+      mudadas.set(chave, [...(mudadas.get(chave) ?? []), json(`select id, ${colunas} from ${tabela} where ${onde}`)])
+    },
+    desfazer() {
+      const voltas = [...mudadas].flatMap(([chave, guardadas]) => {
+        const [tabela, colunas] = chave.split('|')
+        const cs = colunas.split(', ')
+        // Da mais nova para a mais velha: vale o que havia no começo.
+        return [...guardadas].reverse().map((j) => `update ${tabela} t set ${cs.map((c) => `${c} = v.${c}`).join(', ')} from json_populate_recordset(null::${tabela}, ${lit(j)}::json) v where t.id = v.id;`)
+      })
+      sqlDescartavel(`begin;
+alter table app.admin_notas disable trigger user;
+delete from app.admin_notas where id > ${nota};
+alter table app.admin_notas enable trigger user;
+delete from app.admin_acompanhamentos;
+insert into app.admin_acompanhamentos select * from json_populate_recordset(null::app.admin_acompanhamentos, ${lit(seguindo)}::json);
+${voltas.join('\n')}
+commit;`)
+    },
+  }
+}
+
+// O recorte das provas, fixo e dentro da semente. A situação sai das colunas, sem app.situacao_painel.
+export const DE = '2026-09-24'
+export const ATE = '2026-12-20'
+export const noPeriodo = `p.criado_em >= '${DE} 00:00-03' and p.criado_em < (date '${ATE}' + 1)::timestamp at time zone 'America/Sao_Paulo'`
+export const SITUACAO = `case when p.status = 'aberto' then 'aberto' when p.status = 'resolvido' then 'resolvido'
+  when p.analise_recusada_em is not null or (p.status = 'expirado' and p.publicado_em is not null) then 'recusado'
+  when p.status = 'pendente' then 'validacao' else 'expirado' end`
+export const hashDaLista = (f = {}) => `lista?${new URLSearchParams({ de: DE, ate: ATE, ...f })}`
+
+// ===== a ficha na tela =====
+export const linhaDe = (page, jo) => page.locator(`tr[data-record="${jo}"] .opencase`)
+// Espera a ficha deste protocolo, com o lugar já respondido.
+export async function esperarFicha(page, jo) {
+  await page.waitForFunction((t) => document.querySelector('#sheet .protocol')?.textContent === t
+    && !document.querySelector('#sheet .casebody').hasAttribute('aria-busy') && document.querySelector('#sheet .lugar span').textContent !== '…', jo)
+}
+export const lugarNaFicha = (page) => page.locator('#sheet .lugar span').textContent()
+export async function abrirDaLista(page, jo) {
+  await linhaDe(page, jo).click()
+  await esperarFicha(page, jo)
+}
+export async function fecharFicha(page) {
+  await page.locator('#dismiss').click()
+  await page.locator('#sheet').waitFor({ state: 'detached' })
+}
+export const abaDaFicha = (page, nome) => page.locator(`#sheet [data-pane="${nome}"]`).click()
+export const focoAtual = (page) => page.evaluate(() => document.activeElement?.dataset.foco ?? document.activeElement?.className ?? '')
+// A lista deste endereço, com os dados na tela.
+export async function abrirLista(page, base, f) {
+  await abrir(page, base, hashDaLista(f))
+  return totalDaTela(page, 'lista')
+}
+// Digita na busca e espera a resposta dela.
+export async function buscarNaLista(page, texto) {
+  const resposta = page.waitForResponse((r) => r.url().endsWith('/rpc/admin_ocorrencias_listar') && r.request().postDataJSON().p_filtros.busca === (texto || null))
+  await page.fill('#findcase', texto)
+  await resposta
+  await totalDaTela(page, 'lista')
+}
+// Outra conta entra nesta mesma página (o supabase-js dela avisa o painel, como num login).
+export async function trocarConta(page, sessao, { esperar = true } = {}) {
+  const entrou = page.evaluate(({ access_token, refresh_token }) => window.__clienteDaPagina.auth.setSession({ access_token, refresh_token }).then(() => {}), sessao)
+  if (esperar) await entrou
+  return entrou
+}
+
+// Onde cada segredo aparece: a página (textos, atributos, campos e fotos), o endereço, history.state, os dois
+// armazenamentos e o console. {segredo: [lugares]}, só com os achados.
+export async function procurar(page, segredos, falado) {
+  const lugares = await page.evaluate(() => ({
+    pagina: [document.documentElement.outerHTML, ...[...document.querySelectorAll('input, textarea, select')].map((e) => e.value), ...[...document.images].map((i) => i.currentSrc + ' ' + i.src)].join('\n'),
+    endereco: decodeURIComponent(location.href),
+    estado: JSON.stringify(history.state) ?? '',
+    sessionStorage: JSON.stringify({ ...sessionStorage }),
+    localStorage: JSON.stringify({ ...localStorage }),
+  }))
+  lugares.console = falado.join('\n')
+  return Object.fromEntries(Object.entries(segredos).map(([nome, s]) => [nome, Object.keys(lugares).filter((l) => lugares[l].includes(s))]).filter(([, l]) => l.length))
+}
+
+// Prévia, navegador e contextos das contas; fecha tudo no fim. partes: {nome: função}; so: nomes para rodar só alguns.
+export async function comPainel(contador, fazer) {
+  const contas = await contasDeTeste()
+  const previa = await subirPrevia()
+  const problemas = []
+  let navegador
+  try {
+    navegador = await abrirNavegador('chrome')
+    const contexto = async (conta, { sessao } = {}) => {
+      const ctx = await navegador.newContext({
+        locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block',
+        storageState: armazenamentoCom(previa.base, sessao ?? await entrar(contas[conta])),
+      })
+      const falado = []
+      const nova = async () => {
+        const page = await ctx.newPage()
+        page.setDefaultTimeout(20000)
+        page.on('pageerror', (e) => { falado.push(e.message); problemas.push(`${contador.parte}: ${e.message}`) })
+        page.on('console', (m) => { falado.push(m.text()); if (/Content Security Policy/i.test(m.text())) problemas.push(`${contador.parte}: CSP`) })
+        return page
+      }
+      return { ctx, page: await nova(), nova, falado }
+    }
+    await fazer({ base: previa.base, contas, contexto })
+    contador.em('página')
+    contador.igual('sem erro de página nem violação de CSP', problemas, [])
+  } finally {
+    await navegador?.close()
+    previa.parar()
+  }
 }

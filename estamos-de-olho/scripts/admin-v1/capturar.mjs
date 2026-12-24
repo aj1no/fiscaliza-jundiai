@@ -19,19 +19,22 @@
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescartavel } from './comum.mjs'
+import { folhaDoKit } from './fotos-prova.mjs'
 import { semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from './previa.mjs'
 import { decodificar, lerPng } from './png.mjs'
-import { ajustarArquivo, errosDosAjustes, semTransicaoNosNomes } from './referencia.mjs'
+import { ajustarArquivo, errosDosAjustes, FOLHA, semTransicaoNosNomes } from './referencia.mjs'
 import { maisTipica } from './regioes.mjs'
 import { AGORA_FIXA_ISO, comRelogioFixo } from './relogio.mjs'
-import { servirKit } from './semear.mjs'
+import { CATEGORIAS, servirKit } from './semear.mjs'
 
 export const EXPLICACOES = join(RAIZ, 'docs', 'admin-v1', 'divergencias.json')
 export const lerExplicacoes = () => JSON.parse(readFileSync(EXPLICACOES, 'utf8'))
 // Uma tela com ajustes leva neles o que é comum a todas: as regiões comuns ficam para as outras.
 export const ajustesDe = ({ ajustes }, id) => ajustes.telas[id]?.flatMap((g) => ajustes.grupos[g]) ?? null
-export const regioesDe = (explicacoes, id) => [...(ajustesDe(explicacoes, id) ? [] : explicacoes.todas), ...(explicacoes.telas[id] ?? [])]
+// No tema inverso valem as mesmas, a não ser que a tela tenha as dela (<id>-inverso): uma cor declarada muda com o tema.
+export const regioesDe = (explicacoes, id, inverso = false) => [...(ajustesDe(explicacoes, id) ? [] : explicacoes.todas),
+  ...((inverso && explicacoes.telas[id + '-inverso']) || (explicacoes.telas[id] ?? []))]
 
 // Na página: as palavras visíveis (e os valores de campos) com o centro dentro de cada região.
 function lerTextos(regioes) {
@@ -96,6 +99,12 @@ export function lerArgumentos(args, casos) {
 }
 
 class TelaAusente extends Error {}
+// Telas que o painel já abre, mas cujo par com o kit é de um lote seguinte: sem ids, contam como ausentes, com o
+// motivo. Pedidas pelo id, são capturadas e comparadas.
+export const PAR_DEPOIS = {
+  '33-aprovacao': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
+  '34-recusa': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
+}
 // Faltou já na primeira vez: a tela ainda não existe. Faltou só numa repetição: a tela existe e falha às vezes.
 export const ausenciaDe = (id, motivo, vez) => (vez
   ? { erro: [id, `falha intermitente: a captura principal saiu, e a repetição ${vez} não (${motivo})`] }
@@ -106,6 +115,7 @@ const contornosDoBanco = () => sqlDescartavel(`select jsonb_build_object('type',
   'properties', jsonb_build_object('nmbairro', upper(b.nome)), 'geometry', extensions.ST_AsGeoJSON(extensions.ST_Multi(extensions.ST_SimplifyPreserveTopology(b.geom, 0.00005)), 6)::jsonb)
   order by b.id >= 9001 desc, b.id)) from public.bairros b where b.geom is not null`)
 
+let folha // as fotos das provas na folha do kit, montada uma vez
 // Na memória da página: o MapLibre sem a transição dos nomes e, no kit ajustado, os textos declarados.
 async function prepararPagina(page, caso, alvo) {
   const ajustes = alvo === 'kit-ajustado' ? ajustesDe(lerExplicacoes(), caso.id) : []
@@ -118,6 +128,14 @@ async function prepararPagina(page, caso, alvo) {
     HTMLCanvasElement.prototype.getContext = function (tipo, o) { return original.call(this, tipo, /webgl/.test(tipo) ? { ...o, preserveDrawingBuffer: true } : o) }
   })
   if (alvo === 'kit-ajustado') await page.route('**/contornos-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: contornosDoBanco() }))
+  if (ajustes.some((x) => x.arquivo === FOLHA)) {
+    const body = await (folha ??= folhaDoKit(CATEGORIAS))
+    let pedida = false
+    await page.route(`**/${FOLHA}`, (rota) => {
+      if (!pedida) { pedida = true; feito.ajustes++ }
+      return rota.fulfill({ contentType: 'image/png', body })
+    })
+  }
   await page.route((u) => /\.js$|\/(index\.html)?$/.test(u.pathname) && /^(127\.0\.0\.1|localhost)$/.test(u.hostname) && !u.pathname.includes('/rest/'), async (rota) => {
     const nome = new URL(rota.request().url()).pathname.split('/').at(-1) || 'index.html'
     const daqui = ajustes.filter((x) => x.arquivo === nome)
@@ -152,11 +170,13 @@ async function fotografar(page, arquivo, fullPage) {
   const foto = (path) => page.screenshot({ path, fullPage, animations: 'disabled' })
   if (!await page.locator('.maplibregl-map').count()) return foto(arquivo)
   const inteiro = await mapaInteiroNaJanela(page)
+  const minimo = await page.locator('dialog .maplibregl-map').count() ? BLOCOS_NA_FICHA : BLOCOS_COM_DESENHO
   // Na página inteira, a conferência é com o mapa todo. Com um diálogo aberto a captura é a da janela, e só tem
   // a parte do mapa que cabe nela, desfocada: a comparação é com essa parte, e o mapa todo é visto sem o diálogo.
+  // Na ficha, o mapa vai por baixo do rodapé dela: vale a parte à vista.
   const naJanela = fullPage ? inteiro : { imagem: decodificar(await page.screenshot({ animations: 'disabled' })), caixa: await caixaDoMapa(page) }
   const naFoto = await caixaDoMapa(page)
-  if (!fullPage) naJanela.caixa.height = naFoto.height = Math.min(naFoto.height, naJanela.imagem.altura - naFoto.y)
+  if (!fullPage) naJanela.caixa.height = naFoto.height = Math.min(naFoto.height, await fimDaVista(page) - naFoto.y)
   await page.evaluate(() => {
     for (const mapa of document.querySelectorAll('.maplibregl-map')) {
       const parado = mapa.cloneNode(true)
@@ -170,16 +190,38 @@ async function fotografar(page, arquivo, fullPage) {
     await page.evaluate((x) => { document.documentElement.style.visibility = x }, v)
     await foto()
   }
-  if (!temDesenho(inteiro.imagem, inteiro.caixa)) throw new ErroCurto('o mapa está em branco na janela')
-  if (!mesmoMapa(naJanela.imagem, naJanela.caixa, decodificar(await foto(arquivo)), naFoto)) throw new ErroCurto('o mapa da captura não é o que a janela mostrava')
+  if (!temDesenho(inteiro.imagem, inteiro.caixa, minimo)) throw new ErroCurto('o mapa está em branco na janela')
+  // Mais abaixo que a parte à vista, não há o que comparar na captura: o mapa todo já foi conferido.
+  if (naFoto.height < BLOCO) { await foto(arquivo); return }
+  if (!mesmoMapa(naJanela.imagem, naJanela.caixa, decodificar(await foto(arquivo)), naFoto, minimo)) throw new ErroCurto('o mapa da captura não é o que a janela mostrava')
 }
 
 const caixaDoMapa = (page) => page.locator('.maplibregl-map').first().boundingBox()
 
-// O mapa todo numa captura da janela: a página rola até ele, o diálogo aberto some, e as duas coisas voltam
-// ao que eram antes da captura que fica.
+// Até onde o mapa pode aparecer: o fim da janela ou, na ficha, o da parte dela que rola.
+const fimDaVista = (page) => page.evaluate(() => {
+  const m = document.querySelector('.maplibregl-map')
+  return Math.min(innerHeight, (m.closest('.casebody') ?? m.closest('dialog') ?? document.documentElement).getBoundingClientRect().bottom)
+})
+
+// O mapa todo numa captura da janela: a página (ou a ficha, se ele está nela) rola até ele, o diálogo aberto por
+// cima some, e as duas coisas voltam ao que eram antes da captura que fica.
 async function mapaInteiroNaJanela(page) {
-  const { y, height } = await caixaDoMapa(page)
+  if (await page.locator('dialog[open] .maplibregl-map').count()) {
+    const rolar = (alvo) => page.evaluate(async (v) => {
+      const m = document.querySelector('.maplibregl-map')
+      const corpo = m.closest('.casebody') ?? m.closest('dialog')
+      const antes = corpo.scrollTop
+      corpo.scrollTop = v ?? Math.round(antes + m.getBoundingClientRect().top - corpo.getBoundingClientRect().top)
+      await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
+      return antes
+    }, alvo)
+    const antes = await rolar(null)
+    const visto = { imagem: decodificar(await page.screenshot({ animations: 'disabled' })), caixa: await caixaDoMapa(page) }
+    await rolar(antes)
+    return visto
+  }
+  const { y, height } = await caixaDoMapa(page) // na janela: a posição na página é essa mais o que já rolou
   const arrumar = (rolar, visibilidade) => page.evaluate(async ([alvo, v]) => {
     for (const d of document.querySelectorAll('dialog[open]')) d.style.visibility = v
     const antes = scrollY
@@ -187,7 +229,7 @@ async function mapaInteiroNaJanela(page) {
     await new Promise((ok) => requestAnimationFrame(() => requestAnimationFrame(ok)))
     return antes
   }, [rolar, visibilidade])
-  const antes = await arrumar(Math.max(0, Math.round(y + height / 2 - page.viewportSize().height / 2)), 'hidden')
+  const antes = await arrumar(Math.max(0, Math.round(await page.evaluate(() => scrollY) + y + height / 2 - page.viewportSize().height / 2)), 'hidden')
   const visto = { imagem: decodificar(await page.screenshot({ animations: 'disabled' })), caixa: await caixaDoMapa(page) }
   await arrumar(antes, '')
   return visto
@@ -204,7 +246,10 @@ function area(img, { x, y, width, height }) {
 const BLOCO = 40
 const VARIA = 12 // por canal, entre o ponto mais claro e o mais escuro do bloco
 const BLOCOS_COM_DESENHO = 0.9
-export function temDesenho(img, caixa) {
+// O mapa da ficha é pequeno e aproximado, com ruas espaçadas: 72% a 97% dos blocos têm desenho (10 fichas, dois
+// temas). Em branco, só com o pino e os botões, são de 13% a 17%.
+const BLOCOS_NA_FICHA = 0.5
+export function temDesenho(img, caixa, minimo = BLOCOS_COM_DESENHO) {
   const a = area(img, caixa)
   if (!a) return false
   let blocos = 0
@@ -222,16 +267,16 @@ export function temDesenho(img, caixa) {
       if (maior.some((v, k) => v - menor[k] >= VARIA)) desenhados++
     }
   }
-  return desenhados / blocos >= BLOCOS_COM_DESENHO
+  return desenhados / blocos >= minimo
 }
 
 // O mapa da captura é o da janela? As duas caixas têm de caber inteiras nas imagens, e nas duas tem de haver
 // desenho. Num lugar inteiro, os mesmos pixels (até 1/255). Numa posição fracionária (o minimapa), o canvas comum
 // é reamostrado: aí a diferença média tem de ser pequena perto do contraste do próprio mapa.
-export function mesmoMapa(janela, caixaJanela, final, caixaFinal) {
+export function mesmoMapa(janela, caixaJanela, final, caixaFinal, minimo = BLOCOS_COM_DESENHO) {
   const [a, b] = [area(janela, caixaJanela), area(final, caixaFinal)]
   if (!a || !b || a.x1 - a.x0 !== b.x1 - b.x0 || a.y1 - a.y0 !== b.y1 - b.y0) return false
-  if (!temDesenho(janela, caixaJanela) || !temDesenho(final, caixaFinal)) return false
+  if (!temDesenho(janela, caixaJanela, minimo) || !temDesenho(final, caixaFinal, minimo)) return false
   const soma = [0, 0, 0]
   let diferenca = 0
   let maior = 0
@@ -249,7 +294,7 @@ export function mesmoMapa(janela, caixaJanela, final, caixaFinal) {
   return diferenca <= 0.25 * contraste
 }
 
-async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
+async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso) {
   const conferirPreparo = await prepararPagina(page, caso, alvo)
   await page.clock.setFixedTime(new Date(AGORA_FIXA_ISO))
   await page.goto(base + caso.path)
@@ -267,6 +312,12 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
       throw new ErroCurto(`${caso.id}: o passo ${passo} falhou no kit`)
     }
   }
+  // No produto a ficha é lida do servidor, a foto é assinada e o mapa é baixado só então.
+  if (caso.dialog === 'sheet') {
+    await page.waitForSelector('#sheet .casebody:not([aria-busy])', { timeout: 20000 })
+    if (await page.locator('#sheet #smallmap').count()) await page.waitForSelector('#sheet .maplibregl-canvas', { timeout: 20000 })
+    await page.waitForSelector('#sheet .photo[aria-busy]', { state: 'detached', timeout: 20000 })
+  }
   if (/^2[45]/.test(caso.id)) await page.waitForSelector('#make-pdf:enabled', { timeout: 22000 })
   await existe()
   await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode())) })
@@ -281,7 +332,7 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
   if (info.title !== caso.title) throw new ErroCurto(`${caso.id}: abriu "${info.title}", esperado "${caso.title}"`)
   if (info.segredo) throw new ErroCurto(`${caso.id}: a segunda etapa está na tela; não gravo`)
   if (alvo === 'produto' && info.emails.some((e) => !e.endsWith('@teste.local'))) throw new ErroCurto(`${caso.id}: há e-mail fora de @teste.local; não gravo`)
-  const textos = alvo === 'produto' ? await page.evaluate(lerTextos, regioesDe(lerExplicacoes(), caso.id).filter((r) => r.texto !== undefined)) : undefined
+  const textos = alvo === 'produto' ? await page.evaluate(lerTextos, regioesDe(lerExplicacoes(), caso.id, inverso).filter((r) => r.texto !== undefined)) : undefined
   const fullPage = !await page.locator('dialog[open]').count()
   if (!conferirPreparo().mapa && await page.locator('.maplibregl-map').count()) throw new ErroCurto(`${caso.id}: há mapa, e a transição dos nomes não foi achada no MapLibre`)
   await fotografar(page, arquivo, fullPage)
@@ -296,7 +347,7 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
   rmSync(destino, { recursive: true, force: true })
   mkdirSync(join(destino, 'rep'), { recursive: true })
   const erros = []
-  const ausentes = []
+  const ausentes = alvo === 'produto' && !ids.length ? Object.entries(PAR_DEPOIS).map(([id, motivo]) => ({ id, motivo })) : []
   const results = []
 
   const tirar = async (base, sessao, antesDeCada = () => {}) => {
@@ -330,7 +381,7 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
         page.on('response', (r) => { if (r.status() >= 400) daPagina.push([caso.id, r.status(), new URL(r.url()).pathname]) })
         try {
           const arquivo = vez ? join(destino, 'rep', `${caso.id}.${vez}.png`) : join(destino, caso.id + '.png')
-          const r = await capturarCaso(page, base, caso, passosNoTema(caso.steps, inverso), arquivo, alvo)
+          const r = await capturarCaso(page, base, caso, passosNoTema(caso.steps, inverso), arquivo, alvo, inverso)
           erros.push(...daPagina)
           if (!vez) { results.push(r); console.log(`${caso.id}: ${r.title}`) } else {
             const primeira = results.find((x) => x.id === caso.id)

@@ -5,7 +5,8 @@
 // pilha (admin-v1:ambiente -- recriar).
 import { randomUUID } from 'node:crypto'
 import { cliente, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel, statusDescartavel } from './comum.mjs'
-import { abrirNavegador, entrar, lerContas } from './previa.mjs'
+import { desenharFotos } from './fotos-prova.mjs'
+import { entrar, lerContas } from './previa.mjs'
 
 // Protocolos do dia da captura 07 (página 1 da lista), um caso em cada. A recusada e a expirada ficam nas páginas seguintes.
 export const CASOS = Object.freeze({
@@ -19,24 +20,6 @@ export const CASOS = Object.freeze({
   expirada: 43805,
 })
 
-// JPEG desenhado aqui, sem nenhuma foto de verdade: chão com um buraco e a palavra TESTE.
-async function desenhar(quantas) {
-  const nav = await abrirNavegador('chrome')
-  try {
-    const page = await nav.newPage()
-    const urls = await page.evaluate((n) => Array.from({ length: n }, (_, i) => {
-      const c = Object.assign(document.createElement('canvas'), { width: 1200, height: 900 })
-      const x = c.getContext('2d')
-      x.fillStyle = ['#8b9296', '#a3967f'][i % 2]; x.fillRect(0, 0, 1200, 900)
-      x.fillStyle = '#e9e4d8'; x.fillRect(0, 700, 1200, 40)
-      x.fillStyle = '#3f3a36'; x.beginPath(); x.ellipse(600, 420, 330, 170, 0.1, 0, 7); x.fill()
-      x.fillStyle = '#fff'; x.font = 'bold 90px sans-serif'; x.textAlign = 'center'; x.fillText('TESTE ' + (i + 1), 600, 450)
-      return c.toDataURL('image/jpeg', 0.85)
-    }), quantas)
-    return urls.map((u) => Buffer.from(u.split(',')[1], 'base64'))
-  } finally { await nav.close() }
-}
-
 const doProblema = (n) => `(select id from public.problemas where protocolo = ${n})`
 const primeiroRelato = (n) => `(select id from public.relatos where problema_id = ${doProblema(n)} order by criado_em, ordem limit 1)`
 
@@ -44,7 +27,7 @@ export async function criarCasos() {
   const s = statusDescartavel()
   const servico = cliente(s.url, s.service)
   const C = CASOS
-  const fotos = await desenhar(2)
+  const fotos = await desenharFotos(2)
   const nome = (n, i = 0) => `caso-${n}-${i}.jpg`
   for (const [caminho, bytes] of [[nome(C.foto), fotos[0]], [nome(C.doisRelatos), fotos[0]], [nome(C.doisRelatos, 1), fotos[1]], [nome(C.oculto), fotos[1]], [nome(C.contaExcluida), fotos[0]], [nome(C.comNota), fotos[1]]]) {
     const { error } = await servico.storage.from('fotos').upload(caminho, bytes, { contentType: 'image/jpeg', upsert: true })

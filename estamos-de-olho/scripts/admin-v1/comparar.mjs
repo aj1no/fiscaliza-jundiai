@@ -77,7 +77,7 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
     const k = lerPng(ref)
     // A imagem oficial é uma só; o mesmo Edge fez também as daqui, que dizem o que oscila nele.
     const repsDoKit = qual.alvo === 'oficial' ? [...(versoes.kit === versoes.oficial ? [join(kitDaqui, id + '.png')].filter((f) => existsSync(f)) : []), ...repeticoes(kitDaqui, id)] : repeticoes(pasta, id)
-    const regioes = regioesDe(explicacoes, id)
+    const regioes = regioesDe(explicacoes, id, inverso)
     const r = comparar([p, ...repeticoes(produto, id).map(lerPng)], [k, ...repsDoKit.map(lerPng)], regioes, captura.results.find((x) => x.id === id)?.textos)
     copyFileSync(join(produto, id + '.png'), join(saida, 'produto', nome + '.png'))
     gravarPng(join(saida, 'lado', nome + '.png'), ladoALado(k, p))

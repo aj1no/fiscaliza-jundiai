@@ -138,6 +138,16 @@ describe('comparar', () => {
     expect(comparar(imagem({ '11,11': 40, '12,11': 120 }), kit, [{ ...base, cor: [40, 40, 40] }]).ok).toBe(true)
     expect(comparar(imagem({ '11,11': 40 }), kit, [{ ...base, cor: [40, 40, 40] }]).ok).toBe(false)
   })
+  it('cor: um canal quase sem contraste no kit não atrapalha, e outra cor no desenho do kit reprova', () => {
+    // A bolinha da aba no kit (230,120,71 sobre branco) e no painel (83,111,103): a borda real das duas capturas.
+    const cores = (pontos) => { const f = imagem(); f.px.fill(255); for (const [[x, y], c] of pontos) c.forEach((v, k) => { f.px[(y * f.largura + x) * 3 + k] = v }); return f }
+    const r = { id: 'bolinha', motivo: 'outra cor', x: 10, y: 10, w: 5, h: 5, cor: [83, 111, 103] }
+    const kit = cores([[[11, 11], [248, 215, 200]], [[12, 11], [230, 120, 71]]])
+    expect(comparar(cores([[[11, 11], [203, 212, 209]], [[12, 11], [83, 111, 103]]]), kit, [r]).ok).toBe(true)
+    expect(comparar(cores([[[11, 11], [150, 180, 175]], [[12, 11], [83, 111, 103]]]), kit, [r]).ok).toBe(false)
+    const doisDesenhos = cores([[[11, 11], [255, 255, 71]], [[12, 11], [230, 120, 71]]])
+    expect(comparar(cores([[[11, 11], [83, 111, 103]], [[12, 11], [83, 111, 103]]]), doisDesenhos, [r]).ok).toBe(false)
+  })
   it('gravar com ids troca só esses no resumo', () => {
     expect(mesclar([{ id: '29', v: 1 }, { id: '32', v: 1 }], [{ id: '32', v: 2 }, { id: '30', v: 2 }], 'id')).toEqual([{ id: '29', v: 1 }, { id: '30', v: 2 }, { id: '32', v: 2 }])
   })

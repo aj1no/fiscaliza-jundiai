@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(49);
+select plan(51);
 
 -- Mapa do painel: pontos, bairros, contornos (D4) e matriz (lote 03).
 select tests.em('2026-12-22 15:30-03');
@@ -83,6 +83,8 @@ select is((select count(*)::int from bairros b where not app.dentro_da_area(b.ce
 select lives_ok($$ select admin_mapa_bairros('{}', 'mapa') $$, 'bairros: área mapa');
 select throws_ok($$ select admin_mapa_bairros('{}', 'geral') $$, 'P0001', 'sem_permissao', 'bairros: área geral exige geral R');
 select throws_ok($$ select admin_mapa_bairros('{}', 'lista') $$, 'P0001', 'sem_permissao', 'bairros: área lista exige lista R');
+select throws_ok($$ select admin_mapa_bairros('{}', 'moderacao') $$, 'P0001', 'parametros_invalidos', 'bairros: área que existe, mas não tem mapa nem seletor');
+select throws_ok($$ select admin_mapa_bairros('{}', 'qualquer') $$, 'P0001', 'parametros_invalidos', 'bairros: área que não existe');
 select throws_ok($$ select admin_mapa_bairros('{}', null) $$, 'P0001', 'parametros_invalidos', 'bairros: área nula');
 
 -- ===== contornos (D4) =====

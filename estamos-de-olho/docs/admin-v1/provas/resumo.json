@@ -225,6 +225,87 @@
     "falta": null
   },
   {
+    "id": "07-ocorrencias",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 11,
+    "altura": 1182,
+    "bruto": {
+      "produto_oficial": 109080,
+      "produto_kit": 70707,
+      "kit_oficial": 71979
+    },
+    "maior_regiao": {
+      "id": "bolinha-expiradas",
+      "pct": 0.008460236886632826
+    },
+    "ok": true,
+    "erros": [],
+    "total": 60,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.0035250987027636775,
+    "pct_fora": 0,
+    "pct_livre": 0.008460236886632826,
+    "regioes": [
+      {
+        "id": "bolinha-expiradas",
+        "tipo": "cor",
+        "pixels": 60
+      }
+    ],
+    "falta": null
+  },
+  {
+    "id": "08-ficha",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 15,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 184525,
+      "produto_kit": 137632,
+      "kit_oficial": 142574
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "falta": null
+  },
+  {
     "id": "29-equipe",
     "referencia": "kit",
     "navegador": "159.0.4402.78",

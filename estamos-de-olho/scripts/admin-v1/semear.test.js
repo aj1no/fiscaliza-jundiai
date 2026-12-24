@@ -60,6 +60,10 @@ describe('traduzir', () => {
     expect(r.resumo).toMatchObject({ problemas: 5, aberto: 2, pendente: 1, resolvido: 1, expirado: 1, em_analise: 1, denuncias: 1, observacao: 1, banidos: 1 })
     expect(r.resumo.sem_par.suspensao).toBe(1)
   })
+  it('fotos: três em cada quatro, como no kit, com a da categoria', () => {
+    expect(r.resumo.com_foto).toBe(3)
+    expect(r.sql.match(/'semente-buraco\.jpg'/g)).toHaveLength(3)
+  })
   it('protocolos iguais aos do kit e sequência adiante', () => {
     expect(r.sql).toContain(`('${idDe('problema', 'JO-31000')}', 31000, 'buraco'`)
     expect(r.sql).toContain("select setval('public.problemas_protocolo_seq', 31004);")

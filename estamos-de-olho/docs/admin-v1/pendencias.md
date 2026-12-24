@@ -35,19 +35,20 @@ O kit tem estes dados, mas o banco ainda não tem onde guardá-los. Cada lote ac
 | Notas e "Acompanhar" | 0 no estado inicial | nada: as tabelas existem desde o lote 04 e começam vazias, como no kit | 04 |
 | Equipe e histórico de auditoria do kit | 4 membros e 17 atividades | feito só para as capturas, por `equipe-kit.mjs`; no uso normal valem as 8 contas de teste | 02 |
 | Versões de configuração | as do kit | versionamento de config | 09 |
-| Fotos | ~75% dos registros (`número mod 4 ≠ 0`) | envio ao bucket privado na pilha descartável | 04 |
+
+As fotos entraram no lote 04: `admin-v1:semear -- --aplicar` envia nove desenhos sintéticos ao bucket privado da pilha descartável.
 
 As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 02 (acesso, equipe e histórico)
 
 - **E1:** cobre o acesso e a negação das 9 áreas. As áreas ainda em preparação são conferidas só por isso, não pelo conteúdo. Cada lote que entregar uma tela acrescenta o conteúdo dela.
-- **Capturas:** existem 01 a 06, 29, 30, 32, 35, 36 e 38. As outras 26 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
+- **Capturas:** existem 01 a 08, 29, 30, 32, 35, 36 e 38. As outras 24 são listadas como ausentes por `admin-v1:capturar`, com o motivo.
 - **Regiões que têm de sair de `divergencias.json`:** "Ver como" (lote 10) e contagem da Moderação no menu (lote 05). As setas verdes e "Abrir ficha da ocorrência" saíram no lote 04. Quando a diferença some, a comparação reprova a região que ficou sem uso.
 
 ## Lote 03 (recorte comum, visão geral, mapa e exportações)
 
-- **Decisão do proprietário, aprovada em 24/12/2026:** usar como referência das telas o kit capturado nesta máquina e, em oito delas, o kit ajustado, no lugar das imagens oficiais. O kit exige aprovação para isso (`LEIA-ME-CLAUDE.md`, linha 221). Detalhes em `divergencias.md`, "Decisões do proprietário".
+- **Decisão do proprietário, aprovada em 24/12/2026:** usar como referência das telas o kit capturado nesta máquina e, em oito delas (dez, com a 07 e a 08 do lote 04), o kit ajustado, no lugar das imagens oficiais. O kit exige aprovação para isso (`LEIA-ME-CLAUDE.md`, linha 221). Detalhes em `divergencias.md`, "Decisões do proprietário".
 - **Decisão do proprietário, em aberto (não aprovado), antes de qualquer push:** a semente usa 74 contornos do kit, e a D4 falava de 12. A fonte é o GeoJundiaí, mas o crédito na tela diz OpenStreetMap, e a permissão de redistribuir da D4 está pendente. As imagens 05 e 06 de `provas/produto` e `provas/diff` não podem ser enviadas antes da resposta. Os commits locais que já as contêm também não.
 - **Índices (lote 11):** `problemas (criado_em)` e `ciclos (fim)`. Medido com 100 mil problemas numa transação desfeita: sem eles, a Visão geral de 30 dias leva cerca de 330 ms e a de um ano cerca de 630 ms; com eles, cerca de 60 ms e 350 ms.
 - **Mapa de pontos de um ano com 100 mil problemas:** uma resposta de cerca de 7 MB, em cerca de 0,9 s. O lote 11 decide se precisa de limite ou de resposta por área.
@@ -70,3 +71,7 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Moderação na ficha (lote 05):** preencher `moderacao`, mostrar a decisão em `#review-box` e devolver "Sinalizadas para revisão" a "Mais filtros".
 - **Detalhe das decisões no histórico (lote 10):** as decisões das funções antigas mostram campos crus (`em_analise`, `analise_motivo`, `aprovar`). Falta dar nome a eles.
 - **Casos de prova da ficha:** `npm run admin-v1:casos-ficha` cria fotos sintéticas, dois relatos, relato oculto, conta excluída, recusada, expirada, nota e acompanhamento, só na pilha descartável. Ele muda as contagens das abas; para voltar, `admin-v1:ambiente -- recriar`, `admin-v1:semear -- --aplicar` e `admin-v1:contas`.
+- **Capturas 33 e 34 (lote 10):** a ficha já abre pelo histórico, então `admin-v1:capturar` consegue fotografá-las. Hoje elas não batem com o kit, porque faltam os ajustes (rua, foto, dados reais). O plano põe esses pares no lote 10: até lá contam como ausentes numa execução completa, e pedir pelo id compara de verdade. O E4 prova que a decisão abre a própria ocorrência.
+- **Captura 23 do kit:** `capturar --alvo=kit` ainda diz "o mapa está em branco na janela" nessa tela. Quem entregar a tela 23 resolve isso na captura.
+- **Provas no navegador:** `admin-v1:e4` cobre a lista, a ficha, notas, acompanhamento, a ficha pelo histórico e a saída da conta; `admin-v1:e8`, os estados vazios, de erro, sem conexão, de sessão expirada e das fotos. As duas desfazem o que mudam na pilha descartável, menos a auditoria, que só acrescenta. O lote 05 acrescenta a decisão na ficha ao E4.
+- **Ordem das provas:** as capturas trocam a equipe pela do kit. O E1, o E4, o E7 e o E8 refazem as contas quando precisam. `casos-ficha` muda as contagens das abas: rode as capturas antes dele.

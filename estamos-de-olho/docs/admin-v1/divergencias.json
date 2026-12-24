@@ -29,8 +29,22 @@
       "mapa": [
         {"id": "pontos-reais", "tipo": "texto", "motivo": "Sai \"Pontos simulados.\": os pontos são os reais.", "arquivo": "dash.js", "de": ":'Pontos simulados. No mapa de calor, clique em uma mancha para selecionar o bairro do ponto mais próximo. A intensidade depende", "para": ":'No mapa de calor, clique em uma mancha para selecionar o bairro do ponto mais próximo. A intensidade depende"},
         {"id": "nota-mapa", "tipo": "dado", "motivo": "Nota do plano: sem \"Base simulada\". O tempo médio é dado da Visão geral.", "arquivo": "dash.js", "de": "'Base simulada por data de registro. Resolvidos são relatos do período já concluídos. Tempo médio até a resolução: '+mean(rows)+'.'", "para": "'Por data de registro. Resolvidos são ocorrências do período já concluídas. Recusadas não entram.'"},
-        {"id": "total-da-matriz", "tipo": "dado", "motivo": "Número com separador de milhar (Global Constraints, Textos): 1.336.", "arquivo": "dash.js", "de": "return '<th>'+v+'</th>'", "para": "return '<th>'+(typeof v==='number'?n(v):v)+'</th>'"},
+        {"id": "total-da-matriz", "tipo": "dado", "motivo": "Número com separador de milhar (Global Constraints, Textos): 1.336.", "arquivo": "dash.js", "de": "return '<th>'+v+'</th>'", "para": "return '<th>'+(typeof v==='number'?n(v):v)+'</th>'"}
+      ],
+      "pontos": [
         {"id": "pontos-do-banco", "tipo": "dado", "motivo": "Dado: os pontos da semente têm 7 casas (cerca de 1 cm); o kit usa todas as casas do sorteio.", "arquivo": "dash.js", "de": "x.pt=inArea(x.b,near)?near:pt\r\n}", "para": "x.pt=inArea(x.b,near)?near:pt\r\n}\r\nfor(const x of db)x.pt=x.pt.map(v=>+v.toFixed(7))"}
+      ],
+      "lista": [
+        {"id": "busca", "tipo": "texto", "motivo": "D7: a busca é por protocolo, bairro ou descrição; não há rua.", "arquivo": "dash.js", "de": "placeholder=\"Protocolo, rua ou bairro\"", "para": "placeholder=\"Protocolo, bairro ou descrição\""},
+        {"id": "aba-expiradas", "tipo": "dado", "motivo": "D13: aba \"Expiradas\", que o kit não tem. Entra na lista de abas dele; a cor da bolinha é a região \"bolinha-expiradas\".", "arquivo": "dash.js", "de": "'Resolvidas','Recusadas'].map((label,j)", "para": "'Resolvidas','Recusadas','Expiradas'].map((label,j)"},
+        {"id": "sem-rua", "tipo": ["dado", "layout"], "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "dash.js", "de": "bairros[x.b]+'</b><small class=\"street\" title=\"'+street(x)+'\">'+street(x)+'</small></td>", "para": "bairros[x.b]+'</b></td>"},
+        {"id": "apoios-do-banco", "tipo": "dado", "motivo": "Dado: na semente cada apoio fica 97 minutos depois do anterior (divergencias.md, item 4), e os que cairiam depois de agora não existem.", "arquivo": "dash.js", "de": "const seen=x=>(reportId(x)*7%13)+(x.initial.s===1?0:1)", "para": "const seen=x=>Math.min((reportId(x)*7%13)+(x.initial.s===1?0:1),Math.ceil((x.i*1440+minutesNow-regMinutes(x))/97)-1)"},
+        {"id": "nota-lista", "tipo": "texto", "motivo": "Nota do plano: sai \"Fotos, endereços e relatos são ilustrativos\"; entram a recusa e a expiração.", "arquivo": "dash.js", "de": "'Duração até a resolução ou até hoje para casos pendentes. Apoios são registros de “Eu também vi”. Fotos, endereços e relatos são ilustrativos.'", "para": "'Duração até a resolução, a recusa ou a expiração, ou até agora para casos pendentes. Apoios são registros de “Eu também vi”.'"}
+      ],
+      "ficha": [
+        {"id": "foto-da-semente", "tipo": "dado", "motivo": "Dado: no lugar das fotos ilustrativas do kit, as fotos sintéticas que a semente pôs no banco.", "arquivo": "exemplos.png"},
+        {"id": "etiqueta-da-foto", "tipo": "texto", "motivo": "\"Ilustrativa · IA\" é rótulo de simulação: a foto é a do relato.", "arquivo": "dash.js", "de": "'Foto ilustrativa · IA</span></button>'", "para": "'Foto do relato</span></button>'"},
+        {"id": "localizacao-sem-rua", "tipo": "dado", "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "dash.js", "de": "street(x)+' · '+bairros[x.b]+'</p><div id=\"smallmap\">", "para": "bairros[x.b]+'</p><div id=\"smallmap\">"}
       ],
       "bairros": [
         {"id": "limites-do-cadastro", "tipo": "texto", "motivo": "D4: o texto diz quantos bairros do cadastro têm contorno; sai \"Simulação em 12 dos 74 bairros\".", "arquivo": "dash.js", "de": "(active?'Limites do GeoJundiaí. Simulação em 12 dos 74 bairros. ", "para": "(active?'75 bairros têm contorno no cadastro, de 521. Os demais não têm ocorrências neste recorte. "},
@@ -46,17 +60,25 @@
     "telas": {
       "01-geral": ["menu", "geral"],
       "02-exportar": ["menu", "geral", "exportar"],
-      "03-mapa": ["menu", "mapa"],
-      "04-calor": ["menu", "mapa"],
-      "05-bairros": ["menu", "mapa", "bairros"],
-      "06-resolucao": ["menu", "mapa", "bairros", "taxa"],
+      "03-mapa": ["menu", "mapa", "pontos"],
+      "04-calor": ["menu", "mapa", "pontos"],
+      "05-bairros": ["menu", "mapa", "pontos", "bairros"],
+      "06-resolucao": ["menu", "mapa", "pontos", "bairros", "taxa"],
+      "07-ocorrencias": ["menu", "lista"],
+      "08-ficha": ["menu", "lista", "pontos", "ficha"],
       "35-geral-escuro": ["menu", "geral"],
-      "36-calor-escuro": ["menu", "mapa"]
+      "36-calor-escuro": ["menu", "mapa", "pontos"]
     }
   },
   "telas": {
     "01-geral": [
       {"id": "ver-em-tabela", "motivo": "Botão que abre os números do gráfico em tabela (plano, acessibilidade): o kit não tem. A cor é a dos links do kit no tema.", "x": 831, "y": 443, "w": 83, "h": 18, "texto": "Ver em tabela", "tinta": [1, 102, 90]}
+    ],
+    "07-ocorrencias": [
+      {"id": "bolinha-expiradas", "motivo": "D13: a aba \"Expiradas\" não existe no kit. A bolinha dela é a do kit, na cor de texto apagado; sem cor própria, o kit a pinta de \"Em aberto\".", "x": 1055, "y": 226, "w": 12, "h": 12, "cor": [83, 111, 103]}
+    ],
+    "07-ocorrencias-inverso": [
+      {"id": "bolinha-expiradas", "motivo": "D13: a mesma da tela clara, na cor de texto apagado do tema escuro.", "x": 1055, "y": 226, "w": 12, "h": 12, "cor": [178, 207, 195]}
     ],
     "35-geral-escuro": [
       {"id": "ver-em-tabela", "motivo": "Botão que abre os números do gráfico em tabela (plano, acessibilidade): o kit não tem. A cor é a dos links do kit no tema.", "x": 831, "y": 443, "w": 83, "h": 18, "texto": "Ver em tabela", "tinta": [140, 243, 180]}

@@ -4,7 +4,7 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { exigirKit, sqlDescartavel } from './comum.mjs'
+import { containersDescartaveis, CONTAINER_DB, exigirKit, sqlDescartavel } from './comum.mjs'
 import { BAIRRO_BASE } from './semear.mjs'
 
 const LIMITE = 0.00005 // graus (cerca de 5 m): a simplificação de admin_bairros_contornos
@@ -46,16 +46,37 @@ describe('distância entre contornos', () => {
   })
 })
 
-function porQueNao() {
-  if (!process.env.KIT) return 'KIT não definido'
+// Só dois motivos para pular: falta o KIT, ou a pilha não está de pé ou não tem a semente. Qualquer outro erro (docker que não
+// responde, consulta recusada, tabela que mudou) não é "pilha parada": o teste roda e falha com ele.
+function porQueNao({ kit = process.env.KIT, containers = containersDescartaveis, sql = sqlDescartavel } = {}) {
+  if (!kit) return { pular: 'KIT não definido' }
   try {
-    return sqlDescartavel(`select count(*) from public.bairros where id >= ${BAIRRO_BASE}`) === '0' ? 'pilha descartável sem a semente' : null
-  } catch { return 'pilha descartável parada' }
+    if (!containers()[CONTAINER_DB]?.startsWith('Up')) return { pular: 'pilha descartável parada' }
+    return sql(`select count(*) from public.bairros where id >= ${BAIRRO_BASE}`) === '0' ? { pular: 'pilha descartável sem a semente' } : {}
+  } catch (erro) { return { erro } }
 }
-const motivo = porQueNao()
+
+describe('quando os contornos são pulados', () => {
+  const dePe = () => ({ [CONTAINER_DB]: 'Up 3 minutes (healthy)' })
+  it('sem KIT, com a pilha parada ou sem semente: pula, com o motivo', () => {
+    expect(porQueNao({ kit: '' })).toEqual({ pular: 'KIT não definido' })
+    expect(porQueNao({ kit: 'x', containers: () => ({}) })).toEqual({ pular: 'pilha descartável parada' })
+    expect(porQueNao({ kit: 'x', containers: () => ({ [CONTAINER_DB]: 'Exited (0) 2 hours ago' }) })).toEqual({ pular: 'pilha descartável parada' })
+    expect(porQueNao({ kit: 'x', containers: dePe, sql: () => '0' })).toEqual({ pular: 'pilha descartável sem a semente' })
+    expect(porQueNao({ kit: 'x', containers: dePe, sql: () => '74' })).toEqual({})
+  })
+  it('qualquer outro erro não pula', () => {
+    const erro = new Error('relation "public.bairros" does not exist')
+    expect(porQueNao({ kit: 'x', containers: dePe, sql: () => { throw erro } })).toEqual({ erro })
+    expect(porQueNao({ kit: 'x', containers: () => { throw erro } })).toEqual({ erro })
+  })
+})
+
+const { pular: motivo, erro: impedimento } = porQueNao()
 
 describe.skipIf(motivo)(`contornos do servidor × bairros.json do kit (KIT e pilha descartável semeada)${motivo ? `: pulado, ${motivo}` : ''}`, () => {
   it('os 74 contornos estão lá, cada um a no máximo 0,00005° do original', () => {
+    if (impedimento) throw impedimento
     const kit = JSON.parse(readFileSync(join(exigirKit(), 'referencia', 'painel', 'bairros.json'), 'utf8')).features
     // A função do painel, com a sessão do proprietário de teste (só leitura: a transação é desfeita).
     const servidos = JSON.parse(sqlDescartavel(`begin;

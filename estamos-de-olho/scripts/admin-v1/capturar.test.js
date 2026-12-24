@@ -34,6 +34,14 @@ describe('capturar', () => {
     expect(temDesenho(comBolhas, inteira)).toBe(false)
     expect(mesmoMapa(comBolhas, inteira, comBolhas, inteira)).toBe(false)
   })
+  it('na ficha o mínimo é menor, e o mapa em branco com o pino e os botões continua reprovando', () => {
+    const naFicha = 0.5
+    const espacado = imagem((x, y) => (y < 120 ? ruas(x, y) : 230)) // ruas em 3 de cada 4 blocos
+    const soPino = imagem((x, y) => ((x - 90) ** 2 + (y - 90) ** 2 < 300 || (x > 150 && y < 45) ? 30 : 230))
+    expect([temDesenho(espacado, inteira), temDesenho(espacado, inteira, naFicha)]).toEqual([false, true])
+    expect(temDesenho(soPino, inteira, naFicha)).toBe(false)
+    expect(mesmoMapa(soPino, inteira, soPino, inteira, naFicha)).toBe(false)
+  })
   it('mapa que passa da janela não é conferido pela metade: reprova', () => {
     const baixo = { x: 10, y: 100, width: 160, height: 160 }
     const todo = { x: 10, y: 60.0, width: 160, height: 80 }
@@ -47,5 +55,7 @@ describe('capturar', () => {
     const e = { todas: [{ id: 'a' }], ajustes: { telas: { t1: ['g'] }, grupos: { g: [] } }, telas: { t1: [{ id: 'b' }], t2: [{ id: 'c' }] } }
     expect(regioesDe(e, 't1').map((r) => r.id)).toEqual(['b'])
     expect(regioesDe(e, 't2').map((r) => r.id)).toEqual(['a', 'c'])
+    e.telas['t1-inverso'] = [{ id: 'd' }]
+    expect([regioesDe(e, 't1', true), regioesDe(e, 't2', true), regioesDe(e, 't1')].map((l) => l.map((r) => r.id))).toEqual([['d'], ['a', 'c'], ['b']])
   })
 })
