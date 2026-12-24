@@ -152,18 +152,21 @@ as $$
    where a.protocolo = p_protocolo and a.objeto_tipo = 'problema' and a.area = 'moderacao' and a.acao in ('aprovacao', 'recusa', 'decisao')
 $$;
 
+-- Só o que decide algo sobre a conta: consultar a ficha ou a atividade dela também deixa linha na auditoria, e não pode
+-- invalidar a tela de ninguém. Uma sanção com ação nova entra nesta lista.
 create function app.conta_marcador(p_usuario uuid) returns bigint
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
   select max(a.id) from app.admin_auditoria a
    where a.objeto_tipo = 'conta' and a.objeto_id = p_usuario::text and a.area in ('moderacao', 'penalidades')
+     and a.acao in ('decisao', 'suspensao', 'banimento', 'reversao', 'expiracao')
 $$;
 
 -- Vai no detalhe e volta em p_estado_esperado de admin_decidir_problema. Além da situação, tem o que muda a cada
 -- decisão (marcador, horas da última recusa e do último "continua") e a cada contribuição do ciclo: sem isso, uma tela
--- antiga decidiria de novo, ou sem ter mostrado um relato novo. impressao resume quem contribuiu, o que respondeu e se a
--- conta vale: a quantidade de válidas não muda quando uma conta deixa de valer e outra volta.
+-- antiga decidiria de novo, ou sem ter mostrado um relato novo. impressao resume quem contribuiu, o que respondeu, se
+-- o relato está oculto e se a conta vale: a quantidade de válidas não muda quando uma conta deixa de valer e outra volta.
 create function app.problema_estado(p_problema public.problemas) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
@@ -175,14 +178,14 @@ as $$
     'contribuicoes', (select jsonb_build_object('relatos', count(*) filter (where x.t = 'r'), 'confirmacoes', count(*) filter (where x.t = 'c'),
                                                 'respostas', count(*) filter (where x.t = 's'), 'validas', count(*) filter (where v.vale),
                                                 'ultima', app.instante_texto(max(x.em)),
-                                                'impressao', md5(string_agg(concat_ws(' ', x.id, x.resposta, v.vale), ',' order by x.id)))
-      from (select 'r' as t, r.id, r.usuario_id, null as resposta, r.criado_em as em from public.relatos r
+                                                'impressao', md5(string_agg(concat_ws(' ', x.id, x.resposta, x.oculto, v.vale), ',' order by x.id)))
+      from (select 'r' as t, r.id, r.usuario_id, null as resposta, r.oculto, r.criado_em as em from public.relatos r
              where r.problema_id = p_problema.id and r.ciclo = p_problema.ciclo_atual
             union all
-            select 'c', c.id, c.usuario_id, null, c.criado_em from public.confirmacoes_resolucao c
+            select 'c', c.id, c.usuario_id, null, null, c.criado_em from public.confirmacoes_resolucao c
              where c.problema_id = p_problema.id and c.ciclo = p_problema.ciclo_atual and c.zerada_em is null
             union all
-            select 's', o.id, o.usuario_id, o.resposta, o.respondida_em from public.sorteios o
+            select 's', o.id, o.usuario_id, o.resposta, null, o.respondida_em from public.sorteios o
              where o.problema_id = p_problema.id and o.ciclo = p_problema.ciclo_atual and o.sorteada and o.resposta is not null) x
       cross join lateral (select app.conta_valida(x.usuario_id) as vale) v))
 $$;

@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(254);
+select plan(265);
 
 -- Decisões motivadas (lote 05): objeto certo, motivo, estado esperado, operação repetida, conjunto do D14, caminho
 -- inteiro do "Recusado" (D13), conta em observação e fora dela, e o mesmo efeito das funções antigas.
@@ -285,6 +285,14 @@ update perfis set em_observacao = (id = :'n5') where id in (:'n4', :'n5');
 select is(tests.estado(:'p_res') #>> '{contribuicoes,validas}', :'com_n4'::jsonb #>> '{contribuicoes,validas}', 'cenário: outra conta, mesma quantidade');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'recusar', 'x', :'com_n4')), 'estado_mudou', 'troca de quem vale, com a mesma quantidade: a tela de antes não decide');
 rollback to ver;
+-- um relato ocultado por outra pessoa durante a análise
+select tests.ator(:'u_mod2');
+select admin_ocultar_relato((select id from relatos where problema_id = :'p_res' order by id limit 1));
+select tests.ator(:'u_mod');
+select is(tests.estado(:'p_res') #- '{contribuicoes,impressao}', :'e_res'::jsonb #- '{contribuicoes,impressao}', 'cenário: relato ocultado, e só a impressão pode mostrar');
+select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p_res', 'resolucao', 'recusar', 'x', :'e_res')), 'estado_mudou', 'relato ocultado durante a análise: a tela de antes não decide');
+select is(tests.erro(format('select tests.decidir(%L, %L)', :'p_res', 'recusar')), 'ok', 'relato ocultado durante a análise: a tela recarregada decide');
+rollback to ver;
 -- conserto em análise de problema que voltou a pendente: dá para encerrar, e aprovar não força
 update problemas set status = 'pendente', publicado_em = null where id = :'p_res';
 select is(tests.decidir(:'p_res', 'recusar') - 'antes' - 'depois', '{"situacao_painel_antes":"validacao","situacao_painel_depois":"validacao","publicado":false,"resolvido":false}'::jsonb, 'pendente com conserto: recusar encerra');
@@ -338,7 +346,7 @@ select is((select j from r2), jsonb_build_object('relato_id', :'rel', 'problema_
 select is((select string_agg((decisao, decidido_por)::text, ' ') from denuncias where relato_id = :'rel'), format('(ocultado,%s) (ocultado,%s)', :'u_mod', :'u_mod'), 'relato: fecha todas as denúncias dele, com autor');
 select ok((select decisao is null from denuncias where relato_id = :'rel2'), 'relato: a denúncia de outro relato continua aberta');
 select is((select jsonb_agg(to_jsonb(r) order by id) from relatos r where id <> :'rel'), (select outros from antes), 'relato: nenhum outro relato muda');
-select is(tests.estado(:'p_res'), (select p from antes), 'relato: a ocorrência não muda');
+select is(tests.estado(:'p_res') #- '{contribuicoes,impressao}', (select p from antes) #- '{contribuicoes,impressao}', 'relato: a ocorrência não muda, só a impressão');
 select is(((tests.ultima()).acao, (tests.ultima()).objeto_tipo, (tests.ultima()).objeto_id, (tests.ultima()).motivo, (tests.ultima()).protocolo, (tests.ultima()).antes->>'oculto', (tests.ultima()).depois->>'oculto', (tests.ultima()).contexto->>'item')::text,
   format('(decisao,relato,%s,"Texto ofensivo",%s,false,true,relato:%s)', :'rel', (select protocolo from problemas where id = :'p_res'), :'rel'), 'relato: auditoria');
 select max(id) as a2 from app.admin_auditoria \gset
@@ -445,6 +453,29 @@ rollback to volta;
 select admin_liberar(:'o1');
 select is(tests.conta_estado(:'o1')->'marcador' = :'tela1'::jsonb->'marcador', false, 'função antiga de liberar muda o marcador');
 select is(app.conta_ultima_revisao(:'o1') - 'criado_em', '{"decisao":"liberada","rotulo":"Conta liberada da observação","motivo":null}'::jsonb, 'última revisão: a liberação pela função antiga');
+rollback to volta;
+-- consultar a conta não é decidir sobre ela
+select tests.ator(:'u_mod2');
+select admin_registrar_acesso('moderacao', 'conta', :'o1');
+select app.auditar(null, a, 'penalidades', 'conta', :'o1', null, null, null, null, '{}') from unnest(array['consulta', 'nota', 'exportacao']) a;
+select tests.ator(:'u_mod');
+select is(tests.conta_estado(:'o1'), :'tela1'::jsonb, 'consulta de outra pessoa não muda o estado da conta');
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', :'o1', 'liberar', 'x', '{}', :'tela1')), 'ok', 'conta: consulta de outra pessoa não impede a decisão');
+rollback to volta;
+-- cada ação que decide sobre a conta muda o marcador
+create function tests.marca(p_uid uuid, p_acao text) returns boolean language plpgsql as $$
+declare v_id bigint;
+begin
+  v_id := app.auditar(null, p_acao, 'penalidades', 'conta', p_uid::text, null, null, null, null, '{}');
+  return app.conta_marcador(p_uid) = v_id;
+end; $$;
+select ok(tests.marca(:'o1', a), 'muda o marcador da conta: ' || a) from unnest(array['decisao', 'suspensao', 'banimento', 'reversao', 'expiracao']) a;
+rollback to volta;
+update app.admin_permissoes set ler = true, alterar = true where area = 'penalidades' and membro_id = (select id from app.admin_equipe where usuario_id = :'u_mod2');
+insert into app.admin_permissoes (membro_id, area, ler, alterar, exportar) select id, 'penalidades', true, true, false from app.admin_equipe where usuario_id = :'u_mod2' on conflict do nothing;
+select tests.ator(:'u_mod2');
+select admin_banir(:'o1');
+select is(tests.conta_estado(:'o1')->'marcador' = :'tela1'::jsonb->'marcador', false, 'função antiga de banir muda o marcador');
 rollback to volta;
 select app.colocar_em_observacao(:'o1', 'rajada', '{}');
 select is((tests.conta_estado(:'o1')->>'sinais')::int, (:'tela1'::jsonb->>'sinais')::int + 1, 'a varredura muda o total de sinais');
