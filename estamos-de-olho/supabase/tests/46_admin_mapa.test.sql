@@ -91,7 +91,7 @@ select ok((select extensions.ST_IsValid(extensions.ST_GeomFromGeoJSON((contornos
 
 -- ===== matriz =====
 select is((select (matriz->>'total')::int from m), 4, 'matriz: total do recorte');
-select is((select matriz->'categorias' from m), '[{"categoria":"arvore","total":2},{"categoria":"buraco","total":2}]'::jsonb, 'matriz: colunas com total');
+select is((select matriz->'categorias' from m), '[{"categoria":"buraco","total":2},{"categoria":"arvore","total":2}]'::jsonb, 'matriz: colunas com total; no empate, a ordem do catálogo');
 select is((select matriz->'linhas'->0 from m), jsonb_build_object('bairro_id', :bs, 'nome', (select nome from bairros where id = :bs),
   'total', 2, 'celulas', '{"arvore":1,"buraco":1}'::jsonb), 'matriz: linha com as células');
 select is((select sum(v::int)::int from m, jsonb_array_elements(matriz->'linhas') l, jsonb_each_text(l->'celulas') c(k, v)), 4, 'matriz: soma das células = total');

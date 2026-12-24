@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(94);
+select plan(96);
 
 -- Exportações do painel (lote 03) e a prova de que toda RPC lê o mesmo recorte.
 select tests.em('2026-12-22 15:30-03');
@@ -161,6 +161,15 @@ select is(tests.exp('geral', 'c', '{"situacao":"aberto"}', 1)->'linhas'->0->'tax
 select is(tests.cols(tests.exp('geral', 'matrix', :'f', 1)),
   (select array['bairro'] || array_agg(x->>'categoria' order by o) || array['total']
      from jsonb_array_elements(admin_matriz_bairro_categoria(:'f')->'categorias') with ordinality t(x, o)), 'matriz: colunas da tela');
+-- empate no total: a ordem do catálogo (enum), a mesma em todas as leituras por categoria
+create temp view ordem_do_catalogo as
+  select array_agg(c.categoria::text order by c.n desc, c.categoria) as cats
+    from (select r.categoria, count(*) as n from app.admin_recorte(app.admin_filtros('{}')) r group by 1) c;
+grant select on ordem_do_catalogo to authenticated;
+select is((select array_agg(x->>'categoria' order by o) from jsonb_array_elements(admin_painel_geral('{}')->'por_categoria') with ordinality t(x, o)),
+  (select cats from ordem_do_catalogo), 'geral por categoria: empate na ordem do catálogo');
+select is((select array_agg(x->>'categoria' order by o) filter (where (x->>'recebidos')::int > 0) from jsonb_array_elements(tests.exp('geral', 'c', '{}', 1)->'linhas') with ordinality t(x, o)),
+  (select cats from ordem_do_catalogo), 'exportação por categoria: empate na ordem do catálogo');
 
 -- ===== portão =====
 select tests.como(:'u_semmapa');

@@ -64,7 +64,9 @@ as $$
     union
     select ((p->>'de')::date + i)::text from generate_series(0, (p->>'ate')::date - (p->>'de')::date) i where p_tipo = 'd'
   )
-  select row_number() over (order by case when p_tipo = 'd' then gr.g end, coalesce(c.recebidos, 0) desc, app.sem_acento(coalesce(ba.nome, gr.g))),
+  select row_number() over (order by case when p_tipo = 'd' then gr.g end, coalesce(c.recebidos, 0) desc,
+                                  -- empate entre categorias: a ordem do catálogo, a mesma das telas
+                                  case when p_tipo = 'c' then gr.g::public.categoria end, app.sem_acento(coalesce(ba.nome, gr.g))),
          jsonb_build_object(
            case p_tipo when 'd' then 'data' when 'c' then 'categoria' else 'bairro' end, case when p_tipo = 'b' then ba.nome else gr.g end,
            'recebidos', coalesce(c.recebidos, 0), 'abertos', coalesce(c.abertos, 0), 'validacao', coalesce(c.validacao, 0),

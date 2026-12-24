@@ -240,7 +240,7 @@ begin
   bai as (select g.bairro_id, sum(g.n)::int as n from g group by 1),
   tot as (select sum(g.n)::numeric as n from g)
   select (select coalesce(jsonb_agg(jsonb_build_object('categoria', c.categoria, 'total', c.n, 'pct', round(100 * c.n / t.n, 1))
-                                    order by c.n desc, c.categoria::text), '[]'::jsonb) from cat c, tot t),
+                                    order by c.n desc, c.categoria), '[]'::jsonb) from cat c, tot t),
          (select coalesce(jsonb_agg(jsonb_build_object('bairro_id', b.bairro_id, 'nome', ba.nome, 'total', b.n, 'pct', round(100 * b.n / t.n, 1))
                                     order by b.n desc, app.sem_acento(ba.nome)), '[]'::jsonb)
             from bai b cross join tot t left join public.bairros ba on ba.id = b.bairro_id)

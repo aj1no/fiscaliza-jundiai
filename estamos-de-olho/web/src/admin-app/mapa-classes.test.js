@@ -62,6 +62,10 @@ describe('pontos', () => {
     expect(r.situacoes).toEqual({ aberto: 1, resolvido: 1, expirado: 1 })
     expect(Object.values(r.situacoes).reduce((a, x) => a + x, 0)).toBe(r.total)
   })
+  it('categorias empatadas saem na ordem do catálogo, seja qual for a ordem dos pontos', () => {
+    const r = resumoDosPontos([p(1, 'arvore', 'aberto'), p(2, 'outros', 'aberto'), p(3, 'sinalizacao', 'aberto'), p(4, 'outros', 'aberto')])
+    expect(r.categorias.map((c) => c.categoria)).toEqual(['outros', 'sinalizacao', 'arvore'])
+  })
   it('tamanho do grupo tem teto', () => {
     expect(tamanhoDoGrupo(4, 1.38, 60)).toBeCloseTo(33.76)
     expect(tamanhoDoGrupo(100000, 1.38, 60)).toBe(60)

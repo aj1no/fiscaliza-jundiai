@@ -91,7 +91,7 @@ as $$
   )
   select jsonb_build_object(
     'categorias', (select coalesce(jsonb_agg(jsonb_build_object('categoria', c.categoria, 'total', c.n)
-                                             order by c.n desc, c.categoria::text), '[]'::jsonb) from cat c),
+                                             order by c.n desc, c.categoria), '[]'::jsonb) from cat c),
     'linhas', (select coalesce(jsonb_agg(jsonb_build_object('bairro_id', l.bairro_id, 'nome', ba.nome, 'total', l.n, 'celulas', l.celulas)
                                          order by l.n desc, app.sem_acento(ba.nome)), '[]'::jsonb)
                  from linhas l left join public.bairros ba on ba.id = l.bairro_id),

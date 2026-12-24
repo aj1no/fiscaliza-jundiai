@@ -1,5 +1,6 @@
 // Contas do mapa, sem MapLibre: classes de cor (kit: dash.js:135-150), bairros com e sem contorno (D4),
 // pontos para a fonte GeoJSON e o resumo que alimenta a lateral.
+import { CATEGORIAS } from '../categorias.js'
 import { nomeImagem } from '../v5/pinos.js'
 import { numero } from './formato.js'
 
@@ -54,6 +55,10 @@ export const pontosParaMapa = (pontos) => ({
   })),
 })
 
+// Empate entre categorias: a ordem do catálogo, a mesma do servidor.
+const ordemNoCatalogo = new Map(CATEGORIAS.map((c, i) => [c.id, i]))
+const posicao = (id) => ordemNoCatalogo.get(id) ?? CATEGORIAS.length
+
 export function resumoDosPontos(pontos) {
   const cat = new Map()
   const situacoes = {}
@@ -64,7 +69,7 @@ export function resumoDosPontos(pontos) {
     cat.set(p.categoria, c)
     situacoes[p.situacao] = (situacoes[p.situacao] ?? 0) + 1
   }
-  return { total: pontos.length, situacoes, categorias: [...cat.values()].sort((a, b) => b.total - a.total) }
+  return { total: pontos.length, situacoes, categorias: [...cat.values()].sort((a, b) => b.total - a.total || posicao(a.categoria) - posicao(b.categoria)) }
 }
 
 // Diâmetro da bolha (kit: min(teto, 31 + √n × fator)).
