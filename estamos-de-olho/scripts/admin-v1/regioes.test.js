@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { codificar, decodificar } from './png.mjs'
-import { mesclar } from './comparar.mjs'
+import { ausenciaDe } from './capturar.mjs'
+import { mesclar, motivosDeFalha, resumoAGravar } from './comparar.mjs'
 import { caixaDoQueFalta, comparar, desenharDiff, ladoALado, maisTipica, TETO_OSCILA } from './regioes.mjs'
 
 const L = 100
@@ -75,6 +76,12 @@ describe('comparar', () => {
     expect(comparar([imagem(), imagem(), imagem({ '50,50': 100 })], [imagem()]).erros.join()).toContain('a repetição 2 do produto mostra outra coisa')
     expect(comparar([imagem(), imagem({ '50,50': 203 })], [imagem()]).ok).toBe(true)
   })
+  it('conta os pixels que cada repetição tem diferentes da principal, também abaixo da folga', () => {
+    const r = comparar([imagem(), imagem(), imagem({ '1,1': 201, '2,2': 203 }), imagem({ '3,3': 90 })], [imagem(), imagem({ '4,4': 201 })])
+    expect(r.repeticoes).toEqual([0, 2, 1])
+    expect(r.repeticoes_kit).toEqual([1])
+    expect(comparar(imagem(), imagem()).repeticoes).toEqual([])
+  })
   it('a captura principal é a mais típica', () => {
     expect(maisTipica([imagem({ '1,1': 9, '2,2': 9 }), imagem(), imagem({ '1,1': 9 }), imagem()])).toBe(1)
     expect(maisTipica([imagem()])).toBe(0)
@@ -116,6 +123,21 @@ describe('comparar', () => {
   })
   it('gravar com ids troca só esses no resumo', () => {
     expect(mesclar([{ id: '29', v: 1 }, { id: '32', v: 1 }], [{ id: '32', v: 2 }, { id: '30', v: 2 }], 'id')).toEqual([{ id: '29', v: 1 }, { id: '30', v: 2 }, { id: '32', v: 2 }])
+  })
+  it('comparação completa troca o resumo inteiro; a parcial, só os seus', () => {
+    const gravado = [{ id: '29', v: 1 }, { id: '99', v: 1 }]
+    const novo = [{ id: '29', v: 2 }]
+    expect(resumoAGravar(gravado, novo, 'id', { completa: true })).toEqual(novo)
+    expect(resumoAGravar(gravado, novo, 'id', { completa: false })).toEqual([{ id: '29', v: 2 }, { id: '99', v: 1 }])
+  })
+  it('captura com erro reprova a comparação, mesmo com os pixels iguais e sem gravar', () => {
+    expect(motivosDeFalha({ resumo: [{ ok: true }], errosDeCaptura: [] })).toEqual([])
+    expect(motivosDeFalha({ resumo: [{ ok: true }], errosDeCaptura: [['29-equipe', 'CSP']] }).join()).toContain('A captura teve 1 erro(s)')
+    expect(motivosDeFalha({ resumo: [{ ok: false }], errosDeCaptura: [] }).join()).toContain('diferença sem explicação')
+  })
+  it('tela que falta só numa repetição é falha intermitente, não tela ausente', () => {
+    expect(ausenciaDe('01-geral', 'área em preparação', 0)).toEqual({ ausente: { id: '01-geral', motivo: 'área em preparação' } })
+    expect(ausenciaDe('01-geral', 'área em preparação', 3)).toEqual({ erro: ['01-geral', 'falha intermitente: a captura principal saiu, e a repetição 3 não (área em preparação)'] })
   })
   it('tamanhos diferentes reprovam sem recortar', () => {
     const menor = { largura: L, altura: A - 1, px: Buffer.alloc(L * (A - 1) * 3, 200) }

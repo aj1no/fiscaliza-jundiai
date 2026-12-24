@@ -89,6 +89,10 @@ export function lerArgumentos(args, casos) {
 }
 
 class TelaAusente extends Error {}
+// Faltou já na primeira vez: a tela ainda não existe. Faltou só numa repetição: a tela existe e falha às vezes.
+export const ausenciaDe = (id, motivo, vez) => (vez
+  ? { erro: [id, `falha intermitente: a captura principal saiu, e a repetição ${vez} não (${motivo})`] }
+  : { ausente: { id, motivo } })
 
 async function capturarCaso(page, base, caso, passos, arquivo, alvo) {
   await page.clock.setFixedTime(new Date(AGORA_FIXA_ISO))
@@ -167,7 +171,12 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
             if (JSON.stringify(primeira?.textos) !== JSON.stringify(r.textos)) erros.push([caso.id, `a repetição ${vez} mostrou outro texto`])
           }
         } catch (e) {
-          if (e instanceof TelaAusente) { ausentes.push({ id: caso.id, motivo: e.message }); console.log(`${caso.id}: ausente (${e.message})`) } else {
+          if (e instanceof TelaAusente) {
+            const a = ausenciaDe(caso.id, e.message, vez)
+            if (a.erro) erros.push(...daPagina, a.erro)
+            else ausentes.push(a.ausente)
+            console.log(`${caso.id}: ${a.erro?.[1] ?? `ausente (${e.message})`}`)
+          } else {
             erros.push(...daPagina, [caso.id, String(e.message).slice(0, 250)])
           }
         } finally {
@@ -202,7 +211,7 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
     const troca = arquivos[0] + '.troca'
     renameSync(arquivos[0], troca); renameSync(arquivos[i], arquivos[0]); renameSync(troca, arquivos[i])
   }
-  writeFileSync(join(destino, 'resultados.json'), JSON.stringify({ browser, results, ausentes, errors: erros }, null, 2) + '\n')
+  writeFileSync(join(destino, 'resultados.json'), JSON.stringify({ browser, completa: !ids.length, results, ausentes, errors: erros }, null, 2) + '\n')
   return { destino, browser, results, ausentes, erros }
 }
 

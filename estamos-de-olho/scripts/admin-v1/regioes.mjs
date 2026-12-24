@@ -98,6 +98,8 @@ export function comparar(produtos, kits, regioes = [], textos = {}) {
     for (let i = 0; i < produto.px.length; i++) if (Math.abs(produto.px[i] - outra.px[i]) > FOLGA_REPETICAO) longe++
     if (longe) erros.push(`a repetição ${n + 1} do produto mostra outra coisa (${longe} canais além de ${FOLGA_REPETICAO}/255)`)
   })
+  // Quanto cada repetição difere da captura principal do seu lado, em pixels, sem folga: só registro.
+  const quantos = ([a, ...outras]) => outras.map((b) => { let n = 0; for (let i = 0; i < a.px.length; i += 3) if (!iguais(a, i, b, i)) n++; return n })
   const area = largura * altura
   let livres = 0
   for (const r of regioes) {
@@ -158,7 +160,7 @@ export function comparar(produtos, kits, regioes = [], textos = {}) {
   if (fora) erros.push(`${fora} pixels diferentes fora das regiões explicadas`)
   const pct = (n) => (100 * n) / area
   return {
-    ok: !erros.length, erros, total, fora, oscilam, curva: [...curvas.values()].reduce((a, b) => a + b, 0), pct_total: pct(total), pct_fora: pct(fora), pct_livre: livres,
+    ok: !erros.length, erros, total, fora, oscilam, repeticoes: quantos(ps), repeticoes_kit: quantos(ks), curva: [...curvas.values()].reduce((a, b) => a + b, 0), pct_total: pct(total), pct_fora: pct(fora), pct_livre: livres,
     regioes: [...usos].map(([r, n]) => ({ id: r.id, tipo: tipoDe(r), pixels: n })), mapa,
   }
 }
