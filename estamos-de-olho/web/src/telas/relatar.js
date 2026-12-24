@@ -13,7 +13,7 @@ import { simboloCategoria, desenho } from '../v5/simbolos.js'
 import { textoLugar, regraDePublicacao } from '../situacao.js'
 import { caminhoNovaFoto } from '../fotos.js'
 import { comprimirImagem } from '../imagem.js'
-import { ErroApp, mensagemDe, ehSucessoEquivalente } from '../erros.js'
+import { ErroApp, falhaDaFoto, mensagemDe, ehSucessoEquivalente } from '../erros.js'
 import { sessaoAtual } from '../sessao.js'
 import { definirAviso } from '../aviso.js'
 
@@ -676,7 +676,11 @@ export function montar(el, params = {}) {
         } catch {
           falhou = true
         }
-        if (falhou) throw new ErroApp('foto_nao_enviada')
+        if (falhou) {
+          throw await falhaDaFoto(() => problemasProximos({
+            categoria: s.categoria, lat: s.pino.lat, lng: s.pino.lng, userLat: s.pos.lat, userLng: s.pos.lng,
+          }))
+        }
         s.fotoEnviada = { path: caminho, foto }
         return caminho
       }

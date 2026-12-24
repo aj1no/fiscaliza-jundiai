@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { ErroApp, mensagemDe, ehSucessoEquivalente } from './erros.js'
+import { ErroApp, mensagemDe, ehSucessoEquivalente, falhaDaFoto } from './erros.js'
 
 const CODIGOS_T4 = ['nao_autenticado', 'email_nao_confirmado', 'sem_apelido', 'conta_banida', 'conta_excluida',
   'fora_do_raio', 'fora_da_area', 'limite_diario', 'ja_relatou', 'problema_incompativel', 'nao_encontrado', 'status_invalido',
@@ -86,5 +86,19 @@ describe('conta suspensa e conta banida (D6)', () => {
   })
   it('a banida não diz "suspensa"', () => {
     expect(mensagemDe('conta_banida')).toBe('Esta conta foi banida e não pode mais relatar, confirmar nem responder perguntas.')
+  })
+})
+
+describe('foto recusada pelo Storage', () => {
+  const codigo = async (consultar) => (await falhaDaFoto(consultar)).codigo
+  it('conta suspensa ou banida: mostra o motivo de verdade', async () => {
+    const e = await falhaDaFoto(async () => { throw new ErroApp('conta_suspensa', undefined, '2027-01-15T14:30') })
+    expect(mensagemDe(e.codigo)).toContain('está suspensa até 15/01/2027 às 14h30.')
+    expect(await codigo(async () => { throw new ErroApp('conta_banida') })).toBe('conta_banida')
+  })
+  it('conta em dia, ou outra falha na consulta: a foto é que não subiu', async () => {
+    expect(await codigo(async () => [])).toBe('foto_nao_enviada')
+    expect(await codigo(async () => { throw new ErroApp('fora_do_raio') })).toBe('foto_nao_enviada')
+    expect(await codigo(async () => { throw new TypeError('rede') })).toBe('foto_nao_enviada')
   })
 })

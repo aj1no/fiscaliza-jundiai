@@ -10,6 +10,7 @@ const MOTIVOS = {
   contas_em_sequencia: 'Criada junto com outras contas que agiram no mesmo lugar',
   problema_falso: 'Relatou ou confirmou um problema que era falso',
   decisao_equipe: 'Colocada em observação pela equipe',
+  deslocamento: 'Deslocamento atípico',
 }
 
 const MOTIVOS_ANALISE = { publicacao: 'Para publicar', verificacao: 'Para verificar' }

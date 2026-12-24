@@ -70,3 +70,14 @@ const EQUIVALENTES = new Set(['ja_relatou', 'ja_viu_hoje', 'ja_confirmou'])
 export function ehSucessoEquivalente(codigo) {
   return EQUIVALENTES.has(codigo)
 }
+
+// O Storage recusa a foto da conta punida sem dizer por quê. consultar é uma chamada que passa pela checagem da conta: se ela
+// recusar por isso, a pessoa vê esse motivo, e não "não foi possível enviar a foto".
+export async function falhaDaFoto(consultar) {
+  try {
+    await consultar()
+  } catch (e) {
+    if (e?.codigo === 'conta_suspensa' || e?.codigo === 'conta_banida') return e
+  }
+  return new ErroApp('foto_nao_enviada')
+}
