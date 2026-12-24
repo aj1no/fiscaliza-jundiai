@@ -230,6 +230,19 @@ select public.admin_decidir_conta(${uuid(c.a)}, 'manter', 'Disputa', array[${lit
     const relatar = (quem) => () => `begin;\n${como(quem)}
 select public.relatar(p_categoria => 'buraco', p_lat => -23.1857, p_lng => -46.8978, p_user_lat => -23.1857, p_user_lng => -46.8978, p_problema_id => ${uuid(problemas[0])}, p_precisao_m => 10);\ncommit;`
     await cruzar('reverter × relato de outra pessoa', () => banir('a'), () => reverter('a'), relatar('d'), semErro(() => pontos() === '13' && abertos() === String(N)))
+    // consertada: o relato novo vale mais do que o conserto antigo, chegue antes ou depois da sanção ou da reversão
+    const consertar = () => sqlDescartavel(`begin;
+insert into public.confirmacoes_resolucao (problema_id, ciclo, usuario_id) select problema_id, 1, usuario_id from public.relatos where problema_id in (${problemas.map(uuid).join(', ')});
+select app.resolver(x) from unnest(array[${problemas.map(lit).join(', ')}]::uuid[]) x;\ncommit;`)
+    const reaberta = () => {
+      const e = sqlDescartavel(`select string_agg(pr.status::text || pr.ciclo_atual || ':' || (select count(*) from public.relatos r where r.problema_id = pr.id and r.ciclo = pr.ciclo_atual), ' ' order by pr.id) from public.problemas pr where id in (${problemas.map(uuid).join(', ')})`)
+      return e === `aberto2:1${' resolvido1:3'.repeat(N - 1)}` || e
+    }
+    await cruzar('reverter × relato novo numa consertada', () => { consertar(); banir('a') }, () => reverter('a'), relatar('d'), semErro(reaberta))
+    await cruzar('banir e depois reverter × relato novo numa consertada', consertar, () => aplicar('a', 'banimento'), relatar('d'), semErro(() => {
+      sqlDescartavel(`begin;\n${reverter('a')}\ncommit;`)
+      return reaberta()
+    }))
     await cruzar('reverter × confirmação de outra pessoa', () => banir('a'), () => reverter('a'), confirmar('d'), (s, o) =>
       (s.erros() ? 'a reversão não devia falhar' : (!o.erros() || /status_invalido/.test(o.erros())) && abertos() === String(N)))
     // vence por idade antes ou depois: a reversão traz de volta nos dois casos

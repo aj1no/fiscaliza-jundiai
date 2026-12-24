@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(125);
+select plan(159);
 
 -- Efeitos das penalidades no aplicativo (lote 05, D6): o que a suspensão e o banimento bloqueiam, tirado do catálogo; o
 -- que fica como estava; e a reversão do banimento, que devolve pontos e níveis como se ele não tivesse acontecido.
@@ -403,6 +403,176 @@ select app.colocar_em_observacao(tests.id('bia'), 'rajada', '{}') \g /dev/null
 select tests.ator(tests.id('adm55')); select admin_liberar(tests.id('bia')) \g /dev/null
 select tests.reverter('caio');
 select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'outra causa depois do banimento: nada volta, como sem banimento');
+rollback to base;
+
+-- ===== prova nova dos cidadãos enquanto o banimento valia =====
+-- Cada caso roda duas vezes, sem e com o banimento, e tudo tem de terminar igual. Os números das linhas novas (id) não contam.
+create function tests.mundo_sem_id() returns jsonb language sql as $$
+  select tests.mundo() - 'pontos' - 'eventos' || jsonb_build_object(
+    'pontos', (select jsonb_agg(to_jsonb(l) - 'id' order by (to_jsonb(l) - 'id')::text) from pontos_lancamentos l),
+    'eventos', (select jsonb_agg(to_jsonb(e) - 'id' order by (to_jsonb(e) - 'id')::text) from eventos e),
+    'relatos', (select jsonb_agg(to_jsonb(r) - 'id' - 'ordem' order by r.problema_id, r.usuario_id, r.criado_em) from relatos r),
+    'confirmacoes', (select jsonb_agg(to_jsonb(c) - 'id' order by c.problema_id, c.usuario_id, c.criado_em) from confirmacoes_resolucao c),
+    'vistos', (select jsonb_agg(to_jsonb(v) - 'id' order by v.problema_id, v.usuario_id, v.dia) from vistos v),
+    'respostas', (select jsonb_agg(to_jsonb(s) - 'id' order by s.problema_id, s.usuario_id, s.criado_em) from sorteios s))
+$$;
+-- roda os passos, guarda o mundo do fim e desfaz tudo
+create function tests.fim(p_passos text, p_banidas text[], p_reverter text[], p_ate timestamptz) returns jsonb language plpgsql as $$
+declare v jsonb; x text;
+begin
+  begin
+    perform tests.em('2026-12-22 16:00-03');
+    foreach x in array p_banidas loop perform tests.punir(x); end loop;
+    execute p_passos;
+    perform tests.em(p_ate);
+    foreach x in array p_reverter loop perform tests.reverter(x); end loop;
+    v := tests.mundo_sem_id();
+    raise exception 'desfaz';
+  exception when raise_exception then
+    if sqlerrm <> 'desfaz' then v := jsonb_build_object('erro', sqlerrm); end if;
+  end;
+  return v;
+end; $$;
+-- o que ficou diferente: vazio quando o banimento revertido não deixou marca
+create function tests.diferenca(p_passos text, p_banidas text[] default '{caio}', p_reverter text[] default null, p_ate timestamptz default '2026-12-28 10:00-03') returns jsonb language sql as $$
+  select coalesce(jsonb_object_agg(coalesce(a.key, b.key), jsonb_build_object('sem', a.value, 'com', b.value)), '{}')
+    from jsonb_each(tests.fim(p_passos, '{}', '{}', p_ate)) a
+    full join jsonb_each(tests.fim(p_passos, p_banidas, coalesce(p_reverter, p_banidas), p_ate)) b on b.key = a.key
+   where a.value is distinct from b.value or coalesce(a.key, b.key) = 'erro'
+$$;
+create function tests.relata(p_quem text, p_em timestamptz, p_cat public.categoria default 'buraco', p_norte float8 default 4000) returns uuid language plpgsql as $$
+begin
+  perform tests.em(p_em);
+  return tests.relatar_em(tests.id(p_quem), p_cat, p_norte);
+end; $$;
+create function tests.confirma(p_quem text, p uuid, p_em timestamptz) returns void language plpgsql as $$
+begin
+  perform tests.em(p_em);
+  perform tests.confirmar_em(tests.id(p_quem), p);
+end; $$;
+create function tests.relata_com_foto(p_quem text, p_em timestamptz) returns void language plpgsql as $$
+begin
+  perform tests.em(p_em);
+  insert into storage.objects (bucket_id, name, owner_id) values ('fotos', '3f0e0d0c-0b0a-0908-0706-050403020155.jpg', tests.id(p_quem)::text);
+  perform tests.como(tests.id(p_quem));
+  perform relatar('buraco', tests.lat(4000), tests.lng(), tests.lat(4000), tests.lng(), p_descricao => 'Voltou', p_foto_path => '3f0e0d0c-0b0a-0908-0706-050403020155.jpg', p_precisao_m => 12);
+  perform tests.como_admin_db();
+end; $$;
+create function tests.solta(p_quem text) returns void language plpgsql as $$
+begin
+  perform tests.ator(tests.id('adm55'));
+  perform admin_liberar(tests.id(p_quem));
+end; $$;
+create function tests.continua(p_quem text[], p uuid, p_resposta text, p_em timestamptz) returns void language plpgsql as $$
+begin
+  perform tests.em(p_em);
+  insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em)
+  select tests.id(x), p, (select ciclo_atual from problemas where id = p), 'continua', true, p_em, p_em + interval '1 hour', p_resposta, p_em from unnest(p_quem) x;
+  perform app.avaliar_aberto(p);
+end; $$;
+-- pré: sem banimento, um relato novo reabre a consertada; é com isto que os casos se comparam
+select is((select jsonb_path_query_array(tests.fim($$select tests.relata('hugo', '2026-12-23 10:00-03')$$, '{}', '{}', '2026-12-28 10:00-03'), '$.eventos[*] ? (@.tipo == "reaberto").ciclo')), '[2]', 'pré: sem banimento, o relato novo reabre');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03')$$), '{}', 'consertada, um relato novo no meio: reabre, como sem banimento');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03'), tests.relata('iris', '2026-12-24 10:00-03'), tests.relata('davi', '2026-12-25 10:00-03')$$), '{}', 'vários relatos novos: um ciclo novo, com todos');
+select is(tests.diferenca($$select tests.relata_com_foto('hugo', '2026-12-23 10:00-03')$$), '{}', 'relato com foto e descrição: vai junto para o ciclo novo');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03')$$, '{bia,caio}', '{bia,caio}'), '{}', 'duas banidas, na ordem dos banimentos');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03')$$, '{bia,caio}', '{caio,bia}'), '{}', 'duas banidas, na outra ordem');
+select is(tests.diferenca($$select tests.relata('hugo', '2027-01-05 10:00-03')$$, p_ate => '2027-01-20 10:00-03'), '{}', 'o estorno de 30 dias conta do relato, não da reversão');
+select is(tests.diferenca($$select app.colocar_em_observacao(tests.id('hugo'), 'rajada', '{}'), tests.relata('hugo', '2026-12-23 10:00-03')$$), '{}', 'relato de conta em observação: não reabre');
+select is(tests.diferenca($$select app.colocar_em_observacao(tests.id('hugo'), 'rajada', '{}'), tests.relata('hugo', '2026-12-23 10:00-03'), tests.em('2026-12-24 10:00-03'), tests.solta('hugo')$$), '{}', 'nem se ela for liberada depois');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03'), tests.em('2026-12-24 10:00-03'), app.colocar_em_observacao(tests.id('hugo'), 'rajada', '{}')$$), '{}', 'relato que valia quando chegou: reabre, mesmo com a conta em observação depois');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03'), tests.confirma('davi', $$ || quote_literal(:'pr') || $$, '2026-12-24 10:00-03')$$), '{}', 'relato novo e uma confirmação depois, que com as antigas fecharia de novo: conta no ciclo novo');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03'), tests.confirma('davi', $$ || quote_literal(:'pr') || $$, '2026-12-24 10:00-03'), tests.confirma('iris', $$ || quote_literal(:'pr') || $$, '2026-12-25 10:00-03'), tests.confirma('edu', $$ || quote_literal(:'pr') || $$, '2026-12-26 10:00-03')$$, '{ana,bia,caio}'), '{}', 'relato novo e três confirmações novas: consertada no ciclo novo, com a data delas');
+-- o relato chega antes de o banimento soltar a ocorrência, mas é gravado depois: a hora dele é a de quando começou
+savepoint corrida;
+select tests.punir('caio') \g /dev/null
+insert into relatos (problema_id, ciclo, usuario_id, categoria, ponto, criado_em) select id, 1, tests.id('hugo'), categoria, ponto, app.agora() - interval '2 seconds' from problemas where id = :'pr';
+select tests.reverter('caio');
+select is(tests.situacao(:'pr'), 'aberto', 'relato que esperou o banimento terminar: também reabre');
+rollback to corrida;
+-- relato ocultado: não reabre (decisão do coordenador; sem banimento, a ocultação chegaria depois da reabertura e não a desfaria)
+select tests.punir('caio') \g /dev/null
+select tests.relata('hugo', '2026-12-23 10:00-03') \g /dev/null
+update relatos set oculto = true where usuario_id = tests.id('hugo');
+savepoint oculto;
+select tests.reverter('caio');
+select is((select (status, ciclo_atual, resolvido_em = '2026-12-10 10:00-03')::text from problemas where id = :'pr'), '(resolvido,1,t)', 'relato ocultado: o conserto volta e não reabre');
+rollback to oculto;
+select tests.relata('iris', '2026-12-24 10:00-03') \g /dev/null
+select tests.reverter('caio');
+select is((select (pr.status, c.numero, c.inicio = '2026-12-24 10:00-03')::text from problemas pr join ciclos c on c.problema_id = pr.id and c.numero = pr.ciclo_atual where pr.id = :'pr'), '(aberto,2,t)', 'um ocultado e outro visível: reabre pelo visível');
+rollback to corrida;
+select tests.relata('hugo', '2026-12-23 10:00-03') \g /dev/null
+update relatos set oculto = true where usuario_id = tests.id('hugo');
+select is((select (status, ciclo_atual)::text from problemas where id = :'pr'), '(aberto,2)', 'a diferença, registrada: sem banimento, ele já teria reaberto, e ocultar não desfaz');
+rollback to corrida;
+-- a terceira confirmação chega com uma das outras banida, e depois um relato novo
+select tests.confirmam(array['ana', 'caio'], :'p4');
+select is(tests.diferenca($$select tests.confirma('edu', $$ || quote_literal(:'p4') || $$, '2026-12-23 10:00-03')$$), '{}', 'confirmação feita no meio: a reversão fecha com a data em que teria fechado');
+select is(tests.diferenca($$select tests.confirma('edu', $$ || quote_literal(:'p4') || $$, '2026-12-23 10:00-03'), tests.relata('hugo', '2026-12-24 10:00-03', 'iluminacao', 2000)$$), '{}', 'confirmação e depois relato novo, tudo no meio: fecha e reabre');
+rollback to corrida;
+-- a publicação também caiu
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03', 'iluminacao', 0), tests.relata('iris', '2026-12-24 10:00-03', 'iluminacao', 0)$$), '{}', 'publicação caída, relatos novos: ficam e pontuam como sem banimento');
+select is(tests.diferenca($$select tests.em('2026-12-23 10:00-03'), tests.como(tests.id('hugo')), eu_tambem_vi($$ || quote_literal(:'p3') || $$), tests.como_admin_db()$$), '{}', 'publicação caída, "Eu também vi": continua contado');
+select is(tests.fim($$select tests.confirma('hugo', $$ || quote_literal(:'p3') || $$, '2026-12-23 10:00-03')$$, '{caio}', '{caio}', '2026-12-28 10:00-03')->>'erro', 'status_invalido', 'publicação caída, confirmação de conserto: recusada na hora, nada a perder');
+select tests.confirmam(array['ana', 'bia', 'caio'], :'p3');
+select is(tests.situacao(:'p3'), 'resolvido', 'pré: consertada em que a banida relatou e confirmou');
+select is(tests.diferenca('select 1'), '{}', 'caem a publicação e o conserto: voltam os dois');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03', 'iluminacao', 0)$$), '{}', 'e com relato novo enquanto estava pendente: volta o conserto e reabre');
+rollback to corrida;
+select tests.punir('caio') \g /dev/null
+update problemas set criado_em = app.agora() - interval '61 days' where id = :'p3';
+select app.expirar_pendentes() \g /dev/null
+select tests.relata('hugo', '2026-12-23 10:00-03', 'iluminacao', 0) as nova \gset
+select tests.reverter('caio');
+select is(tests.situacao(:'p3') || ' ' || (select pr.status || ' ' || count(*) from problemas pr join relatos r on r.problema_id = pr.id where pr.id = :'nova' and pr.id <> :'p3' group by pr.status), 'aberto pendente 1', 'vencida por idade: o relato novo abriu outra ocorrência, e a reversão não mexe nela');
+rollback to corrida;
+
+-- com o sorteio ligado
+create function tests.responde(p_quem text[], p uuid, p_resposta text) returns void language sql as $$
+  insert into sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, criado_em, expira_em, resposta, respondida_em)
+  select tests.id(x), p, 1, 'publicar', true, app.agora(), app.agora() + interval '1 hour', p_resposta, app.agora() from unnest(p_quem) x
+$$;
+update config set valor = 1 where chave = 'validacao_sorteio';
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03'), tests.continua(array['davi', 'iris', 'edu'], $$ || quote_literal(:'pr') || $$, 'nao', '2026-12-24 10:00-03')$$), '{}', 'relato novo e três "não" depois: a verificação é do ciclo novo');
+-- "Eu também vi" numa consertada que caiu: sem relato, a regra de sempre não reabre; o visto fica
+savepoint visto;
+select tests.punir('caio') \g /dev/null
+select tests.em('2026-12-23 10:00-03');
+select tests.como(tests.id('hugo')); select eu_tambem_vi(:'pr') \g /dev/null
+select tests.como_admin_db();
+select tests.confirma('davi', :'p4', '2026-12-23 11:00-03');
+select tests.reverter('caio');
+select is(tests.situacao(:'pr') || (select count(*) from vistos where problema_id = :'pr'), 'resolvido1', 'só "Eu também vi" no meio: o conserto volta, e o visto continua registrado');
+rollback to visto;
+-- uma confirmação a mais, que sem o banimento seria recusada: fica registrada, sem ponto
+select tests.punir('bia') \g /dev/null
+select tests.punir('caio') \g /dev/null
+select tests.confirma('davi', :'pr', '2026-12-23 10:00-03');
+select tests.reverter('caio'); select tests.reverter('bia');
+select is(tests.situacao(:'pr') || ' ' || tests.linhas(:'pr') || ' ' || (select count(*) from confirmacoes_resolucao where problema_id = :'pr'), 'resolvido ana:confirmacao,bia:confirmacao,caio:confirmacao,edu:pioneiro,edu:relato,fabi:relato,gil:relato 4', 'confirmação que só coube por causa do banimento: fica registrada e não pontua');
+rollback to visto;
+-- caiu publicada por relatos e voltou pelas respostas
+select tests.punir('caio') \g /dev/null
+select tests.em('2026-12-23 10:00-03');
+select tests.responde(array['iris', 'davi'], :'p3', 'sim');
+select app.avaliar_pendente(:'p3');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'aberto ana:pioneiro,ana:relato,bia:relato,davi:confirmacao_sorteada,iris:confirmacao_sorteada', 'pré: publicada de novo pelas respostas');
+select tests.reverter('caio');
+select is(tests.linhas(:'p3') || ' ' || (select count(*) from sorteios where problema_id = :'p3'), 'ana:pioneiro,ana:relato,bia:relato,caio:relato 2', 'volta a publicação por relatos: os pontos das respostas saem, as respostas ficam');
+select app.colocar_em_observacao(tests.id('bia'), 'rajada', '{}') \g /dev/null
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3'), 'pendente ', 'e, se ela cair depois por outra causa, nenhum ponto sobra');
+rollback to visto;
+select tests.punir('caio') \g /dev/null
+select tests.em('2026-12-23 10:00-03');
+select tests.responde(array['iris'], :'p3', 'nao');
+select app.avaliar_pendente(:'p3');
+select tests.reverter('caio');
+select is(tests.situacao(:'p3') || ' ' || tests.linhas(:'p3') || ' ' || (select count(*) from sorteios where problema_id = :'p3' and resposta = 'nao'), 'aberto ana:pioneiro,ana:relato,bia:relato,caio:relato 1', 'um "não" sem descarte: a publicação volta, e a resposta fica registrada');
+rollback to visto;
+-- nenhum ponto que não existiria sem o banimento
+select is(tests.diferenca($$select app.colocar_em_observacao(tests.id('hugo'), 'rajada', '{}'), tests.relata('hugo', '2026-12-23 10:00-03', 'iluminacao', 0), tests.em('2026-12-24 10:00-03'), tests.solta('hugo')$$), '{}', 'relatou em observação e foi liberada antes da reversão: não pontua');
+select is(tests.diferenca($$select tests.relata('hugo', '2026-12-23 10:00-03', 'iluminacao', 0), tests.em('2026-12-24 10:00-03'), app.colocar_em_observacao(tests.id('hugo'), 'rajada', '{}'), tests.em('2026-12-25 10:00-03'), tests.solta('hugo')$$), '{}', 'relatou antes de entrar em observação: pontua, como sem banimento');
 rollback to base;
 
 -- ===== ação em andamento quando o banimento é gravado =====

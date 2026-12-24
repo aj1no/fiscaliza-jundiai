@@ -208,7 +208,8 @@ $function$;
 drop trigger penalidade_conta_excluida on public.perfis;
 drop function app.penalidade_json(app.penalidades), app.aplicar_penalidade(uuid, text, int, text, uuid), app.penalidade_origem(uuid),
   app.encerrar_penalidades(), app.encerrar_penalidade(bigint), app.penalidade_conta_excluida(), app.revisar_banimentos(),
-  app.restaurar_problema(uuid, uuid, timestamptz), app.reavaliar_problema(uuid), app.queda_refeita(app.penalidade_quedas), app.queda_outra_causa(app.penalidade_quedas),
+  app.restaurar_problema(uuid, uuid, timestamptz), app.reavaliar_problema(uuid), app.reabrir_em(uuid, timestamptz),
+  app.queda_relato_novo(app.penalidade_quedas), app.relato_novo(uuid, int, timestamptz), app.valia_em(uuid, timestamptz), app.queda_refeita(app.penalidade_quedas), app.queda_outra_causa(app.penalidade_quedas),
   app.queda_vale(app.penalidade_quedas, boolean), app.conta_valida_sem_banimento(uuid), app.problema_tem_banida(uuid), app.conta_pode_agir(uuid), app.exigir_sem_sancao(uuid), app.penalidade_ativa(uuid);
 drop index public.pontos_lancamentos_problema;
 drop index public.eventos_problema;

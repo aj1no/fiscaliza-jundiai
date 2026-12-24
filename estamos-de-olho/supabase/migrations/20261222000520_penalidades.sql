@@ -258,14 +258,76 @@ end;
 $$;
 
 -- ===== o que a reversão devolve =====
+-- A conta estava fora de observação naquela hora? O perfil só guarda a última observação.
+create function app.valia_em(p_usuario uuid, p_em timestamptz) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select case when pf.observacao_desde is null then not pf.em_observacao
+              else p_em <= pf.observacao_desde or (pf.liberada_em >= pf.observacao_desde and pf.liberada_em <= p_em) is true end
+    from public.perfis pf where pf.id = p_usuario
+$$;
+
+-- O primeiro relato do ciclo, depois de p_desde, que reabriria uma ocorrência resolvida: visível, e de conta que valia
+-- quando ele chegou. Se ela foi punida ou observada depois, a reabertura já teria acontecido.
+create function app.relato_novo(p_problema uuid, p_ciclo int, p_desde timestamptz) returns timestamptz
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select min(r.criado_em) from public.relatos r
+   where r.problema_id = p_problema and r.ciclo = p_ciclo and not r.oculto and r.criado_em > p_desde and app.valia_em(r.usuario_id, r.criado_em)
+$$;
+
+-- O relato novo que chegou enquanto o conserto guardado estava caído. A folga é de uma ação que esperou o banimento terminar:
+-- ela é gravada depois da queda com a hora em que começou.
+create function app.queda_relato_novo(q app.penalidade_quedas) returns timestamptz
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select case when q.parte = 'resolucao' then app.relato_novo(q.problema_id, q.ciclo, greatest(q.em, q.caiu_em - interval '1 minute')) end
+$$;
+
+-- Reabre uma ocorrência resolvida como se fosse na hora p_em, a do relato novo. Quem reabre é app.reabrir, de sempre: aqui
+-- só se acertam as datas, inclusive a do prazo do estorno, e o que chegou de p_em em diante passa para o ciclo novo.
+create function app.reabrir_em(p_problema uuid, p_em timestamptz) returns void
+language plpgsql
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_ciclo int;
+begin
+  select pr.ciclo_atual into v_ciclo from public.problemas pr where pr.id = p_problema;
+  -- confirmação posterior ao relato não vale para este ciclo
+  delete from public.pontos_lancamentos l
+   where l.problema_id = p_problema and l.ciclo = v_ciclo and l.tipo in ('confirmacao', 'verificacao_sorteada') and l.criado_em >= p_em;
+  update public.problemas set resolvido_em = resolvido_em + (app.agora() - p_em) where id = p_problema;
+  perform app.reabrir(p_problema);
+  update public.ciclos set inicio = p_em where problema_id = p_problema and numero = v_ciclo + 1;
+  update public.eventos set criado_em = p_em where problema_id = p_problema and ciclo = v_ciclo + 1 and tipo = 'reaberto';
+  update public.pontos_lancamentos set criado_em = p_em where problema_id = p_problema and ciclo = v_ciclo and tipo = 'estorno_confirmacao';
+
+  update public.pontos_lancamentos set ciclo = v_ciclo + 1 where problema_id = p_problema and ciclo = v_ciclo and tipo = 'relato' and criado_em >= p_em;
+  update public.relatos set ciclo = v_ciclo + 1 where problema_id = p_problema and ciclo = v_ciclo and criado_em >= p_em;
+  update public.confirmacoes_resolucao set ciclo = v_ciclo + 1 where problema_id = p_problema and ciclo = v_ciclo and criado_em >= p_em;
+  update public.contestacoes set ciclo = v_ciclo + 1 where problema_id = p_problema and ciclo = v_ciclo and criado_em >= p_em;
+  update public.eventos set ciclo = v_ciclo + 1 where problema_id = p_problema and ciclo = v_ciclo and tipo = 'contestado' and criado_em >= p_em;
+  -- a pergunta ainda sem resposta também, para poder ser respondida
+  update public.sorteios set ciclo = v_ciclo + 1
+   where problema_id = p_problema and ciclo = v_ciclo and tipo = 'continua' and (criado_em >= p_em or respondida_em >= p_em or (sorteada and resposta is null));
+end;
+$$;
+
 -- A regra de sempre sobre uma ocorrência que pode ter voltado a ter contribuições bastantes (a de app.liberar_interna),
 -- em passos: a que volta a ser publicada pode também voltar a resolvida, ou à verificação que o banimento cancelou.
+-- O conserto leva a data da confirmação que o completou, e um relato mais novo do que ela o reabre.
 create function app.reavaliar_problema(p_problema uuid) returns void
 language plpgsql
 set search_path = public, app, extensions, pg_temp
 as $$
 declare
   v_pr public.problemas;
+  v_em timestamptz;
+  v_novo timestamptz;
 begin
   select * into v_pr from public.problemas pr where pr.id = p_problema;
   if v_pr.status = 'pendente' then
@@ -276,10 +338,34 @@ begin
     end if;
     select * into v_pr from public.problemas pr where pr.id = p_problema;
   end if;
-  -- se a equipe disse que continua enquanto o conserto estava caído, só uma confirmação nova o resolve
+  -- se a equipe disse que continua, ou se alguém relatou de novo, enquanto o conserto guardado estava caído, as confirmações
+  -- antigas não o refazem
   if v_pr.status = 'aberto' and app.confirmacoes_validas(p_problema, v_pr.ciclo_atual) >= app.cfg('confirmacoes_para_resolver')
-     and not exists (select 1 from app.penalidade_quedas x where x.problema_id = p_problema and x.parte = 'resolucao' and app.queda_outra_causa(x)) then
-    perform app.tentar_resolver(p_problema);
+     and not exists (select 1 from app.penalidade_quedas x where x.problema_id = p_problema and x.parte = 'resolucao' and x.ciclo = v_pr.ciclo_atual
+                        and (app.queda_outra_causa(x) or app.queda_relato_novo(x) is not null))
+     and app.tentar_resolver(p_problema) then
+    select t.em into v_em
+      from (select case when app.valia_em(c.usuario_id, c.criado_em) then c.criado_em else greatest(c.criado_em, pf.liberada_em) end as em
+              from public.confirmacoes_resolucao c join public.perfis pf on pf.id = c.usuario_id
+             where c.problema_id = p_problema and c.ciclo = v_pr.ciclo_atual and c.zerada_em is null and app.conta_valida(c.usuario_id)) t
+     order by t.em offset app.cfg('confirmacoes_para_resolver')::int - 1 limit 1;
+    v_em := greatest(v_em, v_pr.publicado_em, v_pr.analise_recusada_em, v_pr.verificacao_zerada_em);
+    update public.problemas set resolvido_em = v_em where id = p_problema;
+    update public.ciclos set fim = v_em where problema_id = p_problema and numero = v_pr.ciclo_atual;
+    update public.eventos set criado_em = v_em where problema_id = p_problema and ciclo = v_pr.ciclo_atual and tipo = 'resolvido';
+    update public.pontos_lancamentos set criado_em = v_em
+     where problema_id = p_problema and ciclo = v_pr.ciclo_atual and tipo in ('confirmacao', 'verificacao_sorteada');
+    v_novo := app.relato_novo(p_problema, v_pr.ciclo_atual, v_em);
+    if v_novo is not null then
+      -- quem confirmou depois do relato confirmou o ciclo novo
+      delete from public.pontos_lancamentos l
+       where l.problema_id = p_problema and l.ciclo = v_pr.ciclo_atual and l.tipo = 'confirmacao'
+         and exists (select 1 from public.confirmacoes_resolucao c where c.problema_id = p_problema and c.ciclo = l.ciclo and c.usuario_id = l.usuario_id
+                        and c.zerada_em is null and c.criado_em >= v_novo);
+      perform app.reabrir_em(p_problema, v_novo);
+      perform app.reavaliar_problema(p_problema);
+      return;
+    end if;
   end if;
   if app.cfg('validacao_sorteio') <> 0 then
     perform app.avaliar_aberto(p_problema);
@@ -323,6 +409,7 @@ declare
   v_refeito boolean;
   v_pioneiros uuid[];
   v_desde timestamptz;
+  v_novo timestamptz;
 begin
   select coalesce(array_agg(l.id), '{}') into v_pioneiros from public.pontos_lancamentos l where l.problema_id = p_problema and l.tipo = 'pioneiro';
   for q in select * from app.penalidade_quedas x where x.problema_id = p_problema order by x.parte loop
@@ -337,6 +424,10 @@ begin
        where id = p_problema;
       delete from public.eventos e where e.problema_id = p_problema
          and (e.tipo = 'publicado' or (v_pr.status = 'expirado' and e.tipo = 'expirado' and e.criado_em = q.expirada_em));
+      -- era publicada por relatos e voltou pelas respostas: a publicação que vale não depende delas
+      if q.sorteio_limiar is null then
+        delete from public.pontos_lancamentos l where l.problema_id = p_problema and l.tipo = 'confirmacao_sorteada';
+      end if;
     else
       -- já resolvida pela equipe, ou já em outro ciclo: o que veio depois fica
       continue when v_pr.ciclo_atual <> q.ciclo or v_pr.status not in ('aberto', 'resolvido')
@@ -344,6 +435,7 @@ begin
       update public.problemas set status = 'resolvido', resolvido_em = q.em, em_analise = false, analise_motivo = null where id = p_problema;
       update public.ciclos set fim = q.fim, limiar_resolucao = q.limiar where problema_id = p_problema and numero = q.ciclo;
       delete from public.eventos e where e.problema_id = p_problema and e.ciclo = q.ciclo and e.tipo = 'resolvido';
+      v_novo := app.queda_relato_novo(q);
     end if;
     insert into public.eventos select * from jsonb_populate_recordset(null::public.eventos, q.eventos);
   end loop;
@@ -370,8 +462,14 @@ begin
     delete from app.penalidade_quedas x where x.id = q.id and (v_refeito or app.queda_outra_causa(q) or not app.queda_vale(q, true));
   end loop;
 
-  -- quem contribuiu enquanto ela estava caída, e a própria conta no que foi publicado ou resolvido durante o banimento:
-  -- recebem o que teriam recebido na hora
+  -- o conserto voltou, mas alguém relatou o problema de novo depois da queda: com os pontos já no lugar, reabre
+  if v_novo is not null then
+    perform app.reabrir_em(p_problema, v_novo);
+    perform app.reavaliar_problema(p_problema);
+  end if;
+
+  -- quem relatou enquanto ela estava caída, e a própria conta no que foi publicado ou resolvido durante o banimento, recebem
+  -- o que teriam recebido na hora. Confirmação e resposta feitas com ela caída não: sem o banimento, teriam sido recusadas
   insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em)
   select x.usuario_id, p_problema, x.ciclo, x.tipo, x.pontos, greatest(x.em, x.base)
     from public.problemas pr
@@ -385,8 +483,9 @@ begin
       select c.usuario_id, c.ciclo, 'confirmacao', 5, c.criado_em, pr.resolvido_em
         from public.confirmacoes_resolucao c where c.problema_id = pr.id and c.ciclo = pr.ciclo_atual and c.zerada_em is null and pr.status = 'resolvido') x
     join public.perfis pf on pf.id = x.usuario_id and not pf.excluido
-   where pr.id = p_problema and pr.status in ('aberto', 'resolvido') and app.conta_valida(x.usuario_id)
-     and (x.em >= v_desde or (x.usuario_id = p_usuario and x.base >= p_desde))
+   where pr.id = p_problema and pr.status in ('aberto', 'resolvido')
+     and case when x.usuario_id = p_usuario and x.base >= p_desde then app.conta_valida(x.usuario_id)
+              else x.tipo = 'relato' and x.em >= v_desde and app.valia_em(x.usuario_id, x.em) end
      and not exists (select 1 from public.pontos_lancamentos l where l.problema_id = p_problema and l.usuario_id = x.usuario_id and l.tipo = x.tipo
                         and (x.tipo = 'relato' or l.ciclo = x.ciclo))
   on conflict do nothing;
@@ -963,7 +1062,8 @@ AS $function$
 $function$;
 revoke all on function app.penalidade_ativa(uuid), app.exigir_sem_sancao(uuid), app.conta_pode_agir(uuid), app.problema_tem_banida(uuid), app.recalcular_problema(uuid),
   app.conta_valida_sem_banimento(uuid), app.queda_vale(app.penalidade_quedas, boolean), app.queda_outra_causa(app.penalidade_quedas),
-  app.queda_refeita(app.penalidade_quedas), app.reavaliar_problema(uuid), app.restaurar_problema(uuid, uuid, timestamptz), app.revisar_banimentos(), app.penalidade_conta_excluida(), app.encerrar_penalidade(bigint), app.encerrar_penalidades(),
+  app.queda_refeita(app.penalidade_quedas), app.valia_em(uuid, timestamptz), app.relato_novo(uuid, int, timestamptz),
+  app.queda_relato_novo(app.penalidade_quedas), app.reabrir_em(uuid, timestamptz), app.reavaliar_problema(uuid), app.restaurar_problema(uuid, uuid, timestamptz), app.revisar_banimentos(), app.penalidade_conta_excluida(), app.encerrar_penalidade(bigint), app.encerrar_penalidades(),
   app.penalidade_origem(uuid), app.aplicar_penalidade(uuid, text, int, text, uuid), app.penalidade_json(app.penalidades) from public, anon, authenticated;
 revoke all on function public.admin_penalidade_aplicar(uuid, text, int, text, uuid), public.admin_penalidade_reverter(bigint, text, int, uuid),
   public.admin_penalidades_listar(jsonb, int), public.admin_penalidade_detalhe(bigint) from public, anon;
