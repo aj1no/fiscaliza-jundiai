@@ -319,12 +319,17 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 - **Conta sem ocorrência ligada:** no lugar do emblema fica o ícone de conta, que o kit usa na atividade. "Analisar" abre o mesmo painel lateral, com o alerta e a decisão. O servidor não tem fotos para esse caso.
 - **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
 - **Sem "Exportar dados":** o servidor não exporta a Moderação.
-- **Ainda não estão na tela (parte C2):** "Penalidades" ao lado das abas, "Ver trecho", o atalho da conta para a atividade, "Suspender" e "Banir". O número da conta é texto comum.
+- **Motivo da revisão nas validações:** o kit diz "Só contas novas". Aqui a linha e o título da caixa dizem "Publicação em análise", e a explicação dá as duas causas possíveis: só contas novas, ou respostas divididas no sorteio. O servidor manda a ocorrência para análise pelos dois motivos e não guarda qual foi, então a tela não pode afirmar um deles. Para igualar o kit falta o servidor devolver a causa específica.
+- **Ainda não estão na tela (parte C2):** "Penalidades" ao lado das abas, o atalho da conta para a atividade, "Suspender" e "Banir". O número da conta é texto comum.
+- **Linha de deslocamento, ainda não está na tela (parte C2, com mudança no servidor):** a distância e o tempo ("5,4 km em 1 min"), a segunda linha "Também · …", "Ver trecho" e o destaque vermelho da faixa e do ícone. `admin_fila_listar` não devolve a distância, o tempo nem o outro motivo. A distância e o tempo já aparecem na ficha, vindos do detalhe.
 
 **Decisão na ficha**
-- **Rótulos e efeitos vêm do servidor.** "Manter relato" do kit é "Dispensar denúncia"; "Recusar", numa denúncia, é "Ocultar relato". "Alterar status" só existe na verificação, com "Resolvido" e "Falso", ao lado do botão "Continua aberto" (D14).
+- **Rótulos e efeitos vêm do servidor.** "Manter relato" do kit é "Dispensar denúncia"; "Recusar", numa denúncia, é "Ocultar relato". Na análise de publicação, o título do formulário é o do kit, "Aprovar relato" e "Recusar relato"; nos outros casos, o rótulo do servidor. "Alterar status" só existe na verificação, com "Resolvido" e "Falso", ao lado do botão "Continua aberto" (D14).
 - **"A situação do relato não muda" saiu** da decisão sobre uma conta: liberar reavalia as ocorrências dela. Depois da decisão, a ficha diz quantas mudaram.
 - **Todos os itens da ocorrência aparecem**, um embaixo do outro, com um formulário aberto por vez. O kit mostra um.
-- **Motivo até 500 caracteres, com contador.** Se o envio falha, ou se outra pessoa decidiu antes, o motivo continua na tela.
+- **Motivo até 500 caracteres, com contador.** Se o envio falha, ou se o caso mudou no meio, o motivo continua na tela.
+- **Caso que mudou durante a decisão:** no lugar de "Esta ficha já foi analisada em outra aba. Atualize a página.", a tela diz "Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.". O servidor recusa também quando chega um relato, uma confirmação ou um alerta novo, sem ninguém ter analisado, e a ficha já foi relida quando o texto aparece.
+- **Resposta que não chegou:** a decisão pode ter sido gravada. A tela diz que não foi possível confirmar, relê a fila e a contagem, e a nova tentativa não grava duas vezes. "Não foi registrada" fica só para a recusa do servidor. O kit não tem esse caso.
+- **Resultado com a pessoa em outra aba da ficha:** aparece na linha de aviso da ficha, sem tirar o foco de quem escreve uma nota.
 - **Depois de cada decisão** a ficha, a fila e a contagem do menu são lidas de novo. Reler a ficha registra outra consulta.
 - **Aba Histórico:** o alerta pendente entra como "Sinalizado para revisão", só para quem vê a Moderação.
