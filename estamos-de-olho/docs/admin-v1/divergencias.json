@@ -219,7 +219,7 @@
     ],
     "13-suspender": [
       {"id": "contador", "motivo": "Contador do limite de 500 letras do motivo: o kit só limita, sem dizer quantas.", "x": 1364, "y": 577, "w": 35, "h": 10},
-      {"id": "caixa-do-alerta", "motivo": "Acima do formulário, a caixa do alerta do painel é mais alta: no lugar do texto fixo do kit, mostra a observação da conta, o alerta com os números que o servidor guardou, as contas ligadas e as ocorrências. Fica rolada para fora da captura.", "fora_da_imagem": true, "ajuste": "alertas-acima-da-vista"}
+      {"id": "caixa-do-alerta", "motivo": "Acima do formulário, a caixa do alerta do painel é mais alta: mostra o apelido, desde quando a conta está em observação e os números e a hora do alerta. Sai a frase do kit que explica a observação. Fica rolada para fora da captura.", "fora_da_imagem": true, "ajuste": "alertas-acima-da-vista"}
     ],
     "14-penalidades": [
       {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta Penalidades.", "x": 1230, "y": 54, "w": 167, "h": 43}
