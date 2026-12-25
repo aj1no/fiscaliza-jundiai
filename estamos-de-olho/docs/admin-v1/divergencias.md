@@ -124,11 +124,11 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 
 - cada diferença exigida é uma troca literal no código do kit (`ajustes`, em `divergencias.json`), com id, motivo e tipo, feita só na memória da página. Os arquivos do kit não mudam;
 - a troca tem de achar o trecho exatamente uma vez, ou a captura falha;
-- **nem todas trocam só texto.** O tipo diz o que muda: `texto` (só o que se lê), `layout` (entra, sai ou muda um elemento), `dado` (código que escolhe ou escreve um dado) ou `estado` (código que decide o estado da tela). `errosDosAjustes` lê o que a troca muda e recusa a que não tem tipo, a que muda código ou elementos sem dizer e a que diz mais do que muda. Entre `dado` e `estado` ele não distingue, porque os dois mudam código: essa escolha é da revisão. Classe, estilo e CSS não mudam em tipo nenhum, seja no HTML (com aspas duplas, simples ou sem aspas), seja por código (`className`, `classList`, `style`, `setAttribute`). A única exceção é um `layout` que tira **um** elemento, da abertura ao fechamento dele, com o conteúdo e a classe: nada mais pode mudar no mesmo ajuste, e o que era o conteúdo não pode ficar;
+- **nem todas trocam só texto.** O tipo diz o que muda: `texto` (só o que se lê), `layout` (entra, sai ou muda um elemento), `dado` (código que escolhe ou escreve um dado) ou `estado` (código que decide o estado da tela). `errosDosAjustes` lê o que a troca muda e recusa a que não tem tipo, a que muda código ou elementos sem dizer e a que diz mais do que muda. Entre `dado` e `estado` ele não distingue, porque os dois mudam código: essa escolha é da revisão. O texto de uma troca também não pode pôr, tirar nem mudar classe, estilo ou CSS, em tipo nenhum: a conferência procura os atributos `class` e `style` no HTML (com aspas duplas, simples ou sem aspas) e, no código, `className`, `classList`, `style`, `cssText`, folhas de estilo e `setAttribute` de classe ou estilo. É uma leitura do texto da troca, e só isso: um `dado` novo ainda pode fazer o código do kit escolher outra classe dele (a cor de uma situação, por exemplo), e um código que montasse o nome da classe em pedaços passaria. Isso fica para a revisão da troca. A única exceção é um `layout` que tira **um** elemento, da abertura ao fechamento dele, com o conteúdo e a classe: nada mais pode mudar no mesmo ajuste, e o que era o conteúdo não pode ficar;
 - uma imagem do kit é trocada, e só uma: a folha de fotos (`exemplos.png`), pelas fotos sintéticas que estão no banco;
 - a imagem inteira, com o mapa, os contornos, os grupos e a legenda, é comparada pixel a pixel, com tolerância zero. A única região é o botão "Ver em tabela", que o kit não tem.
 
-**Ajustes que não são só texto** (17 de 28):
+**Ajustes que não são só texto** (17 de 28, nas telas 01 a 08, 35 e 36; os das 09 a 15 estão em "Lote 05, parte D2"):
 
 | Ajuste | Tipo | Telas | O que muda no kit |
 |---|---|---|---|
@@ -414,3 +414,27 @@ O kit não tem este caso: a conta foi banida por engano e a pessoa a excluiu. A 
 - **Nada novo é guardado de quem se excluiu:** o que caiu já ficava guardado, sem os pontos da própria conta.
 - **Se outra conta banida também contava,** a ocorrência pode continuar aguardando validação, ou sem o conserto, até o outro banimento ser desfeito. Os pontos que dependem dele continuam guardados.
 - **Tela, na ficha (não existe no kit; aprovada pelo proprietário em 25/12/2026):** abaixo da revisão, no Resumo, uma caixa `.signal` e o botão "Devolver aos moradores", só quando há algo a devolver e para quem lê Penalidades. O formulário e o resultado são os da sanção: motivo, revisão, confirmação. Diz o que houve com a ocorrência, e a situação atual, se ela mudou depois da queda (e aí os pontos perdidos também são ditos "na época"); o que volta, se houver o mínimo exigido, e o que não volta. Se outra conta banida também participou, diz que só esta devolução pode não bastar. Para quem lê Penalidades, abrir a ficha faz uma leitura a mais, que não registra consulta.
+
+## Lote 05, parte D2 (como as telas 09 a 15 são comparadas)
+
+O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiões, no tema claro e no inverso.
+
+- **Dados do servidor (10 a 15):** o cenário da Moderação não existe no kit. O código do kit desenha a fila, as contas e as penalidades que o servidor entrega (`scripts/admin-v1/moderacao-kit.mjs`). Estes pares provam o desenho, e não os dados: um dado errado no servidor sairia igual dos dois lados. Os dados são provados pelo pgTAP e pelas provas `admin-v1:e2` e `admin-v1:e3`.
+- **Período:** a fila mostra todas as pendências, de qualquer data (decisão do proprietário, 24/12/2026). O kit ajustado também, e a contagem do menu é a do cenário.
+- **Caminho da 09:** o painel não tem `?revisar=1`. Os dois lados vão pela lista, com 25 por página, abrem a JO-43799 e escolhem "Recusar".
+- **O que a 13 não mostra:** a caixa do alerta fica rolada para fora da imagem. No painel ela é mais alta, com a evidência do servidor. No kit ajustado entra um espaço vazio com essa altura, para o formulário cair na mesma fração de pixel. Essa caixa não é provada pela 13.
+- **Pintura:** nas telas com kit ajustado, o Edge roda sem repinte parcial (`--disable-partial-raster`), dos dois lados. Com ele, a borda de uma curva mudava até 4/255 conforme o pedaço repintado antes da foto, com as mesmas medidas.
+- **Ordem:** primeiro as telas com o cenário, com a equipe de teste; depois as outras, com a equipe do kit. No fim o banco volta ao que era, também com erro, e a execução reprova se não voltou.
+
+**Regiões:** só uma, o botão "Em observação sem pendência", na 11 ("Contas em observação", aprovado). O resto são ajustes no kit, cada um com motivo em `divergencias.json`.
+
+### Diferenças sem decisão do proprietário
+
+Estão em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Fora delas, a diferença é de 0 px.
+
+| Diferença | Telas |
+|---|---|
+| Sem "Exportar dados": o servidor não exporta a Moderação nem Penalidades | 10, 11, 12, 14 e 15 (na 12 e na 15, atrás do diálogo) |
+| Contador "0/500" no motivo | 09 e 13 |
+| Explicação de "Publicação em análise" | 09 |
+| "Confirmar reversão" legível | 15, no tema claro |

@@ -12,6 +12,7 @@ import { randomUUID } from 'node:crypto'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from '../previa.mjs'
 import { abrir, baixarPelaTela, contasDeTeste, criarConferencia, lerCSV, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
+import { comTrava } from './falhas.mjs'
 
 const DE = '2026-09-24'
 const ATE = '2026-12-20' // dois dias antes do fim da semente: sobra quem entre no recorte com protocolo maior
@@ -95,7 +96,8 @@ async function exportarEConferir(page, { area, tipo, formato, total, quem, f = {
   return { cabecalho, dados, operacao: o.operacao, bytes: a.bytes }
 }
 
-export async function e7() {
+export const e7 = () => comTrava(exportacoes)
+async function exportacoes() {
   const contas = await contasDeTeste()
   const nomeDe = (c) => sqlDescartavel(`select nome from app.admin_equipe where email = ${lit(c + '@teste.local')}`)
   const antes = digital()

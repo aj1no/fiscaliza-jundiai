@@ -18,7 +18,7 @@ import {
 export const FIXTURE = JSON.parse(readFileSync(join(AQUI, 'fixtures', 'permissoes.json'), 'utf8'))
 export const CONTAS = Object.keys(FIXTURE.contas_teste)
 export const emailDe = (nome) => `${nome}@teste.local`
-const NOMES = {
+export const NOMES = {
   dono_teste: 'Dono de teste', moderacao_teste: 'Moderação de teste', analise_teste: 'Análise de teste',
   consulta_teste: 'Consulta de teste', gestao_teste: 'Gestão de teste', personalizado_teste: 'Personalizado de teste',
   desativado_teste: 'Desativado de teste', cidadao_teste: 'Cidadão de teste',
@@ -129,17 +129,17 @@ export async function criarContas() {
   return { contas: contas.map(({ nome, id }) => ({ nome, id })), dono, resumo: JSON.parse(resumo) }
 }
 
-// As contas estão no arquivo, e cada membro tem o perfil, a situação e as letras da fixture? As capturas trocam a equipe pela
+// As contas estão no arquivo, e cada membro tem o nome, o perfil, a situação e as letras da fixture? As capturas trocam a equipe pela
 // do kit, e uma prova morta no meio pode deixar uma letra a menos.
 export function contasCertas() {
   if (!existsSync(ARQUIVO_CONTAS)) return false
   const ordenar = (o) => JSON.stringify(Object.entries(o).filter(([, l]) => l).sort())
-  const gravadas = JSON.parse(sqlDescartavel(`select coalesce(json_object_agg(split_part(e.email::text, '@', 1), json_build_object('perfil', e.perfil, 'ativo', e.ativo, 'admin', (select pf.admin from public.perfis pf where pf.id = e.usuario_id), 'letras',
+  const gravadas = JSON.parse(sqlDescartavel(`select coalesce(json_object_agg(split_part(e.email::text, '@', 1), json_build_object('nome', e.nome, 'perfil', e.perfil, 'ativo', e.ativo, 'admin', (select pf.admin from public.perfis pf where pf.id = e.usuario_id), 'letras',
       (select coalesce(json_object_agg(p.area, case when p.ler then 'R' else '' end || case when p.alterar then 'W' else '' end || case when p.exportar then 'X' else '' end), '{}') from app.admin_permissoes p where p.membro_id = e.id))), '{}')
     from app.admin_equipe e where e.email::text in (${CONTAS.map((n) => lit(emailDe(n))).join(', ')}) and e.usuario_id is not null`))
   return CONTAS.filter((n) => FIXTURE.contas_teste[n].membro !== false).every((n) => {
     const [c, g] = [FIXTURE.contas_teste[n], gravadas[n]]
-    return g && g.perfil === c.perfil && g.ativo === (c.ativo !== false) && g.admin === g.ativo && ordenar(g.letras) === ordenar(matrizDe(n))
+    return g && g.nome === NOMES[n] && g.perfil === c.perfil && g.ativo === (c.ativo !== false) && g.admin === g.ativo && ordenar(g.letras) === ordenar(matrizDe(n))
   })
 }
 

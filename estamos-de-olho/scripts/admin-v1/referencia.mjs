@@ -12,8 +12,9 @@
 //    - `dado`: muda o código que escolhe ou escreve um dado (contornos, pontos, um número);
 //    - `estado`: muda o código que decide o estado da tela (o que ainda não existe, o que depende de corrida).
 //    O que muda é lido da própria troca, e tem de bater com o declarado. Só não dá para distinguir `dado` de
-//    `estado` pela troca: os dois mudam código, e a escolha é conferida na revisão. Classe, estilo e CSS não
-//    mudam em tipo nenhum, nem por código (className, classList, style). Só um `layout` pode tirar uma classe,
+//    `estado` pela troca: os dois mudam código, e a escolha é conferida na revisão. A conferência lê o
+//    texto da troca e recusa a que põe, tira ou muda classe, estilo ou CSS, também por código (className, classList,
+//    style). Não prova que um `dado` novo não faça o código do kit escolher outra classe: isso é da revisão. Só um `layout` pode tirar uma classe,
 //    e só junto com o elemento dela: um elemento inteiro, com o conteúdo, e nada mais no mesmo ajuste.
 //    A folha de fotos (FOLHA) é a única imagem que se troca, sempre como `dado`.
 import { ErroCurto } from './comum.mjs'

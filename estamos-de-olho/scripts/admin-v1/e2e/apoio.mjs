@@ -5,8 +5,8 @@ import { CENARIO, cenarioLigado } from '../casos-moderacao.mjs'
 import { comLimpeza, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
 import { contasCertas, criarContas } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
-import { fixar, relogioFixado, soltar } from '../relogio.mjs'
-import { recuperarFalhas } from './falhas.mjs'
+import { porRelogio, relogioFixado } from '../relogio.mjs'
+import { comTrava, recuperarFalhas, recuperarRelogio } from './falhas.mjs'
 import { guardarFichas, recuperarFichas } from './guarda.mjs'
 
 // O supabase-js da página: o mesmo módulo que o painel importou (o import() da mesma URL devolve a mesma
@@ -246,19 +246,23 @@ async function comPainel(contador, contas, fazer, aoAbrir) {
 // `apagar` aparecer na conferência do fim.
 // cenario: { criar, apagar } (casos-moderacao.mjs). fazer({ contas, guarda, aoAbrir }): aoAbrir(navegador), para o Ctrl+C fechá-lo.
 const PRAZO_DO_FIM = 15000
-// As provas partem da hora real. O relógio que alguém fixou de propósito sai antes e volta no fim.
-async function porRelogio(hora = 'solto') {
-  if (hora !== relogioFixado()) await (hora === 'solto' ? soltar() : fixar(hora))
-}
-export async function comBancoDeVolta(contador, cenario, fazer) {
+// O que uma execução interrompida deixou, nesta ordem: o que impediria de apagar; o banco; o relógio que a prova da limpeza fixou.
+export async function recuperar() {
   recuperarFalhas()
   await recuperarFichas(async (antes) => {
-    if (!antes.cenario) await CENARIO.apagar() // ligado à mão antes da prova, ele fica
+    await CENARIO.apagar()
     await porRelogio(antes.relogio)
     // Morta com um membro desativado ou sem uma letra: a equipe volta à fixture antes de se comparar.
     await contasDeTeste()
   })
-  if (cenario && cenarioLigado()) throw new ErroCurto('O cenário da Moderação está ligado: rode admin-v1:casos-moderacao -- apagar antes, ou a prova o apagaria.')
+  await recuperarRelogio()
+}
+export const comBancoDeVolta = (...a) => comTrava(() => devolvendo(...a))
+// As provas partem da hora real. O relógio que alguém fixou de propósito sai antes e volta no fim. Com o cenário ligado à mão,
+// nenhuma roda: umas o apagariam, e nas outras o cron, na hora real, encerraria as suspensões dele.
+async function devolvendo(contador, cenario, fazer) {
+  await recuperar()
+  if (cenarioLigado()) throw new ErroCurto('O cenário da Moderação está ligado: rode admin-v1:casos-moderacao -- apagar antes.')
   const contas = await contasDeTeste()
   const hora = relogioFixado()
   const guarda = guardarFichas()

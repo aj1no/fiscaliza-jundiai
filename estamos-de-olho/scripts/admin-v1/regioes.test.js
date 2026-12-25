@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { codificar, decodificar } from './png.mjs'
 import { ausenciaDe } from './capturar.mjs'
 import { mesclar, motivosDeFalha, resumoAGravar } from './comparar.mjs'
-import { caixaDoQueFalta, comparar, desenharDiff, ladoALado, maisTipica, TETO_OSCILA } from './regioes.mjs'
+import { caixaDoQueFalta, comparar, desenharDiff, esperaDoDono, ladoALado, maisTipica, TETO_OSCILA } from './regioes.mjs'
 
 const L = 100
 const A = 100
@@ -161,6 +161,16 @@ describe('comparar', () => {
     expect(motivosDeFalha({ resumo: [{ ok: true }], errosDeCaptura: [] })).toEqual([])
     expect(motivosDeFalha({ resumo: [{ ok: true }], errosDeCaptura: [['29-equipe', 'CSP']] }).join()).toContain('A captura teve 1 erro(s)')
     expect(motivosDeFalha({ resumo: [{ ok: false }], errosDeCaptura: [] }).join()).toContain('diferença sem explicação')
+  })
+  it('sem decisão do proprietário: conta à parte, nunca aprova, e não esconde o que está fora', () => {
+    const p = [{ id: 'contador', motivo: 'm', x: 10, y: 10, w: 5, h: 5 }]
+    const de = (pontos, pend = p) => { const r = comparar(imagem(pontos), imagem()); return [r.ok, esperaDoDono(r, pend, L)] }
+    expect(de({ '11,11': 0 })).toEqual([false, { pixels: 1, resto: 0, so: true, itens: [{ id: 'contador', pixels: 1 }], semUso: [] }])
+    expect(de({ '11,11': 0, '50,50': 201 })).toMatchObject([false, { pixels: 1, resto: 1, so: false }])
+    expect(de({ '50,50': 0 })).toMatchObject([false, { so: false, semUso: ['contador'] }])
+    expect(de({ '11,11': 0 }, [])).toEqual([false, null])
+    expect(motivosDeFalha({ resumo: [{ id: '09', ok: false, espera: { so: true } }], errosDeCaptura: [] })).toEqual(['Sem aprovação do proprietário: 09.'])
+    expect(motivosDeFalha({ resumo: [{ id: '09', ok: false, espera: { so: false } }], errosDeCaptura: [] })).toEqual(['Há diferença sem explicação.'])
   })
   it('tela que falta só numa repetição é falha intermitente, não tela ausente', () => {
     expect(ausenciaDe('01-geral', 'área em preparação', 0)).toEqual({ ausente: { id: '01-geral', motivo: 'área em preparação' } })

@@ -203,6 +203,22 @@ export function caixaDoQueFalta({ mapa }, largura) {
   return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1]
 }
 
+// Diferenças sem decisão do proprietário (`pendentes` de divergencias.json): o par continua reprovado, e isto só diz quanto da
+// diferença está dentro delas. `so`: nada além delas falta explicar. Uma que não tem mais diferença é erro.
+export function esperaDoDono(r, pendentes, largura) {
+  if (!pendentes.length || !r.mapa) return null
+  const usos = new Map(pendentes.map((p) => [p, 0]))
+  let dentroDelas = 0
+  r.mapa.forEach((v, p) => {
+    if (v !== 1) return
+    const aqui = pendentes.find((g) => dentro(g, p % largura, Math.floor(p / largura)))
+    if (aqui) { dentroDelas++; usos.set(aqui, usos.get(aqui) + 1) }
+  })
+  const semUso = [...usos].filter(([, n]) => !n).map(([p]) => p.id)
+  const outros = r.erros.filter((e) => !/^\d+ pixels diferentes fora das regiões explicadas$/.test(e))
+  return { pixels: dentroDelas, resto: r.fora - dentroDelas, so: r.fora === dentroDelas && !semUso.length && !outros.length, itens: [...usos].map(([p, n]) => ({ id: p.id, pixels: n })), semUso }
+}
+
 // kit | produto
 export function ladoALado(kit, produto) {
   const altura = Math.max(kit.altura, produto.altura)

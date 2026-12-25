@@ -9,16 +9,18 @@
 //   pelas telas que ainda não existem: serve de registro, não de aceite).
 // - Escreve lado a lado e diff na pasta temporária; --gravar põe a captura do produto, o diff e o resumo em
 //   docs/admin-v1/provas/ (com ids, na captura ou aqui, troca só esses no resumo; sem ids, troca o resumo inteiro).
+// - Uma diferença em `pendentes` de divergencias.json não está aceita: o par reprova e não é gravado, com ESPERA O PROPRIETÁRIO
+//   se for só ela (regioes.mjs, esperaDoDono).
 // - Reprova se a captura teve erro, com ou sem --gravar.
 //   O lado a lado fica de fora: metade dele é a tela do kit, com contas que não são @teste.local.
 import { spawnSync } from 'node:child_process'
 import { copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { ajustesDe, casosDoKit, lerArgumentos, lerExplicacoes, pastaDe, regioesDe } from './capturar.mjs'
+import { ajustesDe, casosDoKit, lerArgumentos, lerExplicacoes, pastaDe, pendentesDe, regioesDe } from './capturar.mjs'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar } from './comum.mjs'
 import { gravarPng, lerPng } from './png.mjs'
 import { quantoDifere, referenciaPara } from './referencia.mjs'
-import { caixaDoQueFalta, comparar, desenharDiff, ladoALado } from './regioes.mjs'
+import { caixaDoQueFalta, comparar, desenharDiff, esperaDoDono, ladoALado } from './regioes.mjs'
 
 const PROVAS = join(RAIZ, 'docs', 'admin-v1', 'provas')
 
@@ -33,7 +35,8 @@ export const resumoAGravar = (gravado, novo, chave, { completa }) => (completa ?
 export function motivosDeFalha({ resumo, errosDeCaptura }) {
   return [
     ...(errosDeCaptura.length ? [`A captura teve ${errosDeCaptura.length} erro(s): ${JSON.stringify(errosDeCaptura.slice(0, 5))}`] : []),
-    ...(resumo.some((x) => !x.ok) ? ['Há diferença sem explicação.'] : []),
+    ...(resumo.some((x) => !x.ok && !x.espera?.so) ? ['Há diferença sem explicação.'] : []),
+    ...(resumo.some((x) => x.espera?.so) ? [`Sem aprovação do proprietário: ${resumo.filter((x) => x.espera?.so).map((x) => x.id).join(', ')}.`] : []),
   ]
 }
 const lerJson = (arquivo, padrao) => (existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, 'utf8')) : padrao)
@@ -91,7 +94,7 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
     resumo.push({
       id: nome, referencia: qual.alvo, navegador: versoes.produto, ajustes: ajustes?.length ?? 0, altura: p.altura,
       bruto: { produto_oficial: entre(p, oficial), produto_kit: entre(p, simples), kit_oficial: entre(simples, oficial) },
-      maior_regiao: maior ? { id: maior.id, pct: (100 * maior.w * maior.h) / (p.largura * p.altura) } : null, ...resto, falta: caixaDoQueFalta({ mapa }, p.largura),
+      maior_regiao: maior ? { id: maior.id, pct: (100 * maior.w * maior.h) / (p.largura * p.altura) } : null, ...resto, espera: esperaDoDono(r, pendentesDe(explicacoes, id, inverso), p.largura), falta: caixaDoQueFalta({ mapa }, p.largura),
     })
   }
   const doKit = inverso ? null : compararDoKit(kit, produto)
@@ -118,7 +121,7 @@ if (ehPrincipal(import.meta.url)) {
     const n = (v) => v.toLocaleString('pt-BR', { maximumFractionDigits: 4 })
     for (const x of resumo) {
       if (x.total == null) { console.log(`${x.id}: REPROVOU — ${x.erros.join('; ')}`); continue }
-      console.log(`${x.id}: ${x.ok ? 'OK' : 'REPROVOU'} — referência ${x.referencia}, ${x.ajustes} ajustes; fora das regiões ${n(x.pct_fora)}% (${x.fora} px); no total ${n(x.pct_total)}% (${x.total} px); oscilam no navegador ${x.oscilam} px; repetições × principal: produto ${x.repeticoes.join(', ') || '—'} px, kit ${x.repeticoes_kit.join(', ') || '—'} px; curva deslocada ${x.curva} px; regiões não deslocadas ${n(x.pct_livre)}% da tela (maior: ${x.maior_regiao ? `${x.maior_regiao.id} ${n(x.maior_regiao.pct)}%` : '—'}); sem explicar nada: produto × oficial ${x.bruto.produto_oficial ?? '—'} px, produto × kit daqui ${x.bruto.produto_kit ?? '—'} px, kit daqui × oficial ${x.bruto.kit_oficial ?? '—'} px${x.ok ? '' : ` — ${x.erros.join('; ')}; caixa ${JSON.stringify(x.falta)}`}`)
+      console.log(`${x.id}: ${x.ok ? 'OK' : x.espera?.so ? 'ESPERA O PROPRIETÁRIO' : 'REPROVOU'} —${x.espera ? ` sem decisão ${n(x.espera.pixels)} px (${x.espera.itens.map((i) => `${i.id} ${i.pixels}`).join(', ')}), além disso ${n(x.espera.resto)} px;` : ''} referência ${x.referencia}, ${x.ajustes} ajustes; fora das regiões ${n(x.pct_fora)}% (${x.fora} px); no total ${n(x.pct_total)}% (${x.total} px); oscilam no navegador ${x.oscilam} px; repetições × principal: produto ${x.repeticoes.join(', ') || '—'} px, kit ${x.repeticoes_kit.join(', ') || '—'} px; curva deslocada ${x.curva} px; regiões não deslocadas ${n(x.pct_livre)}% da tela (maior: ${x.maior_regiao ? `${x.maior_regiao.id} ${n(x.maior_regiao.pct)}%` : '—'}); sem explicar nada: produto × oficial ${x.bruto.produto_oficial ?? '—'} px, produto × kit daqui ${x.bruto.produto_kit ?? '—'} px, kit daqui × oficial ${x.bruto.kit_oficial ?? '—'} px${x.ok ? '' : ` — ${x.erros.join('; ')}; caixa ${JSON.stringify(x.falta)}`}`)
     }
     if (doKit) console.log(`comparar.py do kit: ${doKit.filter((x) => x.erro === 'ausente').length} ausentes; ${doKit.filter((x) => x.erro !== 'ausente').map((x) => `${x.arquivo} ${x.erro ?? x.percentual + '%'}`).join('; ')}`)
     if (gravado) console.log('Provas gravadas em docs/admin-v1/provas/.')

@@ -20,11 +20,15 @@ import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node
 import { basename, join } from 'node:path'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescartavel } from './comum.mjs'
 import { folhaDoKit } from './fotos-prova.mjs'
-import { semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
-import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from './previa.mjs'
+import { CENARIO } from './casos-moderacao.mjs'
+import { criarContas, NOMES } from './contas.mjs'
+import { nomearDono, semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
+import { comBancoDeVolta, criarConferencia } from './e2e/apoio.mjs'
+import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from './previa.mjs'
 import { decodificar, lerPng } from './png.mjs'
 import { ajustarArquivo, errosDosAjustes, FOLHA, semTransicaoNosNomes } from './referencia.mjs'
 import { maisTipica } from './regioes.mjs'
+import { moderacaoDoBanco } from './moderacao-kit.mjs'
 import { AGORA_FIXA_ISO, comRelogioFixo } from './relogio.mjs'
 import { CATEGORIAS, servirKit } from './semear.mjs'
 
@@ -35,6 +39,8 @@ export const ajustesDe = ({ ajustes }, id) => ajustes.telas[id]?.flatMap((g) => 
 // No tema inverso valem as mesmas, a não ser que a tela tenha as dela (<id>-inverso): uma cor declarada muda com o tema.
 export const regioesDe = (explicacoes, id, inverso = false) => [...(ajustesDe(explicacoes, id) ? [] : explicacoes.todas),
   ...((inverso && explicacoes.telas[id + '-inverso']) || (explicacoes.telas[id] ?? []))]
+// O que difere do kit e ainda não tem decisão do proprietário: não é região, e o par continua reprovado.
+export const pendentesDe = ({ pendentes = {} }, id, inverso = false) => (inverso && pendentes[id + '-inverso']) || (pendentes[id] ?? [])
 
 // Na página: as palavras visíveis (e os valores de campos) com o centro dentro de cada região.
 function lerTextos(regioes) {
@@ -110,12 +116,28 @@ export const ausenciaDe = (id, motivo, vez) => (vez
   ? { erro: [id, `falha intermitente: a captura principal saiu, e a repetição ${vez} não (${motivo})`] }
   : { ausente: { id, motivo } })
 
+// Os passos do kit que o painel faz por outro caminho, e o que muda antes deles. A imagem é a mesma: só o caminho é outro.
+// - 09: o kit abre a primeira validação pendente pelo endereço (?revisar=1), um atalho dele que o painel não tem. Aqui a mesma
+//   ocorrência, a 19ª, abre pela linha dela, com 25 linhas por página; na janela só cabem as primeiras, iguais às do kit.
+const PASSOS_DO_PRODUTO = {
+  '09-revisao': { path: '#lista', steps: ['#case-size=25', '[data-record="JO-43799"] .opencase', '[data-escolha=recusar], [data-to="3"]'] },
+  '12-trecho': { steps: ['.travel-link'] },
+  '13-suspender': { steps: ['[data-review] .btn:not(.travel-link)', '.pause-user'] },
+  '15-reverter': { steps: ['[data-foco^="acao-"]'] },
+}
+// O caminho da 09 rola a página até a linha: a referência ajustada vai pelo mesmo.
+const NOS_DOIS = ['09-revisao']
+export const casoNoProduto = (caso) => ({ ...caso, ...PASSOS_DO_PRODUTO[caso.id] })
+// Estas mostram a fila e as penalidades do cenário à parte (casos-moderacao.mjs). As outras são da semente, sem ele.
+export const COM_CENARIO = ['10-moderacao', '11-contas', '12-trecho', '13-suspender', '14-penalidades', '15-reverter']
+
 // Os contornos como o servidor os entrega ao painel (admin_bairros_contornos), com a chave do kit.
 const contornosDoBanco = () => sqlDescartavel(`select jsonb_build_object('type', 'FeatureCollection', 'features', jsonb_agg(jsonb_build_object('type', 'Feature',
   'properties', jsonb_build_object('nmbairro', upper(b.nome)), 'geometry', extensions.ST_AsGeoJSON(extensions.ST_Multi(extensions.ST_SimplifyPreserveTopology(b.geom, 0.00005)), 6)::jsonb)
   order by b.id >= 9001 desc, b.id)) from public.bairros b where b.geom is not null`)
 
 let folha // as fotos das provas na folha do kit, montada uma vez
+let fila // os dados do cenário, lidos uma vez por execução
 // Na memória da página: o MapLibre sem a transição dos nomes e, no kit ajustado, os textos declarados.
 async function prepararPagina(page, caso, alvo) {
   const ajustes = alvo === 'kit-ajustado' ? ajustesDe(lerExplicacoes(), caso.id) : []
@@ -128,6 +150,7 @@ async function prepararPagina(page, caso, alvo) {
     HTMLCanvasElement.prototype.getContext = function (tipo, o) { return original.call(this, tipo, /webgl/.test(tipo) ? { ...o, preserveDrawingBuffer: true } : o) }
   })
   if (alvo === 'kit-ajustado') await page.route('**/contornos-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: contornosDoBanco() }))
+  if (ajustes.some((x) => x.id === 'dados-do-servidor')) await page.route('**/moderacao-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: (fila ??= moderacaoDoBanco()) }))
   if (ajustes.some((x) => x.arquivo === FOLHA)) {
     const body = await (folha ??= folhaDoKit(CATEGORIAS))
     let pedida = false
@@ -169,8 +192,8 @@ async function prepararPagina(page, caso, alvo) {
 async function fotografar(page, arquivo, fullPage) {
   const foto = (path) => page.screenshot({ path, fullPage, animations: 'disabled' })
   if (!await page.locator('.maplibregl-map').count()) return foto(arquivo)
-  const inteiro = await mapaInteiroNaJanela(page)
   const minimo = await page.locator('dialog .maplibregl-map').count() ? BLOCOS_NA_FICHA : BLOCOS_COM_DESENHO
+  const inteiro = await mapaParado(page, minimo)
   // Na página inteira, a conferência é com o mapa todo. Com um diálogo aberto a captura é a da janela, e só tem
   // a parte do mapa que cabe nela, desfocada: a comparação é com essa parte, e o mapa todo é visto sem o diálogo.
   // Na ficha, o mapa vai por baixo do rodapé dela: vale a parte à vista.
@@ -210,6 +233,19 @@ const fimDaVista = (page) => page.evaluate(() => {
   const m = document.querySelector('.maplibregl-map')
   return Math.min(innerHeight, (m.closest('.casebody') ?? m.closest('dialog') ?? document.documentElement).getBoundingClientRect().bottom)
 })
+
+// Num diálogo o mapa é baixado só ao abrir, e a primeira vez demora mais: espera até 10 s por desenho, e por duas vistas
+// seguidas iguais. Se não vier, devolve a última vista, e quem chamou reprova.
+async function mapaParado(page, minimo) {
+  let visto = await mapaInteiroNaJanela(page)
+  for (let i = 0; i < 20; i++) {
+    const antes = visto
+    if (i || !temDesenho(visto.imagem, visto.caixa, minimo)) await page.waitForTimeout(500)
+    visto = await mapaInteiroNaJanela(page)
+    if (temDesenho(visto.imagem, visto.caixa, minimo) && antes.imagem.px.equals(visto.imagem.px)) break
+  }
+  return visto
+}
 
 // O mapa todo numa captura da janela: a página (ou a ficha, se ele está nela) rola até ele, o diálogo aberto por
 // cima some, e as duas coisas voltam ao que eram antes da captura que fica.
@@ -311,9 +347,19 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso) {
     if (alvo === 'produto' && await page.locator('.estado-indisponivel').count()) throw new TelaAusente('área em preparação')
   }
   await existe()
+  // A ficha entra deslizando, e no produto vem do servidor e cresce quando a foto chega: um clique no meio disso faz o
+  // Playwright tentar de novo rolando a ficha para outro lugar. Vale também para o kit.
+  const fichaPronta = async () => {
+    if (!await page.locator('#sheet[open]').count()) return
+    await page.waitForSelector('#sheet .casebody:not([aria-busy])', { timeout: 20000 })
+    await page.waitForSelector('#sheet .photo[aria-busy]', { state: 'detached', timeout: 20000 })
+    await page.waitForLoadState('networkidle')
+    await page.evaluate(() => Promise.all([...document.images].map((i) => i.decode().catch(() => {})).concat(document.getAnimations().map((a) => a.finished.catch(() => {})))))
+  }
   for (const passo of passos) {
+    await fichaPronta()
     try {
-      if (passo === 'editar') { await page.fill('[data-val=presence]', '180'); await page.click('#cfg-save') } else await page.locator(passo).first().click()
+      if (passo === 'editar') { await page.fill('[data-val=presence]', '180'); await page.click('#cfg-save') } else if (/^#[\w-]+=\d+$/.test(passo)) await page.selectOption(...passo.split('=')); else await page.locator(passo).first().click()
     } catch {
       if (alvo === 'produto') throw new TelaAusente(`o passo ${passo} ainda não existe`)
       throw new ErroCurto(`${caso.id}: o passo ${passo} falhou no kit`)
@@ -325,6 +371,8 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso) {
     if (await page.locator('#sheet #smallmap').count()) await page.waitForSelector('#sheet .maplibregl-canvas', { timeout: 20000 })
     await page.waitForSelector('#sheet .photo[aria-busy]', { state: 'detached', timeout: 20000 })
   }
+  // O mapa da conta também só é baixado ao abrir, e avisa enquanto carrega.
+  if (caso.dialog === 'account-review') await page.waitForSelector('#account-review .maplibregl-canvas', { timeout: 20000 })
   if (/^2[45]/.test(caso.id)) await page.waitForSelector('#make-pdf:enabled', { timeout: 22000 })
   await existe()
   await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode())) })
@@ -357,23 +405,28 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
   const ausentes = alvo === 'produto' && !ids.length ? Object.entries(PAR_DEPOIS).map(([id, motivo]) => ({ id, motivo })) : []
   const results = []
 
-  const tirar = async (base, sessao, antesDeCada = () => {}) => {
+  const [doCenario, daSemente] = [casos.filter((c) => COM_CENARIO.includes(c.id)), casos.filter((c) => !COM_CENARIO.includes(c.id))]
+  const tirar = async (base, sessao, quais, antesDeCada = () => {}, aoAbrir) => {
     let versao
-    for (let vez = 0; vez < vezes; vez++) versao = await rodada(base, sessao, antesDeCada, vez)
+    for (let vez = 0; vez < vezes; vez++) versao = await rodada(base, sessao, quais, antesDeCada, vez, aoAbrir)
     return versao
   }
-  const rodada = async (base, sessao, antesDeCada, vez) => {
+  const rodada = async (base, sessao, quais, antesDeCada, vez, aoAbrir) => {
     // Pintada pela placa de vídeo, a mesma Visão geral ou o mesmo Mapa sai com 74 a 20.000 pixels a 1 ou 2/255 de
     // uma carga para outra, também no kit; pintada pelo processador, sai sempre igual. As outras telas não têm
     // isso, e ficam como no lote 02. A regra é da tela: vale igual para o produto e o kit.
+    // Sem repinte parcial: a borda de uma curva muda até 4/255 conforme o pedaço que o navegador repintou antes da foto.
     const explicacoes = lerExplicacoes()
     const abertos = {}
     const navegadorDe = async (id) => {
       const pintura = ajustesDe(explicacoes, id) ? 'processador' : 'video'
-      return abertos[pintura] ??= await abrirNavegador('msedge', pintura === 'processador' ? ['--disable-gpu-rasterization'] : [])
+      abertos[pintura] ??= await abrirNavegador('msedge', pintura === 'processador' ? ['--disable-gpu-rasterization', '--disable-partial-raster'] : [])
+      aoAbrir?.({ close: () => Promise.all(Object.values(abertos).map((n) => n.close())) })
+      return abertos[pintura]
     }
     try {
-      for (const caso of casos) {
+      for (const doKit of quais) {
+        const caso = alvo === 'produto' || (alvo === 'kit-ajustado' && NOS_DOIS.includes(doKit.id)) ? casoNoProduto(doKit) : doKit
         if (ausentes.some((x) => x.id === caso.id)) continue
         antesDeCada()
         const ctx = await (await navegadorDe(caso.id)).newContext({
@@ -413,20 +466,34 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
     }
   }
 
-  let browser
-  if (alvo !== 'produto') {
-    const s = await servirKit(kit)
-    try { browser = await tirar(s.url) } finally { s.stop() }
-  } else {
-    const previa = await subirPrevia()
-    try {
-      const sessao = await entrar(lerContas().dono_teste)
-      semearEquipeDoKit()
-      browser = await comRelogioFixo(() => tirar(previa.base + 'admin.html', sessao, () => semearAtividadesDoKit()))
-    } finally {
-      previa.parar()
-    }
+  // O banco volta ao que era no fim, também com erro, Ctrl+C ou, na execução seguinte, morte (comBancoDeVolta).
+  const devolvendo = async (cenario, fazer) => {
+    const contador = criarConferencia()
+    await comBancoDeVolta(contador, cenario, fazer)
+    if (contador.falhas.length) throw new ErroCurto('A captura não devolveu o banco como estava.')
   }
+  let browser
+  const servidor = alvo === 'produto' ? await subirPrevia().then((p) => ({ url: p.base + 'admin.html', stop: () => p.parar() })) : await servirKit(kit)
+  try {
+    // Primeiro o cenário, com a equipe de teste: as decisões dele são dela, e só o nome do dono muda. Só depois de ele sair entra
+    // a equipe do kit, que troca os membros e a auditoria, de onde o cenário lê quem decidiu.
+    if (doCenario.length && alvo !== 'kit') {
+      await devolvendo(CENARIO, async ({ contas, aoAbrir }) => {
+        nomearDono()
+        try { browser = await tirar(servidor.url, alvo === 'produto' ? await entrar(contas.dono_teste) : null, doCenario, undefined, aoAbrir) } finally { nomearDono(NOMES.dono_teste) }
+      })
+    } else if (doCenario.length) browser = await tirar(servidor.url, null, doCenario)
+    if (daSemente.length && alvo === 'produto') {
+      await devolvendo(null, async ({ contas, guarda, aoAbrir }) => {
+        const sessao = await entrar(contas.dono_teste)
+        guarda.lembrarAuditoria()
+        try {
+          semearEquipeDoKit()
+          browser = await comRelogioFixo(() => tirar(servidor.url, sessao, daSemente, () => semearAtividadesDoKit(), aoAbrir))
+        } finally { await criarContas() }
+      })
+    } else if (daSemente.length) browser = await tirar(servidor.url, null, daSemente)
+  } finally { servidor.stop() }
   for (const { id } of results) {
     const arquivos = [join(destino, id + '.png'), ...Array.from({ length: vezes - 1 }, (_, i) => join(destino, 'rep', `${id}.${i + 1}.png`))]
     if (erros.some(([x]) => x === id)) continue

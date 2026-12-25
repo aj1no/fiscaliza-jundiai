@@ -4,7 +4,6 @@
 // assinado, e só some quando o banco confere com o original.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { cenarioLigado } from '../casos-moderacao.mjs'
 import { cliente, DIR_TRABALHO, ErroCurto, lit, sqlDescartavel, statusDescartavel } from '../comum.mjs'
 
 export const ARQUIVO_GUARDA = join(DIR_TRABALHO, 'fichas-originais.json')
@@ -16,10 +15,13 @@ const impressao = (tabela, onde = 'true', ordem = 'id') => `(select md5(coalesce
 // sobre dados da semente ficam; as que apontam para uma ocorrência ou uma conta que não existe mais, não podem ficar. As contas
 // de teste do original não contam aí: a recuperação pode refazê-las, e o que se fez nelas fica na auditoria.
 // Só se comparam as tabelas citadas aqui: denúncias, sorteios, confirmações, vistos, admin_operacoes e deslocamentos_pendentes, por exemplo, não.
+const SQL_PILHA = "(select system_identifier::text from pg_control_system()) || '/' || (select created_at::text from storage.buckets where id = 'fotos')"
+export const pilhaAtual = () => sqlDescartavel('select ' + SQL_PILHA)
 const retrato = (original = null) => JSON.parse(sqlDescartavel(`select json_build_object(
-  'pilha', (select system_identifier::text from pg_control_system()) || '/' || (select created_at::text from storage.buckets where id = 'fotos'),
+  'pilha', ${SQL_PILHA},
   'membros', (select coalesce(json_agg(id), '[]') from app.admin_equipe),
   'linhas', json_build_object('ocorrências', ${impressao('public.problemas')}, 'relatos', ${impressao('public.relatos')},
+    'membros sem login', (select coalesce(string_agg(email::text, ',' order by email::text), '') from app.admin_equipe where usuario_id is null),
     'contas', ${impressao('public.perfis', 'x.id not in (select id from auth.users)')},
     'pontos', ${impressao('public.pontos_lancamentos')}, 'sinais', ${impressao('public.sinais_suspeita')}, 'revisões de sinais', ${impressao('app.sinais_revisao', 'true', 'sinal_id')},
     'penalidades', ${impressao('app.penalidades')}, 'quedas por banimento', ${impressao('app.penalidade_quedas')},
@@ -57,7 +59,7 @@ const conferirNomes = ({ tabela, colunas }) => {
 
 // Volta tudo e devolve o que ainda difere. A auditoria das ações fica: é só de acréscimo. A nota é imutável, e o
 // gatilho dela sai e volta na mesma transação.
-async function restaurar({ antes, mudadas, arquivos }) {
+async function restaurar({ antes, mudadas, arquivos, auditoria = null }) {
   mudadas.forEach(conferirNomes)
   // Da mais nova para a mais velha: vale o que havia no começo.
   const voltas = [...mudadas].reverse().map(({ tabela, colunas, linhas }) =>
@@ -69,6 +71,11 @@ alter table app.admin_notas enable trigger user;
 delete from app.admin_acompanhamentos;
 insert into app.admin_acompanhamentos select v.* from json_populate_recordset(null::app.admin_acompanhamentos, ${lit(JSON.stringify(antes.seguindo))}::json) v
   where exists (select 1 from app.admin_equipe e where e.id = v.membro_id);
+delete from app.admin_equipe where usuario_id is null and id <> all (array[${antes.membros.map(lit).join(', ')}]::uuid[]);
+${auditoria ? `alter table app.admin_auditoria disable trigger user;
+truncate app.admin_auditoria;
+insert into app.admin_auditoria overriding system value select v.* from json_populate_recordset(null::app.admin_auditoria, ${lit(JSON.stringify(auditoria))}::json) v;
+alter table app.admin_auditoria enable trigger user;` : ''}
 ${voltas.join('\n')}
 commit;`)
   if (arquivos.length) {
@@ -100,7 +107,7 @@ export async function recuperarFichas(preparar) {
 
 // Guarda o original (chame depois de as contas estarem prontas, e antes de qualquer mudança).
 export function guardarFichas() {
-  const estado = { antes: { ...retrato(), cenario: cenarioLigado() }, mudadas: [], arquivos: [] }
+  const estado = { antes: retrato(), mudadas: [], arquivos: [] }
   // Troca atômica: morta no meio da escrita, a prova deixa o arquivo anterior inteiro.
   const gravar = () => {
     writeFileSync(ARQUIVO_GUARDA + '.novo', JSON.stringify(estado) + '\n')
@@ -113,6 +120,12 @@ export function guardarFichas() {
     lembrar(tabela, colunas, onde) {
       conferirNomes({ tabela, colunas })
       estado.mudadas.push({ tabela, colunas, linhas: JSON.parse(sqlDescartavel(`select coalesce(json_agg(x), '[]') from (select id, ${colunas} from ${tabela} where ${onde}) x`)) })
+      gravar()
+    },
+    // Antes de trocar a auditoria inteira pela do kit (capturas 29 a 38): volta linha por linha.
+    lembrarAuditoria() {
+      if (estado.auditoria) return
+      estado.auditoria = JSON.parse(sqlDescartavel("select coalesce(json_agg(x order by x.id), '[]') from app.admin_auditoria x"))
       gravar()
     },
     // Antes de enviar uma foto ao bucket.

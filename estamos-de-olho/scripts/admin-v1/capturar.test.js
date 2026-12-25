@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ajustesDe, lerExplicacoes, mapaForaDaVista, mesmoMapa, PAR_DEPOIS, regioesDe, temDesenho } from './capturar.mjs'
+import { ajustesDe, casoNoProduto, COM_CENARIO, lerExplicacoes, mapaForaDaVista, mesmoMapa, PAR_DEPOIS, pendentesDe, regioesDe, temDesenho } from './capturar.mjs'
 
 const L = 200
 const imagem = (cor, altura = 200) => {
@@ -64,6 +64,26 @@ describe('capturar', () => {
     e.telas['t1-inverso'] = [{ id: 'd' }]
     expect([regioesDe(e, 't1', true), regioesDe(e, 't2', true), regioesDe(e, 't1')].map((l) => l.map((r) => r.id))).toEqual([['d'], ['a', 'c'], ['b']])
   })
+})
+
+it('caminho no produto: só muda onde o do kit não existe', () => {
+  const doKit = { id: '09-revisao', path: '?revisar=1', steps: ['x'], dialog: 'sheet' }
+  expect(casoNoProduto(doKit)).toMatchObject({ id: '09-revisao', path: '#lista', dialog: 'sheet' })
+  expect(casoNoProduto({ ...doKit, id: '10-moderacao' })).toEqual({ ...doKit, id: '10-moderacao' })
+})
+it('o que espera o proprietário: por tela, com motivo e retângulo, e fora das regiões', () => {
+  const e = lerExplicacoes()
+  for (const [chave, lista] of Object.entries(e.pendentes)) {
+    expect(Number(chave.slice(0, 2)), chave).toBeGreaterThanOrEqual(9)
+    for (const p of lista) expect([p.motivo.length > 20, [p.x, p.y, p.w, p.h].every(Number.isInteger)], p.id).toEqual([true, true])
+    const ids = lista.map((p) => p.id)
+    expect((e.telas[chave] ?? []).filter((r) => ids.includes(r.id))).toEqual([])
+  }
+  expect(pendentesDe(e, '15-reverter').map((p) => p.id)).toEqual(['sem-exportar', 'confirmar-legivel'])
+  expect(pendentesDe(e, '15-reverter', true).map((p) => p.id)).toEqual(['sem-exportar'])
+  expect(pendentesDe(e, '13-suspender', true)).toBe(pendentesDe(e, '13-suspender'))
+  expect(pendentesDe(e, '01-geral')).toEqual([])
+  expect(COM_CENARIO).toHaveLength(6)
 })
 
 // Quem declara ajustes ou regiões para uma tela tem de tirá-la de PAR_DEPOIS: senão a execução completa a pularia.

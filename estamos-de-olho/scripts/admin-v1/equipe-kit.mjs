@@ -7,7 +7,7 @@
 // - a aprovação e a recusa apontam para a ocorrência mais antiga da semente: os protocolos dos exemplos do kit
 //   não existem no banco, e sem o id a atividade não abre a ficha (setas verdes e botão das capturas 32 e 38);
 // - a situação vai como o servidor grava (status: pendente, aberto…).
-// Troca a equipe das contas de teste: depois das capturas, `admin-v1:contas` a devolve.
+// Troca a equipe das contas de teste: capturar.mjs a devolve no fim.
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { runInNewContext } from 'node:vm'
@@ -45,6 +45,8 @@ export function lerEquipeDoKit(kit = exigirKit()) {
 
 export const emailDoMembro = (nome) => nome.split(' ')[0].normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase() + '@teste.local'
 
+// O nome do dono nas capturas; o da equipe de teste volta depois.
+export const nomearDono = (nome = 'Dono Teste') => sqlDescartavel(`update app.admin_equipe set nome = ${lit(nome)} where proprietario`)
 export function semearEquipeDoKit(dados = lerEquipeDoKit()) {
   lerAmbiente()
   const outros = dados.membros.filter((m) => m.perfil)

@@ -35,6 +35,7 @@ export const CONTAINER_DB = `supabase_db_${PROJETO}`
 export const CONTAINER_REST = `supabase_rest_${PROJETO}`
 export const PORTAS = Object.freeze({
   shadow: 55320, api: 55321, db: 55322, studio: 55323, inbucket: 55324, analytics: 55327, pooler: 55329,
+  provas: 55326, // a trava das provas (e2e/falhas.mjs); a pilha não a usa
 })
 export const API_URL = `http://127.0.0.1:${PORTAS.api}`
 // Pasta de trabalho da pilha: uma cópia de supabase/ com o project_id e as portas trocados.

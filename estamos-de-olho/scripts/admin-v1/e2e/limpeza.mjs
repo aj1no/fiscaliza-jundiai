@@ -5,16 +5,18 @@
 // 5. Só o `apagar` falha dentro de desfazer: o erro que aparece é o dele, e guarda.desfazer() roda.
 // 6. Uma espera que ninguém aguarda falha solta: não derruba o processo antes da limpeza, e reprova a prova.
 // 7. Ctrl+C com o `apagar` falhando: a tela diz a falha. 8. Uma prova morta no meio (cenário e relógio ligados, membro
-// desativado, semente escondida, falha provocada): a seguinte recupera tudo. 9. O relógio fixado de propósito fica como estava.
+// desativado, semente escondida, falha provocada): a seguinte recupera tudo. 9. O relógio fixado de propósito fica como estava,
+// também o que já estava fixado antes desta prova, e morta aqui ela não o deixa fixo. 10. Com o cenário ligado à mão nenhuma prova roda,
+// e duas ao mesmo tempo também não.
 // Depois de cada um, sem a falha, a execução seguinte recupera e confere o banco inteiro.
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { CENARIO, cenarioLigado, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
 import { ehPrincipal, ErroCurto, rodar, sqlDescartavel } from '../comum.mjs'
 import { contasCertas } from '../contas.mjs'
-import { AGORA_FIXA, fixar, relogioFixado as relogio, soltar } from '../relogio.mjs'
-import { comBancoDeVolta, criarConferencia, rodarPartes } from './apoio.mjs'
-import { esconderSemente, mostrarSemente, porFalha, tirarFalha } from './falhas.mjs'
+import { AGORA_FIXA, fixar, porRelogio, relogioFixado as relogio, soltar } from '../relogio.mjs'
+import { comBancoDeVolta, criarConferencia, recuperar, rodarPartes } from './apoio.mjs'
+import { ambienteDoFilho, comTrava, desmarcarRelogio, esconderSemente, marcarRelogio, mostrarSemente, porFalha, tirarFalha } from './falhas.mjs'
 import { guardarFichas } from './guarda.mjs'
 
 const contador = criarConferencia()
@@ -51,6 +53,7 @@ async function criarEApagar() {
 }
 
 const nada = (cenario) => rodarPartes(criarConferencia(), { nada() {} }, undefined, cenario)
+let horaDeAntes
 async function limpeza() {
   await comBancoDeVolta(contador, SO_APAGAR, criarEApagar)
 
@@ -84,7 +87,7 @@ async function limpeza() {
   igual('espera solta: relógio solto e guarda.desfazer() rodou', [relogio(), texto()], ['solto', original])
 
   contador.em('Ctrl+C')
-  const c = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'interrompida'], { encoding: 'utf8' })
+  const c = filho('interrompida')
   igual('Ctrl+C com o apagar falhando: sai com 130', c.status, 130)
   conferir('Ctrl+C com o apagar falhando: a tela diz a falha', c.stderr.includes(`A limpeza falhou: ${PROVOCADA('delete')}`), c.stderr)
   igual('Ctrl+C com o apagar falhando: a seguinte recupera e confere tudo', (await nada(CENARIO)).falhas, [])
@@ -110,6 +113,28 @@ async function limpeza() {
     igual('relógio fixado antes, prova morta: volta a ficar fixado', relogio(), AGORA_FIXA)
     igual('relógio fixado antes: a prova com cenário também o devolve', [(await nada(CENARIO)).falhas, relogio()], [[], AGORA_FIXA])
   } finally { await soltar() }
+  const m = filho('morrer')
+  igual('morta com o relógio fixado por ela: ele ficou fixo', [m.status === 0, relogio()], [false, AGORA_FIXA])
+  igual('morta com o relógio fixado por ela: a seguinte o solta', [(await nada(null)).falhas, relogio()], [[], 'solto'])
+  marcarRelogio(horaDeAntes) // a morta deixou a marca dela no lugar da nossa
+
+  contador.em('uma por vez')
+  await CENARIO.criar()
+  try {
+    for (const [nome, c] of [['sem cenário', null], ['com cenário', CENARIO]]) {
+      igual(`cenário ligado à mão, prova ${nome}: recusa`, await erroDe(nada(c)), 'O cenário da Moderação está ligado: rode admin-v1:casos-moderacao -- apagar antes.')
+      igual(`cenário ligado à mão, prova ${nome}: ele continua, com o relógio dele`, [cenarioLigado(), relogio()], [true, AGORA_FIXA])
+    }
+  } finally { await CENARIO.apagar() }
+  const outra = spawnSync(process.execPath, [fileURLToPath(import.meta.url), 'outra'], { encoding: 'utf8' })
+  igual('duas ao mesmo tempo: a segunda recusa', [outra.status, outra.stderr.trim()], [1, 'Outra prova está usando a pilha descartável: espere ela acabar.'])
+}
+const filho = (qual) => spawnSync(process.execPath, [fileURLToPath(import.meta.url), qual], { encoding: 'utf8', env: ambienteDoFilho() })
+// O processo filho da prova 9: fixa o relógio como a parte de cima, e morre.
+async function morrer() {
+  marcarRelogio(relogio())
+  await fixar()
+  process.kill(process.pid, 'SIGKILL')
 }
 
 // O processo filho da prova 7: a parte recebe um Ctrl+C, e o apagar do fim falha.
@@ -125,7 +150,15 @@ const interrompida = () => rodarPartes(criarConferencia(), {
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     if (process.argv[2] === 'interrompida') return interrompida()
-    await limpeza()
+    if (process.argv[2] === 'morrer') return morrer()
+    if (process.argv[2] === 'outra') return nada(null)
+    await comTrava(async () => {
+      await recuperar()
+      horaDeAntes = relogio()
+      marcarRelogio(horaDeAntes)
+      await soltar()
+      try { await limpeza() } finally { await porRelogio(horaDeAntes); desmarcarRelogio() }
+    })
     console.log(`Limpeza: ${contador.total} conferências, ${contador.falhas.length} falhas.`)
     if (contador.falhas.length) throw new ErroCurto('A prova da limpeza reprovou.')
   })

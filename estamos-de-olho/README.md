@@ -210,14 +210,16 @@ update public.config set valor = 6 where chave = 'obs_rajada_acoes';
 | `obs_seq_minutos` | 10 | Na regra de contas em sequência: diferença máxima, em minutos, entre a criação da primeira conta da sequência e a das outras (as contribuições no mesmo problema precisam cair numa janela de 24 h) |
 | `obs_janela_dias` | 30 | Quantos dias para trás a varredura olha |
 
-### Tela `#/admin`
+### Painel de administração
 
-Quem é admin (seção 8) acessa `#/admin` no site. Ela mostra:
+Quem é admin (seção 8) acessa `#/admin` no site, e o endereço abre o painel novo (`admin.html`), com a mesma sessão. Sem sessão, abre a entrada do painel. As contas em observação e os problemas em análise ficam em **Moderação**.
+
+A tela anterior continua em `#/admin?antigo`, só por enquanto: ela sai no lote 09 do painel, quando as métricas das perguntas passarem para ele. Ela mostra:
 
 - **Contas em observação**, com o motivo de cada uma (regra e há quanto tempo). Cada conta tem os botões **Liberar** (volta ao normal) e **Banir**, ambos com confirmação.
 - **Problemas em análise**, com **Publicar** ou **Resolver** (aceita) e **Recusar**.
 
-Quem não é admin vê apenas "Esta página é só para administradores." Digitar `#/admin` no endereço não dá acesso a nada: cada função de administração confere no banco se quem chama é admin.
+Na tela anterior, quem não é admin vê apenas "Esta página é só para administradores." Digitar um desses endereços não dá acesso a nada: cada função de administração confere no banco se quem chama é admin.
 
 ## 9.1. Segurança das contas
 
@@ -225,7 +227,7 @@ Quem não é admin vê apenas "Esta página é só para administradores." Digita
 
 Toda função de administração exige, além do login, um código de 6 dígitos de um aplicativo autenticador (Google Authenticator, Microsoft Authenticator etc.). Quem roubar só a senha de um admin não consegue fazer nada.
 
-- No primeiro acesso a `#/admin`, a tela mostra um QR code para cadastrar o aplicativo. Nos acessos seguintes, pede só o código.
+- No primeiro acesso ao painel (`#/admin`), a tela mostra um QR code para cadastrar o aplicativo. Nos acessos seguintes, pede só o código.
 - No Supabase de produção, confirme em **Authentication > Multi-Factor** que **TOTP** está ativado.
 - **Perdeu o celular?** Outro admin, ou o dono pelo SQL Editor, apaga o fator. Na próxima vez, a pessoa cadastra de novo:
 
