@@ -13,7 +13,7 @@ import { CENARIO, idDaConta, idDoCaso } from '../casos-moderacao.mjs'
 import { entrar } from '../previa.mjs'
 import { AGORA_FIXA_ISO } from '../relogio.mjs'
 import {
-  abrir, abrirDaFila, blocoDaConta, comPrazo, contarNo, criarConferencia, eDe, enviarDe, fecharFicha, focoAtual, nomeDoMembro, procurar, rodarPartes, rpc, trocarConta,
+  abrir, abrirDaFila, ateOFoco, blocoDaConta, comPrazo, contarNo, criarConferencia, enviarDe, fecharFicha, focoAtual, nomeDoMembro, procurar, rodarPartes, rpc, trocarConta,
 } from './apoio.mjs'
 
 const contador = criarConferencia()
@@ -269,13 +269,6 @@ async function historico(o) {
 
 // ----- 5 -----
 const foco = (page) => page.evaluate(() => { const e = document.activeElement; return e.dataset.escolha ?? e.dataset.foco ?? (e.id || e.className || e.tagName) })
-async function ateOFoco(page, seletor, qual = 0) {
-  for (let i = 0; i < 60; i++) {
-    if (await page.locator(seletor).evaluateAll((l, n) => l[n] === document.activeElement, qual)) return
-    await page.keyboard.press('Tab')
-  }
-  throw new ErroCurto(`o teclado não chegou a ${seletor}: parou em ${await foco(page)}`)
-}
 async function teclado(o) {
   const { ctx, page } = await painel(o)
   await moderacao(page, o.base)
@@ -300,13 +293,18 @@ async function teclado(o) {
   await page.keyboard.press('Enter')
   await page.keyboard.type('Prova: só com o teclado.')
   const antes = decisoesDe(id)
-  // Enter mantido apertado num campo de texto escreve linhas, não envia; no botão, envia uma vez.
+  // Enter mantido apertado no motivo escreve linhas e não envia; no botão, envia uma vez.
+  const segurar = async () => { for (let i = 0; i < 5; i++) await page.keyboard.down('Enter'); await page.keyboard.up('Enter') }
+  const pedidos = ouvir(page, 'admin_decidir_conta')
+  await segurar()
+  await page.waitForTimeout(300)
+  igual('Enter mantido no motivo: só escreve linhas', [await page.locator('#decision textarea').inputValue(), pedidos.length, decisoesDe(id) - antes], ['Prova: só com o teclado.' + '\n'.repeat(5), 0, 0])
+  await page.locator('#decision textarea').press('Backspace')
   await ateOFoco(page, '#decision [type=submit]')
-  for (let i = 0; i < 5; i++) await page.keyboard.down('Enter')
-  await page.keyboard.up('Enter')
+  await segurar()
   const feita = page.locator('.last-review', { hasText: 'Prova: só com o teclado.' }).first()
   await feita.waitFor()
-  igual('Enter mantido: uma decisão', decisoesDe(id) - antes, 1)
+  igual('Enter mantido no botão: uma decisão', [pedidos.length, decisoesDe(id) - antes], [1, 1])
   await page.waitForFunction(() => document.activeElement?.closest('#sheet'))
   conferir('depois de decidir, o foco fica no resultado', await page.evaluate(() => Boolean(document.activeElement.matches('.last-review, #case-title'))), await foco(page))
   await page.keyboard.press('Escape')
