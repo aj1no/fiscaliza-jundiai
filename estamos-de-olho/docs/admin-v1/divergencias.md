@@ -84,12 +84,12 @@ Está em `pendencias.md`, com o lote responsável:
 
 | Captura | Fora das regiões | Total diferente | Oscilam | Curva | Regiões não deslocadas |
 |---|---|---|---|---|---|
-| 29 clara | 0% | 1,2122% | 0 px | 0 px | 2,17% da tela |
-| 30 clara | 0% | 1,287% | 0 px | 0 px | 2,34% da tela |
-| 32 clara | 0% | 1,4709% | 0 px | 0 px | 3,21% da tela |
-| 38 escura | 0% | 1,4935% | 0 px | 0 px | 3,21% da tela |
-| 29 inversa | 0% | 1,2107% | 0 px | 0 px | 2,17% da tela |
-| 30 inversa | 0% | 1,2852% | 0 px | 0 px | 2,34% da tela |
+| 29 clara | 0% | 1,2033% | 0 px | 0 px | 2,18% da tela |
+| 30 clara | 0% | 1,2781% | 0 px | 0 px | 2,36% da tela |
+| 32 clara | 0% | 1,463% | 0 px | 0 px | 3,21% da tela |
+| 38 escura | 0% | 1,4856% | 0 px | 0 px | 3,21% da tela |
+| 29 inversa | 0% | 1,2019% | 0 px | 0 px | 2,18% da tela |
+| 30 inversa | 0% | 1,2764% | 0 px | 0 px | 2,36% da tela |
 
 Números de 24/12/2026, com o Edge 159.0.4402.78 dos dois lados (veja "Navegador", no lote 03).
 
@@ -100,7 +100,7 @@ Diferenças explicadas:
 - **Rótulos de simulação retirados:** "Dados simulados", "Exemplo", "Só ações locais", "Cadastro de demonstração" e os trechos do rodapé e da nota que falavam de dados locais.
 - **Identidade real:** nome, papel e iniciais vêm da sessão, e os e-mails das provas são `@teste.local`.
 - **Botão "Sair":** o kit não tem. Ele sobe "Abrir aplicativo" e o tema em 50 px.
-- **Ainda não existem:** contagem da Moderação no menu (lote 05) e "Ver como" ativo (lote 10). "Abrir ficha da ocorrência" e as setas verdes chegaram no lote 04.
+- **Ainda não existem:** "Ver como" ativo (lote 10). A contagem da Moderação no menu chegou no lote 05: mostra todas as pendências (150 na semente), e não só as do período (74 no kit). "Abrir ficha da ocorrência" e as setas verdes chegaram no lote 04.
 
 O `comparar.py` do kit roda sem alteração, e a saída fica em `provas/comparar-kit.json`. Ele reprova por qualquer pixel e pelas 24 telas que ainda não existem.
 
@@ -136,7 +136,7 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 |---|---|---|---|
 | `dados-simulados` | layout | 01 a 08, 35, 36 | no lugar da etiqueta entra um espaço vazio de 25 px, a altura que o cabeçalho do painel mantém |
 | `sair` | layout | 01 a 08, 35, 36 | entra o botão "Sair" |
-| `contagem-moderacao` | estado e layout | 01 a 08, 35, 36 | sai a contagem da fila no menu, até o lote 05 |
+| `contagem-moderacao` | dado | 01 a 08, 35, 36 | a contagem do menu é a de todas as pendências da semente (150), por decisão do proprietário, e não a do período (74) |
 | `filtro-de-categorias` | dado | 01 a 08, 35, 36 | as opções do seletor ficam com os nomes do kit, para ele ter a largura do kit. Por isso as opções do produto não são provadas pela imagem |
 | `nota-mapa` | dado | 03, 04, 05, 06, 36 | além do texto, sai o cálculo do tempo médio |
 | `total-da-matriz` | dado | 03, 04, 05, 06, 36 | o total passa a ser escrito com separador de milhar |
@@ -183,14 +183,14 @@ O desenho é o do kit (`central.css`, com uma troca só: a foto real no lugar da
 **Lista (captura 07)**
 - **Sem rua (D7):** a coluna Localização mostra só o bairro. O campo de busca diz "Protocolo, bairro ou descrição", que é o que o servidor procura. Sem a linha da rua, as colunas ficam com outra largura.
 - **Aba "Expiradas" (D13):** o kit não tem.
-- **Exportar dados:** os cinco conteúdos do kit, com a aba, a busca e "Mais filtros" da tela. No detalhado saem a via (D7), "Horário" (a hora vem com o registro) e "Sinalizada" (lote 05); entram "Em análise" e, só para quem lê o Mapa, latitude e longitude. Nos resumos entram "Recusados", "Expirados" (D13) e o tempo mediano. "Taxa de resolução" fica vazia quando a aba ou "Dias sem resolução" já escolhe a situação, porque daria sempre 0% ou 100%. Uma exportação feita no meio da digitação da busca não mostra o total no diálogo; o arquivo sai certo.
-- **"Sinalizadas para revisão" fora de "Mais filtros":** até o lote 05 o servidor responderia sempre zero, e isso pareceria "não há nada para revisar".
+- **Exportar dados:** os cinco conteúdos do kit, com a aba, a busca e "Mais filtros" da tela. No detalhado saem a via (D7), "Horário" (a hora vem com o registro) e "Sinalizada" (é da Moderação, e o arquivo pode ir para quem não a vê); entram "Em análise" e, só para quem lê o Mapa, latitude e longitude. Nos resumos entram "Recusados", "Expirados" (D13) e o tempo mediano. "Taxa de resolução" fica vazia quando a aba ou "Dias sem resolução" já escolhe a situação, porque daria sempre 0% ou 100%. Uma exportação feita no meio da digitação da busca não mostra o total no diálogo; o arquivo sai certo.
+- **"Sinalizadas para revisão" em "Mais filtros":** só para quem vê a Moderação. Para os outros o servidor responderia sempre zero, e isso pareceria "não há nada para revisar".
 - **Protocolo não encontrado:** a tela diz que a busca olhou só o período escolhido. O kit mostra o mesmo texto de qualquer busca vazia.
 - **Nota do rodapé:** sai "Fotos, endereços e relatos são ilustrativos"; entram a recusa e a expiração no texto da duração.
 - **Sem a letra de alterar**, o marcador de acompanhar não existe. O seletor de bairro existe para quem só tem Ocorrências.
 
 **Ficha (capturas 08 e 33)**
-- **Sem decisão:** aprovar e recusar chegam no lote 05, em `#review-box`. "Sem pendências de moderação" não aparece, porque o servidor ainda não informa isso à ficha. "Aguardando validação da comunidade" fica só para o que a comunidade pode validar; o que espera a decisão da equipe diz "Aguardando análise da equipe", também quando já está no mapa.
+- **Decisão em `#review-box` (lote 05):** o que ela diz está em "Lote 05, parte C". Sem a Moderação, a ficha só diz o que a situação garante: "Aguardando validação da comunidade" para o que a comunidade pode validar e "Aguardando análise da equipe" para o que espera a equipe, também quando já está no mapa. "Sem pendências de moderação" só aparece para quem vê a Moderação.
 - **Vários relatos:** o kit tem um por ocorrência. Os outros vêm abaixo do primeiro, com apelido, número interno e hora. O autor do primeiro está na aba Histórico; conta excluída é só "conta excluída" (D9).
 - **Fotos:** "Foto do relato" no lugar de "Foto ilustrativa · IA". "Sem foto anexada", "Foto indisponível" (com nova tentativa) e "Conta excluída: fotos não são exibidas" são três avisos. Ampliada, a foto aparece inteira.
 - **Possíveis duplicatas (D17):** lista abaixo do mapa, só quando há, com o aviso de que proximidade não é prova.
@@ -283,7 +283,7 @@ As regras que decorrem delas:
 - O conserto que a equipe decidiu, ou que já foi reaberto: fica como a equipe ou os cidadãos deixaram, com a data nova. Os pontos voltam, a menos que a reabertura os tenha estornado.
 - O ponto de relato ocultado no meio. Ele também não reabre um conserto. Sem o banimento, teria reaberto antes de ser ocultado, e ocultar não fecha de novo.
 - "Eu também vi" ou resposta "sim, continua" numa ocorrência cujo conserto caiu, sem nenhum relato novo: ficam registrados, mas o conserto volta. Pela regra de sempre, só um relato reabre. **A confirmar com o proprietário.**
-- Quem já tinha relatado no ciclo não consegue relatar de novo enquanto o conserto está caído ("já relatou"). Sem o banimento, conseguiria.
+- Quem já tinha relatado no ciclo não consegue relatar de novo enquanto o conserto está caído: o servidor responde "já relatou" e não grava nada. Por isso esse relato também não reabre a ocorrência depois da reversão. Sem o banimento, conseguiria e reabriria. **A confirmar com o proprietário**, junto com a pergunta do "Eu também vi".
 - Relato novo no lugar de uma ocorrência vencida por idade abre outra ocorrência. A reversão traz a antiga de volta, e as duas ficam separadas.
 - O ponto de quem excluiu a conta.
 - O título de pioneiro que outra pessoa ganhou no meio não sai: as duas ficam com ele.
@@ -300,3 +300,31 @@ As regras que decorrem delas:
 - **Deslocamento:** conta relatos e confirmações de conserto, nunca "Eu também vi" nem perguntas sorteadas. "Eu também vi" aparece na atividade da conta, com hora e sem ponto. A conta é a do contrato (metros × 0,06 ÷ (minutos + 1), acima de 120), sobre os horários sem segundos.
 - **Trecho que cruza a meia-noite:** aparece no dia em que termina, com o evento da véspera marcado (`do_dia` falso).
 - **Consulta sem ponto na auditoria:** abrir a atividade ou um trecho fica registrado com a conta, o grupo ou o dia, sem nenhuma coordenada.
+
+### Limites conhecidos da reversão, para o proprietário ver
+
+Achados na última revisão do servidor. São raros, e nada foi feito para fechá-los.
+
+- **Conta observada duas vezes em torno do mesmo banimento.** O perfil guarda só a última observação. Se a conta estava em observação, foi liberada depois de relatar e voltou a ser posta em observação antes da reversão, o servidor não sabe mais que ela estava em observação quando relatou. O relato dela conta como novo e reabre um conserto que era verdadeiro: a ocorrência volta a "Em aberto" num ciclo novo, cada pessoa que confirmou o conserto perde os 5 pontos, e quem relatou ganha 10 indevidos. Se o que caiu foi uma publicação, o erro é só o dos 10 pontos. Fechar isso exige guardar o histórico das observações.
+- **Conserto que esperava a equipe não continua na fila.** Se o conserto estava em análise quando a ocorrência caiu, a reversão encerra essa análise e avalia de novo com a idade que as contas têm hoje. Depois de 7 dias elas deixam de ser novas, e o conserto pode ser aceito sem a equipe decidir. Pela leitura do código, liberar uma conta em observação pode ter o mesmo efeito, porque usa a mesma avaliação.
+
+## Lote 05, parte C1 (telas da Moderação)
+
+O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
+
+**Fila e histórico**
+- **O período não vale para a fila** (decisão do proprietário, acima). A linha de informação do rodapé, que o kit já tem, diz isso e de quando é cada data. Saem "Alertas simulados" e "As decisões ficam apenas neste navegador".
+- **Coluna "Registro":** o nome é o do kit. Contas e fraudes mostram a data do último alerta, e denúncias, a da primeira em aberto; a linha do rodapé explica.
+- **Contas em observação sem pendência:** o kit não tem esse caso. Ficam em "Contas suspeitas", num segundo botão de texto ao lado da ordem, com o desenho dele. O botão troca a tabela e só aparece quando há alguma. Nada novo no menu, nos cartões ou nas abas.
+- **Conta sem ocorrência ligada:** no lugar do emblema fica o ícone de conta, que o kit usa na atividade. "Analisar" abre o mesmo painel lateral, com o alerta e a decisão. O servidor não tem fotos para esse caso.
+- **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
+- **Sem "Exportar dados":** o servidor não exporta a Moderação.
+- **Ainda não estão na tela (parte C2):** "Penalidades" ao lado das abas, "Ver trecho", o atalho da conta para a atividade, "Suspender" e "Banir". O número da conta é texto comum.
+
+**Decisão na ficha**
+- **Rótulos e efeitos vêm do servidor.** "Manter relato" do kit é "Dispensar denúncia"; "Recusar", numa denúncia, é "Ocultar relato". "Alterar status" só existe na verificação, com "Resolvido" e "Falso", ao lado do botão "Continua aberto" (D14).
+- **"A situação do relato não muda" saiu** da decisão sobre uma conta: liberar reavalia as ocorrências dela. Depois da decisão, a ficha diz quantas mudaram.
+- **Todos os itens da ocorrência aparecem**, um embaixo do outro, com um formulário aberto por vez. O kit mostra um.
+- **Motivo até 500 caracteres, com contador.** Se o envio falha, ou se outra pessoa decidiu antes, o motivo continua na tela.
+- **Depois de cada decisão** a ficha, a fila e a contagem do menu são lidas de novo. Reler a ficha registra outra consulta.
+- **Aba Histórico:** o alerta pendente entra como "Sinalizado para revisão", só para quem vê a Moderação.
