@@ -275,3 +275,61 @@ describe('sessão expirada', () => {
     expect(ultimo.tipo).toBe('visitante')
   })
 })
+
+describe('sair', () => {
+  const comTela = async (respostas = { admin_sessao: [PRONTO] }, signOut = async () => ({ error: null })) => {
+    const c = clienteFalso({ respostas })
+    c.auth.signOut = vi.fn(signOut)
+    const tipos = []
+    const saida = vi.fn(() => new Promise(() => {}))
+    const s = await iniciarSessao({ cliente: c, aoMudar: (e) => tipos.push(e.tipo), sairDaConta: saida })
+    tipos.length = 0
+    c.chamadas.length = 0
+    return { c, s, tipos, saida }
+  }
+  it('no clique, com o servidor mudo: a tela some, os diálogos fecham e o estado é visitante', async () => {
+    const { s, tipos, saida, c } = await comTela()
+    s.sair()
+    expect([limpeza.esvaziar.mock.calls.length, limpeza.fecharDialogos.mock.calls.length, tipos]).toEqual([1, 1, ['visitante']])
+    expect(saida).toHaveBeenCalledWith(c)
+  })
+  it('a sessão que ainda está guardada não traz a tela de volta enquanto a saída não acaba; depois, quem entra, entra', async () => {
+    const { c, s, tipos, saida } = await comTela()
+    let acabar
+    saida.mockImplementation(() => new Promise((ok) => { acabar = ok }))
+    const saiu = s.sair()
+    c.emitir('SIGNED_IN', { user: { id: 'u1' } }) // o auth-js repete o evento quando a aba volta à frente
+    await esperar(); await esperar()
+    expect([tipos, c.chamadas]).toEqual([['visitante'], []])
+    acabar(); await saiu
+    c.emitir('SIGNED_IN', { user: { id: 'u1' } })
+    await esperar(); await esperar()
+    expect(tipos.at(-1)).toBe('pronto')
+  })
+  it('SIGNED_OUT de outra aba, com a sessão antiga ainda guardada: visitante, sem reler nem chamar admin_sessao', async () => {
+    const { c, tipos } = await comTela()
+    c.auth.getSession.mockClear()
+    c.emitir('SIGNED_OUT', null)
+    await esperar(); await esperar()
+    expect([tipos, c.chamadas, c.auth.getSession.mock.calls.length, limpeza.esvaziar.mock.calls.length]).toEqual([['visitante'], [], 0, 1])
+  })
+  it('SIGNED_OUT com uma releitura em curso: a resposta dela não monta a tela', async () => {
+    const { c, s, tipos } = await comTela()
+    let responder
+    c.rpc = vi.fn(() => new Promise((ok) => { responder = ok }))
+    const relendo = s.recarregar()
+    await esperar()
+    c.emitir('SIGNED_OUT', null)
+    await esperar()
+    responder({ data: PRONTO, error: null })
+    await relendo; await esperar()
+    expect(tipos).toEqual(['carregando', 'visitante'])
+  })
+  it('sair e entrar de novo em seguida, com a mesma conta: a sessão nova abre', async () => {
+    const { c, tipos } = await comTela()
+    c.emitir('SIGNED_OUT', null)
+    c.emitir('SIGNED_IN', { user: { id: 'u1' } })
+    await esperar(); await esperar()
+    expect(tipos).toEqual(['visitante', 'carregando', 'pronto'])
+  })
+})

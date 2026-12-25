@@ -6,7 +6,7 @@
 // 4. Nota: fica depois de recarregar; a falha guarda o texto; a repetição não duplica.
 // 5. Acompanhar é de cada membro e fica depois de recarregar. Análise só lê.
 // 6. Decisões de verdade (admin_decidir_analise) abrem a própria ocorrência pelo histórico, também na outra página.
-// 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior.
+// 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior. Sair vale mesmo se o servidor não responde ou falha.
 // 8. A parte de decisão da ficha, papel por papel: quem vê a revisão, quem decide, quem pune, quem reverte e quem devolve. Usa o cenário
 //    de casos-moderacao.mjs, com o relógio fixo, e o tira no fim. Decidir e punir de verdade são do E2 e do E3.
 // O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta, também se ela for interrompida
@@ -445,6 +445,34 @@ async function saida({ base, contas, contexto, guarda }) {
   await totalDaTela(e.page, 'lista')
   await vazio('Voltar até o endereço da ficha: ela não abre e o protocolo sai dele', e)
   await e.ctx.close()
+
+  // Sair com o servidor sem responder e, depois, falhando: a tela e a sessão guardada somem nas duas abas do mesmo jeito.
+  for (const [nome, responder] of [['sem resposta', null], ['com erro', (rota) => rota.fulfill({ status: 500, contentType: 'application/json', body: '{}' })]]) {
+    const f = await contexto('gestao_teste')
+    const naOutra = await f.nova()
+    const abas = [['na aba da ficha', f.page], ['na aba em que se saiu', naOutra]]
+    let largar
+    const preso = new Promise((ok) => { largar = ok })
+    let pedidos = 0
+    await f.ctx.route('**/auth/v1/logout*', async (rota) => { pedidos++; if (responder) return responder(rota); await preso; await rota.abort() })
+    await abrir(f.page, base, noEndereco)
+    await esperarFicha(f.page, jo)
+    await abrir(naOutra, base, 'geral')
+    await naOutra.locator('#sair').click()
+    const comoFicou = async (quando) => {
+      for (const [aba, page] of abas) {
+        const visitante = await page.locator('#work > .estado-visitante').waitFor({ timeout: 5000 }).then(() => true, () => false)
+        const guardada = await page.evaluate(() => Object.keys(localStorage).some((k) => k.endsWith('-auth-token')))
+        igual(`saída ${nome}, ${quando}, ${aba}: visitante, sem sessão guardada e nada da conta`, [visitante, guardada, await procurar(page, segredos, f.falado), await page.locator('dialog[open]').count()], [true, false, {}, 0])
+      }
+    }
+    await comoFicou('logo depois do clique')
+    igual(`saída ${nome}: o servidor foi avisado`, pedidos, 1)
+    largar()
+    for (const [, page] of abas) await page.reload()
+    await comoFicou('ao recarregar')
+    await f.ctx.close()
+  }
 }
 
 // ----- a decisão, por papel -----

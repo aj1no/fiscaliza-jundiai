@@ -10,7 +10,7 @@ import './css/painel.css'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { montarSegundaEtapa } from '../telas/segunda-etapa.js'
-import { iniciarSessao, configurarDesmontagem, desmontarTudo, registrarCache } from './sessao.js'
+import { iniciarSessao, configurarDesmontagem, registrarCache } from './sessao.js'
 import { criarDados } from './dados.js'
 import { avisoDeAcesso } from './erros.js'
 import { fecharTodos } from './dialogo.js'
@@ -215,10 +215,7 @@ function aoMudar(e) {
   }
 }
 
-shell.aoSair(async () => {
-  await supabase.auth.signOut()
-  desmontarTudo()
-})
+shell.aoSair(() => sessao?.sair())
 
 window.addEventListener('hashchange', renderizar)
 iniciarSessao({ cliente: supabase, aoMudar }).then((s) => { sessao = s })

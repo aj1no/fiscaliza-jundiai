@@ -4,6 +4,7 @@
 // Nada vai para o armazenamento do navegador: o que o painel sabe fica em memória e some em desmontarTudo().
 import { criarCan } from './permissoes.js'
 import { codigoDoErro } from './erros.js'
+import { sairDaConta as sairNoSupabase } from './sair.js'
 
 // ===== desmontagem =====
 const urls = new Set()
@@ -41,11 +42,12 @@ export function estadoDe(resposta) {
   return 'cidadao'
 }
 
-export async function iniciarSessao({ aoMudar, cliente }) {
+export async function iniciarSessao({ aoMudar, cliente, sairDaConta = sairNoSupabase }) {
   let usuarioId
   let seq = 0
   let atual = { tipo: 'carregando' }
   let expirada = false
+  let saindo = null // a conta que saiu e ainda pode estar guardada
   const vinculoTentado = new Set()
   const mudar = (e) => { atual = e; aoMudar(e) }
 
@@ -117,11 +119,22 @@ export async function iniciarSessao({ aoMudar, cliente }) {
     }
   }
 
+  // Ninguém mais nesta aba: some o que está à vista, e uma leitura em curso não vale mais.
+  function virarVisitante() {
+    desmontarTudo()
+    seq++
+    usuarioId = null
+    mudar({ tipo: expirada ? 'sessao_expirada' : 'visitante' })
+  }
+
   const { data } = cliente.auth.onAuthStateChange((evento, sessao) => {
     // Fora do callback do supabase-js: nada de await aqui dentro.
     setTimeout(() => {
       const novo = sessao?.user?.id ?? null
-      if (evento === 'SIGNED_OUT' || evento === 'USER_UPDATED' || (evento === 'SIGNED_IN' && novo !== usuarioId)) {
+      // Vale o aviso, e não a sessão guardada: quando a saída é em outra aba, ela ainda pode estar visível aqui.
+      if (evento === 'SIGNED_OUT') return virarVisitante()
+      if (evento === 'SIGNED_IN' && novo && novo === saindo) return
+      if (evento === 'USER_UPDATED' || (evento === 'SIGNED_IN' && novo !== usuarioId)) {
         desmontarTudo()
         carregar()
       } else if (evento === 'MFA_CHALLENGE_VERIFIED') {
@@ -134,6 +147,13 @@ export async function iniciarSessao({ aoMudar, cliente }) {
   return {
     atual: () => atual,
     recarregar: carregar,
+    // A tela some no clique, sem esperar o servidor.
+    sair: async () => {
+      expirada = false
+      const quem = saindo = usuarioId
+      virarVisitante()
+      try { await sairDaConta(cliente) } finally { if (saindo === quem) saindo = null }
+    },
     // Uma chamada respondeu com um código de PERDA_DE_ACESSO (erros.js): o que estava na tela não vale mais.
     perdeuAcesso: async (codigo) => {
       desmontarTudo()
