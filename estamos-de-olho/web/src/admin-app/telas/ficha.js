@@ -70,7 +70,7 @@ export function abrirFicha(primeiro, {
   let lugar = null
   let aba = abaInicial
   let velha = null // depois de uma decisão, com outra aba à vista: Resumo espera a releitura. { erro } se ela falhou
-  let porDizer = null // { texto, certo }: a decisão que a releitura do Resumo ainda não mostrou
+  let porDizer = null // { texto, certo }: a decisão, ou a devolução, que a releitura do Resumo ainda não mostrou
   let resultado = null // a decisão que acabou de ser registrada aqui
   let devolvida = null // a devolução que acabou de ser registrada aqui (telas/devolucao.js)
   let focoNaDevolucao = false // a ficha foi relida por causa dela
@@ -500,15 +500,19 @@ export function abrirFicha(primeiro, {
       if (!sinal.aborted && !corpo.querySelector('div#review-box')) avisarAqui(texto, { certo: Boolean(r) })
       if (document.activeElement === titulo && !sinal.aborted) focoDaRevisao(corpo.querySelector('div#review-box'))?.focus({ preventScroll: true })
     },
-    async devolveu(r, texto) {
+    // deFora: o mesmo texto, com o protocolo, para quem sai antes de a releitura mostrar o resultado.
+    async devolveu(r, texto, deFora) {
       if (r) devolvida = r
       const dizer = () => avisarAqui(texto, { certo: Boolean(r) })
       if (aba !== 'Resumo' && ficha) { dizer(); return relerPorBaixo() }
       titulo.focus({ preventScroll: true })
       focoNaDevolucao = aba === 'Resumo'
       const minha = item
+      const meu = porDizer = { texto: deFora, certo: Boolean(r) }
       await mostrar(minha)
-      if (!sinal.aborted && item === minha && !corpo.querySelector('div#devolucao')) dizer()
+      if (porDizer !== meu) return // como em releu
+      porDizer = null
+      if (!sinal.aborted && !corpo.querySelector('div#devolucao')) dizer()
     },
     esvaziar() {
       porDizer = null

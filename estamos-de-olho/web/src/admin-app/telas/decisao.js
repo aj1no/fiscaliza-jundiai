@@ -139,7 +139,7 @@ export function notaDaDecisao({ titulo, efeito, motivo, sub, conta_id }) {
   const n = no('div', 'last-review')
   n.setAttribute('role', 'status')
   n.tabIndex = -1
-  n.append(no('b', null, titulo))
+  if (titulo) n.append(no('b', null, titulo))
   for (const t of [efeito, motivo]) if (t) n.append(no('p', null, t))
   if (sub) n.append(no('small', null, sub))
   if (conta_id) n.append(botaoDasPenalidades(conta_id))

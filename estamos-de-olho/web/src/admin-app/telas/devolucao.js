@@ -94,11 +94,12 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
       x.certa = ''
     }
     const nos = r.casos.flatMap((c, i) => pintarCaso(c, r.pode_devolver, 'devolver-' + (i + 1)))
-    // o caso já não existe, e havia algo escrito, enviado ou não: a pessoa vê o que escreveu, e a ficha fica livre
+    // o caso já não existe, e havia algo escrito, enviado ou não: a pessoa vê o que escreveu, e a ficha fica livre.
+    // Uma ocorrência pode ter mais de um caso: o título só vale sem nenhum à vista.
     for (const [k, x] of rascunhos) {
       if (x.problema !== problema || x.enviando || !x.motivo.trim() || r.casos.some((c) => c.caso === k)) continue
       rascunhos.delete(k)
-      nos.push(notaDaDecisao({ titulo: 'Não há mais o que devolver aqui', efeito: x.falha || x.incerta, motivo: 'Motivo que você escreveu: ' + x.motivo.trim() }))
+      nos.push(notaDaDecisao({ titulo: r.casos.length ? null : 'Não há mais o que devolver aqui', efeito: x.falha || x.incerta, motivo: 'Motivo que você escreveu: ' + x.motivo.trim() }))
     }
     const comFoco = focar()
     lugar.replaceChildren(...nos)
@@ -217,10 +218,10 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
   async function enviar(c, r) {
     const daConta = sinalGlobal()
     // A pessoa pode ter saído e voltado durante o envio, até sem passar pelo Resumo: vale a ficha aberta agora.
-    const relerAVista = (resultado, texto) => {
+    const relerAVista = (resultado, texto, deFora) => {
       const ficha = fichaAberta()
       if (ficha?.id() !== problema) return false
-      ficha.devolveu(resultado, texto)
+      ficha.devolveu(resultado, texto, deFora)
       return true
     }
     const args = { p_problema: problema, p_caso: c.caso, p_motivo: r.motivo.trim(), p_estado: c.estado }
@@ -234,15 +235,16 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
       const incerta = r.incerta || INCERTOS.has(e.codigo)
       const certa = `A devolução não foi registrada. ${e.message}`
       const texto = incerta ? `Não foi possível confirmar se a devolução foi registrada. ${e.message}` : certa
+      const deFora = `${nome}: ${texto}`
       Object.assign(r, { enviando: false, falha: texto, incerta: incerta ? texto : '' })
       if (MUDOU.has(e.codigo)) {
         // o caso à vista não vale mais: a ficha inteira é relida, com o motivo guardado
         r.intencao.concluir()
         Object.assign(r, { revisando: false, incerta: '', certa: incerta ? certa : '' })
         aoMudar?.()
-        if (relerAVista(null, texto)) return
+        if (relerAVista(null, texto, deFora)) return
       }
-      if (!r.repintar()) dizerAVista(`${nome}: ${texto}`, {}, avisar)
+      if (!r.repintar()) dizerAVista(deFora, {}, avisar)
       return
     }
     if (daConta.aborted) return
@@ -250,6 +252,7 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
     rascunhos.delete(c.caso)
     const resultado = { ...resultadoDaDevolucao(resposta, c), motivo: args.p_motivo }
     aoMudar?.()
-    if (!relerAVista(resultado, `${resultado.titulo}. ${resultado.efeito}`)) dizerAVista(`${resultado.titulo}: ${nome}. ${resultado.efeito}`, { certo: true }, avisar)
+    const deFora = `${resultado.titulo}: ${nome}. ${resultado.efeito}`
+    if (!relerAVista(resultado, `${resultado.titulo}. ${resultado.efeito}`, deFora)) dizerAVista(deFora, { certo: true }, avisar)
   }
 }

@@ -18,7 +18,7 @@ async function abrir(o = {}) {
     pedidos.push({ nome, args })
     return Promise.resolve().then(() => (nome === 'admin_devolucao_ocorrencia' ? ler() : devolver(args))).then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
   } }
-  tomarLugar({ id: () => 'p1', devolveu: (...a) => devolveu(...a), avisar, esvaziar() {} })
+  tomarLugar({ id: () => 'p1', devolveu: (r, texto) => devolveu(r, texto), avisar, esvaziar() {} })
   caixa = pintarDevolucao({ problema: 'p1', nome: 'JO-00123', situacao: 'validacao', dados: criarDados({ cliente }), avisar, naTela: () => vivo, ...o })
   document.body.append(caixa)
   await assentar()
@@ -259,6 +259,23 @@ describe('devolver', () => {
     caixa.remove()
     await abrir()
     expect(caixa.querySelector('.last-review').textContent).toBe('Não há mais o que devolver aquiMotivo que você escreveu: Meu motivo')
+    expect(temDevolucaoPorEnviar('p1')).toBe(false)
+  })
+  // Uma ocorrência pode ter um caso por banimento: devolvido um, o outro continua à espera.
+  it.each([['o motivo não enviado', false], ['a recusa', true]])('um caso some e o outro fica, com %s: o que foi escrito aparece, sem dizer que não há mais o que devolver', async (_, recusa) => {
+    ler = () => ({ pode_devolver: true, casos: [caso(), caso({ caso: 'c2' })] })
+    devolver = () => { throw new Error('estado_mudou') }
+    await abrir()
+    if (recusa) await confirmar('Meu motivo')
+    else { clicar('Devolver aos moradores'); escrever('Meu motivo') }
+    ler = () => ({ pode_devolver: true, casos: [caso({ caso: 'c2' })] })
+    caixa.remove()
+    await abrir()
+    expect(caixa.querySelectorAll('.signal')).toHaveLength(1)
+    expect(caixa.textContent).not.toContain('Não há mais o que devolver aqui')
+    expect(caixa.querySelector('.last-review').querySelectorAll('b')).toHaveLength(0)
+    expect(caixa.querySelector('.last-review').textContent)
+      .toBe((recusa ? 'A devolução não foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.' : '') + 'Motivo que você escreveu: Meu motivo')
     expect(temDevolucaoPorEnviar('p1')).toBe(false)
   })
   it('com o envio no caminho, a ficha relida sem o caso não diz que não há o que devolver', async () => {

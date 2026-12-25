@@ -679,6 +679,50 @@ describe('devolver, sair e voltar durante o envio', () => {
     expect(aviso()).toContain('A devolução não foi registrada.')
     expect(bloco().querySelector('.exp-erro').textContent).toBe(aviso())
   })
+  // Registrada, e a pessoa sai enquanto a ficha é relida: o resultado é dito uma vez, com o protocolo.
+  const DITO = 'Devolução registrada: JO-00001. Esta ocorrência passou de Em validação para Em aberto. No total, 1 ocorrência mudou de situação e 2 pessoas receberam 25 pontos.'
+  async function registrarEPrender() {
+    await enviar()
+    const presa = adiada()
+    const antes = responder
+    responder = (nome, a) => (nome === 'admin_ocorrencia_ficha' && a.p_problema === 'id-1' ? presa.promessa.then(() => antes(nome, a)) : antes(nome, a))
+    casos = []
+    lenta.ok(FEITO)
+    await assentar()
+    return presa
+  }
+  it('registrada, e a pessoa troca de ocorrência durante a releitura: a outra ficha diz o resultado', async () => {
+    const presa = await registrarEPrender()
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    presa.ok()
+    await assentar()
+    expect(sheet().textContent).toContain('JO-00002')
+    expect(sheet().querySelector('.ficha-aviso').textContent).toBe(DITO)
+    expect(opcoes.avisar).not.toHaveBeenCalled()
+    sheet().querySelector('#prevrec').click()
+    await assentar()
+    expect(sheet().querySelector('.ficha-aviso').textContent).toBe('') // não é dito outra vez
+  })
+  it('registrada, e a pessoa fecha a ficha durante a releitura: o aviso comum diz o resultado, uma vez', async () => {
+    const presa = await registrarEPrender()
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    presa.ok()
+    await assentar()
+    expect(sheet()).toBe(null)
+    expect(opcoes.avisar.mock.calls.map((c) => c[0])).toEqual([DITO])
+  })
+  it('registrada, e a pessoa espera: o resultado fica na caixa, sem aviso a mais', async () => {
+    const presa = await registrarEPrender()
+    presa.ok()
+    await assentar()
+    expect(bloco().textContent).toContain('Devolução registrada')
+    expect(sheet().querySelector('.ficha-aviso').textContent).toBe('')
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    expect(opcoes.avisar).not.toHaveBeenCalled()
+  })
   it('a falha não tira o foco de quem está em outra parte da ficha', async () => {
     await enviar()
     const marca = sheet().querySelector('.mark')

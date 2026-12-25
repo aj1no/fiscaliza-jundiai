@@ -1,7 +1,7 @@
 // A ficha que está aberta agora (uma só: a da ocorrência ou a da conta), para o que chega depois achar o lugar certo.
 // Cada ficha traz id(), avisar(texto, { certo }), esvaziar() e releu(resultado, texto), que relê e diz o texto se o bloco da
-// decisão não estiver à vista; a da ocorrência, também salvou(), marcou() e devolveu(resultado, texto),
-// que faz o mesmo com a caixa da devolução.
+// decisão não estiver à vista; a da ocorrência, também salvou(), marcou() e devolveu(resultado,
+// texto, deFora), que faz o mesmo com a caixa da devolução.
 import { dizerNoDialogo } from '../dialogo.js'
 import { registrarCache } from '../sessao.js'
 
