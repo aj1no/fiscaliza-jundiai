@@ -34,6 +34,7 @@
     "admin-v1:semear": "node ../scripts/admin-v1/semear.mjs",
     "admin-v1:contas": "node ../scripts/admin-v1/contas.mjs",
     "admin-v1:casos-ficha": "node ../scripts/admin-v1/casos-ficha.mjs",
+    "admin-v1:casos-moderacao": "node ../scripts/admin-v1/casos-moderacao.mjs",
     "admin-v1:relogio": "node ../scripts/admin-v1/relogio.mjs",
     "admin-v1:e1": "node ../scripts/admin-v1/e2e/e1-permissoes.mjs",
     "admin-v1:e4": "node ../scripts/admin-v1/e2e/e4-fichas.mjs",
