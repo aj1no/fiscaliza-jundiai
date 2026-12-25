@@ -216,7 +216,7 @@ declare
   v_p app.penalidades;
   v_problemas uuid[];
   v_antes jsonb;
-  v_de_excluidas uuid[];
+  v_linhas uuid[];
   v_situacao text;
   v_protocolo bigint;
   v_mudaram int;
@@ -251,12 +251,12 @@ begin
   select pr.protocolo, app.situacao_painel(pr) into v_protocolo, v_situacao from public.problemas pr where pr.id = p_problema;
   select coalesce(jsonb_object_agg(x.usuario_id, x.n), '{}'::jsonb) into v_antes
     from (select l.usuario_id, sum(l.pontos) as n from public.pontos_lancamentos l where l.problema_id = any (v_problemas) group by 1) x;
-  select coalesce(array_agg(l.id), '{}') into v_de_excluidas
-    from public.pontos_lancamentos l join public.perfis pf on pf.id = l.usuario_id and pf.excluido where l.problema_id = any (v_problemas);
+  select coalesce(array_agg(l.id), '{}') into v_linhas from public.pontos_lancamentos l where l.problema_id = any (v_problemas);
   v_mudaram := app.desfazer_penalidade(v_p.id, v_motivo, v_problemas);
-  -- a regra de sempre dá pontos a quem contribuiu, também a uma conta excluída: aqui, a nenhuma
+  -- A regra de sempre dá pontos a quem contribuiu, também a uma conta excluída: aqui, a nenhuma. v_linhas tem as de todo mundo,
+  -- e não só as de quem já tinha saído: quem se exclui no meio disto não perde os pontos que já tinha.
   delete from public.pontos_lancamentos l using public.perfis pf
-   where pf.id = l.usuario_id and pf.excluido and l.problema_id = any (v_problemas) and l.id <> all (v_de_excluidas);
+   where pf.id = l.usuario_id and pf.excluido and l.problema_id = any (v_problemas) and l.id not in (select unnest(v_linhas));
   select count(*), coalesce(sum(x.n), 0) into v_pessoas, v_pontos
     from (select l.usuario_id, sum(l.pontos) - coalesce((v_antes->>l.usuario_id::text)::int, 0) as n
             from public.pontos_lancamentos l join public.perfis pf on pf.id = l.usuario_id and not pf.excluido

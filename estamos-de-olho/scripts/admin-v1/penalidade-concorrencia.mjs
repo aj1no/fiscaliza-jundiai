@@ -295,6 +295,49 @@ select (x->>'caso') || ' ' || (x->>'estado') from jsonb_array_elements(public.ad
       sqlDescartavel(`select app.encerrar_penalidades(); select count(*) from app.penalidade_pontos where usuario_id = ${uuid(c.b)}`).endsWith('0') && abertos() === String(N) && daExcluida() === '0'))
     await cruzar('devolver × banir outra', banirEExcluir, () => devolver(), () => `begin;\n${aplicar('b', 'banimento')}\ncommit;`, devolvidaOuRecusada(() => pontos() === '0' && abertos() === '0'))
 
+    // Outra autora se exclui enquanto a devolução corre. A última ocorrência tem um relato a mais e não caiu: o ponto dela ali
+    // é antigo e fica, como fica para quem se exclui sem devolução nenhuma. Quem trava primeiro a linha da conta (a exclusão,
+    // ou os pontos que a devolução lhe dá) faz a outra esperar.
+    const relatoAMais = () => {
+      sqlDescartavel(`begin;
+insert into public.relatos (problema_id, ciclo, usuario_id, categoria, ponto) values (${uuid(problemas[N - 1])}, 1, ${uuid(c.d)}, 'buraco', app.ponto_de(-23.1857, -46.8978));
+insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos) values (${uuid(c.d)}, ${uuid(problemas[N - 1])}, 1, 'relato', 10);\ncommit;`)
+      banirEExcluir()
+    }
+    const linhas = () => sqlDescartavel(`select string_agg(n || ':' || q, ' ' order by n) from (select case usuario_id when ${uuid(c.a)} then 'a' when ${uuid(c.b)} then 'b' when ${uuid(c.c)} then 'c' else 'd' end as n, count(*) as q
+      from public.pontos_lancamentos where problema_id in (${problemas.map(uuid).join(', ')}) group by 1) x`)
+    for (const exclusaoAntes of [true, false]) {
+      const titulo = `devolver e outra autora saindo ao mesmo tempo, ${exclusaoAntes ? 'exclusão antes' : 'devolução antes'}`
+      if (!titulo.includes(filtro)) continue
+      montar()
+      relatoAMais()
+      const antigo = sqlDescartavel(`select id from public.pontos_lancamentos where usuario_id = ${uuid(c.b)}`)
+      conferir(titulo, linhas() === 'a:1 b:1 c:1 d:1', `antes: ${linhas()}`)
+      const d = sessao('devolução')
+      const e = sessao('exclusão')
+      const pedidos = [[e, `${como('b')}\nselect public.excluir_minha_conta();`], [d, devolver()]]
+      if (!exclusaoAntes) pedidos.reverse()
+      const [[um, sqlUm], [dois, sqlDois]] = pedidos
+      try {
+        um.envia(`begin;\n${sqlUm}\n\\echo U1`)
+        await um.ate('U1')
+        dois.envia(`begin;\n${sqlDois}\ncommit;\n\\echo D1`)
+        await paradas(1)
+        um.envia('commit;')
+        await dois.ate('D1')
+      } finally {
+        await Promise.all([d.fechar(), e.fechar()])
+      }
+      conferir(titulo, !d.erros() && !e.erros(), `devolução: ${d.erros()} | exclusão: ${e.erros()}`)
+      const depois = linhas()
+      const ficou = sqlDescartavel(`select count(*) from public.pontos_lancamentos where id = ${lit(antigo)}`) === '1'
+      // exclusão antes: nada novo para quem saiu. Devolução antes: ela ainda tinha conta quando recebeu
+      const r = JSON.parse(d.resposta())
+      conferir(titulo, ficou && depois === `a:1 b:${exclusaoAntes ? 1 : 4} c:4 d:1` && abertos() === String(N) && devolvidas() === 1 && r.pessoas === (exclusaoAntes ? 1 : 2) && r.pontos === (exclusaoAntes ? 30 : 60),
+        `o ponto antigo de quem saiu ${ficou ? 'ficou' : 'se perdeu'}; pontos: ${depois}; ${d.resposta()}`)
+      console.log(`OK ${titulo}: uma esperou a outra; o ponto antigo de quem saiu ficou, e ${exclusaoAntes ? 'ela não recebeu nada novo' : 'ela recebeu antes de sair'}`)
+    }
+
     const titulo = 'cron com a conta travada'
     if (titulo.includes(filtro)) {
       montar()
