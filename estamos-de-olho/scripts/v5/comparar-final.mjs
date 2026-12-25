@@ -309,7 +309,7 @@ export const PARES = [
     preparar: async (p) => { await p.waitForSelector('.cartao-form #apelido'); await faixaDaPrevia(p); await esperarEstavel(p); await p.evaluate(() => document.activeElement?.blur()) },
   },
   {
-    id: '17', captura: '17-moderacao', rota: '#/admin', sessao: 'admin-aal2', fixas: SO_DA_PREVIA.menu,
+    id: '17', captura: '17-moderacao', rota: '#/admin?antigo', sessao: 'admin-aal2', fixas: SO_DA_PREVIA.menu,
     mascaras: ['#tela section .admin-lista', '#tela section > p.dica'],
     desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
       'o conteúdo das listas (contas, problemas e denúncias) é mascarado: vem do banco local de teste:criar, com outros itens e outra altura que os da prévia',
@@ -321,7 +321,7 @@ export const PARES = [
     },
   },
   {
-    id: '18', captura: '18-mfa', rota: '#/admin', sessao: 'admin-aal1', fixas: SO_DA_PREVIA.menu, mascaras: [],
+    id: '18', captura: '18-mfa', rota: '#/admin?antigo', sessao: 'admin-aal1', fixas: SO_DA_PREVIA.menu, mascaras: [],
     desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
       'admin sintético com o TOTP já confirmado e uma sessão nova em aal1: a administração pede o código (o foco fica no campo, como no kit)'],
     nota: 'Verificação em duas etapas de um admin com o aplicativo já cadastrado.',

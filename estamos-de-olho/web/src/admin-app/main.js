@@ -162,7 +162,14 @@ function renderizar() {
     return
   }
   // As outras áreas chegam nos próximos lotes: o shell com período e filtros, e o aviso honesto.
-  work.replaceChildren(montarEstado('indisponivel'))
+  const espera = montarEstado('indisponivel')
+  if (d.tela === 'configuracoes') {
+    // Até o lote 09 (D21), as métricas das perguntas só existem na tela anterior.
+    const a = no('a', 'btn', 'Métricas das perguntas (tela anterior)')
+    a.href = './#/admin?antigo'
+    espera.append(a)
+  }
+  work.replaceChildren(espera)
 }
 
 function aoMudar(e) {
