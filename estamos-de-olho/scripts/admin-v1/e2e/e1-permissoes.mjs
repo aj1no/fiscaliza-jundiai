@@ -531,9 +531,9 @@ async function formularioAberto({ contas, contexto, base }) {
   // A devolução aos moradores, pela ficha da ocorrência.
   await abrir(g.page, base, 'lista?protocolo=' + sqlDescartavel(`select protocolo from public.problemas where id = '${alvosReais().devolver}'`))
   await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
-  await g.page.locator('#decision textarea').fill('Motivo escrito antes da mudança.')
-  await g.page.locator('#decision [type=submit]:not([aria-disabled])').click()
-  await recusada(g.page, 'penalidades', 'admin_devolver_banimento', () => g.page.locator('#decision [type=submit]:not([aria-disabled])', { hasText: 'Confirmar' }).click())
+  await g.page.locator('#devolucao form textarea').fill('Motivo escrito antes da mudança.')
+  await g.page.locator('#devolucao form [type=submit]:not([aria-disabled])').click()
+  await recusada(g.page, 'penalidades', 'admin_devolver_banimento', () => g.page.locator('#devolucao form [type=submit]:not([aria-disabled])', { hasText: 'Confirmar' }).click())
   await g.ctx.close()
   await dono.ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
