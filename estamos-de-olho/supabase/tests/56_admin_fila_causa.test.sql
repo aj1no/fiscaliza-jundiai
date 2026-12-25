@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(69);
+select plan(70);
 
 -- Lote 05, parte C2A: por que a publicação foi para análise (gravado na entrada, esquecido no fim, invisível para o
 -- cidadão) e o deslocamento na linha da fila. As análises nascem das funções do aplicativo, nunca de um insert.
@@ -95,6 +95,7 @@ savepoint decidir;
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'Teste', admin_sinal_detalhe(tests.pub(:'p1'))->'estado_esperado')), 'ok', 'recusar com o estado do detalhe');
 select is(tests.analise(:'p1'), 'pendente false - -', 'recusar tira a causa');
 select is((select concat_ws('|', x->>'causa', x->>'causa_rotulo', x->>'causa_detalhe', x->>'causa_detalhe_rotulo') from tests.no_historico(null, :'p1') x), 'publicacao|Publicação em análise|contas_novas|Só contas novas', 'histórico: o motivo que a pessoa viu ao decidir');
+select is(jsonb_array_length(admin_fila_listar('{"busca":"publicacao em analise"}', 'historico', null, 'recentes', 1)->'itens'), 1, 'o motivo geral também acha');
 select ok(jsonb_array_length(admin_fila_listar('{"busca":"so contas novas"}', 'historico', null, 'recentes', 1)->'itens') = 1 and jsonb_array_length(admin_fila_listar('{"busca":"divididas"}', 'historico', null, 'recentes', 1)->'itens') = 0, 'e a busca do histórico acha por ele');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'Teste', (select app.problema_estado(pr) from problemas pr where id = :'p1'))), 'nao_elegivel', 'e não há mais o que decidir');
 select tests.em('2026-12-10 14:00-03');

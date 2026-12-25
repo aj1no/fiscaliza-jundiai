@@ -334,7 +334,7 @@ as $$
      and (p->>'busca' is null
           or strpos(app.sem_acento(normalize(a.motivo)), p->>'busca') > 0
           or strpos(app.sem_acento(a.contexto->>'rotulo'), p->>'busca') > 0
-          or strpos(app.sem_acento(app.fila_causa_texto(a.c)), p->>'busca') > 0
+          or strpos(app.sem_acento(concat_ws(' · ', case when a.c in ('contas_novas', 'respostas_divididas') then app.fila_causa_texto('publicacao') end, app.fila_causa_texto(a.c))), p->>'busca') > 0
           or strpos(app.sem_acento(b.nome), p->>'busca') > 0
           or strpos(app.sem_acento(pf.apelido::text), p->>'busca') > 0)
 $$;
