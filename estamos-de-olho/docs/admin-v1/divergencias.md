@@ -320,7 +320,7 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 - **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
 - **Sem "Exportar dados":** o servidor não exporta a Moderação.
 - **Motivo da revisão nas validações:** o kit diz "Só contas novas". A linha diz isso quando foi essa a causa e "Respostas divididas" quando o sorteio dividiu as respostas. Análise aberta antes de o servidor guardar a causa continua "Publicação em análise", com as duas possibilidades na explicação (parte C2A).
-- **Ainda não estão na tela (parte C2B):** "Penalidades" ao lado das abas, "Suspender" e "Banir".
+- **"Penalidades" ao lado das abas, "Suspender" e "Banir":** ver a parte C2B, abaixo.
 - **Linha de deslocamento e atalho da conta:** ver a parte C2A, abaixo.
 
 **Decisão na ficha**
@@ -361,3 +361,36 @@ O desenho é o do kit (capturas 11 e 12). O que muda, e por quê:
 - **Sem "Dados simulados" e "Confirmações ilustrativas":** os dados são reais. No lugar fica o apelido.
 - **Celular:** no kit, a lista de pontos cobre os rótulos "Atividade A" e "Atividade B". Aqui a grade não encolhe, e os rótulos aparecem.
 - **Limite de 500 atividades** na lista, com o total dito no rodapé. O período é de 365 dias.
+
+## Lote 05, parte C2B (suspender, banir e Penalidades)
+
+O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
+
+**Suspender e banir, na ficha**
+- **Só aparecem depois de conferir a penalidade em vigor.** Conta suspensa mostra até quando e só oferece "Banir conta"; banida não oferece nada. Se a conferência falha, a tela diz isso e oferece nova tentativa. Pessoa da equipe não recebe os botões, e a tela explica por quê. O kit não tem esses casos.
+- **Quem só tem Penalidades com Alterar** vê os dois botões, mesmo sem poder decidir na Moderação. Quem só lê Penalidades vê a situação da conta.
+- **Texto do banimento:** o kit diz "A conta perde o acesso". Não é verdade: ela continua entrando e vendo o mapa. A tela diz "O banimento não tem prazo. A conta não pode mais relatar, confirmar nem responder perguntas, e não será reativada automaticamente.". Com uma suspensão em vigor, diz também que ela termina e não volta se o banimento for revertido.
+- **Confirmação do banimento:** o texto aprovado pelo proprietário (D6), no lugar de "Os relatos existentes permanecem inalterados.", que na suspensão é verdade e ficou.
+- **Término:** antes de confirmar, é "previsto" ("Suspender por 7 dias, com término previsto em …?"). Depois, é o que o servidor gravou.
+- **Depois do banimento,** a ficha diz quantas ocorrências mudaram de situação.
+- **Motivo:** até 500 caracteres, com contador, como nas outras decisões. "Simulação local" deu lugar ao apelido.
+- **Resposta que não chegou, caso que mudou, troca de conta:** como na parte C1.
+
+**Tela Penalidades**
+- **As contagens seguem a busca,** nos cartões e nas abas: é assim que o servidor conta. No kit, a busca muda só a tabela. Trocar de aba ou de cartão limpa a busca, como no kit.
+- **"Substituída por banimento":** encerramento que o kit não tem.
+- **Atualização a cada 60 segundos que falha:** a lista continua, o tempo anda, e a linha do rodapé diz de que horas ela é.
+- **Sem "Exportar dados":** o servidor não exporta Penalidades.
+- **Sem período:** como no kit. Bairro e categoria também não valem aqui.
+- **Só leitura:** o botão da linha é "Histórico". No kit, "Reverter" aparece e recusa depois.
+- **Autor da decisão:** o nome guardado na auditoria. Sem ele, "Autor não identificado".
+
+**Reversão**
+- **O que a tela promete:** a conta volta a agir na hora, e o histórico é preservado. No banimento, diz também que as ocorrências são reavaliadas, mas nem tudo volta: vale o que a equipe ou a comunidade decidiu depois, e a suspensão substituída não retorna. A lista completa está em "O que ainda não volta com a reversão", acima.
+- **Própria penalidade:** a tela diz que outra pessoa da equipe precisa reverter.
+- **"Confirmar reversão" legível:** no kit, o texto do botão ligado sai verde sobre verde, por uma regra geral de `.row>button`. Aqui é branco, ou verde-escuro no tema escuro, como nos outros botões principais.
+- **Aviso no fim:** se a conta ficou em observação, o aviso diz isso no lugar de "Veja em Encerradas".
+
+**Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê.
+
+**App cidadão:** a frase de privacidade aprovada (D3) está em "Dados do mapa", no fim do parágrafo sobre o que fica registrado.

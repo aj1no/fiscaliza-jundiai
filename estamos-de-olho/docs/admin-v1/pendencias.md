@@ -78,11 +78,11 @@ As diferenças que já existem estão em `divergencias.md`.
 ## Lote 05, parte A (fila e decisões, só servidor)
 
 - **Confirmação do proprietário, em aberto:** duas decisões do coordenador, em `divergencias.md`, "Lote 05": o que muda ao liberar uma conta e o que "Manter" faz numa conta que não está em observação.
-- **Acesso às contas em observação, antes de redirecionar `#/admin` (parte C2):** a tela nova já dá esse acesso, em "Contas suspeitas", botão "Em observação sem pendência". O redirecionamento não depende de mais nada daqui.
+- **Acesso às contas em observação, antes de redirecionar `#/admin` (parte C2):** a tela nova já dá esse acesso, em "Contas suspeitas", botão "Em observação sem pendência". O redirecionamento espera outra decisão: ver a parte C2B, no fim.
 - **"Sinalizadas" na lista segue o período:** a lista de ocorrências é do recorte. Uma pendência antiga aparece na fila, mas só entra na lista com um período que a alcance.
 - **Marcador da conta:** toda sanção nova sobre uma conta precisa gravar a auditoria com `objeto_tipo` conta e área `penalidades`, com a linha da conta travada. É o que avisa uma tela antiga da Moderação (`app.conta_marcador`). Só contam as ações `decisao`, `suspensao`, `banimento`, `reversao` e `expiracao`. Outra ação precisa entrar nessa lista, na função.
 - **Provas da Moderação no navegador (parte D):** o E1 confere a fila, a contagem e os controles por permissão. Falta o E2E das decisões e os pares 09 a 11.
-- **Recarregar depois de cada decisão:** feito na parte C1. Vale para as telas seguintes: a mesma conta pode aparecer em dois itens da mesma ficha, e ocultar um relato muda o estado esperado da ocorrência dele. Suspender e banir (parte C2) também precisam chamar `aoDecidir`.
+- **Recarregar depois de cada decisão:** feito na parte C1. Vale para as telas seguintes: a mesma conta pode aparecer em dois itens da mesma ficha, e ocultar um relato muda o estado esperado da ocorrência dele. Suspender, banir e reverter também chamam `aoDecidir` (parte C2B).
 - **Conta excluída depois da decisão:** a fila e o histórico dela não mostram o número. A linha de auditoria guarda o id interno, porque não se apaga. Vale conferir no lote 10 como o Histórico de atividades mostra essas linhas.
 - **Sinais anteriores a uma liberação:** não entram na fila. A varredura automática também ignora o que veio antes dela.
 - **Prova de concorrência:** `npm run admin-v1:decisao-concorrencia`, com a pilha descartável de pé. Cobre também a varredura do cron e uma contribuição que chega no meio. A varredura é a do sistema inteiro.
@@ -96,7 +96,7 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Decisão do proprietário, banida que excluiu a conta:** se a conta foi banida por engano e a pessoa a excluiu, ninguém consegue reverter, porque a conta excluída não aparece em lugar nenhum (D9). As outras pessoas ficam sem os pontos e a ocorrência fica fora do mapa. O que caiu continua guardado no servidor. Falta uma ação que devolva só o das outras, sem citar a conta, por exemplo pela ficha da ocorrência. É tela nova: nada foi feito.
 - **Decisão do proprietário, voltar com o mesmo e-mail:** quem exclui a conta punida pode criar outra com o mesmo e-mail e começar limpo. O que a conta banida fez continua sem contar. Impedir exigiria guardar uma marca do e-mail depois da exclusão, e o texto aprovado da exclusão diz que o e-mail é apagado. Nada foi feito.
 - **Decisão do proprietário, relato ocultado:** ocultar um relato não tira o ponto dele hoje. Só não volta o ponto de relato ocultado entre o banimento e a reversão. E, se a ocorrência for publicada de novo, a regra de sempre pode pontuar o autor do relato ocultado.
-- **Telas (parte C):** `admin_penalidades_listar`, `admin_penalidade_detalhe`, `admin_penalidade_aplicar`, `admin_penalidade_reverter`, `admin_conta_atividade` e `admin_conta_trechos` estão prontas. O detalhe registra uma consulta na auditoria a cada abertura: a tela o pede uma vez só. Faltam em `admin-app/erros.js` os textos de `dias_invalidos`, `ja_penalizada` e `penalidade_mudou`. O de `alvo_da_equipe` já existe, mas fala de pôr em observação: rever ao suspender e banir. O que a reversão não devolve está em `divergencias.md`.
+- **Telas (parte C):** `admin_penalidades_listar`, `admin_penalidade_detalhe`, `admin_penalidade_aplicar`, `admin_penalidade_reverter`, `admin_conta_atividade` e `admin_conta_trechos` estão prontas. O detalhe registra uma consulta na auditoria a cada abertura: a tela o pede uma vez só. As telas e os textos de erro estão feitos (partes C2A e C2B). O que a reversão não devolve está em `divergencias.md`.
 - **Alerta desfeito por um evento atrasado:** o sinal sem revisão sai na avaliação seguinte (até 5 minutos). O já revisado fica como registro.
 - **Histórico anterior à migração:** o deslocamento de uma conta só é avaliado quando ela agir de novo, sempre no último ano.
 - **Ação em andamento:** uma ação que já passou pela checagem quando a sanção é gravada ainda termina. É no máximo uma por pedido aberto. No banimento, o cron `revisar-banimentos` refaz, um minuto depois, as ocorrências da conta que foram publicadas, resolvidas ou postas em análise desde então. Até lá, ela pode contar.
@@ -112,3 +112,10 @@ As diferenças que já existem estão em `divergencias.md`.
 
 - **Imagens 05 e 06 de `provas/`:** não foram regravadas, porque não podem ser enviadas antes da resposta sobre os contornos. Ainda mostram o menu sem a contagem. Os dois pares passaram com 0 px fora das regiões.
 - **Tema inverso de 01, 05, 06 e 35:** nunca foram pares aprovados e hoje reprovam por falta de ajuste na prova. Em 01 e 35 falta declarar a cor de "Ver em tabela" para o tema trocado; em 05 e 06 a captura acha que o mapa escuro está em branco.
+
+## Lote 05, parte C2B (suspender, banir e Penalidades)
+
+- **Redirecionamento de `#/admin`, esperando decisão:** ainda não foi ligado. Os pares 17 e 18 de `v5:final` fotografam a tela antiga em `#/admin`, e as métricas das perguntas só existem nela até o lote 09 (D21). Há uma mudança pronta e provada, fora do repositório: `#/admin` leva ao painel novo, `#/admin?antigo` mantém a tela anterior, um link em Configurações leva às métricas, e os dois pares passam a usar o endereço novo.
+- **`da_equipe` na ficha:** é o que o servidor diz na hora da leitura. Se a pessoa entrar na equipe depois, a sanção é recusada com o texto próprio.
+- **Banimentos sem linha em `app.penalidades`** (os da semente, gravados direto no perfil): a ficha não os vê e ofereceria a sanção, que o servidor recusa. Contas banidas não entram na fila, então o caso é raro.
+- **E3 (parte D):** falta o E2E de suspender, expirar, banir e reverter. O E1 já confere a lista e os botões por permissão.
