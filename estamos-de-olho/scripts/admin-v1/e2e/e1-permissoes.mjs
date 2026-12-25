@@ -3,17 +3,20 @@
 //    perfis e o dono. Em cada uma: o menu, o endereço direto de cada tela (carga nova) e a chamada direta
 //    de cada RPC admin_* do catálogo pelo supabase-js da própria página.
 // 2. As negativas levam alvos reais e a impressão digital do banco não pode mudar.
-// 3. Sessão já aberta: perde o acesso quando o dono, em outro contexto, desativa o membro ou tira a área.
+// 3. Sessão já aberta: perde o acesso quando o dono, em outro contexto, desativa o membro ou tira a área, também com o
+//    formulário da decisão, da sanção e da reversão já preenchido na tela.
 // 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
 // 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
+// Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim.
 // O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel. As
 // telas dos próximos lotes só mostram "Área em preparação": nelas se confere o acesso, não o conteúdo.
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
 import { ARQUIVO_CONTAS, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
+import { apagarCasosModeracao, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
 import { CONTAS, criarContas, FIXTURE, matrizDe } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, codigoDe, entrar, lerContas, subirPrevia } from '../previa.mjs'
-import { abrir, assentar, baixarPelaTela, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
+import { abrir, abrirDaFila, assentar, baixarPelaTela, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
 
 const AREAS = FIXTURE.areas
 const TELAS = [...AREAS, 'administradores']
@@ -66,6 +69,40 @@ const RPCS = {
   admin_ocorrencia_ficha: { portao: ['lista', 'R'], a: (r) => ({ p_problema: r.analise }), inofensivo: { p_problema: NADA }, responde: 'nao_encontrado' },
   admin_nota_adicionar: { portao: ['lista', 'W'], a: (r) => ({ p_problema: r.analise, p_texto: 'Nota intrusa', p_operacao: randomUUID() }), inofensivo: { p_problema: NADA, p_texto: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado' },
   admin_acompanhar: { portao: ['lista', 'W'], a: (r) => ({ p_problema: r.analise, p_ligado: true, p_operacao: randomUUID() }), inofensivo: { p_problema: NADA, p_ligado: true, p_operacao: randomUUID() }, responde: 'nao_encontrado' },
+  admin_fila_listar: { portao: ['moderacao', 'R'], a: () => ({ p_filtros: {}, p_aba: 'pendentes', p_tipo: null, p_ordem: 'recentes', p_pagina: 1 }), responde: 'ok' },
+  admin_fila_contagem: { portao: ['moderacao', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_sinal_detalhe: { portao: ['moderacao', 'R'], a: (r) => ({ p_item: r.item }), responde: 'ok' },
+  admin_contas_em_observacao: { portao: ['moderacao', 'R'], a: () => ({ p_pagina: 1 }), responde: 'ok' },
+  admin_conta_atividade: { portao: ['moderacao', 'R'], a: (r) => ({ p_usuario: r.suspeita, p_grupo: 'tudo', p_dias: 365 }), responde: 'ok' },
+  admin_conta_trechos: { portao: ['moderacao', 'R'], a: (r) => ({ p_usuario: r.suspeita, p_dia: '2026-12-21' }), responde: 'ok' },
+  // As que escrevem levam, nas negativas, o pedido inteiro que daria certo para quem pode.
+  admin_decidir_problema: {
+    portao: ['moderacao', 'W'], a: (r) => ({ p_problema: r.publicacao, p_motivo_fila: 'publicacao', p_decisao: 'aprovar', p_motivo: 'Intrusa', p_estado_esperado: r.estado_publicacao, p_operacao: randomUUID() }),
+    inofensivo: { p_problema: NADA, p_motivo_fila: 'publicacao', p_decisao: 'aprovar', p_motivo: 'x', p_estado_esperado: {}, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_decidir_relato: {
+    portao: ['moderacao', 'W'], a: (r) => ({ p_relato: r.relato, p_decisao: 'ocultar', p_motivo: 'Intrusa', p_estado_esperado: { denuncias: r.denuncias }, p_operacao: randomUUID() }),
+    inofensivo: { p_relato: NADA, p_decisao: 'ocultar', p_motivo: 'x', p_estado_esperado: { denuncias: [] }, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_decidir_conta: {
+    portao: ['moderacao', 'W'], a: (r) => ({ p_usuario: r.suspeita, p_decisao: 'manter', p_motivo: 'Intrusa', p_sinais: r.sinais, p_estado_esperado: r.estado_conta, p_operacao: randomUUID() }),
+    inofensivo: { p_usuario: NADA, p_decisao: 'manter', p_motivo: 'x', p_sinais: [], p_estado_esperado: {}, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_penalidades_listar: { portao: ['penalidades', 'R'], a: () => ({ p_filtros: {}, p_pagina: 1 }), responde: 'ok' },
+  admin_penalidade_detalhe: { portao: ['penalidades', 'R'], a: (r) => ({ p_penalidade: r.penalidade }), responde: 'ok' },
+  admin_devolucao_ocorrencia: { portao: ['penalidades', 'R'], a: (r) => ({ p_problema: r.devolver }), responde: 'ok' },
+  admin_penalidade_aplicar: {
+    portao: ['penalidades', 'W'], a: (r) => ({ p_usuario: r.suspeita, p_tipo: 'suspensao', p_dias: 7, p_motivo: 'Intrusa', p_operacao: randomUUID() }),
+    inofensivo: { p_usuario: NADA, p_tipo: 'suspensao', p_dias: 7, p_motivo: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_penalidade_reverter: {
+    portao: ['penalidades', 'W'], a: (r) => ({ p_penalidade: r.penalidade, p_motivo: 'Intrusa', p_versao: r.versao_penalidade, p_operacao: randomUUID() }),
+    inofensivo: { p_penalidade: 0, p_motivo: 'x', p_versao: 1, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_devolver_banimento: {
+    portao: ['penalidades', 'W'], a: (r) => ({ p_problema: r.devolver, p_caso: r.caso, p_motivo: 'Intrusa', p_estado: r.estado_caso, p_operacao: randomUUID() }),
+    inofensivo: { p_problema: NADA, p_caso: NADA, p_motivo: 'x', p_estado: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
   // Por área, logo abaixo; sem portão próprio: admin_sessao, admin_resumo, admin_equipe_vincular.
   admin_registrar_acesso: { portao: 'por_area' },
   admin_mapa_bairros: { portao: 'por_area' },
@@ -110,7 +147,16 @@ const alvosReais = () => JSON.parse(sqlDescartavel(`select json_build_object(
   'denunciado', (select relato_id from public.denuncias where decisao is null order by relato_id limit 1),
   'membro', (select id from app.admin_equipe where email = 'consulta_teste@teste.local'),
   'versao', (select versao from app.admin_equipe where email = 'consulta_teste@teste.local'),
-  'auditoria', (select max(id) from app.admin_auditoria))`))
+  'auditoria', (select max(id) from app.admin_auditoria)) :: jsonb
+  || (select jsonb_build_object('publicacao', p.id, 'estado_publicacao', app.problema_estado(p)) from public.problemas p
+       where p.protocolo > ${ULTIMO_PROTOCOLO} and p.analise_motivo = 'publicacao' and p.em_analise order by p.protocolo limit 1)
+  || (select jsonb_build_object('suspeita', c.id, 'item', 'conta:' || c.id, 'estado_conta', app.conta_estado(c),
+        'sinais', (select jsonb_agg(s.sinal_id) from app.sinais_pendentes() s where s.usuario_id = c.id)) from public.perfis c where c.id = '${idDaConta('mao_dupla')}')
+  || (select jsonb_build_object('relato', d.relato_id, 'denuncias', jsonb_agg(d.id)) from public.denuncias d join public.relatos r on r.id = d.relato_id join public.problemas p on p.id = r.problema_id
+       where d.decisao is null and p.protocolo > ${ULTIMO_PROTOCOLO} group by d.relato_id order by d.relato_id limit 1)
+  || (select jsonb_build_object('penalidade', x.id, 'versao_penalidade', x.versao) from app.penalidades x where x.usuario_id = '${idDaConta('segunda_vez')}' and x.encerrada_em is null)
+  || (select jsonb_build_object('devolver', p.id, 'caso', app.devolucao_caso(p.id, x.caso), 'estado_caso', app.devolucao_estado(p.id, x.id)) from app.penalidades x
+        join public.sorteios s on s.usuario_id = x.usuario_id join public.problemas p on p.id = s.problema_id where x.usuario_id = '${idDaConta('sem_rastro')}')`))
 // O que uma negativa não pode mudar (sem o que o pg_cron da pilha mexe sozinho).
 const digital = () => sqlDescartavel(`select json_build_object(
   'config', (select md5(string_agg(chave || '=' || valor, ',' order by chave)) from public.config),
@@ -122,6 +168,12 @@ const digital = () => sqlDescartavel(`select json_build_object(
   'decididas', (select count(*) from public.denuncias where decisao is not null),
   'equipe', (select md5(string_agg(e::text, ',' order by id)) from app.admin_equipe e),
   'permissoes', (select md5(string_agg(p::text, ',' order by membro_id, area)) from app.admin_permissoes p),
+  'observadas', (select count(*) from public.perfis where em_observacao),
+  'publicados', (select count(*) from public.problemas where status in ('aberto', 'resolvido')),
+  'pontos', (select sum(pontos) from public.pontos_lancamentos),
+  'revisoes', (select count(*) from app.sinais_revisao),
+  'penalidades', (select md5(string_agg(x::text, ',' order by id)) from app.penalidades x),
+  'quedas', (select count(*) from app.penalidade_quedas),
   'notas', (select count(*) from app.admin_notas),
   'acompanhamentos', (select count(*) from app.admin_acompanhamentos),
   'operacoes', (select count(*) from app.admin_operacoes),
@@ -150,7 +202,7 @@ const passa = (s, portao) => s.estado === 'pronto' && (portao === 'dono' ? Boole
 // Os números do banco no recorte padrão, e só os caminhos que a pessoa pode seguir. A lista conta as recusadas (D13).
 const totalDaLista = () => Number(sqlDescartavel("select count(*) from app.admin_recorte_base(app.admin_filtros('{}'))"))
 const totalPadrao = () => Number(sqlDescartavel("select count(*) from app.admin_recorte(app.admin_filtros('{}'))"))
-// A fila inteira, com ou sem os controles conforme a letra W; as contas da ficha são do E2E da decisão (parte D).
+// A fila inteira, com ou sem os controles conforme a letra W; o que cada papel vê na ficha é do E4.
 async function conteudoDaModeracao(s, page) {
   await page.locator('.qtable tbody tr').first().waitFor()
   const total = Number(sqlDescartavel('select count(*) from app.fila_itens()'))
@@ -166,7 +218,7 @@ async function conteudoDaModeracao(s, page) {
   igual('#moderacao: decidir só com Alterar', await page.locator('#review-box .decide').count() > 0, (letrasDe(s).moderacao ?? '').includes('W'))
 }
 
-// As penalidades do banco, com ou sem Reverter conforme a letra W. As sanções e a reversão são do E3 (parte D).
+// As penalidades do banco, com ou sem Reverter conforme a letra W. As sanções e a reversão são do E3.
 async function conteudoDasPenalidades(s, page) {
   await page.locator('.central > div:last-child > :is(.scroll, .empty:not([role=status]))').first().waitFor()
   const ativas = Number(sqlDescartavel('select count(*) from app.penalidades p join public.perfis pf on pf.id = p.usuario_id and not pf.excluido where p.encerrada_em is null and (p.termina_em is null or p.termina_em > app.agora())'))
@@ -238,7 +290,7 @@ function conferirNegada(s, nome, def, r) {
 
 async function rpcsDaSessao(s, page) {
   const reais = alvosReais()
-  if (Object.values(reais).some((v) => v == null)) throw new ErroCurto('Faltam alvos reais: aplique a semente (admin-v1:semear -- --aplicar).')
+  if (!Object.hasOwn(reais ?? {}, 'caso') || Object.values(reais).some((v) => v == null)) throw new ErroCurto('Faltam alvos reais: aplique a semente (admin-v1:semear -- --aplicar).')
   const antes = digital()
   for (const [nome, def] of Object.entries(RPCS)) {
     if (!Array.isArray(def.portao) && def.portao !== 'dono') continue
@@ -310,6 +362,9 @@ export async function e1() {
   const previa = await subirPrevia()
   let navegador
   try {
+    // Com a hora real, o cron encerraria as suspensões vencidas no meio da prova: encerra antes.
+    criarCasosModeracao()
+    sqlDescartavel('select app.encerrar_penalidades()')
     navegador = await abrirNavegador('chrome')
     const problemas = []
     const contexto = async (sessao) => {
@@ -334,6 +389,7 @@ export async function e1() {
     }
 
     await sessaoAberta({ contas, contexto, base: previa.base })
+    await formularioAberto({ contas, contexto, base: previa.base })
     await semOMapa({ contas, contexto, base: previa.base })
     await outrosCaminhos({ contas, contexto, base: previa.base })
     em('página')
@@ -341,6 +397,7 @@ export async function e1() {
   } finally {
     await navegador?.close()
     previa.parar()
+    apagarCasosModeracao()
   }
   return { total: contador.total, falhas, porParte }
 }
@@ -399,6 +456,75 @@ async function sessaoAberta({ contas, contexto, base }) {
     'Cadastro atualizado,Acesso desativado,Acesso reativado,Cadastro atualizado')
   await dono.ctx.close()
   await membro.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// O dono tira só a letra Alterar com o formulário já preenchido na tela do membro: o envio é recusado, a tela diz, nada é
+// gravado, e quem só ficou com Ver continua vendo. As mesmas chamadas diretas, com alvos reais, também são negadas.
+async function formularioAberto({ contas, contexto, base }) {
+  em('formulário aberto')
+  const dono = await contexto(await entrar(contas.dono_teste))
+  await abrir(dono.page, base, 'administradores')
+  const quem = { moderacao: 'moderacao_teste', penalidades: 'gestao_teste' }
+  const idDe = (conta) => sqlDescartavel(`select id from app.admin_equipe where email = ${lit(conta + '@teste.local')}`)
+  const letras = (conta) => sqlDescartavel(`select string_agg(area || ler || alterar || exportar, ',' order by area) from app.admin_permissoes where membro_id = '${idDe(conta)}'`)
+  const marcar = async (conta, area, marcado) => {
+    await dono.page.locator(`[data-user="${idDe(conta)}"]`).click()
+    await dono.page.locator('#tm-save').waitFor()
+    await dono.page.locator(`[data-area="${area}"][data-perm="w"]`).setChecked(marcado)
+    const gravou = dono.page.waitForResponse((r) => r.url().endsWith('/rpc/admin_equipe_salvar') && r.request().method() === 'POST')
+    await dono.page.locator('#tm-save').click()
+    if (!(await gravou).ok()) throw new ErroCurto('admin_equipe_salvar recusou a mudança de permissão.')
+  }
+  const naFila = async (page, apelido) => { await abrir(page, base, 'moderacao'); await abrirDaFila(page, 'conta:' + idDaConta(apelido), apelido) }
+  const recusada = async (page, area, rpcName, enviar) => {
+    const antes = letras(quem[area])
+    await marcar(quem[area], area, false)
+    try {
+      const d = digital()
+      const veio = page.waitForResponse((r) => r.url().endsWith('/rpc/' + rpcName))
+      await enviar()
+      igual(`${rpcName}: o envio da tela é recusado`, [(await veio).ok(), (await (await veio).json()).message], [false, 'sem_permissao'])
+      await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Seu acesso mudou, e esta ação foi recusada. O painel foi atualizado.')
+      igual(`${rpcName}: nenhum diálogo aberto`, await page.locator('dialog[open]').count(), 0)
+      await page.waitForFunction(() => !document.querySelector('dialog, textarea')) // sai da página no evento close, logo depois
+      conferir(`${rpcName}: a ficha e o motivo saem da página`, true)
+      const reais = alvosReais()
+      for (const [nome, def] of Object.entries(RPCS)) {
+        if (Array.isArray(def.portao) && def.portao[0] === area) igual(`${nome}: ${def.portao[1] === 'W' ? 'negada' : 'segue'} sem Alterar`, (await rpc(page, nome, (def.portao[1] === 'W' ? def.a : def.inofensivo ? () => def.inofensivo : def.a)?.(reais) ?? {})).erro ?? 'ok', def.portao[1] === 'W' ? 'sem_permissao' : def.responde)
+      }
+      igual(`${rpcName}: nada foi gravado`, { ...JSON.parse(digital()), auditoria: 0 }, { ...JSON.parse(d), auditoria: 0 })
+      await abrir(page, base, area)
+      await page.locator(area === 'moderacao' ? '.qtable tbody tr' : '.penalties tbody tr').first().waitFor()
+      if (area === 'penalidades') igual('#penalidades: sem Reverter', await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), 0)
+      else {
+        await page.locator('.qtable .btn').first().click()
+        await page.locator('#sheet .casebody:not([aria-busy]) .signal').first().waitFor()
+        igual('#moderacao: sem decidir', await page.locator('#review-box .decide').count(), 0)
+      }
+    } finally { await marcar(quem[area], area, true) }
+    igual(`${quem[area]}: as permissões voltaram`, letras(quem[area]), antes)
+  }
+
+  const m = await contexto(await entrar(contas.moderacao_teste))
+  await naFila(m.page, 'mao_dupla')
+  await m.page.locator('#review-box [data-escolha=manter]').click()
+  await m.page.locator('#decision textarea').fill('Motivo escrito antes da mudança.')
+  await recusada(m.page, 'moderacao', 'admin_decidir_conta', () => m.page.locator('#decision [type=submit]:not([aria-disabled])').click())
+  await m.ctx.close()
+
+  const g = await contexto(await entrar(contas.gestao_teste))
+  await naFila(g.page, 'mao_dupla')
+  await g.page.locator('.pause-user').click()
+  await g.page.locator('#decision textarea').fill('Motivo escrito antes da mudança.')
+  await g.page.locator('#decision [type=submit]:not([aria-disabled])').click()
+  await recusada(g.page, 'penalidades', 'admin_penalidade_aplicar', () => g.page.locator('#decision [type=submit]:not([aria-disabled])', { hasText: 'Confirmar' }).click())
+  await abrir(g.page, base, 'penalidades')
+  await g.page.locator('.penalties .btn', { hasText: 'Reverter' }).first().click()
+  await g.page.locator('#revoke-form textarea').fill('Motivo escrito antes da mudança.')
+  await recusada(g.page, 'penalidades', 'admin_penalidade_reverter', () => g.page.locator('#revoke-form [type=submit]:not([aria-disabled])').click())
+  await g.ctx.close()
+  await dono.ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 

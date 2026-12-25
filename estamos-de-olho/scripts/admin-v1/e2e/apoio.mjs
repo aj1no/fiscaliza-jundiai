@@ -137,6 +137,16 @@ export async function esperarFicha(page, jo) {
   await page.waitForFunction((t) => document.querySelector('#sheet .protocol')?.textContent === t
     && !document.querySelector('#sheet .casebody').hasAttribute('aria-busy') && document.querySelector('#sheet .lugar span').textContent !== '…', jo)
 }
+// Na Moderação, já aberta: acha o item da fila ('problema:…', 'relato:…', 'fraude:…', 'conta:…') pela busca (protocolo ou
+// apelido), abre a ficha pelo botão da linha e espera o bloco da revisão.
+export async function abrirDaFila(page, item, busca) {
+  await page.locator('#qfind').fill(String(busca))
+  const linha = page.locator(`.qtable tr[data-review="${item}"]`)
+  await linha.locator(`[data-foco="acao-${item}"]`).click()
+  await page.locator('#sheet .casebody:not([aria-busy]) #review-box .signal').first().waitFor()
+}
+// O botão de enviar da decisão, da sanção ou da reversão, já fora da espera entre as etapas.
+export const enviarDe = (page, rotulo, form = '#decision') => page.locator(`${form} [type=submit]:not([aria-disabled]):enabled`, { hasText: rotulo })
 export const lugarNaFicha = (page) => page.locator('#sheet .lugar span').textContent()
 export async function abrirDaLista(page, jo) {
   await linhaDe(page, jo).click()
@@ -223,11 +233,14 @@ async function comPainel(contador, contas, fazer, aoAbrir) {
 // Roda as partes de uma prova ({nome: função}; so: nomes, para rodar só alguns) e devolve o banco como estava.
 // A ordem importa: primeiro volta o que uma execução interrompida deixou; depois as contas, que as capturas apagam e
 // aqui são refeitas; só então se guarda o original.
+// cenario: { criar, apagar } (casos-moderacao.mjs), posto depois de guardar o original e tirado antes de conferir.
 const PRAZO_DO_FIM = 15000
-export async function rodarPartes(contador, partes, so = Object.keys(partes)) {
+export async function rodarPartes(contador, partes, so = Object.keys(partes), cenario = null) {
+  await cenario?.apagar()
   await recuperarFichas()
   const contas = await contasDeTeste()
   const guarda = guardarFichas()
+  const desfazer = async () => { await cenario?.apagar(); return guarda.desfazer() }
   let navegador
   let interrompida = false
   // Ctrl+C: sem navegador, a parte em curso falha e passa pelo `finally`, que desfaz. Se ela não cair, desfaz daqui.
@@ -235,11 +248,12 @@ export async function rodarPartes(contador, partes, so = Object.keys(partes)) {
     interrompida = true
     console.log('Interrompida: desfazendo o que a prova mudou…')
     navegador?.close().catch(() => {})
-    setTimeout(() => guarda.desfazer().finally(() => process.exit(130)), PRAZO_DO_FIM)
+    setTimeout(() => desfazer().finally(() => process.exit(130)), PRAZO_DO_FIM)
   }
   process.once('SIGINT', aoInterromper)
   let falta
   try {
+    await cenario?.criar()
     await comPainel(contador, contas, async (o) => {
       for (const p of so) {
         contador.em(p)
@@ -248,7 +262,7 @@ export async function rodarPartes(contador, partes, so = Object.keys(partes)) {
       }
     }, (n) => { navegador = n })
   } finally {
-    falta = await guarda.desfazer()
+    falta = await desfazer()
     process.off('SIGINT', aoInterromper)
     if (interrompida) {
       console.log(falta.length ? `Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.` : 'Banco de volta ao original.')

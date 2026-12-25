@@ -33,6 +33,7 @@ const CONTAS = [
   ['carro_rapido', '2026-04-11 10:00-03'], ['vira_noite', '2026-04-12 10:00-03'],
   ['mao_dupla', '2026-04-13 10:00-03'], ['fim_de_tarde', '2026-04-14 10:00-03'], ['praca_nova', '2026-04-15 10:00-03'],
   ['rua_de_cima', '2026-07-01 10:00-03'], ['duas_rodas', '2026-07-02 10:00-03'], ['ponto_final', '2026-07-03 10:00-03'], ['segunda_vez', '2026-07-04 10:00-03'],
+  ['sem_rastro', '2026-07-05 10:00-03'], // banida e depois excluída pela própria pessoa: o perfil fica, sem apelido nem login
 ]
 
 // ----- lugares ----- sem nenhuma ocorrência da semente a menos de 165 m (a pergunta procura até 150 m)
@@ -42,7 +43,7 @@ const EM = {
   aprovado: [-23.186, -46.892], recusado: [-23.182, -46.882], falso: [-23.18, -46.888], ocultado: [-23.174, -46.904], dispensado: [-23.172, -46.916],
   dupla1: [-23.186, -46.906], dupla2: [-23.184, -46.902], dupla3: [-23.178, -46.914], emFila: [-23.172, -46.872],
   rapido1: [-23.206, -46.88], rapido2: [-23.172, -46.842], noite1: [-23.204, -46.864], noite2: [-23.17, -46.918],
-  maoDupla: [-23.188, -46.87], fimDeTarde: [-23.184, -46.852], pracaNova: [-23.178, -46.858],
+  maoDupla: [-23.188, -46.87], devolver: [-23.164, -46.908], fimDeTarde: [-23.184, -46.852], pracaNova: [-23.178, -46.858],
 }
 
 // ----- os passos: [hora de São Paulo, SQL], postos em ordem no fim -----
@@ -139,6 +140,13 @@ function passos() {
   reverte(11, '09:00', 'ban-revertido-fim', 'ponto_final', 'A pessoa comprovou que a conta é única.')
   pune(15, '11:00', 'substituida', 'segunda_vez', 'suspensao', 15, 'Relatos falsos em sequência.')
   pune(17, '17:00', 'substituida-fim', 'segunda_vez', 'banimento', null, 'Repetiu os relatos falsos durante a suspensão.')
+  // Quem foi banida se excluiu depois: a ocorrência perdeu a resposta dela e voltou à validação, e quem contribuiu perdeu os
+  // pontos. É o caso da devolução aos moradores (admin_devolucao_ocorrencia).
+  { const v = doCaso(15)
+    relato(12, '09:00', v[0], 'devolver', 'calcada', 'Degrau solto na escadaria.')
+    resposta(12, '10:30', v[1], 'devolver', 'sim'); resposta(12, '12:30', 'sem_rastro', 'devolver', 'sim')
+    pune(18, '12:00', 'devolver', 'sem_rastro', 'banimento', null, 'Conta criada para confirmar problemas.')
+    em(dia(19, '12:00'), "perform pg_temp.sou('sem_rastro'); perform public.excluir_minha_conta();") }
   for (const [d, h] of [[5, '10:01'], [19, '15:31'], [22, '15:25']]) expira(d, h)
   // O sort é estável: na mesma hora, vale a ordem de cima.
   return p.sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0))
@@ -197,7 +205,8 @@ const BANIDAS_NA_SEMENTE = ['conta_2042', 'conta_2105']
 // morador de teste fez, as penalidades e a auditoria destes objetos (o protocolo volta a ser usado, e uma linha antiga
 // apontaria para a ocorrência errada).
 const SQL_APAGAR = `
-create temp table _c on commit drop as select id, email::text like 'caso\\_%' as sai from auth.users where email::text like 'caso\\_%@teste.local' or email = 'cidadao_teste@teste.local';
+create temp table _c on commit drop as select id, true as sai from public.perfis where id in (${CONTAS.map(([a]) => `'${idDaConta(a)}'`).join(', ')})
+  union select id, false from auth.users where email = 'cidadao_teste@teste.local';
 create temp table _k on commit drop as select id from public.perfis where apelido in (${DO_KIT.map(lit).join(', ')});
 create temp table _p on commit drop as select id from public.problemas where protocolo > ${ULTIMO_PROTOCOLO};
 create temp table _o on commit drop as select distinct a.id, a.operacao_id from app.admin_auditoria a
@@ -247,6 +256,19 @@ ${idsPadrao('gen_random_uuid()')}
 commit;`)
 }
 
+// A ocorrência de um caso, pelo lugar dele (cada lugar tem uma, menos os das ações em sequência).
+export function idDoCaso(nome) {
+  const [lat, lng] = EM[nome]
+  return sqlDescartavel(`select id from public.problemas where protocolo > ${ULTIMO_PROTOCOLO} and extensions.st_dwithin(ponto, app.ponto_de(${lat}, ${lng}), 5) order by protocolo limit 1`)
+}
+export const lugarDoCaso = (nome) => EM[nome]
+
+// Para as provas que mexem nele (rodarPartes): entra com o relógio fixo, sai sem deixar nada.
+export const CENARIO = {
+  async criar() { await fixar(); criarCasosModeracao() },
+  async apagar() { apagarCasosModeracao(); await soltar() },
+}
+
 // O retrato do cenário: igual a cada vez que ele é criado.
 export const resumo = () => sqlDescartavel(`
 select 'fila|' || i.tipo || '|' || i.causa || '|' || coalesce(pr.protocolo::text, '-') || '|' || coalesce(pf.apelido::text, '-') || '|' || (i.data_fila at time zone 'UTC') || '|' || i.item
@@ -255,7 +277,7 @@ select 'fila|' || i.tipo || '|' || i.causa || '|' || coalesce(pr.protocolo::text
 union all select 'ocorrência|' || protocolo || '|' || categoria || '|' || status || '|' || em_analise || '|' || coalesce(analise_motivo, '-') || '|' || coalesce((select causa from app.analise_causa c where c.problema_id = p.id), '-') || '|' || (criado_em at time zone 'UTC')
   from public.problemas p where protocolo > ${ULTIMO_PROTOCOLO}
 union all select 'conta|' || apelido || '|' || em_observacao || '|' || banido || '|' || coalesce((observacao_desde at time zone 'UTC')::text, '-') from public.perfis where id in (select id from auth.users where email::text like 'caso\\_%')
-union all select 'penalidade|' || pf.apelido || '|' || x.tipo || '|' || coalesce(x.dias::text, '-') || '|' || (x.inicio at time zone 'UTC') || '|' || coalesce(x.encerrada_motivo, 'em aberto') from app.penalidades x join public.perfis pf on pf.id = x.usuario_id
+union all select 'penalidade|' || coalesce(pf.apelido::text, 'conta excluída') || '|' || x.tipo || '|' || coalesce(x.dias::text, '-') || '|' || (x.inicio at time zone 'UTC') || '|' || coalesce(x.encerrada_motivo, 'em aberto') from app.penalidades x join public.perfis pf on pf.id = x.usuario_id
 union all select 'decisão|' || a.acao || '|' || coalesce(a.contexto->>'rotulo', '-') || '|' || coalesce(a.protocolo::text, '-') || '|' || (a.criado_em at time zone 'UTC') from app.admin_auditoria a
  where a.operacao_id is not null and (a.protocolo > ${ULTIMO_PROTOCOLO} or a.area = 'penalidades' or a.objeto_id in (select id::text from auth.users))
 order by 1`)
