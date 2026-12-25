@@ -12,6 +12,7 @@ import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, pintarAvisoDoMapa } from '../pecas.js'
 import { registrarCache, sinalGlobal } from '../sessao.js'
 import { focoDaRevisao, notaDaDecisao, pintarRevisao, temDecisaoPorEnviar } from './decisao.js'
+import { pintarDevolucao } from './devolucao.js'
 import { deixarLugar, dizerFalha, fichaAberta, tomarLugar } from './ficha-aberta.js'
 import { autorCompleto, nomeDoAutor, pintarLinhaDoTempo, quando, rotuloDaDecisao } from './ficha-linha.js'
 import { falhaDaNota, juntarNotas, pintarNotas, temRascunho } from './ficha-notas.js'
@@ -71,6 +72,8 @@ export function abrirFicha(primeiro, {
   let velha = null // depois de uma decisão, com outra aba à vista: Resumo espera a releitura. { erro } se ela falhou
   let porDizer = null // { texto, certo }: a decisão que a releitura do Resumo ainda não mostrou
   let resultado = null // a decisão que acabou de ser registrada aqui
+  let devolvida = null // a devolução que acabou de ser registrada aqui (telas/devolucao.js)
+  let focoNaDevolucao = false // a ficha foi relida por causa dela
   let fotos = null
   let mapa = null
   let vez = 0 // cada desenho do corpo; o que chega de um desenho anterior não pinta
@@ -147,7 +150,7 @@ export function abrirFicha(primeiro, {
   // ===== leitura =====
   async function mostrar(novo) {
     if (novo !== primeiro) aoSairDaPrimeira?.()
-    if (novo !== item) resultado = null
+    if (novo !== item) resultado = devolvida = null
     const dela = novo === item ? null : porDizer // foi para outra ficha antes de ver o que aconteceu
     item = novo
     ficha = velha = null
@@ -350,6 +353,7 @@ export function abrirFicha(primeiro, {
     if (!deFora) {
       const revisao = pintarModeracao()
       partes.push(revisao)
+      if (can('penalidades', 'r')) partes.push(pintarADevolver())
     }
     fotos = criarFotos(cliente, [...new Set(f.relatos.map((r) => r.foto_path).filter(Boolean))])
     f.relatos.forEach((r, i) => partes.push(pintarRelato(r, i)))
@@ -371,6 +375,27 @@ export function abrirFicha(primeiro, {
     partes.push(rotulo, no('p', null, f.bairro ?? SEM_BAIRRO), lugarDoMapa, no('small', null, 'GeoJundiaí · © OpenStreetMap'))
     if (f.possiveis_duplicatas.length) partes.push(...pintarDuplicatas(f.possiveis_duplicatas))
     return partes
+  }
+
+  // Só aparece alguma coisa se um banimento de conta já excluída derrubou esta ocorrência.
+  function pintarADevolver() {
+    const minha = vez
+    const meu = item
+    return pintarDevolucao({
+      problema: item.id, nome: protocoloTexto(ficha.protocolo), situacao: ficha.situacao, dados, avisar, feita: devolvida,
+      naTela: () => minha === vez && !sinal.aborted,
+      focar() { const f = focoNaDevolucao && document.activeElement === titulo; focoNaDevolucao = false; return f },
+      aoMudar: () => aoDecidir?.(),
+      aoReler(resultado, texto) {
+        if (sinal.aborted || item !== meu) return false
+        if (resultado) devolvida = resultado
+        if (aba !== 'Resumo') { avisarAqui(texto, { certo: Boolean(resultado) }); relerPorBaixo(); return true }
+        titulo.focus({ preventScroll: true })
+        focoNaDevolucao = true
+        mostrar(meu)
+        return true
+      },
+    })
   }
 
   function pintarRelato(r, i) {

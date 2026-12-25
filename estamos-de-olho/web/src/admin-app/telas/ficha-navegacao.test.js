@@ -33,7 +33,7 @@ function abrir(extra = {}, letras = 'RW') {
     storage: { from: () => ({ createSignedUrls: async (ps) => { assinaturas.push(ps); return { data: ps.map((p) => ({ path: p, signedUrl: 'https://assinada/' + p, error: null })) } } }) },
   }
   opcoes = {
-    dados: criarDados({ cliente }), cliente, can: (_a, l) => letras.includes(l.toUpperCase()), avisar: vi.fn(),
+    dados: criarDados({ cliente }), cliente, can: (a, l) => a !== 'penalidades' && letras.includes(l.toUpperCase()), avisar: vi.fn(),
     importar: async () => ({ criarMapaDaFicha: () => { const m = { remove: vi.fn(), resize() {} }; mapas.push(m); return m } }),
     sequencia: {
       lugar: vi.fn(async (i) => { const n = Number(i.id.slice(3)); return { anterior: n > 1 ? item(n - 1) : null, proxima: n < 3 ? item(n + 1) : null, fora: false, rotulo: `${n} de 3` } }),
@@ -63,6 +63,59 @@ describe('abrir, navegar e fechar', () => {
     expect(sheet().textContent).toContain('JO-00001')
     expect(sheet().textContent).toContain('1 de 3')
     expect(sheet().getAttribute('aria-labelledby')).toBe('case-title')
+  })
+  it('com Penalidades, a ficha é lida uma vez e o que há a devolver é outra leitura', async () => {
+    const antes = responder
+    responder = (nome, a) => (nome === 'admin_devolucao_ocorrencia' ? { pode_devolver: true, casos: [] } : antes(nome, a))
+    abrir({ can: () => true })
+    await assentar()
+    expect(nomes()).toEqual(['admin_ocorrencia_ficha', 'admin_devolucao_ocorrencia'])
+    expect(sheet().querySelector('div#devolucao').textContent).toBe('')
+  })
+  it('depois de devolver, a ficha é relida e o resultado fica à vista', async () => {
+    const antes = responder
+    let casos = [{ caso: 'c1', estado: 'e1', publicacao: true, conserto: false, pessoas: 2, pontos: 25, outras: false, outro_banimento: false }]
+    const aoDecidir = vi.fn()
+    responder = (nome, a) => {
+      if (nome === 'admin_devolucao_ocorrencia') return { pode_devolver: true, casos }
+      if (nome !== 'admin_devolver_banimento') return antes(nome, a)
+      casos = []
+      return { protocolo: 1, situacao_antes: 'validacao', situacao: 'aberto', ocorrencias_mudaram: 1, pessoas: 2, pontos: 25 }
+    }
+    abrir({ can: () => true, aoDecidir })
+    await assentar()
+    const bloco = () => sheet().querySelector('div#devolucao')
+    comTexto(bloco(), 'button', 'Devolver aos moradores').click()
+    expect(bloco().textContent).toContain('A situação atual dela é Em aberto.') // a da ficha
+    const campo = bloco().querySelector('textarea')
+    campo.value = 'Engano'
+    campo.disparar('input')
+    for (let i = 0; i < 2; i++) { bloco().querySelector('form').disparar('submit', { preventDefault() {} }); await assentar() }
+    expect(nomes().filter((n) => n === 'admin_ocorrencia_ficha')).toHaveLength(2)
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+    expect(bloco().textContent).toContain('Devolução registrada')
+    expect(bloco().textContent).not.toContain('Banimento de uma conta já excluída')
+  })
+  it('se o caso mudou, a ficha inteira é relida e o foco volta ao motivo', async () => {
+    const antes = responder
+    const casos = [{ caso: 'c9', estado: 'e1', publicacao: true, conserto: false, pessoas: 2, pontos: 25, outras: false, outro_banimento: false }]
+    responder = (nome, a) => {
+      if (nome === 'admin_devolucao_ocorrencia') return { pode_devolver: true, casos }
+      if (nome === 'admin_devolver_banimento') throw new Error('estado_mudou')
+      return antes(nome, a)
+    }
+    abrir({ can: () => true })
+    await assentar()
+    const bloco = () => sheet().querySelector('div#devolucao')
+    comTexto(bloco(), 'button', 'Devolver aos moradores').click()
+    const campo = bloco().querySelector('textarea')
+    campo.value = 'Engano'
+    campo.disparar('input')
+    for (let i = 0; i < 2; i++) { bloco().querySelector('form').disparar('submit', { preventDefault() {} }); await assentar() }
+    await assentar()
+    expect(nomes().filter((n) => n === 'admin_ocorrencia_ficha')).toHaveLength(2)
+    expect(bloco().querySelector('textarea').value).toBe('Engano')
+    expect(document.activeElement).toBe(bloco().querySelector('textarea'))
   })
   it('o texto do cidadão entra como texto', async () => {
     abrir()

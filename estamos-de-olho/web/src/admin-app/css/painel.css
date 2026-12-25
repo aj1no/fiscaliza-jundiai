@@ -71,6 +71,8 @@
 #review-box>.decide+div:empty{display:none}
 #review-box>*+.signal{margin-top:18px}
 #review-box>.last-review:first-child{margin-top:0}
+/* A devolução aos moradores não existe no kit: a caixa dela se separa do relato como a da revisão. */
+#devolucao:has(.signal,.last-review){margin-bottom:21px;padding-bottom:18px;border-bottom:1px solid var(--edge)}
 .signal b.conta{margin-top:12px}
 .evidencia{border-top:1px solid var(--edge);margin-top:11px;padding-top:11px}
 .evidencia b{color:var(--ink);font-size:13px}.casebody .evidencia p{margin-top:4px}

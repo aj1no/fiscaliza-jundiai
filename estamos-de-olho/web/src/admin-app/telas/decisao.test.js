@@ -59,7 +59,7 @@ const soConsulta = (nomes) => {
 const base = (letras) => {
   const cliente = { rpc: (nome, args) => {
     chamadas.push({ nome, args })
-    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? Promise.resolve(moderacao).then((m) => ficha(m, extraDaFicha)) : nome === 'admin_sinal_detalhe' ? detalhe() : nome === 'admin_penalidades_listar' ? ativas(args) : decidir(nome, args)))
+    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? Promise.resolve(moderacao).then((m) => ficha(m, extraDaFicha)) : nome === 'admin_sinal_detalhe' ? detalhe() : nome === 'admin_penalidades_listar' ? ativas(args) : nome === 'admin_devolucao_ocorrencia' ? { pode_devolver: true, casos: [] } : decidir(nome, args)))
     return r.then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
   } }
   return { dados: criarDados({ cliente }), cliente, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), avisar, aoDecidir }
