@@ -70,6 +70,9 @@ import {
   UserRoundSearch,
   Copy,
   Route,
+  TriangleAlert,
+  List,
+  ShieldAlert,
 } from 'lucide'
 
 const MAPA = {
@@ -141,6 +144,9 @@ const MAPA = {
   'user-round-search': UserRoundSearch,
   'copy': Copy,
   'route': Route,
+  'triangle-alert': TriangleAlert,
+  'list': List,
+  'shield-alert': ShieldAlert,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

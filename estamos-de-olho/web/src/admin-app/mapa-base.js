@@ -45,6 +45,14 @@ export function criarMapaDaFicha(caixa, ponto) {
   return m
 }
 
+// O mapa da atividade da conta (dash.js:1098-1100): zoom à esquerda e o crédito dentro dele.
+export function criarMapaDaConta(caixa, ponto) {
+  const m = criarMapa(caixa, { center: ponto, zoom: 14, locale: LOCAL, style: estiloCidade(document.body.classList.contains('dark')) })
+  m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-left')
+  m.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'GeoJundiaí · © OpenStreetMap' }))
+  return m
+}
+
 export function marcador(elemento, ponto, mapa) {
   return new maplibregl.Marker({ element: elemento }).setLngLat(ponto).addTo(mapa)
 }
