@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(82);
+select plan(83);
 
 -- A conta banida por engano que se excluiu (lote 05, parte C3): devolver às outras pessoas o que caiu com o banimento, sem
 -- recriar a conta nem dizer de quem era (D9).
@@ -157,7 +157,7 @@ select is(tests.erro_como(tests.id('ana'), x), 'sem_permissao', 'cidadã: ' || l
   from unnest(array[format('select admin_devolucao_ocorrencia(%L)', :'p3'), tests.pedido(:'p3', :'caso', :'estado')]) x;
 select ok(not has_function_privilege('anon', p.oid, 'execute'), 'sem conta, nada: ' || p.proname) from pg_proc p where p.proname ~ '^admin_devol';
 select ok(not has_function_privilege('authenticated', p.oid, 'execute'), 'interna: ' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
- where p.proname in ('travar_penalidade', 'desfazer_penalidade', 'devolucao_quedas', 'devolucao_caso', 'devolucao_estado');
+ where p.proname in ('travar_penalidade', 'desfazer_penalidade', 'devolucao_quedas', 'devolucao_caso', 'devolucao_estado', 'devolucao_ponto');
 
 -- ===== recusas =====
 select tests.ator(:'adm');

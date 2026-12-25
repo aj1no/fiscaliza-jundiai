@@ -297,7 +297,8 @@ select (x->>'caso') || ' ' || (x->>'estado') from jsonb_array_elements(public.ad
 
     // Outra autora se exclui enquanto a devolução corre. A última ocorrência tem um relato a mais e não caiu: o ponto dela ali
     // é antigo e fica, como fica para quem se exclui sem devolução nenhuma. Quem trava primeiro a linha da conta (a exclusão,
-    // ou os pontos que a devolução lhe dá) faz a outra esperar.
+    // ou os pontos que a devolução lhe dá) faz a outra esperar. Republicada: a primeira caiu, os moradores a publicaram de novo
+    // e a autora ganhou um ponto com outro id, que a devolução troca pelo original. Ele também já era dela.
     const relatoAMais = () => {
       sqlDescartavel(`begin;
 insert into public.relatos (problema_id, ciclo, usuario_id, categoria, ponto) values (${uuid(problemas[N - 1])}, 1, ${uuid(c.d)}, 'buraco', app.ponto_de(-23.1857, -46.8978));
@@ -306,13 +307,23 @@ insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pon
     }
     const linhas = () => sqlDescartavel(`select string_agg(n || ':' || q, ' ' order by n) from (select case usuario_id when ${uuid(c.a)} then 'a' when ${uuid(c.b)} then 'b' when ${uuid(c.c)} then 'c' else 'd' end as n, count(*) as q
       from public.pontos_lancamentos where problema_id in (${problemas.map(uuid).join(', ')}) group by 1) x`)
-    for (const exclusaoAntes of [true, false]) {
-      const titulo = `devolver e outra autora saindo ao mesmo tempo, ${exclusaoAntes ? 'exclusão antes' : 'devolução antes'}`
+    for (const [republicada, exclusaoAntes] of [[false, true], [false, false], [true, true], [true, false]]) {
+      const titulo = `devolver e outra autora saindo ao mesmo tempo${republicada ? ', republicada' : ''}, ${exclusaoAntes ? 'exclusão antes' : 'devolução antes'}`
       if (!titulo.includes(filtro)) continue
       montar()
+      const idsDeB = (p) => sqlDescartavel(`select id from public.pontos_lancamentos where usuario_id = ${uuid(c.b)} and problema_id = ${uuid(p)}`)
+      const original = idsDeB(problemas[0])
       relatoAMais()
-      const antigo = sqlDescartavel(`select id from public.pontos_lancamentos where usuario_id = ${uuid(c.b)}`)
-      conferir(titulo, linhas() === 'a:1 b:1 c:1 d:1', `antes: ${linhas()}`)
+      // duas respostas "sim" a publicam de novo; C é a pioneira, e antiga: só com contas novas, ela iria à análise
+      if (republicada) sqlDescartavel(`begin;
+update public.perfis set criado_em = now() - interval '60 days' where id = ${uuid(c.c)};
+update public.relatos set criado_em = criado_em - interval '1 minute' where usuario_id = ${uuid(c.c)} and problema_id = ${uuid(problemas[0])};
+insert into public.sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, expira_em, resposta, respondida_em)
+select u, ${uuid(problemas[0])}, 1, 'publicar', true, now() + interval '10 minutes', 'sim', now() from unnest(array[${lit(c.d)}, ${lit(c.membro)}]::uuid[]) u;
+select app.avaliar_pendente(${uuid(problemas[0])});\ncommit;`)
+      const antigo = idsDeB(problemas[N - 1])
+      const novo = idsDeB(problemas[0])
+      conferir(titulo, linhas() === (republicada ? 'a:1 b:2 c:3 d:3' : 'a:1 b:1 c:1 d:1') && (republicada ? novo && novo !== original : !novo), `antes: ${linhas()}; ids ${original} ${novo}`)
       const d = sessao('devolução')
       const e = sessao('exclusão')
       const pedidos = [[e, `${como('b')}\nselect public.excluir_minha_conta();`], [d, devolver()]]
@@ -330,12 +341,14 @@ insert into public.pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pon
       }
       conferir(titulo, !d.erros() && !e.erros(), `devolução: ${d.erros()} | exclusão: ${e.erros()}`)
       const depois = linhas()
-      const ficou = sqlDescartavel(`select count(*) from public.pontos_lancamentos where id = ${lit(antigo)}`) === '1'
-      // exclusão antes: nada novo para quem saiu. Devolução antes: ela ainda tinha conta quando recebeu
+      const ficou = idsDeB(problemas[N - 1]) === antigo && (!republicada || idsDeB(problemas[0]) === original)
+      // exclusão antes: nada que ela não tivesse. Devolução antes: ela ainda tinha conta quando recebeu
       const r = JSON.parse(d.resposta())
-      conferir(titulo, ficou && depois === `a:1 b:${exclusaoAntes ? 1 : 4} c:4 d:1` && abertos() === String(N) && devolvidas() === 1 && r.pessoas === (exclusaoAntes ? 1 : 2) && r.pontos === (exclusaoAntes ? 30 : 60),
-        `o ponto antigo de quem saiu ${ficou ? 'ficou' : 'se perdeu'}; pontos: ${depois}; ${d.resposta()}`)
-      console.log(`OK ${titulo}: uma esperou a outra; o ponto antigo de quem saiu ficou, e ${exclusaoAntes ? 'ela não recebeu nada novo' : 'ela recebeu antes de sair'}`)
+      const pessoas = exclusaoAntes ? 1 : 2
+      const pontosDeB = exclusaoAntes ? 1 + republicada : 4
+      conferir(titulo, ficou && depois === `a:1 b:${pontosDeB} c:${4 + republicada} d:1` && abertos() === String(N) && devolvidas() === 1 && r.pessoas === pessoas && r.pontos === pessoas * (republicada ? 20 : 30),
+        `o que era de quem saiu ${ficou ? 'ficou' : 'se perdeu'}; pontos: ${depois}; ${d.resposta()}`)
+      console.log(`OK ${titulo}: uma esperou a outra; o que já era de quem saiu ficou, e ${exclusaoAntes ? 'ela não recebeu nada novo' : 'ela recebeu antes de sair'}`)
     }
 
     const titulo = 'cron com a conta travada'

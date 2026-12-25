@@ -203,6 +203,13 @@ end;
 $$;
 
 -- ===== devolver =====
+-- O que distingue um ponto de outro, como nos índices únicos da tabela: relato e pioneiro são um por ocorrência; os demais, um por ciclo.
+create function app.devolucao_ponto(l public.pontos_lancamentos) returns text
+language sql immutable
+as $$
+  select concat_ws(' ', l.usuario_id, l.problema_id, l.tipo, case when l.tipo not in ('relato', 'pioneiro') then l.ciclo end)
+$$;
+
 -- p_caso e p_estado vêm de admin_devolucao_ocorrencia. Desfaz o banimento inteiro, uma vez só: as outras ocorrências dele também.
 -- A resposta e a auditoria falam só da ocorrência em que a pessoa estava, e do total.
 create function public.admin_devolver_banimento(p_problema uuid, p_caso uuid, p_motivo text, p_estado text, p_operacao uuid) returns jsonb
@@ -216,7 +223,7 @@ declare
   v_p app.penalidades;
   v_problemas uuid[];
   v_antes jsonb;
-  v_linhas uuid[];
+  v_tinham text[];
   v_situacao text;
   v_protocolo bigint;
   v_mudaram int;
@@ -251,12 +258,13 @@ begin
   select pr.protocolo, app.situacao_painel(pr) into v_protocolo, v_situacao from public.problemas pr where pr.id = p_problema;
   select coalesce(jsonb_object_agg(x.usuario_id, x.n), '{}'::jsonb) into v_antes
     from (select l.usuario_id, sum(l.pontos) as n from public.pontos_lancamentos l where l.problema_id = any (v_problemas) group by 1) x;
-  select coalesce(array_agg(l.id), '{}') into v_linhas from public.pontos_lancamentos l where l.problema_id = any (v_problemas);
+  select coalesce(array_agg(app.devolucao_ponto(l)), '{}') into v_tinham from public.pontos_lancamentos l where l.problema_id = any (v_problemas);
   v_mudaram := app.desfazer_penalidade(v_p.id, v_motivo, v_problemas);
-  -- A regra de sempre dá pontos a quem contribuiu, também a uma conta excluída: aqui, a nenhuma. v_linhas tem as de todo mundo,
-  -- e não só as de quem já tinha saído: quem se exclui no meio disto não perde os pontos que já tinha.
+  -- A regra de sempre dá pontos a quem contribuiu, também a uma conta excluída: aqui, nenhuma fica com um ponto que não tinha.
+  -- v_tinham é de todo mundo, e não só de quem já tinha saído, porque alguém pode se excluir no meio disto. É pelo ponto, e não
+  -- pelo id: numa ocorrência publicada de novo, a restauração troca o ponto dado no meio pelo original, que tem outro id.
   delete from public.pontos_lancamentos l using public.perfis pf
-   where pf.id = l.usuario_id and pf.excluido and l.problema_id = any (v_problemas) and l.id not in (select unnest(v_linhas));
+   where pf.id = l.usuario_id and pf.excluido and l.problema_id = any (v_problemas) and app.devolucao_ponto(l) not in (select unnest(v_tinham));
   select count(*), coalesce(sum(x.n), 0) into v_pessoas, v_pontos
     from (select l.usuario_id, sum(l.pontos) - coalesce((v_antes->>l.usuario_id::text)::int, 0) as n
             from public.pontos_lancamentos l join public.perfis pf on pf.id = l.usuario_id and not pf.excluido
@@ -273,6 +281,6 @@ end;
 $$;
 
 revoke all on function app.travar_penalidade(bigint, int, boolean), app.desfazer_penalidade(bigint, text, uuid[]), app.devolucao_quedas(uuid, bigint),
-  app.devolucao_caso(uuid, uuid), app.devolucao_estado(uuid, bigint) from public, anon, authenticated;
+  app.devolucao_caso(uuid, uuid), app.devolucao_estado(uuid, bigint), app.devolucao_ponto(public.pontos_lancamentos) from public, anon, authenticated;
 revoke all on function public.admin_devolucao_ocorrencia(uuid), public.admin_devolver_banimento(uuid, uuid, text, text, uuid) from public, anon;
 grant execute on function public.admin_devolucao_ocorrencia(uuid), public.admin_devolver_banimento(uuid, uuid, text, text, uuid) to authenticated;
