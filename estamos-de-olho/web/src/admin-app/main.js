@@ -27,10 +27,11 @@ import { montarGeral } from './telas/geral.js'
 import { montarMapa } from './telas/mapa.js'
 import { montarLista } from './telas/lista.js'
 import { montarModeracao } from './telas/moderacao.js'
+import { montarPenalidades } from './telas/penalidades.js'
 import { criarContagem } from './contagem.js'
 
 // Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
-const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao }
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
@@ -62,7 +63,12 @@ const shell = iniciarShell({
   aoMudarTema: () => tela?.aoMudarTema?.(),
 })
 shell.aoExportar(() => tela?.exportar?.())
-const dados = criarDados({ cliente: supabase, aoPerderAcesso: (codigo) => sessao?.perdeuAcesso(codigo) })
+// Permissão retirada com a tela aberta: ela é desmontada, e a pessoa fica sabendo por quê.
+function aoPerderAcesso(codigo) {
+  sessao?.perdeuAcesso(codigo)
+  if (codigo === 'sem_permissao') shell.avisar('Seu acesso mudou, e esta ação foi recusada. O painel foi atualizado.')
+}
+const dados = criarDados({ cliente: supabase, aoPerderAcesso })
 const pendencias = criarContagem({ dados, pintar: (n) => shell.pintarPendencias(n) })
 // Uma decisão da moderação muda o que está em volta: a tela aberta agora (seja qual for) e a contagem do menu.
 function aoDecidir() {

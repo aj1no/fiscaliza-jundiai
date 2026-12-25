@@ -263,3 +263,14 @@ describe('contas em observação sem pendência', () => {
     expect(comTexto(raiz, 'button', 'Em observação')).not.toBe(null)
   })
 })
+
+describe('atalho para Penalidades', () => {
+  it('ao lado das abas, só com Penalidades R, sem parecer uma aba', async () => {
+    await abrir()
+    expect(raiz.querySelector('.to-penalties')).toBe(null)
+    tela.dispose(); raiz.remove()
+    await abrir({ letras: { lista: 'R', moderacao: 'R', penalidades: 'R' } })
+    const a = raiz.querySelector('.to-penalties')
+    expect([a.textContent, a.href, a.getAttribute('aria-pressed')]).toEqual(['Penalidades', '#penalidades', null])
+  })
+})

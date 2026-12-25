@@ -25,9 +25,9 @@ export function abrirCamada(d, { aoFechar, foco, reserva } = {}) {
   return () => { if (d.open) d.close() }
 }
 
-// abrirDialogo({titulo, corpo: [nós], classe}) → {dialogo, conteudo, fechar}. Mesmo desenho do kit
+// abrirDialogo({titulo, corpo: [nós], classe, aoFechar, foco, reserva}) → {dialogo, conteudo, fechar}. Mesmo desenho do kit
 // (dash.js:42-46): .row com h2 e o botão .close, depois o corpo.
-export function abrirDialogo({ titulo, corpo = [], classe = '', aoFechar } = {}) {
+export function abrirDialogo({ titulo, corpo = [], classe = '', aoFechar, foco, reserva } = {}) {
   const d = no('dialog', classe || null)
   const id = `dlg-${++seq}`
   d.setAttribute('aria-labelledby', id)
@@ -42,7 +42,7 @@ export function abrirDialogo({ titulo, corpo = [], classe = '', aoFechar } = {})
   linha.append(h2, fecharBotao)
   conteudo.append(linha, ...corpo)
   d.append(conteudo)
-  const fechar = abrirCamada(d, { aoFechar })
+  const fechar = abrirCamada(d, { aoFechar, foco, reserva })
   fecharBotao.addEventListener('click', fechar)
   return { dialogo: d, conteudo, fechar }
 }

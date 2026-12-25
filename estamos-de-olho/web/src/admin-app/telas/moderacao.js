@@ -2,7 +2,6 @@
 // Fila, histórico, contagens e páginas são do servidor (admin_fila_listar). A fila mostra todas as pendências, de
 // qualquer data; o período vale só para o histórico (decisão do proprietário, 24/12/2026). O que a pessoa escolheu
 // aqui continua ao voltar para a tela, como no kit, até a troca de conta.
-// Lote 05 C2B: o atalho "Penalidades" ao lado das abas (molduraDasAbas).
 import { no } from '../../dom.js'
 import { criarBloco } from '../bloco.js'
 import { arte, etiqueta } from '../detalhe.js'
@@ -88,6 +87,12 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
     b.addEventListener('click', () => escolher({ historico, tipo: null, observadas: false }))
     abas.append(b)
   }
+  if (can('penalidades', 'r')) {
+    const a = no('a', 'to-penalties')
+    a.href = '#penalidades'
+    a.append(icone('user-round-x'), 'Penalidades')
+    abas.append(a)
+  }
   const todas = botao('qreset', icone('layers'), 'Todas as filas')
   todas.addEventListener('click', () => escolher({ tipo: null, observadas: false }))
   const molduraDasAbas = no('div', 'qtop')
@@ -103,7 +108,7 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
   raiz.replaceChildren(cartoes, caixa, nota)
   function pintarEscolhas() {
     for (const b of cartoes.children) b.setAttribute('aria-pressed', String(b.dataset.tipo === fila.tipo))
-    for (const b of abas.children) b.setAttribute('aria-pressed', String((b.dataset.aba === 'historico') === fila.historico))
+    for (const b of abas.querySelectorAll('button')) b.setAttribute('aria-pressed', String((b.dataset.aba === 'historico') === fila.historico))
     nota.children[1].textContent = fila.observadas ? NOTA_OBSERVADAS : NOTA
   }
   pintarEscolhas()

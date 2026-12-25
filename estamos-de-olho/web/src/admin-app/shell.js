@@ -155,6 +155,7 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
     $('#reset', filtros).hidden = Boolean(propria) || recorte.padrao()
     $('.count', filtros).hidden = Boolean(propria)
     $('[data-filter=s]', filtros).parentElement.hidden = Boolean(propria)
+    for (const k of ['b', 'c']) $(`[data-filter=${k}]`, filtros).parentElement.hidden = Boolean(propria?.semRecorte)
     $('.count', filtros).textContent = `${dataDoDia(r.de)} — ${dataDoDia(r.ate)}`
   }
 
@@ -197,18 +198,21 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
       pintarBairros()
     },
     // A lista troca a barra (dash.js: filtersCases): busca antes; "Mais filtros", "Limpar" e o resto depois.
-    // Situação, "Limpar" comum e período por extenso saem. Devolve como desfazer.
+    // Situação, "Limpar" comum e período por extenso saem. semRecorte (Penalidades): saem também bairro, categoria e
+    // o período, que não valem na tela. Devolve como desfazer.
     personalizarFiltros(barra) {
       propria = barra
       filtros.prepend(...barra.antes)
       filtros.append(...barra.depois)
       document.body.classList.add(barra.classe)
+      if (barra.semRecorte) botaoData.hidden = true
       pintarRecorte()
       return () => {
         if (propria !== barra) return
         propria = null
         for (const el of [...barra.antes, ...barra.depois]) el.remove()
         document.body.classList.remove(barra.classe)
+        if (barra.semRecorte) botaoData.hidden = false
         pintarRecorte()
       }
     },
