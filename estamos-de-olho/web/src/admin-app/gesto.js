@@ -26,6 +26,8 @@ export function criarGesto(form, relogio = () => performance.now()) {
     else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') e.preventDefault() // mantida apertada
   })
   form.addEventListener('click', () => { comecou = undefined }) // depois do botão: o gesto acabou
+  // O toque que virou rolagem e o clique direito (ou toque longo) acabam sem clique: a hora deles não vale para o próximo.
+  for (const fim of ['pointercancel', 'contextmenu']) form.addEventListener(fim, () => { comecou = undefined })
   form.addEventListener('input', () => { parar(); livre = comecou = undefined }) // quem escreveu já fez outro gesto
   nova()
   // O formulário só entra no diálogo depois de montado.

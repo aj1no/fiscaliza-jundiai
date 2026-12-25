@@ -53,6 +53,25 @@ describe('criarGesto', () => {
     vi.advanceTimersByTime(5000)
     expect(g.vale({ detail: 1, timeStamp: clique })).toBe(false)
   })
+  it.each([
+    ['pointercancel', 'o toque virou rolagem'],
+    ['contextmenu', 'clique direito ou toque longo'],
+  ])('%s: %s durante a espera não deixa a hora velha para o clique seguinte sem ponteiro', (fim) => {
+    g.nova(); vi.advanceTimersByTime(300)
+    form.disparar('pointerdown', { timeStamp: agora() })
+    form.disparar(fim)
+    expect(g.vale({ detail: 0, timeStamp: agora() })).toBe(false) // ainda na espera: não afrouxa
+    vi.advanceTimersByTime(ESPERA)
+    expect(g.vale({ detail: 0, timeStamp: agora() })).toBe(true)
+  })
+  it.each(['pointercancel', 'contextmenu'])('%s não afrouxa o clique duplo: o que vem na espera continua recusado', (fim) => {
+    g.nova(); vi.advanceTimersByTime(100)
+    form.disparar('pointerdown', { timeStamp: agora() }); form.disparar(fim)
+    vi.advanceTimersByTime(100)
+    expect([clicar(1), clicar(2), desligado()]).toEqual([false, false, true])
+    vi.advanceTimersByTime(300)
+    expect(clicar(1, 500)).toBe(false) // apertado na espera, solto depois
+  })
   it('clique sem ponteiro nem tecla, como o do leitor de tela: vale depois da espera', () => {
     expect(g.vale({ detail: 0, timeStamp: agora() })).toBe(false)
     vi.advanceTimersByTime(ESPERA)
