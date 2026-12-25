@@ -73,6 +73,17 @@
 #review-box>.last-review:first-child{margin-top:0}
 /* A devolução aos moradores não existe no kit: a caixa dela se separa do relato como a da revisão. */
 #devolucao:has(.signal,.last-review){margin-bottom:21px;padding-bottom:18px;border-bottom:1px solid var(--edge)}
+/* O formulário dela é o da sanção, com id próprio (o da Moderação pode estar aberto na mesma ficha): as regras de #decision,
+   uma a uma, daqui e de central.css. */
+#devolucao form{padding:16px;background:var(--soft);border-radius:18px;margin-top:12px;scroll-margin-top:8px}
+#devolucao form label{display:block;font-size:13px;font-weight:700;margin:12px 0 0}
+#devolucao form textarea{display:block;width:100%;background:var(--paper);border:1px solid var(--edge);border-radius:12px;color:var(--ink);font:500 14px M,sans-serif;margin:6px 0 0;padding:12px;resize:vertical}
+#devolucao form .decide{margin-top:17px}
+#devolucao form button:disabled,#devolucao form [aria-disabled=true]{opacity:.5;cursor:not-allowed}
+#devolucao form p{font-size:13px;margin:6px 0}
+#devolucao form small{font-size:12px}#devolucao form small.row{display:flex}
+#devolucao form .row{align-items:center}
+#devolucao form .exp-erro:empty{display:none}
 .signal b.conta{margin-top:12px}
 .evidencia{border-top:1px solid var(--edge);margin-top:11px;padding-top:11px}
 .evidencia b{color:var(--ink);font-size:13px}.casebody .evidencia p{margin-top:4px}

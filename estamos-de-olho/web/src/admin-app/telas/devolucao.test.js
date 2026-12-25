@@ -181,6 +181,67 @@ describe('devolver', () => {
     expect(caixa.textContent).toContain('Meu motivo')
     expect(document.activeElement).toBe(caixa.querySelector('.last-review'))
   })
+  // A primeira resposta se perdeu depois de gravar. Com outro motivo é outra operação, e o servidor responde que o caso mudou.
+  it('depois de uma resposta perdida, uma recusa não diz que a devolução não foi registrada', async () => {
+    devolver = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    await confirmar('Primeiro motivo')
+    clicar('Editar')
+    escrever('Segundo motivo')
+    devolver = () => { throw new Error('estado_mudou') }
+    await submeter(); await submeter()
+    expect(envios()[1].p_operacao).not.toBe(envios()[0].p_operacao)
+    expect(aoReler).toHaveBeenCalledWith(null, 'Não foi possível confirmar se a devolução foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.')
+    ler = () => ({ pode_devolver: true, casos: [] })
+    caixa.remove()
+    await abrir()
+    expect(caixa.textContent).toContain('Não há mais o que devolver aqui')
+    expect(caixa.textContent).toContain('Não foi possível confirmar se a devolução foi registrada.')
+    expect(caixa.textContent).toContain('Segundo motivo')
+    expect(caixa.textContent).not.toContain('não foi registrada')
+  })
+  it('se, relida a ficha, o caso ainda está lá, a perdida não valeu: a próxima recusa volta a ser certa', async () => {
+    devolver = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    await confirmar()
+    devolver = () => { throw new Error('estado_mudou') }
+    await submeter()
+    caixa.remove()
+    await abrir()
+    await submeter(); await submeter()
+    expect(aoReler).toHaveBeenLastCalledWith(null, expect.stringContaining('A devolução não foi registrada.'))
+  })
+  it('resposta perdida, Editar e a ficha relida sem o caso: o motivo escrito não some calado', async () => {
+    devolver = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    await confirmar('Meu motivo')
+    clicar('Editar')
+    ler = () => ({ pode_devolver: true, casos: [] })
+    caixa.remove()
+    await abrir()
+    expect(caixa.textContent).toContain('Não foi possível confirmar se a devolução foi registrada.')
+    expect(caixa.textContent).toContain('Meu motivo')
+  })
+  it('ids únicos com a Moderação aberta e com dois casos; cada motivo fica ligado ao seu aviso', async () => {
+    ler = () => ({ pode_devolver: true, casos: [caso(), caso({ caso: 'c2' })] })
+    const daModeracao = document.createElement('form')
+    daModeracao.id = 'decision'
+    const ajuda = document.createElement('small')
+    ajuda.id = 'decision-help'
+    daModeracao.append(ajuda)
+    document.body.append(daModeracao)
+    await abrir()
+    for (const b of caixa.querySelectorAll('button').filter((x) => x.textContent === 'Devolver aos moradores')) b.click()
+    const todos = (e) => [e, ...[...(e.children ?? [])].flatMap(todos)]
+    const ids = todos(document.body).map((e) => e.id).filter(Boolean)
+    expect(caixa.querySelectorAll('form')).toHaveLength(2)
+    expect(ids).toHaveLength(new Set(ids).size)
+    for (const f of caixa.querySelectorAll('form')) {
+      const id = f.querySelector('textarea').getAttribute('aria-describedby')
+      expect(f.querySelectorAll('small').find((s) => s.id === id).textContent).toContain('Não diga de quem era a conta.')
+    }
+    expect(ids.join()).not.toMatch(/c1|c2/) // o código do caso não vai para a tela
+  })
   it('a ficha já não está à vista: o resultado sai no aviso', async () => {
     aoReler = vi.fn(() => false)
     await abrir()

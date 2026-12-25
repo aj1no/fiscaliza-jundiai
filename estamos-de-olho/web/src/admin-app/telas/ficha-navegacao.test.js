@@ -573,6 +573,88 @@ describe('acompanhar', () => {
   })
 })
 
+// A resposta da devolução chega depois de a pessoa ter saído do Resumo ou da ficha, e voltado.
+describe('devolver, sair e voltar durante o envio', () => {
+  const FEITO = { protocolo: 1, situacao_antes: 'validacao', situacao: 'aberto', ocorrencias_mudaram: 1, pessoas: 2, pontos: 25 }
+  const bloco = () => sheet().querySelector('div#devolucao')
+  const submeter = async () => { bloco().querySelector('form').disparar('submit', { preventDefault() {} }); await assentar() }
+  let casos, lenta
+  async function escrever(extra = {}) {
+    const antes = responder
+    casos = [{ caso: 'c1', estado: 'e1', publicacao: true, conserto: false, pessoas: 2, pontos: 25, outras: false, outro_banimento: false }]
+    lenta = adiada()
+    responder = (nome, a) => {
+      if (nome === 'admin_devolucao_ocorrencia') return { pode_devolver: true, casos: a.p_problema === 'id-1' ? casos : [] }
+      return nome === 'admin_devolver_banimento' ? lenta.promessa : antes(nome, a)
+    }
+    abrir({ can: () => true, ...extra })
+    await assentar()
+    comTexto(bloco(), 'button', 'Devolver aos moradores').click()
+    const campo = bloco().querySelector('textarea')
+    campo.value = 'Engano'
+    campo.disparar('input')
+  }
+  const enviar = async () => { await escrever(); await submeter(); await submeter() }
+  const trocarDeAba = async () => { aba('Histórico'); aba('Resumo'); await assentar() }
+  const irEVoltar = async () => { for (const b of ['#nextrec', '#prevrec']) { sheet().querySelector(b).click(); await assentar() } }
+  const desligados = () => bloco().querySelectorAll('button').filter((b) => b.disabled).length
+
+  it.each([['outra aba', trocarDeAba], ['outra ocorrência', irEVoltar]])('%s, e a conexão falha: o formulário à vista diz isso e volta a funcionar', async (_, sair) => {
+    await enviar()
+    await sair()
+    expect(desligados()).toBe(3) // refeito, ainda enviando
+    lenta.falha(new Error('Failed to fetch'))
+    await assentar()
+    expect(desligados()).toBe(0)
+    expect(bloco().querySelector('form').getAttribute('aria-busy')).toBe(null)
+    expect(bloco().querySelector('.exp-erro').textContent).toContain('Não foi possível confirmar se a devolução foi registrada.')
+    lenta = adiada()
+    lenta.ok(FEITO)
+    casos = []
+    await submeter()
+    const ops = chamadas.filter((c) => c.nome === 'admin_devolver_banimento').map((c) => c.args.p_operacao)
+    expect(ops).toHaveLength(2)
+    expect(ops[0]).toBe(ops[1])
+    expect(bloco().textContent).toContain('Devolução registrada')
+  })
+  it.each([['outra aba', trocarDeAba], ['outra ocorrência', irEVoltar]])('%s, e a devolução é registrada: a ficha à vista é relida, com o resultado', async (_, sair) => {
+    await enviar()
+    await sair()
+    casos = []
+    lenta.ok(FEITO)
+    await assentar()
+    expect(bloco().querySelector('form')).toBe(null)
+    expect(bloco().textContent).toContain('Devolução registrada')
+  })
+  it('a falha não tira o foco de quem está em outra parte da ficha', async () => {
+    await enviar()
+    const marca = sheet().querySelector('.mark')
+    marca.focus()
+    lenta.falha(new Error('Failed to fetch'))
+    await assentar()
+    expect(document.activeElement).toBe(marca)
+  })
+  it.each([['o motivo por enviar', false], ['o envio no caminho', true]])('%s segura a ficha que deixou de caber no filtro', async (_, enviando) => {
+    let fora = false
+    const sequencia = { lugar: async () => ({ anterior: null, proxima: null, fora, rotulo: '1 de 1' }), aoMarcar: () => { fora = true; return true } }
+    await escrever({ sequencia })
+    if (enviando) { await submeter(); await submeter() }
+    sheet().querySelector('.mark').click()
+    await assentar()
+    expect(sheet()).not.toBe(null)
+    expect(bloco().querySelector('form')).not.toBe(null)
+  })
+  it('depois de cancelar a devolução, a ficha que deixou de caber fecha, como antes', async () => {
+    let fora = false
+    const sequencia = { lugar: async () => ({ anterior: null, proxima: null, fora, rotulo: '1 de 1' }), aoMarcar: () => { fora = true; return true } }
+    await escrever({ sequencia })
+    comTexto(bloco(), 'button', 'Cancelar').click()
+    sheet().querySelector('.mark').click()
+    await assentar()
+    expect(sheet()).toBe(null)
+  })
+})
+
 describe('fotos e saída', () => {
   const comSrc = () => document.querySelectorAll('img').filter((i) => i.src?.startsWith('https://assinada'))
   it('uma assinatura para todas as fotos da ficha', async () => {

@@ -12,7 +12,7 @@ import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, pintarAvisoDoMapa } from '../pecas.js'
 import { registrarCache, sinalGlobal } from '../sessao.js'
 import { focoDaRevisao, notaDaDecisao, pintarRevisao, temDecisaoPorEnviar } from './decisao.js'
-import { pintarDevolucao } from './devolucao.js'
+import { pintarDevolucao, temDevolucaoPorEnviar } from './devolucao.js'
 import { deixarLugar, dizerFalha, fichaAberta, tomarLugar } from './ficha-aberta.js'
 import { autorCompleto, nomeDoAutor, pintarLinhaDoTempo, quando, rotuloDaDecisao } from './ficha-linha.js'
 import { falhaDaNota, juntarNotas, pintarNotas, temRascunho } from './ficha-notas.js'
@@ -278,7 +278,7 @@ export function abrirFicha(primeiro, {
     // Como no kit: quem deixa de caber no filtro (só as que acompanho) fecha a ficha.
     const cabia = lugar && !lugar.fora
     await procurarLugar()
-    if (cabia && lugar?.fora && ficha === dona && !temRascunho(id) && !temDecisaoPorEnviar(id)) fechar()
+    if (cabia && lugar?.fora && ficha === dona && !temRascunho(id) && !temDecisaoPorEnviar(id) && !temDevolucaoPorEnviar(id)) fechar()
   }
 
   // ===== corpo =====

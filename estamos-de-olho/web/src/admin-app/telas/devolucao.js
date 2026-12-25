@@ -1,5 +1,6 @@
 // Devolver às outras pessoas o que caiu com o banimento de uma conta que depois se excluiu. Não existe no kit: usa as
-// peças da revisão (.signal, .decide, #decision e .last-review). A leitura não diz de quem era a conta (D9), e a tela também não.
+// peças da revisão (.signal, .decide, .last-review) e o formulário da sanção, com id próprio. A leitura não diz de quem era
+// a conta (D9), e a tela também não.
 import { no } from '../../dom.js'
 import { contagem, rotuloSituacao } from '../formato.js'
 import { criarGesto } from '../gesto.js'
@@ -12,9 +13,13 @@ import { dizerAVista } from './ficha-aberta.js'
 const INCERTOS = new Set(['rede', 'desconhecido'])
 const MUDOU = new Set(['estado_mudou', 'nao_encontrado', 'operacao_reutilizada'])
 
-// O que a pessoa escreveu, por caso: { motivo, aberto, revisando, enviando, falha, intencao }. Repetir o que falhou leva a
-// mesma operação. Some na troca de conta.
+// O que a pessoa escreveu, por caso: { problema, motivo, aberto, revisando, enviando, falha, incerta, intencao, repintar }.
+// Repetir o que falhou leva a mesma operação. incerta: o que foi dito quando uma resposta se perdeu; até saber o que houve,
+// nenhuma recusa seguinte pode dizer que nada foi registrado. repintar(): o formulário à vista. Some na troca de conta.
 const rascunhos = registrarCache(new Map())
+export const temDevolucaoPorEnviar = (problema) => [...rascunhos.values()].some((r) => r.problema === problema && (r.motivo.trim() || r.enviando))
+// A última caixa desenhada: { problema, aoReler }. A pessoa pode sair e voltar durante o envio, e a resposta é para ela.
+let atual = null
 
 // "A, B e C"
 const juntar = (nomes) => nomes.join(', ').replace(/, ([^,]*)$/, ' e $1')
@@ -65,6 +70,7 @@ export function resultadoDaDevolucao(r, c) {
 // registrada, ou o caso mudou (resultado nulo), e a ficha inteira tem de ser relida; devolve false se ela já não está à vista.
 // Devolve uma caixa, vazia sem caso nenhum.
 export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita, naTela, focar = () => false, aoReler, aoMudar }) {
+  atual = { problema, aoReler }
   const caixa = no('div')
   caixa.id = 'devolucao'
   if (feita) caixa.append(notaDaDecisao(feita))
@@ -82,19 +88,20 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
       return lugar.replaceChildren(s)
     }
     if (!naTela()) return
-    const nos = r.casos.flatMap((c) => pintarCaso(c, r.pode_devolver))
+    const nos = r.casos.flatMap((c, i) => pintarCaso(c, r.pode_devolver, 'devolver-' + (i + 1)))
     // uma devolução recusada cujo caso já não existe: o que a pessoa escreveu continua à vista
     for (const [k, x] of rascunhos) {
-      if (x.problema !== problema || !x.falha || r.casos.some((c) => c.caso === k)) continue
+      const houve = x.falha || (x.motivo.trim() && x.incerta)
+      if (x.problema !== problema || !houve || r.casos.some((c) => c.caso === k)) continue
       rascunhos.delete(k)
-      nos.push(notaDaDecisao({ titulo: 'Não há mais o que devolver aqui', efeito: x.falha, motivo: 'Motivo que você escreveu: ' + x.motivo.trim() }))
+      nos.push(notaDaDecisao({ titulo: 'Não há mais o que devolver aqui', efeito: houve, motivo: 'Motivo que você escreveu: ' + x.motivo.trim() }))
     }
     const comFoco = focar()
     lugar.replaceChildren(...nos)
     if (comFoco) (caixa.querySelector('.last-review') ?? caixa.querySelector('textarea'))?.focus({ preventScroll: true })
   }
 
-  function pintarCaso(c, pode) {
+  function pintarCaso(c, pode, id) {
     const t = textosDoCaso(c, situacao)
     const s = no('div', 'signal')
     const b = no('b')
@@ -105,12 +112,12 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
     const espaco = no('div')
     const abrirBotao = botao('btn', icone('undo-2'), 'Devolver aos moradores')
     botoes.append(abrirBotao)
-    const r = rascunhos.get(c.caso) ?? { problema, motivo: '', aberto: false, revisando: false, enviando: false, falha: '', intencao: dados.intencao() }
+    const r = rascunhos.get(c.caso) ?? { problema, motivo: '', aberto: false, revisando: false, enviando: false, falha: '', incerta: '', intencao: dados.intencao() }
     rascunhos.set(c.caso, r)
     const abrir = (comFoco) => {
       r.aberto = true
       botoes.hidden = true
-      const f = formulario(c, t, r, () => {
+      const f = formulario(c, t, r, id, () => {
         Object.assign(r, { motivo: '', aberto: false, revisando: false, falha: '' })
         espaco.replaceChildren()
         botoes.hidden = false
@@ -124,9 +131,10 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
     return [s, botoes, espaco]
   }
 
-  function formulario(c, t, r, aoCancelar) {
+  // id: só deste caso. Na mesma ficha podem estar abertos o formulário da Moderação e o de outro caso.
+  function formulario(c, t, r, id, aoCancelar) {
     const form = no('form', 'sanction-form')
-    form.id = 'decision'
+    form.id = id
     const x = botao('close', icone('x'))
     x.setAttribute('aria-label', 'Cancelar devolução')
     x.addEventListener('click', aoCancelar)
@@ -139,12 +147,12 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
     }
     const campo = no('textarea')
     Object.assign(campo, { maxLength: LIMITE_MOTIVO, rows: 3, required: true, placeholder: 'Explique por que o banimento foi um engano…', value: r.motivo })
-    campo.setAttribute('aria-describedby', 'decision-help')
+    campo.setAttribute('aria-describedby', id + '-help')
     const rotulo = no('label', null, 'Motivo da devolução')
     rotulo.append(campo)
     const quantos = no('span')
     const ajuda = no('small', 'row')
-    ajuda.id = 'decision-help'
+    ajuda.id = id + '-help'
     ajuda.append(no('span', null, 'Fica no histórico administrativo. Não diga de quem era a conta.'), quantos)
     const campos = no('div', 'edit-fields')
     campos.append(lista('O que volta', [...t.volta, t.outro].filter(Boolean)), lista('O que não volta', t.naoVolta), no('p', null, t.depois), rotulo, ajuda)
@@ -185,35 +193,45 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
     form.addEventListener('submit', (e) => {
       e.preventDefault()
       if (r.enviando || !r.motivo.trim()) return
-      if (r.revisando) return enviar(c, r, () => { if (form.isConnected) { pintar(); voltar.focus({ preventScroll: true }) } return form.isConnected })
+      if (r.revisando) return enviar(c, r)
       etapa(true)
       voltar.focus()
     })
+    // Como em decisao.js: pinta o formulário à vista, e só toma o foco de quem está nele ou o perdeu. Falso se ele já saiu.
+    r.repintar = () => {
+      if (!form.isConnected) return false
+      const tinhaFoco = form.contains(document.activeElement)
+      pintar()
+      if (tinhaFoco || document.activeElement === document.body) voltar.focus({ preventScroll: true })
+      return true
+    }
     pintar()
     return { form, campo }
   }
 
   // A resposta pode chegar com a ficha fechada ou em outra ocorrência.
-  async function enviar(c, r, repintar) {
+  async function enviar(c, r) {
     const daConta = sinalGlobal()
+    const relerAVista = (...a) => atual.problema === problema && atual.aoReler(...a)
     const args = { p_problema: problema, p_caso: c.caso, p_motivo: r.motivo.trim(), p_estado: c.estado }
     Object.assign(r, { enviando: true, falha: '' })
-    repintar()
+    r.repintar()
     let resposta
     try {
       resposta = await dados.rpc('admin_devolver_banimento', args, { escrita: true, operacao: r.intencao.operacao(JSON.stringify(args)) })
     } catch (e) {
       if (daConta.aborted || e.codigo === 'abortado') return
-      const texto = INCERTOS.has(e.codigo) ? `Não foi possível confirmar se a devolução foi registrada. ${e.message}` : `A devolução não foi registrada. ${e.message}`
-      Object.assign(r, { enviando: false, falha: texto })
+      const incerta = r.incerta || INCERTOS.has(e.codigo)
+      const texto = incerta ? `Não foi possível confirmar se a devolução foi registrada. ${e.message}` : `A devolução não foi registrada. ${e.message}`
+      Object.assign(r, { enviando: false, falha: texto, incerta: incerta ? texto : '' })
       if (MUDOU.has(e.codigo)) {
-        // o caso à vista não vale mais: a ficha inteira é relida, com o motivo guardado
+        // o caso à vista não vale mais: a ficha inteira é relida, com o motivo guardado. Se o caso ainda estiver lá, nada valeu.
         r.intencao.concluir()
-        r.revisando = false
+        Object.assign(r, { revisando: false, incerta: '' })
         aoMudar?.()
-        if (aoReler(null, texto)) return
+        if (relerAVista(null, texto)) return
       }
-      if (!repintar()) dizerAVista(`${nome}: ${texto}`, {}, avisar)
+      if (!r.repintar()) dizerAVista(`${nome}: ${texto}`, {}, avisar)
       return
     }
     if (daConta.aborted) return
@@ -221,6 +239,6 @@ export function pintarDevolucao({ problema, nome, situacao, dados, avisar, feita
     rascunhos.delete(c.caso)
     const resultado = { ...resultadoDaDevolucao(resposta, c), motivo: args.p_motivo }
     aoMudar?.()
-    if (!aoReler(resultado, `${resultado.titulo}. ${resultado.efeito}`)) dizerAVista(`${resultado.titulo}: ${nome}. ${resultado.efeito}`, { certo: true }, avisar)
+    if (!relerAVista(resultado, `${resultado.titulo}. ${resultado.efeito}`)) dizerAVista(`${resultado.titulo}: ${nome}. ${resultado.efeito}`, { certo: true }, avisar)
   }
 }
