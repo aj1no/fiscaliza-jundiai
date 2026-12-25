@@ -7,15 +7,20 @@
 // 5. Acompanhar é de cada membro e fica depois de recarregar. Análise só lê.
 // 6. Decisões de verdade (admin_decidir_analise) abrem a própria ocorrência pelo histórico, também na outra página.
 // 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior.
+// 8. A parte de decisão da ficha, papel por papel: quem vê a revisão, quem decide, quem pune e quem reverte. Usa o cenário
+//    de casos-moderacao.mjs, com o relógio fixo, e o tira no fim. Decidir e punir de verdade são do E2 e do E3.
 // O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta, também se ela for interrompida
 // (guarda.mjs); a auditoria fica (só acrescenta).
 // Para rodar só algumas partes: node e4-fichas.mjs navegacao nota
 import { randomUUID } from 'node:crypto'
+import { CENARIO, idDaConta, idDoCaso } from '../casos-moderacao.mjs'
+import { matrizDe } from '../contas.mjs'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { decodificar } from '../png.mjs'
 import { entrar } from '../previa.mjs'
+import { AGORA_FIXA_ISO } from '../relogio.mjs'
 import {
-  abaDaFicha, abrir, abrirDaLista, abrirLista, buscarNaLista, comPrazo, contarNo, criarConferencia, eDe, esperarFicha,
+  abaDaFicha, abrir, abrirDaFila, abrirDaLista, abrirLista, buscarNaLista, comPrazo, contarNo, criarConferencia, eDe, esperarFicha,
   fecharFicha, focoAtual, idDoMembro, linhas, lugarNaFicha, nomeDoMembro, noPeriodo, numeroDe, procurar, rodarPartes, rpc, SITUACAO, totalDaTela, trocarConta,
 } from './apoio.mjs'
 
@@ -442,9 +447,53 @@ async function saida({ base, contas, contexto, guarda }) {
   await e.ctx.close()
 }
 
-const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida }
+// ----- a decisão, por papel -----
+async function decisao({ base, contexto }) {
+  await CENARIO.criar()
+  try {
+    const publicacao = idDoCaso('divididas')
+    const jo = 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${publicacao}'`)
+    const conta = idDaConta('carro_rapido')
+    const escolhas = (page) => page.locator('#review-box [data-escolha]').evaluateAll((l) => l.map((b) => b.dataset.escolha))
+    const fichaLida = (page) => page.locator('#sheet .casebody:not([aria-busy])').waitFor()
+    for (const quem of ['dono_teste', 'gestao_teste', 'moderacao_teste', 'personalizado_teste', 'analise_teste', 'consulta_teste']) {
+      const m = quem === 'dono_teste' ? null : matrizDe(quem)
+      const tem = (area, letra) => !m || (m[area] ?? '').includes(letra)
+      const [ve, decide, vePenas, pune] = [tem('moderacao', 'R'), tem('moderacao', 'W'), tem('penalidades', 'R'), tem('penalidades', 'W')]
+      const { ctx, page } = await contexto(quem)
+      await page.clock.setFixedTime(new Date(AGORA_FIXA_ISO))
+      // A mesma ocorrência, pela lista: a revisão só existe para quem vê a Moderação; os botões, para quem altera.
+      await abrirLista(page, base)
+      await buscarNaLista(page, jo)
+      await abrirDaLista(page, jo)
+      igual(`${quem}: a revisão na ficha da ocorrência`, await page.locator('#review-box .signal').count() > 0, ve)
+      igual(`${quem}: as decisões na ficha da ocorrência`, await escolhas(page), decide ? ['aprovar', 'recusar'] : [])
+      await fecharFicha(page)
+      igual(`${quem}: Moderação e Penalidades no menu`, [await page.locator('nav [href="#moderacao"]').count(), await page.locator('nav [href="#penalidades"]').count()], [Number(ve), Number(vePenas)])
+      if (ve) {
+        await abrir(page, base, 'moderacao')
+        await abrirDaFila(page, 'conta:' + conta, 'carro_rapido')
+        await fichaLida(page)
+        await page.waitForFunction(() => !document.querySelector('.penalidade')?.textContent.includes('Conferindo'))
+        igual(`${quem}: as decisões na ficha da conta, e as sanções`, [await escolhas(page), await page.locator('.sanctions .pause-user').count(), await page.locator('.sanctions .refuse').count()],
+          [[...(decide ? ['liberar', 'manter'] : []), ...(pune ? ['suspender', 'banir'] : [])], pune ? 1 : 0, pune ? 1 : 0])
+        await fecharFicha(page)
+      }
+      if (vePenas) {
+        await abrir(page, base, 'penalidades')
+        await page.locator('.penalties tbody tr').first().waitFor()
+        const linhas = await page.locator('.penalties tbody tr').count()
+        igual(`${quem}: Reverter em cada linha, ou em nenhuma`, await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), pune ? linhas : 0)
+      }
+      await ctx.close()
+    }
+  } finally { await CENARIO.apagar() }
+}
 
-export const e4 = (so) => rodarPartes(contador, PARTES, so)
+// Por último: só ela mexe no relógio.
+const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida, decisao }
+
+export const e4 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
