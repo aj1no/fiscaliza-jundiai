@@ -18,6 +18,7 @@ import { PADRAO_DA_SANCAO, SANCOES, formularioDaSancao, resultadoDaSancao, texto
 export const LIMITE_MOTIVO = 500
 // Os cartões da fila, na ordem do kit; a posição é a cor (q0 a q3).
 export const TIPOS_DA_FILA = [['validacao', 'Validações', 'clock-3'], ['conta', 'Contas suspeitas', 'user-round-search'], ['denuncia', 'Denúncias', 'flag'], ['fraude', 'Fraudes e duplicidades', 'copy']]
+export const nomeDoTipo = (tipo) => TIPOS_DA_FILA.find(([t]) => t === tipo)?.[1] ?? 'Outros'
 export const iconeDaFila = ({ tipo, causa }) => (causa === 'deslocamento' ? 'route' : TIPOS_DA_FILA.find(([t]) => t === tipo)?.[2] ?? 'history')
 // O nome de uma conta na moderação, em texto. Onde ele abre a atividade da conta, é contaQueAbre.
 export const nomeDaConta = (c) => (c.excluida ? 'Conta excluída' : nomeDoAutor(c))
@@ -167,8 +168,9 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, can, relatos
   function pintarItem(item) {
     const sinal = no('div', 'signal')
     const b = no('b')
-    b.append(icone(iconeDaFila(item)), item.causa_rotulo)
-    sinal.append(b, no('p', null, item.explicacao))
+    // Uma conta em observação pode não ter motivo gravado: vale o nome da fila, como na lista.
+    b.append(icone(iconeDaFila(item)), item.causa_rotulo ?? nomeDoTipo(item.tipo))
+    sinal.append(b, ...(item.explicacao ? [no('p', null, item.explicacao)] : []))
     if (item.denuncias) sinal.append(...pintarDenuncias(item))
     // Uma conta suspeita: tudo na mesma caixa. Numa fraude, uma caixa por conta.
     if (item.tipo === 'conta' && item.contas.length === 1) return pintarConta(item, item.contas[0], sinal)

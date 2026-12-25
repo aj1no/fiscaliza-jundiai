@@ -563,6 +563,13 @@ describe('ficha da conta sem ocorrência', () => {
     await abrirDaConta({ lista: 'R', moderacao: 'R' })
     soConsulta(['Ver histórico da conta #abcdef12', 'Ver trecho no mapa da conta #abcdef12'])
   })
+  it('sem motivo conhecido, o título é o nome da fila, como na lista, e nunca "null"', async () => {
+    detalhe = () => deConta([umaConta({ sinais: [] })], { problema: null, pendente: false, causa: null, causa_rotulo: null, explicacao: null })
+    await abrirDaConta()
+    const sinal = document.querySelector('.signal')
+    expect(sinal.querySelector('b').textContent).toBe('Contas suspeitas')
+    expect(sinal.textContent).not.toContain('null')
+  })
 })
 
 describe('suspender e banir', () => {

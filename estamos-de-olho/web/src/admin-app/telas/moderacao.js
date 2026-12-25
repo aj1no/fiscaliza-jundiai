@@ -13,7 +13,7 @@ import { registrarCache } from '../sessao.js'
 import { paraServidor } from '../filtros.js'
 import { textoDoTrecho } from '../trecho.js'
 import { abrirAtividade, botaoDaConta, botaoDoTrecho } from './conta.js'
-import { TIPOS_DA_FILA, iconeDaFila, nomeDaConta, rotuloDaRevisao } from './decisao.js'
+import { TIPOS_DA_FILA, iconeDaFila, nomeDaConta, nomeDoTipo, rotuloDaRevisao } from './decisao.js'
 import { abrirConta } from './ficha-conta.js'
 import { abrirFicha } from './ficha.js'
 import { quando } from './ficha-linha.js'
@@ -26,7 +26,6 @@ const fila = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) }
 
 // A tela escreve "Conta #abcdef12"; o servidor procura a conta por "#abcdef12".
 const buscaDaConta = (t) => t.trim().replace(/^conta\s+(?=#)/i, '')
-const nomeDoTipo = (tipo) => TIPOS_DA_FILA.find(([t]) => t === tipo)?.[1] ?? 'Outros'
 const rotuloDaDecisao = (x) => x.rotulo ?? ACOES[x.acao] ?? 'Decisão da equipe'
 const causaDe = (x) => x.causa_detalhe_rotulo ?? x.causa_rotulo // no histórico, a causa específica vem ao lado da geral
 const chaveDe = (x) => (x.id != null ? 'decisao:' + x.id : x.item)
