@@ -200,6 +200,7 @@ describe('mapa', () => {
 describe('respostas e falhas', () => {
   it('a resposta de um dia anterior não pinta por cima, e não é pedida de novo', async () => {
     const lenta = adiada()
+    importar = () => new Promise(() => {}) // o mapa ainda não chegou: só a lista e a conta
     responder = (n, a) => (n === 'admin_conta_atividade' ? atividade() : a.p_dia === '2026-12-20' ? lenta.promessa : DIAS[a.p_dia])
     await abrir({ direto: true })
     const s = dlg().querySelector('select#point-day')
@@ -207,7 +208,6 @@ describe('respostas e falhas', () => {
     lenta.ok(DIAS['2026-12-20']); await assentar()
     expect(medidas()).toContain('9 km')
     expect(dlg().querySelectorAll('.pair')).toHaveLength(1)
-    expect(mapas).toHaveLength(1)
     await mudar(s, '2026-12-20')
     expect(medidas()).toContain('6 km')
     expect(nomes().slice(1)).toEqual(['trechos 2026-12-20', 'trechos 2026-12-11'])
