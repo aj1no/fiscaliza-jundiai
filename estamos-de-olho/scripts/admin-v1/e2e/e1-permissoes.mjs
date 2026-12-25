@@ -348,8 +348,16 @@ async function rpcsDaSessao(s, page) {
 }
 
 // ===== execução =====
-// Com a hora real, o cron encerraria as suspensões vencidas no meio da prova: encerra antes.
-const CASOS = { criar() { criarCasosModeracao(); sqlDescartavel('select app.encerrar_penalidades()') }, apagar: CENARIO.apagar }
+// Com a hora real, o cron mexeria nas penalidades no meio da prova, e a impressão digital mudaria sozinha: o que ele faria
+// (encerrar o que vence na próxima hora e a revisão única dos banimentos) é feito antes.
+const CASOS = {
+  criar() {
+    criarCasosModeracao()
+    sqlDescartavel(`begin; select set_config('app.agora_teste', (now() + interval '1 hour')::text, true); select app.encerrar_penalidades(); commit;
+select app.revisar_banimentos();`)
+  },
+  apagar: CENARIO.apagar,
+}
 export async function e1() {
   await comBancoDeVolta(contador, CASOS, percorrer)
   return { total: contador.total, falhas, porParte }

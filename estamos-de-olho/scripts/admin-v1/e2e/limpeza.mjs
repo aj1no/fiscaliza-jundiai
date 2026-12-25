@@ -3,6 +3,7 @@
 // 1. `criar` sem a semente. 2. `criar` com erro no SQL. 3. `apagar` com erro no SQL.
 // 4. A parte de uma prova falha, e depois o `apagar` também: o erro que aparece é o da parte, e guarda.desfazer() roda.
 // 5. Só o `apagar` falha dentro de desfazer: o erro que aparece é o dele, e guarda.desfazer() roda.
+// 6. Uma espera que ninguém aguarda falha solta: não derruba o processo antes da limpeza, e reprova a prova.
 // Depois de cada um, sem a falha, a execução seguinte recupera e confere o banco inteiro.
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
@@ -52,11 +53,12 @@ async function limpeza() {
   const relato = sqlDescartavel('select id from public.relatos where descricao is not null order by id limit 1')
   const texto = () => sqlDescartavel(`select descricao from public.relatos where id = '${relato}'`)
   const original = texto()
-  const prova = (erro) => rodarPartes(criarConferencia(), {
-    parte({ guarda }) {
+  const prova = (erro, { solta = false } = {}) => rodarPartes(criarConferencia(), {
+    async parte({ guarda }) {
       guarda.lembrar('public.relatos', 'descricao', `id = '${relato}'`)
       sqlDescartavel(`update public.relatos set descricao = 'mudado pela prova' where id = '${relato}'`)
       if (texto() !== 'mudado pela prova') throw new ErroCurto('a mudança não foi feita')
+      if (solta) { Promise.reject(new ErroCurto(erro)); await new Promise((r) => setTimeout(r, 50)); return }
       porFalha('delete')
       if (erro) throw new ErroCurto(erro)
     },
@@ -72,11 +74,15 @@ async function limpeza() {
     igual(`${nome}: a execução seguinte recupera e confere tudo`, r.falhas, [])
     igual(`${nome}: nada do cenário fica`, sqlDescartavel(`select count(*) from public.problemas where protocolo > ${ULTIMO_PROTOCOLO}`), '0')
   }
+  contador.em('espera solta')
+  igual('espera solta: o erro dela chega', await erroDe(prova('ninguém esperou', { solta: true })), 'ninguém esperou')
+  igual('espera solta: relógio solto e guarda.desfazer() rodou', [relogio(), texto()], ['solto', original])
 }
 
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     tirarFalha()
+    await rodarPartes(criarConferencia(), { nada() {} }) // recupera o que uma prova interrompida deixou, e a equipe
     await limpeza()
     console.log(`Limpeza: ${contador.total} conferências, ${contador.falhas.length} falhas.`)
     if (contador.falhas.length) throw new ErroCurto('A prova da limpeza reprovou.')

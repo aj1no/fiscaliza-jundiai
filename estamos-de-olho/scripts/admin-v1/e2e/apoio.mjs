@@ -262,6 +262,11 @@ export async function comBancoDeVolta(contador, cenario, fazer) {
     setTimeout(() => desfazer().catch(() => {}).finally(() => process.exit(130)), PRAZO_DO_FIM)
   }
   process.once('SIGINT', aoInterromper)
+  // Uma espera que ninguém mais aguarda (a página fechou no meio) derrubaria o processo antes da limpeza. Ela reprova a
+  // prova depois de limpar; numa interrupção, é só efeito dela.
+  const soltas = []
+  const aoSoltar = (e) => soltas.push(e instanceof Error ? e : new ErroCurto(String(e)))
+  process.on('unhandledRejection', aoSoltar)
   await comLimpeza(async () => {
     await cenario?.apagar()
     await cenario?.criar()
@@ -269,12 +274,15 @@ export async function comBancoDeVolta(contador, cenario, fazer) {
     await fazer({ contas, guarda, aoAbrir: (n) => { navegador = n } })
   }, desfazer, () => {
     process.off('SIGINT', aoInterromper)
+    process.off('unhandledRejection', aoSoltar)
     if (falta?.length) console.log(`Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.`)
-    if (!contasCertas()) console.log('A equipe de teste ficou diferente da fixture: a próxima execução refaz as contas.')
+    const certas = contasCertas()
+    if (!certas) console.log('A equipe de teste ficou diferente da fixture: a próxima execução refaz as contas.')
     if (interrompida) {
-      if (falta && !falta.length) console.log('Banco de volta ao original.')
+      if (certas && falta && !falta.length) console.log('Banco de volta ao original.')
       process.exit(130)
     }
+    if (soltas.length) throw soltas[0]
   })
   contador.em('banco')
   contador.igual('ocorrências, relatos, contas, pontos, sinais, penalidades, configuração, auditoria, protocolo, notas, acompanhamentos, fotos e relógio voltaram ao que eram', falta, [])
