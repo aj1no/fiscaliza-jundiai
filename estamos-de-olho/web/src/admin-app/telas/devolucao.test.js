@@ -4,20 +4,22 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assentar, comTexto, instalarDom } from '../../teste/dom-painel.js'
 import { criarDados } from '../dados.js'
 import { desmontarTudo } from '../sessao.js'
+import { deixarLugar, fichaAberta, tomarLugar } from './ficha-aberta.js'
 
 vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
-const { pintarDevolucao, resultadoDaDevolucao, textosDoCaso } = await import('./devolucao.js')
+const { pintarDevolucao, resultadoDaDevolucao, temDevolucaoPorEnviar, textosDoCaso } = await import('./devolucao.js')
 
 const caso = (extra = {}) => ({ caso: 'c1', estado: 'e1', publicacao: true, conserto: false, pessoas: 2, pontos: 25, outras: true, outro_banimento: false, ...extra })
 const FEITO = { protocolo: 123, situacao_antes: 'validacao', situacao: 'aberto', ocorrencias_mudaram: 2, pessoas: 2, pontos: 35 }
-let pedidos, ler, devolver, caixa, avisar, aoReler, vivo
+let pedidos, ler, devolver, caixa, avisar, devolveu, vivo
 
 async function abrir(o = {}) {
   const cliente = { rpc: (nome, args) => {
     pedidos.push({ nome, args })
     return Promise.resolve().then(() => (nome === 'admin_devolucao_ocorrencia' ? ler() : devolver(args))).then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
   } }
-  caixa = pintarDevolucao({ problema: 'p1', nome: 'JO-00123', situacao: 'validacao', dados: criarDados({ cliente }), avisar, naTela: () => vivo, aoReler, ...o })
+  tomarLugar({ id: () => 'p1', devolveu: (...a) => devolveu(...a), avisar, esvaziar() {} })
+  caixa = pintarDevolucao({ problema: 'p1', nome: 'JO-00123', situacao: 'validacao', dados: criarDados({ cliente }), avisar, naTela: () => vivo, ...o })
   document.body.append(caixa)
   await assentar()
 }
@@ -29,7 +31,7 @@ const escrever = (t) => { const c = caixa.querySelector('textarea'); c.value = t
 async function confirmar(motivo = 'Engano') { clicar('Devolver aos moradores'); escrever(motivo); await submeter(); await submeter() }
 
 beforeEach(() => {
-  pedidos = []; vivo = true; avisar = vi.fn(); aoReler = vi.fn(() => true)
+  pedidos = []; vivo = true; avisar = vi.fn(); devolveu = vi.fn()
   ler = () => ({ pode_devolver: true, casos: [caso()] })
   devolver = () => FEITO
   instalarDom()
@@ -121,7 +123,7 @@ describe('devolver', () => {
     expect(form().textContent).toContain('Vale uma vez só e não pode ser desfeito.')
     await submeter()
     expect(envios()).toEqual([expect.objectContaining({ p_problema: 'p1', p_caso: 'c1', p_motivo: 'Engano', p_estado: 'e1' })])
-    expect(aoReler).toHaveBeenCalledWith({ titulo: 'Devolução registrada', efeito: 'Esta ocorrência passou de Em validação para Em aberto. No total, 2 ocorrências mudaram de situação e 2 pessoas receberam 35 pontos.', motivo: 'Engano' }, expect.any(String))
+    expect(devolveu).toHaveBeenCalledWith({ titulo: 'Devolução registrada', efeito: 'Esta ocorrência passou de Em validação para Em aberto. No total, 2 ocorrências mudaram de situação e 2 pessoas receberam 35 pontos.', motivo: 'Engano' }, expect.any(String))
   })
   it('o resultado quando nada muda: não diz que não havia pontos', () => {
     const nada = { ...FEITO, situacao: 'validacao', ocorrencias_mudaram: 0, pessoas: 0, pontos: 0 }
@@ -156,7 +158,7 @@ describe('devolver', () => {
     devolver = () => { throw new Error('estado_mudou') }
     await abrir()
     await confirmar('Meu motivo')
-    expect(aoReler).toHaveBeenCalledWith(null, expect.stringContaining('A devolução não foi registrada.'))
+    expect(devolveu).toHaveBeenCalledWith(null, expect.stringContaining('A devolução não foi registrada.'))
     // a ficha relida desenha a caixa outra vez
     ler = () => ({ pode_devolver: true, casos: [caso({ estado: 'e2' })] })
     caixa.remove()
@@ -191,7 +193,7 @@ describe('devolver', () => {
     devolver = () => { throw new Error('estado_mudou') }
     await submeter(); await submeter()
     expect(envios()[1].p_operacao).not.toBe(envios()[0].p_operacao)
-    expect(aoReler).toHaveBeenCalledWith(null, 'Não foi possível confirmar se a devolução foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.')
+    expect(devolveu).toHaveBeenCalledWith(null, 'Não foi possível confirmar se a devolução foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.')
     ler = () => ({ pode_devolver: true, casos: [] })
     caixa.remove()
     await abrir()
@@ -209,7 +211,7 @@ describe('devolver', () => {
     caixa.remove()
     await abrir()
     await submeter(); await submeter()
-    expect(aoReler).toHaveBeenLastCalledWith(null, expect.stringContaining('A devolução não foi registrada.'))
+    expect(devolveu).toHaveBeenLastCalledWith(null, expect.stringContaining('A devolução não foi registrada.'))
   })
   it('resposta perdida, Editar e a ficha relida sem o caso: o motivo escrito não some calado', async () => {
     devolver = () => { throw new Error('Failed to fetch') }
@@ -221,6 +223,58 @@ describe('devolver', () => {
     await abrir()
     expect(caixa.textContent).toContain('Não foi possível confirmar se a devolução foi registrada.')
     expect(caixa.textContent).toContain('Meu motivo')
+  })
+  // Só a releitura prova que nada foi gravado: com o caso ainda lá, a frase de incerteza sai.
+  it.each([['a mesma operação', false], ['outro motivo', true]])('resposta perdida, "o caso mudou" com %s, e o caso ainda na ficha: a frase passa a ser a certa', async (_, outro) => {
+    devolver = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    await confirmar('Meu motivo')
+    devolver = () => { throw new Error('estado_mudou') }
+    if (outro) { clicar('Editar'); escrever('Outro motivo'); await submeter() }
+    await submeter()
+    const antes = devolveu.mock.calls.at(-1)[1]
+    expect(antes).toContain('Não foi possível confirmar')
+    const desdizer = vi.fn()
+    ler = () => ({ pode_devolver: true, casos: [caso({ estado: 'e2' })] })
+    caixa.remove()
+    await abrir({ desdizer })
+    const certa = 'A devolução não foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.'
+    expect(form().querySelector('.exp-erro').textContent).toBe(certa)
+    expect(desdizer).toHaveBeenCalledWith(antes, certa)
+  })
+  it('resposta perdida e só a ficha relida, com o caso ainda lá: continua incerto, o pedido ainda pode chegar', async () => {
+    devolver = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    await confirmar()
+    caixa.remove()
+    await abrir()
+    expect(form().querySelector('.exp-erro').textContent).toContain('Não foi possível confirmar')
+  })
+  it('outra pessoa devolveu, e o motivo daqui nunca foi enviado: ele fica à vista e solta a ficha', async () => {
+    await abrir()
+    clicar('Devolver aos moradores')
+    escrever('Meu motivo')
+    expect(temDevolucaoPorEnviar('p1')).toBe(true)
+    ler = () => ({ pode_devolver: true, casos: [] })
+    caixa.remove()
+    await abrir()
+    expect(caixa.querySelector('.last-review').textContent).toBe('Não há mais o que devolver aquiMotivo que você escreveu: Meu motivo')
+    expect(temDevolucaoPorEnviar('p1')).toBe(false)
+  })
+  it('com o envio no caminho, a ficha relida sem o caso não diz que não há o que devolver', async () => {
+    let responder
+    devolver = () => new Promise((ok) => { responder = ok })
+    await abrir()
+    await confirmar()
+    ler = () => ({ pode_devolver: true, casos: [] })
+    caixa.remove()
+    await abrir()
+    expect(caixa.textContent).toBe('')
+    expect(temDevolucaoPorEnviar('p1')).toBe(true)
+    responder(FEITO)
+    await assentar()
+    expect(devolveu).toHaveBeenCalledWith(expect.objectContaining({ titulo: 'Devolução registrada' }), expect.any(String))
+    expect(temDevolucaoPorEnviar('p1')).toBe(false)
   })
   it('ids únicos com a Moderação aberta e com dois casos; cada motivo fica ligado ao seu aviso', async () => {
     ler = () => ({ pode_devolver: true, casos: [caso(), caso({ caso: 'c2' })] })
@@ -243,9 +297,10 @@ describe('devolver', () => {
     expect(ids.join()).not.toMatch(/c1|c2/) // o código do caso não vai para a tela
   })
   it('a ficha já não está à vista: o resultado sai no aviso', async () => {
-    aoReler = vi.fn(() => false)
+    devolver = () => { deixarLugar(fichaAberta()); return FEITO }
     await abrir()
     await confirmar()
+    expect(devolveu).not.toHaveBeenCalled()
     expect(avisar).toHaveBeenCalledWith(expect.stringContaining('Devolução registrada: JO-00123.'))
   })
 })

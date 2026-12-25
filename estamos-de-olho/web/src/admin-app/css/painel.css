@@ -81,7 +81,7 @@
 #devolucao form .decide{margin-top:17px}
 #devolucao form button:disabled,#devolucao form [aria-disabled=true]{opacity:.5;cursor:not-allowed}
 #devolucao form p{font-size:13px;margin:6px 0}
-#devolucao form small{font-size:12px}#devolucao form small.row{display:flex}
+#devolucao form small{font-size:12px}#devolucao form small.row{display:flex;margin-top:7px}
 #devolucao form .row{align-items:center}
 #devolucao form .exp-erro:empty{display:none}
 .signal b.conta{margin-top:12px}

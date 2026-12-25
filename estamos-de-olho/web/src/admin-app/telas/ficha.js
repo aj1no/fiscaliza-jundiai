@@ -380,21 +380,12 @@ export function abrirFicha(primeiro, {
   // Só aparece alguma coisa se um banimento de conta já excluída derrubou esta ocorrência.
   function pintarADevolver() {
     const minha = vez
-    const meu = item
     return pintarDevolucao({
       problema: item.id, nome: protocoloTexto(ficha.protocolo), situacao: ficha.situacao, dados, avisar, feita: devolvida,
       naTela: () => minha === vez && !sinal.aborted,
       focar() { const f = focoNaDevolucao && document.activeElement === titulo; focoNaDevolucao = false; return f },
       aoMudar: () => aoDecidir?.(),
-      aoReler(resultado, texto) {
-        if (sinal.aborted || item !== meu) return false
-        if (resultado) devolvida = resultado
-        if (aba !== 'Resumo') { avisarAqui(texto, { certo: Boolean(resultado) }); relerPorBaixo(); return true }
-        titulo.focus({ preventScroll: true })
-        focoNaDevolucao = true
-        mostrar(meu)
-        return true
-      },
+      desdizer: (antes, agora) => { if (aviso.textContent === antes) avisarAqui(agora) },
     })
   }
 
@@ -508,6 +499,16 @@ export function abrirFicha(primeiro, {
       porDizer = null
       if (!sinal.aborted && !corpo.querySelector('div#review-box')) avisarAqui(texto, { certo: Boolean(r) })
       if (document.activeElement === titulo && !sinal.aborted) focoDaRevisao(corpo.querySelector('div#review-box'))?.focus({ preventScroll: true })
+    },
+    async devolveu(r, texto) {
+      if (r) devolvida = r
+      const dizer = () => avisarAqui(texto, { certo: Boolean(r) })
+      if (aba !== 'Resumo' && ficha) { dizer(); return relerPorBaixo() }
+      titulo.focus({ preventScroll: true })
+      focoNaDevolucao = aba === 'Resumo'
+      const minha = item
+      await mostrar(minha)
+      if (!sinal.aborted && item === minha && !corpo.querySelector('div#devolucao')) dizer()
     },
     esvaziar() {
       porDizer = null

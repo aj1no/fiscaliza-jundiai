@@ -626,6 +626,59 @@ describe('devolver, sair e voltar durante o envio', () => {
     expect(bloco().querySelector('form')).toBe(null)
     expect(bloco().textContent).toContain('Devolução registrada')
   })
+  // Volta à ocorrência em Histórico, sem passar pelo Resumo: a caixa da devolução não chega a ser desenhada.
+  const voltarSemResumo = async () => { aba('Histórico'); await irEVoltar() }
+  it('volta sem abrir o Resumo, e a devolução é registrada: o cabeçalho traz a situação nova', async () => {
+    let situacao = 'validacao'
+    const antes = responder
+    responder = (nome, a) => { const r = antes(nome, a); return nome === 'admin_ocorrencia_ficha' ? { ...r, situacao } : r }
+    await enviar()
+    await voltarSemResumo()
+    expect(sheet().querySelector('.iconsline').textContent).toContain('Em validação')
+    situacao = 'aberto'
+    casos = []
+    lenta.ok(FEITO)
+    await assentar()
+    expect(sheet().querySelector('.iconsline').textContent).toContain('Em aberto')
+    expect(sheet().querySelector('.ficha-aviso').textContent).toContain('Devolução registrada')
+    aba('Resumo')
+    await assentar()
+    expect(bloco().textContent).toContain('Devolução registrada')
+  })
+  it('a resposta chega com a ficha ainda abrindo, em Histórico: é relida, e o resultado é dito', async () => {
+    await enviar()
+    aba('Histórico')
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    const presa = adiada()
+    const antes = responder
+    responder = (nome, a) => (nome === 'admin_ocorrencia_ficha' ? presa.promessa.then(() => antes(nome, a)) : antes(nome, a))
+    sheet().querySelector('#prevrec').click()
+    await assentar()
+    casos = []
+    lenta.ok(FEITO)
+    await assentar()
+    presa.ok()
+    await assentar()
+    expect(sheet().querySelector('.ficha-aviso').textContent).toContain('Devolução registrada')
+    expect(sheet().textContent).toContain('JO-00001')
+  })
+  it('resposta perdida e "o caso mudou" dito em Histórico: o Resumo prova que nada valeu, e o aviso também muda', async () => {
+    await enviar()
+    lenta.falha(new Error('Failed to fetch'))
+    await assentar()
+    lenta = adiada()
+    await submeter()
+    aba('Histórico')
+    lenta.falha(new Error('estado_mudou'))
+    await assentar()
+    const aviso = () => sheet().querySelector('.ficha-aviso').textContent
+    expect(aviso()).toContain('Não foi possível confirmar se a devolução foi registrada.')
+    aba('Resumo')
+    await assentar()
+    expect(aviso()).toContain('A devolução não foi registrada.')
+    expect(bloco().querySelector('.exp-erro').textContent).toBe(aviso())
+  })
   it('a falha não tira o foco de quem está em outra parte da ficha', async () => {
     await enviar()
     const marca = sheet().querySelector('.mark')
