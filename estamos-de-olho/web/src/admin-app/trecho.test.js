@@ -1,6 +1,6 @@
 // A conta do deslocamento, com os mesmos casos do pgTAP 53 (supabase/tests/53_admin_deslocamentos.test.sql).
 import { describe, expect, it } from 'vitest'
-import { atipico, intervalo, kmhComMargem, marcarAlertas, textoDaDistancia, textoDaDuracao, textoDoTrecho } from './trecho.js'
+import { atipico, intervalo, kmhComMargem, marcarAlertas, textoDaDistancia, textoDaDuracao, textoDaVelocidade, textoDoTrecho } from './trecho.js'
 
 // 1 km ao norte, no elipsoide, perto de Jundiaí
 const LAT = -23.18
@@ -11,6 +11,10 @@ const pares = (l) => marcarAlertas(l).filter((e) => e.trecho).map((e) => `${e.tr
 describe('a regra', () => {
   it.each([[2000, 0, false], [2000.1, 0, true], [20000, 9, false], [20001, 9, true], [0, 0, false]])('%s m em %s min: %s', (m, min, alerta) => {
     expect(atipico(m, min)).toBe(alerta)
+  })
+  it('uma casa, como no kit; o que passa do limite nunca aparece igual a ele', () => {
+    expect([162.24, 120, 119.96, 120.06, 120.04, 120.0004, 120.00000001, null].map(textoDaVelocidade))
+      .toEqual(['162,2 km/h', '120 km/h', '120 km/h', '120,1 km/h', '120,04 km/h', '120,0004 km/h', 'Mais de 120 km/h', 'Indefinida'])
   })
   it('2.000 m no mesmo minuto são 120 com a margem', () => expect(kmhComMargem(2000, 0)).toBe(120))
 })

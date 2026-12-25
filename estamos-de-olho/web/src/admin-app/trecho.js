@@ -42,7 +42,15 @@ export function marcarAlertas(eventos, doServidor = []) {
 
 // ===== textos =====
 const casa = (n) => numero(Math.round(n * 10) / 10)
-export const textoDaVelocidade = (kmh) => (kmh == null ? 'Indefinida' : casa(kmh) + ' km/h')
+// Uma casa, como no kit. O que passa do limite e seria arredondado para ele ganha as casas que faltam para se ver.
+export function textoDaVelocidade(kmh) {
+  if (kmh == null) return 'Indefinida'
+  for (let casas = 1; casas <= 6; casas++) {
+    const n = Number(kmh.toFixed(casas))
+    if (kmh <= LIMITE_KMH || n > LIMITE_KMH) return n.toLocaleString('pt-BR', { maximumFractionDigits: casas }) + ' km/h'
+  }
+  return `Mais de ${LIMITE_KMH} km/h`
+}
 export const textoDaDistancia = (m) => (m < 1000 ? numero(Math.round(m)) + ' m' : casa(m / 1000) + ' km')
 export const textoDaDuracao = (min) => [[Math.floor(min / 1440), 'd'], [Math.floor((min % 1440) / 60), 'h'], [min % 60, 'min']].filter(([n]) => n).map((p) => p.join(' ')).join(' ') || 'Mesmo minuto'
 export const textoDoTrecho = ({ metros, minutos }) => `${textoDaDistancia(metros)} ${minutos ? `em ${numero(minutos)} min` : 'no mesmo minuto'}`

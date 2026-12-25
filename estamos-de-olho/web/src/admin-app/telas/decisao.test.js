@@ -36,7 +36,7 @@ const ficha = (moderacao, extra = {}) => ({
   relatos: [{ relato_id: 'r1', autor: { conta_id: CONTA, apelido: 'ana' }, descricao: 'Buraco', foto_path: null, oculto: false, criado_em: '2026-12-20T05:34:00Z' }],
   linha_do_tempo: { eventos: [], ciclos: [], decisoes: [] }, notas: [], acompanhando: false, possiveis_duplicatas: [], moderacao, ...extra,
 })
-const deslocamento = (extra = {}) => sinal('s2', { regra: 'deslocamento', rotulo: 'Deslocamento atípico', evidencia: { metros: 5405, minutos: 1 }, ...extra })
+const deslocamento = (extra = {}) => sinal('s2', { regra: 'deslocamento', rotulo: 'Deslocamento atípico', evidencia: { metros: 5405, minutos: 1, de_evento: 'relato:a', ate_evento: 'relato:b' }, ...extra })
 const com = (...itens) => ({ elegivel: itens.length > 0, pode_decidir: true, itens })
 
 let chamadas, moderacao, decidir, extraDaFicha, aoDecidir, avisar, detalhe
@@ -128,10 +128,18 @@ describe('a conta e o trecho na ficha', () => {
     expect(caixa().textContent).toContain('5,4 km em 1 min')
     caixa().querySelector('.account-link').click()
     caixa().querySelector('.travel-link').click()
-    expect(atividades.map((a) => [a.conta.conta_id, a.direto, a.trecho])).toEqual([[CONTA, false, { metros: 5405, minutos: 1 }], [CONTA, true, { metros: 5405, minutos: 1 }]])
+    expect(atividades.map((a) => [a.conta.conta_id, a.direto, a.trecho])).toEqual([[CONTA, false, { de_evento: 'relato:a', ate_evento: 'relato:b' }], [CONTA, true, { de_evento: 'relato:a', ate_evento: 'relato:b' }]])
     expect(atividades[0].alerta).toEqual({ rotulo: 'Deslocamento atípico', dia: '2026-12-20', evidencia: '5,4 km em 1 min' })
     expect(atividades[0].principal).toBe(undefined)
     expect(atividades[0].reserva().id).toBe('case-title')
+  })
+  it('com vários trechos, o número abre o mesmo da linha da fila; cada "Ver trecho", o dele', async () => {
+    const outro = deslocamento({ sinal_id: 's9', evidencia: { metros: 5405, minutos: 1, de_evento: 'relato:c', ate_evento: 'relato:d' } })
+    moderacao = com(deConta([umaConta({ sinais: [deslocamento(), outro] })], { causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico', deslocamento: { de_evento: 'relato:c', ate_evento: 'relato:d' } }))
+    await abrir()
+    caixa().querySelector('.account-link').click()
+    for (const b of caixa().querySelectorAll('.travel-link')) b.click()
+    expect(atividades.map((a) => a.trecho.ate_evento)).toEqual(['relato:d', 'relato:b', 'relato:d'])
   })
   it('as contas ligadas também abrem, sem emprestar o motivo da outra; a excluída é só texto', async () => {
     moderacao = com(deConta([umaConta({ sinais: [sinal('s1', { contas_ligadas: [{ conta_id: '99999999-0', apelido: 'beto' }, { excluida: true }] })] })]))

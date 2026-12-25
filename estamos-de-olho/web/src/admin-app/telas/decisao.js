@@ -177,9 +177,9 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
   // A atividade por cima da ficha: fechar volta para o botão ou, se a ficha foi refeita, para o título dela.
   // s: o sinal que explica por que a conta está em revisão; sem ele, a atividade abre sem motivo.
   function verAtividade(c, s = null, direto = false) {
-    const { metros: m, minutos } = s?.regra === 'deslocamento' ? s.evidencia : {}
+    const { de_evento, ate_evento } = s?.regra === 'deslocamento' ? s.evidencia : {}
     abrirAtividade(c, {
-      dados, direto, trecho: m == null ? null : { metros: m, minutos }, reserva: () => document.querySelector('h2#case-title'),
+      dados, direto, trecho: ate_evento ? { de_evento, ate_evento } : null, reserva: () => document.querySelector('h2#case-title'),
       alerta: s && { rotulo: s.rotulo, dia: diaDe(s.criado_em), evidencia: textoDaEvidencia(s) || null },
     })
   }
@@ -198,7 +198,11 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
   function pintarConta(item, c, daCausa = null) {
     const caixa = daCausa ?? no('div', 'signal')
     const b = no('b', daCausa ? 'conta' : null)
-    b.append(...(c.excluida ? [icone('user-round')] : []), ...contaQueAbre(c, () => verAtividade(c, c.sinais.find((s) => s.regra === item.causa) ?? c.sinais[0])))
+    // O sinal que explica a linha da fila: com vários deslocamentos, o do trecho que ela mostra.
+    const t = item.deslocamento
+    const doItem = c.sinais.filter((s) => s.regra === item.causa)
+    const principal = doItem.find((s) => t && s.evidencia.de_evento === t.de_evento && s.evidencia.ate_evento === t.ate_evento) ?? doItem[0] ?? c.sinais[0]
+    b.append(...(c.excluida ? [icone('user-round')] : []), ...contaQueAbre(c, () => verAtividade(c, principal)))
     caixa.append(b, no('p', null, [c.em_observacao ? (c.observacao_desde ? 'Em observação desde ' + data(c.observacao_desde) : 'Em observação') : 'Não está em observação', c.da_equipe && 'Pessoa da equipe'].filter(Boolean).join(' · ')))
     const sinais = c.sinais.map((s) => pintarSinal(s, Boolean(daCausa) && c.sinais.length === 1 && s.rotulo === item.causa_rotulo, c))
     if (!sinais.length) caixa.append(no('p', null, 'Nenhum sinal por revisar.'))

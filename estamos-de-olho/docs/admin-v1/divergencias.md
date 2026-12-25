@@ -339,7 +339,8 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 O desenho é o do kit (capturas 11 e 12). O que muda, e por quê:
 
 **Fila, histórico e ficha**
-- **Motivo de uma conta:** com um deslocamento por revisar, é ele que a linha mostra, como no kit, e os outros sinais vêm em "Também · …". Sem deslocamento, vale o sinal mais recente. O histórico grava a mesma escolha na hora da decisão.
+- **Motivo de uma conta:** com um deslocamento por revisar, é ele que a linha mostra, como no kit, e os outros sinais vêm em "Também · …". Sem deslocamento, vale o sinal mais recente. O histórico e a lista de contas em observação usam a mesma regra.
+- **Decisão tomada pela linha de "Fraudes e duplicidades":** "Colocar em observação" revisa todos os sinais da conta. Se um deles é um deslocamento, o histórico diz "Deslocamento atípico", e não o motivo da linha por onde a pessoa entrou. O servidor não recebe qual linha foi; dizer isso pede um parâmetro novo na decisão. "Sinal revisado, sem restrição" vale só para os sinais da linha e grava o motivo certo.
 - **Histórico:** mostra o motivo que a pessoa viu ao decidir, inclusive "Só contas novas". Decisões anteriores a esta parte continuam com o texto geral. A linha do histórico não traz distância nem "Ver trecho": o servidor não os guarda na decisão.
 - **Conta excluída** é só texto, sem botão.
 - **Número da conta:** "#" e 8 caracteres, porque é o identificador real. O kit usa números de três algarismos.
@@ -349,10 +350,13 @@ O desenho é o do kit (capturas 11 e 12). O que muda, e por quê:
 - **"Eu também vi" fica fora do mapa,** da legenda e dos trechos: só aparece na lista. A pessoa pode marcar de longe, então o ponto não diz onde ela estava. As perguntas sorteadas também não entram.
 - **O mapa mostra um dia por vez,** sem "Todos os dias": cada dia é uma consulta registrada na auditoria.
 - **Trecho que cruza a meia-noite:** o evento do dia anterior aparece marcado com a data e "Véspera", ou "Atividade anterior" se for mais antigo.
-- **Item aberto da lista:** situação, descrição e data de registro da ocorrência, como no kit. Num relato, a descrição é a que a conta escreveu; nos outros, a do primeiro relato que não está oculto, sem dizer de quem é. Sem descrição, a tela diz "Sem descrição.". Fica o bairro, sem rua, e entra o protocolo, que some da linha no celular.
+- **Item aberto da lista:** situação, descrição e data de registro da ocorrência, como no kit. Fica o bairro, sem rua, e entra o protocolo, que some da linha no celular. Sem descrição, a tela diz "Sem descrição.".
+- **De quem é a descrição:** o kit usa um texto genérico por categoria. Aqui o texto é real. Em "Relato enviado", é o que a conta escreveu. Em "Eu também vi" e "Conserto confirmado", é o do primeiro relato que não está oculto, e a tela avisa antes dele: "Descrição da ocorrência, do primeiro relato à vista. Pode ser de outra pessoa.".
+- **Relato que a moderação ocultou:** aparece com a mesma frase da ficha, "Oculto no aplicativo pela moderação.".
+- **Trecho que não existe mais:** um relato que chegou depois ou o prazo de 365 dias podem desfazer o trecho de um alerta. A tela diz "O trecho deste alerta não está mais entre os alertas da conta.", sem a distância antiga, e não abre outro dia sozinha. O kit não tem esse caso.
 - **Critério:** o texto diz a regra do servidor, com o minuto de margem e sem "Eu também vi".
 - **Aviso sob o mapa:** é o texto aprovado pelo proprietário (D3), com a distância calculada pelo servidor.
-- **"Com margem":** a medida extra aparece só no trecho em alerta. É ela que passa do limite.
+- **"Com margem":** a medida extra aparece só no trecho em alerta. É ela que passa do limite. As velocidades têm uma casa, como no kit, menos quando a casa única esconderia que o limite foi passado: 120,04 aparece assim, e não como 120.
 - **Motivo no alto:** alertas sem deslocamento abertos pela fila mostram o motivo e a data, sem a evidência, que só o detalhe traz.
 - **Sem "Dados simulados" e "Confirmações ilustrativas":** os dados são reais. No lugar fica o apelido.
 - **Celular:** no kit, a lista de pontos cobre os rótulos "Atividade A" e "Atividade B". Aqui a grade não encolhe, e os rótulos aparecem.

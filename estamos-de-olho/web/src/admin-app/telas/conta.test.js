@@ -92,8 +92,26 @@ describe('lista', () => {
     for (const x of ['Centro', 'Resolvido', '<b>Oi</b>', 'Registrado em 01/12/2026 · 10:30']) expect(um).toContain(x)
     expect(dois).toContain('Sem descrição.')
   })
+  it('só no relato o texto é da conta; nos outros tipos, a tela diz de onde ele vem', async () => {
+    await abrir()
+    const corpos = dlg().querySelectorAll('.act-body').map((x) => x.textContent)
+    const origem = 'Descrição da ocorrência, do primeiro relato à vista. Pode ser de outra pessoa.'
+    expect(corpos.map((x) => x.includes(origem))).toEqual([true, true, false, false, false, false])
+    expect(corpos[0].indexOf(origem)).toBeLessThan(corpos[0].indexOf('Texto 6'))
+  })
+  it('sem descrição, não se diz de onde ela vem', async () => {
+    responder = () => atividade({ itens: [ev(1, 'apoio', '2026-12-20T14:30:00-03:00', 0, { descricao: null })] })
+    await abrir()
+    expect(dlg().querySelector('.act-body').textContent).toContain('Sem descrição.')
+    expect(texto()).not.toContain('primeiro relato')
+  })
+  it('relato que a moderação ocultou: a frase da ficha', async () => {
+    responder = () => atividade({ itens: [ev(1, 'relato', '2026-12-20T14:30:00-03:00', 0, { oculto: true }), ev(2, 'relato', '2026-12-20T14:00:00-03:00', 0, { oculto: false })] })
+    await abrir()
+    expect(dlg().querySelectorAll('.act-body').map((x) => x.textContent.includes('Oculto no aplicativo pela moderação.'))).toEqual([true, false])
+  })
   it('a data do alerta é a do trecho que levou à revisão', async () => {
-    await abrir({ alerta: { rotulo: 'Deslocamento atípico', dia: '2026-12-19' }, trecho: { metros: 9000, minutos: 2 } })
+    await abrir({ alerta: { rotulo: 'Deslocamento atípico', dia: '2026-12-19' }, trecho: { de_evento: 'relato:1', ate_evento: 'relato:2' } })
     expect(dlg().querySelector('.acct-alert').textContent).toBe('Deslocamento atípico11/12/2026')
   })
   it('aba vazia e corte de 500 ditos', async () => {
@@ -135,12 +153,35 @@ describe('mapa', () => {
     expect(medidas()).toContain('9 km')
     expect(mapas[0].enquadres).toHaveLength(2)
   })
-  it('da ficha, que só tem distância e tempo, acha o mesmo trecho', async () => {
-    await abrir({ direto: true, trecho: { metros: 9000, minutos: 2 } })
+  it('dois trechos com a mesma distância e o mesmo tempo: abre o da linha', async () => {
+    responder = (n, a) => (n === 'admin_conta_atividade' ? atividade({ alertas: [{ ...ALERTAS[0], metros: 9000, minutos: 2 }, ALERTAS[1]] }) : DIAS[a.p_dia])
+    await abrir({ direto: true, trecho: { de_evento: 'relato:1', ate_evento: 'relato:2', metros: 9000, minutos: 2 } })
     expect(dlg().querySelector('select#point-day').value).toBe('2026-12-11')
   })
+  it('o trecho não está mais entre os alertas: a tela diz, sem a distância antiga, e nenhum dia abre sozinho', async () => {
+    const op = { alerta: { rotulo: 'Deslocamento atípico', dia: '2026-12-15', evidencia: '5,4 km em 1 min' }, trecho: { de_evento: 'relato:90', ate_evento: 'relato:91' } }
+    await abrir({ direto: true, ...op })
+    const SUMIU = 'O trecho deste alerta não está mais entre os alertas da conta.'
+    expect(dlg().querySelector('.acct-alert').textContent).toContain(SUMIU)
+    expect(texto()).not.toContain('5,4 km')
+    expect([nomes(), mapas.length]).toEqual([['atividade'], 0])
+    expect(dlg().querySelector('.geo-activity').textContent).toContain('Escolha uma data para ver outros trechos.')
+    const dias = dlg().querySelector('select#point-day')
+    expect([dias.value, dias.children[0].textContent]).toEqual(['', 'Escolha uma data'])
+    await mudar(dias, '2026-12-20')
+    expect([nomes(), mapas.length]).toEqual([['atividade', 'trechos 2026-12-20'], 1])
+    expect(dias.children.map((o) => o.value)).toEqual(['2026-12-20', '2026-12-11', '2026-12-10'])
+    expect(dlg().querySelector('.acct-alert').textContent).toContain(SUMIU)
+  })
+  it('a distância do alerta só aparece depois de o trecho ser achado', async () => {
+    const lenta = adiada(); responder = () => lenta.promessa
+    await abrir({ alerta: { rotulo: 'Deslocamento atípico', dia: '2026-12-11', evidencia: '9 km em 2 min' }, trecho: { de_evento: 'relato:1', ate_evento: 'relato:2' } })
+    expect(texto()).not.toContain('9 km')
+    lenta.ok(atividade()); await assentar(); await assentar()
+    expect(texto()).toContain('9 km em 2 min.')
+  })
   it('a véspera fica marcada, e a atividade mais antiga não é chamada de véspera', async () => {
-    await abrir({ direto: true, trecho: { metros: 9000, minutos: 2 } })
+    await abrir({ direto: true, trecho: { de_evento: 'relato:1', ate_evento: 'relato:2' } })
     expect(comDado(dlg(), 'point', 0).textContent).toMatch(/10\/12 · 23:59 · Relato.*Véspera/)
     expect(comDado(dlg(), 'point', 1).textContent).not.toMatch(/Véspera|11\/12/)
     await mudar(dlg().querySelector('select#point-day'), '2026-12-20')

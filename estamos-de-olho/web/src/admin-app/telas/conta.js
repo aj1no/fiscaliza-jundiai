@@ -24,6 +24,8 @@ const ABAS = [
   ['Confirmações', (e) => e.tipo !== 'relato', (c) => c.confirmacoes + c.apoios],
   ['Ligadas ao alerta', (e) => e.alerta, (_c, pontas) => pontas.size],
 ]
+const DE_QUEM = 'Descrição da ocorrência, do primeiro relato à vista. Pode ser de outra pessoa.'
+const SUMIU = 'O trecho deste alerta não está mais entre os alertas da conta.'
 const CRITERIO = `Entre ações consecutivas, a linha vermelha indica média superior a ${LIMITE_KMH} km/h em linha reta, mesmo com um minuto extra de margem para os horários sem segundos. O cálculo usa os locais dos problemas relatados ou com conserto confirmado; “Eu também vi” aparece só na lista. Um alerta pede revisão e não altera a conta.`
 // Texto aprovado pelo proprietário (D3).
 export const avisoDoTraco = (n) => `O traço liga locais de problemas relatados ou confirmados. Não prova a posição nem a velocidade da pessoa. A distância pode variar até ${numero(n)} m por causa do raio de presença e do GPS.`
@@ -49,7 +51,7 @@ let aberta = null
 registrarCache({ clear: () => aberta?.esvaziar() })
 
 // conta: { conta_id, apelido }. alerta: { rotulo, dia, evidencia }, o motivo da revisão, se houver.
-// trecho: { de_evento, ate_evento } ou { metros, minutos }, o que levou à revisão. direto: abre no mapa, nele.
+// trecho: { de_evento, ate_evento }, o que levou à revisão; a evidência do alerta é a dele. direto: abre no mapa, nele.
 // principal: { rotulo, agir }, o botão do rodapé; sem ele, volta à ficha de onde veio.
 export function abrirAtividade(conta, { dados, alerta = null, trecho = null, direto = false, principal = { rotulo: 'Voltar à ficha' }, foco, reserva, importar = () => import('../mapa-base.js') }) {
   if (aberta) return
@@ -58,6 +60,7 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
   let atividade = null
   let pontas = new Set()
   let alvo = null
+  let sumiu = false // o trecho do alerta não existe mais: a tela diz, e nenhum dia abre sozinho
   let aba = 0
   let noMapa = direto
   let dia = null
@@ -90,6 +93,7 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
   const cabeca = no('div', 'acct-head')
   cabeca.append(topo)
   const diaDoAlerta = no('small')
+  const evidencia = no('p')
   if (alerta) {
     const linha = no('div')
     linha.append(icone('shield-alert'), no('b', null, alerta.rotulo))
@@ -97,7 +101,8 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     diaDoAlerta.textContent = alerta.dia ? dataDoDia(alerta.dia) : ''
     const caixa = no('div', 'acct-alert')
     caixa.append(linha)
-    if (alerta.evidencia) caixa.append(no('p', null, alerta.evidencia + '.'))
+    if (alerta.evidencia && !trecho) evidencia.textContent = alerta.evidencia + '.'
+    if (alerta.evidencia || trecho) caixa.append(evidencia)
     cabeca.append(caixa)
   }
   const abas = no('div', 'case-tabs')
@@ -133,7 +138,11 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     }
     atividade = r
     pontas = new Set(r.alertas.flatMap((t) => [t.de_evento, t.ate_evento]))
-    if (trecho) alvo = r.alertas.find((t) => t.ate_evento === trecho.ate_evento && t.de_evento === trecho.de_evento) ?? r.alertas.find((t) => t.metros === trecho.metros && t.minutos === trecho.minutos) ?? null
+    if (trecho) {
+      alvo = r.alertas.find((t) => t.ate_evento === trecho.ate_evento && t.de_evento === trecho.de_evento) ?? null
+      sumiu = !alvo
+      evidencia.textContent = sumiu ? SUMIU : alerta?.evidencia ? alerta.evidencia + '.' : ''
+    }
     if (alvo) diaDoAlerta.textContent = dataDoDia(alvo.dia) // o sinal pode ter sido gravado em outro dia
     ABAS.forEach(([, , contar], i) => { totais[i].textContent = numero(contar(r.contagens, pontas)) })
     if (r.total > r.itens.length) recorte.append(no('br'), `Na lista, as ${numero(r.itens.length)} mais recentes de ${numero(r.total)}`)
@@ -182,7 +191,8 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     const onde = no('div', 'name')
     onde.append(arte(e.categoria), e.bairro ?? SEM_BAIRRO, etiqueta(e.situacao))
     const corpo = no('div', 'act-body')
-    corpo.append(onde, no('p', null, e.descricao || 'Sem descrição.'), no('small', null, `${protocoloTexto(e.protocolo)} · Registrado em ${quando(e.registrado_em)}`))
+    // Só no relato o texto é da própria conta: nos outros, a tela não pode deixar parecer que é.
+    corpo.append(onde, ...(e.tipo !== 'relato' && e.descricao ? [no('small', null, DE_QUEM)] : []), ...(e.oculto ? [no('small', null, 'Oculto no aplicativo pela moderação.')] : []), no('p', null, e.descricao || 'Sem descrição.'), no('small', null, `${protocoloTexto(e.protocolo)} · Registrado em ${quando(e.registrado_em)}`))
     const linha = no('details', 'activity')
     linha.append(resumo, corpo)
     return linha
@@ -194,14 +204,17 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     // Um alerta mais velho que as atividades da lista também tem o dia dele.
     const opcoes = [...new Set([...itens.filter((e) => e.ponto).map((e) => e.dia), ...(aba === 0 || aba === 3 ? doAlerta : [])])].sort().reverse()
     if (!opcoes.length) return [vazio('Nenhuma atividade com local neste grupo.')]
-    if (!opcoes.includes(dia)) dia = [alvo?.dia ?? trecho?.dia, ...doAlerta, opcoes[0]].find((x) => opcoes.includes(x))
+    if (!opcoes.includes(dia)) dia = sumiu ? null : [alvo?.dia, ...doAlerta, opcoes[0]].find((x) => opcoes.includes(x))
     const geo = no('div', 'geo-activity')
     const quais = no('select')
     quais.id = 'point-day'
     quais.setAttribute('aria-label', 'Data da atividade')
+    const nenhum = no('option', null, 'Escolha uma data')
+    nenhum.value = ''
+    if (!dia) quais.append(nenhum)
     for (const x of opcoes) { const o = no('option', null, dataDoDia(x) + (doAlerta.includes(x) ? ' · Dia do alerta' : '')); o.value = x; quais.append(o) }
-    quais.value = dia
-    quais.addEventListener('change', () => { dia = quais.value; pintarDia(geo, barra) })
+    quais.value = dia ?? ''
+    quais.addEventListener('change', () => { if (!quais.value) return; dia = quais.value; nenhum.remove(); pintarDia(geo, barra) })
     const legenda = no('div')
     for (const t of [TIPOS.relato, TIPOS.confirmacao]) { const s = no('span'); s.append(no('i', 'tone' + t.tom), t.curto); legenda.append(s) }
     const ver = botao('', icone('maximize-2'), 'Ver todos')
@@ -220,6 +233,7 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     // A barra fica: o foco de quem trocou o dia não se perde.
     for (const x of [...geo.children]) if (x !== barra) x.remove()
     if (!barra.isConnected) geo.append(barra)
+    if (!qual) return geo.append(vazio(SUMIU + ' Escolha uma data para ver outros trechos.'))
     const espera = carregando()
     geo.append(espera)
     let r
