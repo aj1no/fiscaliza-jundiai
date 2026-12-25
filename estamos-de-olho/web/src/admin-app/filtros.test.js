@@ -68,10 +68,10 @@ describe('exceções por central (kit: dash.js:423-425, 893)', () => {
       expect(r.atual().situacao).toBeNull()
     }
   })
-  it('Estatísticas força todas as situações', () => {
+  it.each(['estatisticas', 'moderacao'])('%s força todas as situações', (tela) => {
     const r = novo()
     r.mudar({ situacao: 'aberto' })
-    r.entrar('estatisticas')
+    r.entrar(tela)
     expect(r.atual().situacao).toBeNull()
   })
   it('da análise para a lista e de volta: o recorte de origem', () => {

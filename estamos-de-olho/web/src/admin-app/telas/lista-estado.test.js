@@ -156,10 +156,28 @@ describe('abas, busca e filtros', () => {
     expect(ultima().p_filtros).toMatchObject({ aba: 'todas', dias_sem_resolucao: 15, exibir: 'com_foto' })
     expect(barra.depois.map((x) => x.textContent).join('|')).toContain('Sem resolução há 15 dias ou mais · Com foto')
   })
-  it('"Sinalizadas" não é oferecida enquanto o servidor não sabe responder', () => {
+  it('"Sinalizadas" só para quem vê a Moderação, e vai como exibir', async () => {
+    const abrirMais = () => { barra.depois.find((b) => b.textContent.startsWith('Mais filtros')).click(); return document.querySelector('dialog') }
     abrir()
-    barra.depois.find((b) => b.textContent.startsWith('Mais filtros')).click()
-    expect(document.querySelector('dialog').textContent).not.toContain('Sinalizadas')
+    expect(abrirMais().textContent).not.toContain('Sinalizadas')
+    fecharTodos(); await assentar(); tela.dispose()
+    abrir({ letras: { lista: 'RW', moderacao: 'R' } })
+    const d = abrirMais()
+    expect(d.textContent).toContain('Sinalizadas para revisão')
+    d.querySelector('select#delay').value = '0'
+    d.querySelector('select#special').value = 'sinalizadas'
+    d.querySelector('form').disparar('submit', { preventDefault() {} })
+    await assentar()
+    expect(ultima().p_filtros.exibir).toBe('sinalizadas')
+    expect(barra.depois.map((x) => x.textContent).join('|')).toContain('Sinalizadas para revisão')
+  })
+  it('uma decisão na ficha relê a lista, na mesma página', async () => {
+    abrir()
+    await assentar()
+    const n = listagens().length
+    tela.aoDecidir()
+    await assentar()
+    expect(listagens()).toHaveLength(n + 1)
   })
   it('"Voltar à análise" só para quem veio das Estatísticas', () => {
     abrir()

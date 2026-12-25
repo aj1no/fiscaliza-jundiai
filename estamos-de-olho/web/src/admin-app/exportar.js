@@ -58,7 +58,7 @@ function valorDe(coluna, linha) {
 }
 
 // Os filtros que só a lista tem (telas/lista.js), no cabeçalho do JSON.
-export const EXIBICOES = { acompanhadas: 'Acompanhando', com_foto: 'Com foto' }
+export const EXIBICOES = { acompanhadas: 'Acompanhando', sinalizadas: 'Sinalizadas para revisão', com_foto: 'Com foto' }
 const soDaLista = ({ busca, dias_sem_resolucao, exibir }) => ({ busca, dias_sem_resolucao, exibir: EXIBICOES[exibir] ?? null })
 
 export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, colunas, linhas }) {

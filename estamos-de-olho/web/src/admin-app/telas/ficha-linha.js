@@ -14,6 +14,7 @@ const EVENTOS = {
   expirado: ['Expirada', 'Encerrada sem conserto confirmado.'],
 }
 const DECISOES = { aprovacao: 'Relato aprovado', recusa: 'Relato recusado', decisao: 'Status alterado' }
+export const rotuloDaDecisao = (d) => d.rotulo || DECISOES[d.acao] || 'Decisão da equipe'
 const doStatus = (s) => rotuloSituacao(s === 'pendente' ? 'validacao' : s)
 
 // O servidor grava 'relatado' só quando a ocorrência nasce, na mesma hora do relato original. Os relatos
@@ -36,7 +37,11 @@ export function linhaDoTempo(f) {
   }
   for (const d of decisoes) {
     const mudou = d.de && d.para && d.de !== d.para ? `${doStatus(d.de)} → ${doStatus(d.para)}` : ''
-    itens.push({ em: d.criado_em, titulo: d.rotulo || DECISOES[d.acao], sub: `${d.ator_nome ?? 'Sistema'} · ${quando(d.criado_em)}`, texto: [mudou, d.motivo].filter(Boolean).join('\n') })
+    itens.push({ em: d.criado_em, titulo: rotuloDaDecisao(d), sub: `${d.ator_nome ?? 'Sistema'} · ${quando(d.criado_em)}`, texto: [mudou, d.motivo].filter(Boolean).join('\n') })
+  }
+  // Os sinais que esperam revisão (só vêm para quem vê a moderação). A análise pendente já é o último item.
+  for (const i of f.moderacao?.itens ?? []) {
+    if (i.tipo !== 'validacao') itens.push({ em: i.data_fila, titulo: 'Sinalizado para revisão', sub: quando(i.data_fila), texto: i.causa_rotulo + '.' })
   }
   itens.sort((a, b) => Date.parse(a.em) - Date.parse(b.em))
   if (f.em_analise) itens.push({ titulo: 'Em análise', sub: 'Agora', texto: 'Aguardando análise da equipe.' })

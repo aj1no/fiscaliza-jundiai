@@ -26,9 +26,11 @@ import { montarHistorico } from './telas/historico.js'
 import { montarGeral } from './telas/geral.js'
 import { montarMapa } from './telas/mapa.js'
 import { montarLista } from './telas/lista.js'
+import { montarModeracao } from './telas/moderacao.js'
+import { criarContagem } from './contagem.js'
 
 // Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
-const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista }
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
@@ -61,6 +63,13 @@ const shell = iniciarShell({
 })
 shell.aoExportar(() => tela?.exportar?.())
 const dados = criarDados({ cliente: supabase, aoPerderAcesso: (codigo) => sessao?.perdeuAcesso(codigo) })
+const pendencias = criarContagem({ dados, pintar: (n) => shell.pintarPendencias(n) })
+// Uma decisão da moderação muda o que está em volta: a tela aberta agora (seja qual for) e a contagem do menu.
+function aoDecidir() {
+  if (estado.tipo !== 'pronto') return
+  pendencias.carregar(estado.can)
+  tela?.aoDecidir?.()
+}
 
 // D22: a abertura de cada área fica registrada uma vez por visita (o próprio histórico, não).
 function registrarVisita(chave) {
@@ -115,6 +124,7 @@ function renderizar() {
   const montar = TELAS_PRONTAS[d.tela]
   const { can } = estado
   shell.pintar({ tela: d.tela, historico: d.historico, can, membro, area, exporta: Boolean(montar) && tiposPermitidos(d.tela, can).length > 0 })
+  pendencias.carregar(can)
   window.scrollTo(0, 0)
   // Como no kit (dash.js:438), Administradores e Histórico vivem em #team: o CSS deles é escopado a ele.
   const equipe = no('div')
@@ -131,7 +141,7 @@ function renderizar() {
     const pagina = no('div', 'pagina')
     work.replaceChildren(pagina)
     tela = montar({
-      raiz: pagina, dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada,
+      raiz: pagina, dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada, aoDecidir,
       personalizarFiltros: shell.personalizarFiltros,
       // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
       esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),

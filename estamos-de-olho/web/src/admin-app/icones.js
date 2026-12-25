@@ -65,6 +65,11 @@ import {
   Expand,
   ImageOff,
   Maximize2,
+  Inbox,
+  UserRound,
+  UserRoundSearch,
+  Copy,
+  Route,
 } from 'lucide'
 
 const MAPA = {
@@ -131,6 +136,11 @@ const MAPA = {
   'expand': Expand,
   'image-off': ImageOff,
   'maximize-2': Maximize2,
+  'inbox': Inbox,
+  'user-round': UserRound,
+  'user-round-search': UserRoundSearch,
+  'copy': Copy,
+  'route': Route,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

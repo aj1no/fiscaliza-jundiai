@@ -62,3 +62,18 @@
 .sheetfoot .lugar{display:flex;flex-direction:column;align-items:center;gap:2px}
 #retry-place{color:var(--deep);font-weight:700;font-size:12px}
 .cases small span{display:inline-flex}
+
+/* ===== Moderação (lote 05) ===== */
+/* Duas ações à direita da contagem (o kit tem uma), conta sem ocorrência e itens com mais de um sinal ou conta. */
+.qacoes{display:flex;flex-wrap:wrap;gap:20px}.qacoes button svg{width:15px}
+.opencase .act-icon{width:43px;height:43px}
+.da-conta{padding-bottom:18px}.da-conta .act-icon{width:70px;height:70px}.da-conta .act-icon svg{width:32px;height:32px}
+#review-box>.decide+div:empty{display:none}
+#review-box>*+.signal{margin-top:18px}
+#review-box>.last-review:first-child{margin-top:0}
+.signal b.conta{margin-top:12px}
+.evidencia{border-top:1px solid var(--edge);margin-top:11px;padding-top:11px}
+.evidencia b{color:var(--ink);font-size:13px}.casebody .evidencia p{margin-top:4px}
+#decision .row{align-items:center}#decision small.row{display:flex}
+#decision .exp-erro:empty{display:none}
+.motivo-da-decisao{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}

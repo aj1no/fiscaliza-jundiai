@@ -1,0 +1,324 @@
+// O bloco de decisão da ficha: opções do servidor, efeito, motivo, operação, nova tentativa e estado que mudou.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { adiada, assentar, comTexto, instalarDom } from '../../teste/dom-painel.js'
+import { criarDados } from '../dados.js'
+import { configurarDesmontagem, desmontarTudo } from '../sessao.js'
+import { fecharTodos } from '../dialogo.js'
+
+vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
+const { abrirFicha } = await import('./ficha.js')
+const { abrirConta } = await import('./ficha-conta.js')
+
+const CONTA = 'abcdef12-0000-0000-0000-000000000000'
+const ESTADO = { z: 1, a: [2, 'x'], status: 'pendente' }
+const dec = (decisao, rotulo, efeito = 'Efeito de ' + rotulo, extra = {}) => ({ decisao, rotulo, efeito, ...extra })
+const publicacao = (extra = {}) => ({
+  item: 'problema:id-1:publicacao', tipo: 'validacao', objeto_tipo: 'problema', objeto_id: 'id-1', causa: 'publicacao', causa_rotulo: 'Publicação em análise', explicacao: 'Só contas novas.',
+  data_fila: '2026-12-20T05:34:00Z', pendente: true, motivo_fila: 'publicacao', estado_esperado: ESTADO, contas: [], denuncias: null,
+  decisoes_permitidas: [dec('aprovar', 'Aprovar'), dec('recusar', 'Recusar')], ...extra,
+})
+const verificacao = () => publicacao({ item: 'problema:id-1:verificacao', causa: 'verificacao', motivo_fila: 'verificacao', decisoes_permitidas: [dec('continua', 'Continua aberto'), dec('resolvido', 'Resolvido'), dec('falso', 'Falso')] })
+const denuncia = () => publicacao({
+  item: 'relato:r1', tipo: 'denuncia', objeto_tipo: 'relato', objeto_id: 'r1', causa: 'denuncia', causa_rotulo: 'Denúncia da comunidade', motivo_fila: null, estado_esperado: { denuncias: ['d1'] },
+  denuncias: { quantidade: 1, motivos: [{ denuncia_id: 'd1', motivo: 'Tem <b>placa</b>', criado_em: '2026-12-21T12:00:00Z' }] },
+  decisoes_permitidas: [dec('ocultar', 'Ocultar relato'), dec('dispensar', 'Dispensar denúncia')],
+})
+const sinal = (id, extra = {}) => ({ sinal_id: id, do_item: true, regra: 'rajada', rotulo: 'Ações em sequência', explicacao: 'Várias.', criado_em: '2026-12-21T12:00:00Z', evidencia: { acoes: 12, minutos: 5 }, contas_ligadas: [], ocorrencias: [], ...extra })
+const umaConta = (extra = {}) => ({
+  conta_id: CONTA, apelido: 'ana', criada_em: '2026-12-01T12:00:00Z', em_observacao: true, observacao_desde: '2026-12-21T12:00:00Z', da_equipe: false, estado_esperado: { em_observacao: true }, ultima_revisao: null,
+  sinais: [sinal('s1')], decisoes_permitidas: [dec('liberar', 'Liberar conta', 'As ações voltam a contar.', { sinais: ['s1'] }), dec('manter', 'Manter em observação', 'Continua.', { sinais: ['s1'] })], ...extra,
+})
+const deConta = (contas = [umaConta()], extra = {}) => publicacao({ item: 'conta:' + CONTA, tipo: 'conta', objeto_tipo: 'conta', objeto_id: CONTA, causa: 'rajada', causa_rotulo: 'Ações em sequência', motivo_fila: null, estado_esperado: null, decisoes_permitidas: [], contas, ...extra })
+const ficha = (moderacao, extra = {}) => ({
+  protocolo: 1, categoria: 'buraco', bairro: 'Centro', situacao: 'validacao', registrado_em: '2026-12-20T05:34:00Z', apoios: 3, ponto: { lat: -23, lng: -46 }, em_analise: false,
+  relatos: [{ relato_id: 'r1', autor: { conta_id: CONTA, apelido: 'ana' }, descricao: 'Buraco', foto_path: null, oculto: false, criado_em: '2026-12-20T05:34:00Z' }],
+  linha_do_tempo: { eventos: [], ciclos: [], decisoes: [] }, notas: [], acompanhando: false, possiveis_duplicatas: [], moderacao, ...extra,
+})
+const com = (...itens) => ({ elegivel: itens.length > 0, pode_decidir: true, itens })
+
+let chamadas, moderacao, decidir, extraDaFicha, aoDecidir, avisar, detalhe
+const caixa = () => document.querySelector('dialog#sheet').querySelector('div#review-box')
+const form = () => document.querySelector('form#decision')
+const decisoes = () => chamadas.filter((c) => c.nome.startsWith('admin_decidir'))
+const leituras = () => chamadas.filter((c) => c.nome === 'admin_ocorrencia_ficha').length
+const b = (t) => comTexto(caixa(), 'button', t)
+const area = () => form().querySelector('textarea')
+const escrever = (t) => { area().value = t; form().disparar('input') }
+const enviar = async () => { form().disparar('submit', { preventDefault() {} }); await assentar() }
+
+const base = (letras) => {
+  const cliente = { rpc: (nome, args) => {
+    chamadas.push({ nome, args })
+    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? ficha(moderacao, extraDaFicha) : nome === 'admin_sinal_detalhe' ? detalhe() : decidir(nome, args)))
+    return r.then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
+  } }
+  return { dados: criarDados({ cliente }), cliente, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), avisar, aoDecidir }
+}
+async function abrir({ letras = { lista: 'RW', moderacao: 'RW' }, item = { id: 'id-1', protocolo: 1 } } = {}) {
+  abrirFicha(item, { ...base(letras), importar: async () => ({ criarMapaDaFicha: () => ({ remove() {}, resize() {} }) }), sequencia: { lugar: async () => ({ anterior: null, proxima: { id: 'id-2', protocolo: 2 }, fora: false, rotulo: '1 de 2' }) } })
+  await assentar()
+}
+beforeEach(() => {
+  chamadas = []; extraDaFicha = {}; aoDecidir = vi.fn(); avisar = vi.fn(); moderacao = com(publicacao())
+  decidir = () => ({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto', publicado: true, resolvido: false })
+  instalarDom()
+  configurarDesmontagem({ fecharDialogos: fecharTodos, revogar() {} })
+})
+afterEach(async () => { desmontarTudo(); await assentar(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('o que aparece', () => {
+  it('motivo da fila, explicação e só as decisões do servidor', async () => {
+    moderacao = com(publicacao({ decisoes_permitidas: [dec('recusar', 'Recusar')] }))
+    await abrir()
+    expect(caixa().textContent).toContain('Publicação em análise')
+    expect(caixa().textContent).toContain('Só contas novas.')
+    expect(caixa().querySelectorAll('button').map((x) => x.textContent)).toEqual(['Recusar'])
+  })
+  it('sem pendência, sem botões; em validação, a comunidade', async () => {
+    moderacao = com(); extraDaFicha = { situacao: 'aberto' }
+    await abrir()
+    expect(caixa().textContent).toBe('Sem pendências de moderação')
+    fecharTodos(); await assentar()
+    extraDaFicha = {}
+    await abrir()
+    expect(caixa().textContent).toBe('Aguardando validação da comunidade')
+  })
+  it('só leitura: vê o motivo e nenhum controle, pelo servidor ou pela sessão', async () => {
+    moderacao = { ...com(publicacao()), pode_decidir: false }
+    await abrir()
+    expect(caixa().textContent).toContain('Publicação em análise')
+    expect(caixa().querySelectorAll('button')).toHaveLength(0)
+    fecharTodos(); await assentar()
+    moderacao = com(publicacao())
+    await abrir({ letras: { lista: 'RW', moderacao: 'R' } })
+    expect(caixa().querySelectorAll('button')).toHaveLength(0)
+  })
+  it('sem moderação R, nem o motivo, ainda que a resposta o trouxesse', async () => {
+    await abrir({ letras: { lista: 'RW' } })
+    expect(caixa().textContent).not.toContain('Publicação em análise')
+  })
+  it('todos os itens da ocorrência, com evidência, contas e motivos da denúncia como texto', async () => {
+    moderacao = com(denuncia(), deConta([umaConta({ sinais: [sinal('s1', { regra: 'grupinho', evidencia: { ocorrencias: 3 }, contas_ligadas: [{ conta_id: '99999999-0', apelido: 'beto' }], ocorrencias: [{ problema_id: 'p', protocolo: 7 }] })] })], { tipo: 'fraude' }))
+    await abrir()
+    const t = caixa().textContent
+    for (const x of ['Tem <b>placa</b>', '1 denúncia', 'Conta #abcdef12', '3 ocorrências', 'Conta #99999999', 'JO-00007', 'Em observação desde 21/12/2026']) expect(t).toContain(x)
+  })
+  it('a última decisão, do servidor', async () => {
+    moderacao = com(); extraDaFicha = { linha_do_tempo: { eventos: [], ciclos: [], decisoes: [{ acao: 'recusa', rotulo: 'Relato recusado', motivo: 'Repetido', ator_nome: 'Bia', criado_em: '2026-12-21T12:00:00Z' }] } }
+    await abrir()
+    const nota = caixa().querySelector('.last-review')
+    for (const x of ['Relato recusado', 'Repetido', 'Bia · 21/12/2026']) expect(nota.textContent).toContain(x)
+  })
+})
+
+describe('formulário', () => {
+  it('mostra o efeito, conta os caracteres e só libera com motivo', async () => {
+    await abrir()
+    b('Aprovar').click()
+    expect(form().textContent).toContain('Efeito de Aprovar')
+    const enviarB = () => form().querySelectorAll('button').at(-1)
+    expect([enviarB().textContent, enviarB().disabled, area().maxLength]).toEqual(['Confirmar aprovação', true, 500])
+    expect(document.activeElement).toBe(area())
+    escrever('   ')
+    expect(enviarB().disabled).toBe(true)
+    escrever('Conferido')
+    expect(enviarB().disabled).toBe(false)
+    expect(form().textContent).toContain('9/500')
+    expect(form().textContent).not.toContain('navegador')
+  })
+  it('Cancelar fecha, devolve o foco e limpa o motivo', async () => {
+    await abrir()
+    b('Recusar').click()
+    escrever('x')
+    comTexto(form(), 'button', 'Cancelar').click()
+    expect(form()).toBe(null)
+    expect(document.activeElement).toBe(b('Recusar'))
+    b('Recusar').click()
+    expect(area().value).toBe('')
+  })
+  it('abrir a decisão de outro item fecha esta, um formulário por vez, e o texto volta', async () => {
+    moderacao = com(publicacao(), denuncia())
+    await abrir()
+    b('Aprovar').click(); escrever('Meia frase')
+    b('Ocultar relato').click()
+    expect(document.querySelectorAll('form#decision')).toHaveLength(1)
+    expect(area().value).toBe('')
+    b('Aprovar').click()
+    expect(area().value).toBe('Meia frase')
+  })
+  it('verificação: Continua aberto e, em Alterar status, Resolvido ou Falso', async () => {
+    moderacao = com(verificacao())
+    await abrir()
+    expect(caixa().querySelectorAll('button').map((x) => x.textContent)).toEqual(['Continua aberto', 'Alterar status'])
+    b('Alterar status').click()
+    const s = form().querySelector('select')
+    expect(s.children.map((o) => o.value)).toEqual(['', 'resolvido', 'falso'])
+    escrever('Fui lá')
+    expect(form().querySelectorAll('button').at(-1).disabled).toBe(true)
+    s.value = 'falso'; form().disparar('change')
+    expect(form().textContent).toContain('Efeito de Falso')
+    expect(form().querySelectorAll('button').at(-1).className).toContain('danger')
+    await enviar()
+    expect(decisoes()[0].args).toMatchObject({ p_motivo_fila: 'verificacao', p_decisao: 'falso' })
+  })
+  it('conta fora de observação: "Colocar em observação", nunca "Manter", e nada de "a situação não muda"', async () => {
+    moderacao = com(deConta([umaConta({ em_observacao: false, observacao_desde: null, decisoes_permitidas: [dec('liberar', 'Sinal revisado, sem restrição', 'Nada muda.', { sinais: ['s1'] }), dec('manter', 'Colocar em observação', 'As ações deixam de contar até a equipe liberar.', { sinais: ['s1'] })] })]))
+    await abrir()
+    expect(caixa().textContent).not.toMatch(/Manter/)
+    b('Colocar em observação').click()
+    expect(form().textContent).toContain('A decisão se aplica à conta #abcdef12.')
+    expect(form().textContent).toContain('deixam de contar até a equipe liberar')
+    expect(form().textContent).not.toContain('A situação do relato não muda')
+  })
+})
+
+describe('envio', () => {
+  it('ocorrência: argumentos exatos, com o estado como veio, e um envio só', async () => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir()
+    b('Aprovar').click(); escrever('  Conferido  ')
+    await enviar(); await enviar()
+    expect(decisoes()).toHaveLength(1)
+    const { p_operacao, ...args } = decisoes()[0].args
+    expect(p_operacao).toMatch(/^[0-9a-f-]{36}$/)
+    expect(args).toEqual({ p_problema: 'id-1', p_motivo_fila: 'publicacao', p_decisao: 'aprovar', p_motivo: 'Conferido', p_estado_esperado: ESTADO })
+    expect(args.p_estado_esperado).toBe(ESTADO)
+    moderacao = com()
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'validacao' })
+    await assentar()
+    expect(leituras()).toBe(2)
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+    expect(form()).toBe(null)
+    expect(caixa().textContent).toContain('A situação continua Em validação.')
+  })
+  it('relato e conta: cada um na sua RPC', async () => {
+    moderacao = com(denuncia(), deConta())
+    decidir = (n) => (n === 'admin_decidir_relato' ? { decisao: 'ocultado', denuncias_encerradas: 2, oculto: true } : { caso: 'liberada', rotulo: 'Conta liberada', efeito: 'Pela regra automática, 1 problema mudou de situação.' })
+    await abrir()
+    b('Ocultar relato').click(); escrever('Ofensa'); await enviar()
+    expect(decisoes()[0]).toMatchObject({ nome: 'admin_decidir_relato', args: { p_relato: 'r1', p_decisao: 'ocultar', p_estado_esperado: { denuncias: ['d1'] } } })
+    expect(caixa().textContent).toContain('2 denúncias encerradas')
+    b('Liberar conta').click(); escrever('Engano'); await enviar()
+    expect(decisoes()[1]).toMatchObject({ nome: 'admin_decidir_conta', args: { p_usuario: CONTA, p_decisao: 'liberar', p_sinais: ['s1'], p_estado_esperado: { em_observacao: true } } })
+    expect(caixa().textContent).toContain('1 problema mudou de situação')
+  })
+  it('falha de rede: a mesma operação na nova tentativa; outro motivo ou decisão, outra operação', async () => {
+    decidir = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    b('Aprovar').click(); escrever('Um'); await enviar()
+    expect(form().textContent).toContain('Sem conexão')
+    expect(area().value).toBe('Um')
+    await enviar()
+    escrever('Dois'); await enviar()
+    comTexto(form(), 'button', 'Cancelar').click()
+    b('Recusar').click(); escrever('Dois'); await enviar()
+    const ops = decisoes().map((c) => c.args.p_operacao)
+    expect(ops[1]).toBe(ops[0])
+    expect(new Set(ops).size).toBe(3)
+  })
+  it('a nova tentativa vale também depois de fechar e reabrir a ficha', async () => {
+    decidir = () => { throw new Error('Failed to fetch') }
+    await abrir()
+    b('Aprovar').click(); escrever('Um'); await enviar()
+    fecharTodos(); await assentar()
+    await abrir()
+    expect(area().value).toBe('Um')
+    await enviar()
+    expect(decisoes()[1].args.p_operacao).toBe(decisoes()[0].args.p_operacao)
+  })
+  it('estado_mudou: diz, relê a ficha, guarda o motivo e leva o estado novo com outra operação', async () => {
+    decidir = () => { throw new Error('estado_mudou') }
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido')
+    const novo = { status: 'outro' }
+    moderacao = com(publicacao({ estado_esperado: novo }))
+    await enviar()
+    expect(leituras()).toBe(2)
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+    expect(form().textContent).toContain('Esta ficha já foi analisada por outra pessoa. Atualize a ficha.')
+    expect(area().value).toBe('Conferido')
+    await enviar()
+    expect(decisoes()[1].args.p_estado_esperado).toBe(novo)
+    expect(decisoes()[1].args.p_operacao).not.toBe(decisoes()[0].args.p_operacao)
+  })
+  it('estado_mudou e o item saiu da fila: o motivo continua à vista, até descartar', async () => {
+    decidir = () => { throw new Error('estado_mudou') }
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); moderacao = com()
+    await enviar()
+    expect(form()).toBe(null)
+    expect(caixa().textContent).toContain('Conferido')
+    expect(caixa().textContent).toContain('já foi analisada por outra pessoa')
+    b('Descartar').click()
+    expect(caixa().textContent).not.toContain('Conferido')
+  })
+  it('os outros erros do servidor têm texto próprio', async () => {
+    const textos = []
+    for (const e of ['motivo_obrigatorio', 'decisao_invalida', 'nao_elegivel', 'alvo_da_equipe']) {
+      decidir = () => { throw new Error(e) }
+      await abrir()
+      if (!form()) b('Aprovar').click()
+      escrever('x'); await enviar()
+      textos.push(form().querySelector('.exp-erro').textContent)
+      fecharTodos(); await assentar()
+    }
+    expect(new Set(textos).size).toBe(4)
+    expect(textos.join()).not.toContain('Algo deu errado')
+  })
+})
+
+describe('fora de ordem', () => {
+  it('resposta com outra ficha aberta: não mexe nela, atualiza a fila e diz qual foi', async () => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); await enviar()
+    document.querySelector('dialog#sheet').querySelector('#nextrec').click(); await assentar()
+    const antes = leituras()
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto' }); await assentar()
+    expect(leituras()).toBe(antes)
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+    expect(document.querySelector('dialog#sheet').textContent).toContain('JO-00001')
+  })
+  it('falha com a ficha fechada: aviso com o protocolo', async () => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); await enviar()
+    fecharTodos(); await assentar()
+    lenta.falha(new Error('Failed to fetch')); await assentar()
+    expect(avisar.mock.calls.flat().join()).toMatch(/JO-00001/)
+  })
+  it('troca de conta: o motivo some, e a resposta atrasada não diz nem recarrega nada', async () => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir()
+    b('Aprovar').click(); escrever('segredo'); await enviar()
+    desmontarTudo(); await assentar()
+    lenta.ok({}); await assentar()
+    expect(aoDecidir).not.toHaveBeenCalled()
+    expect(avisar).not.toHaveBeenCalled()
+    await abrir()
+    expect(form()).toBe(null)
+    expect(document.body.textContent).not.toContain('segredo')
+  })
+})
+
+describe('ficha da conta sem ocorrência', () => {
+  const abrirDaConta = async (letras = { lista: 'RW', moderacao: 'RW' }) => { abrirConta({ item: 'conta:' + CONTA, conta_id: CONTA, apelido: 'ana' }, base(letras)); await assentar() }
+  it('mostra o detalhe, decide e, quando a conta sai da fila, diz o efeito no lugar de um erro', async () => {
+    detalhe = () => deConta([umaConta({ sinais: [], decisoes_permitidas: [dec('liberar', 'Liberar conta', 'Voltam.', { sinais: [] })] })], { pendente: false, problema: null })
+    decidir = () => ({ caso: 'liberada', rotulo: 'Conta liberada', efeito: 'Nenhum problema mudou de situação.' })
+    await abrirDaConta()
+    b('Liberar conta').click(); escrever('Tudo certo')
+    detalhe = () => { throw new Error('nao_encontrado') }
+    await enviar()
+    expect(decisoes()[0].args.p_sinais).toEqual([])
+    expect(caixa().textContent).toContain('Nenhum problema mudou de situação.')
+    expect(document.querySelector('dialog#sheet').textContent).not.toContain('Não encontramos')
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+  })
+  it('só leitura: sem controles', async () => {
+    detalhe = () => deConta(undefined, { problema: null })
+    await abrirDaConta({ lista: 'R', moderacao: 'R' })
+    expect(caixa().textContent).toContain('12 ações em 5 minutos')
+    expect(caixa().querySelectorAll('button')).toHaveLength(0)
+  })
+})

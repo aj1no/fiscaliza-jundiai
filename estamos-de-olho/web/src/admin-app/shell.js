@@ -8,7 +8,7 @@ import { MENU, tituloDe } from './rotas.js'
 import { NOMES_PERFIS } from './permissoes.js'
 import { abrirDialogo } from './dialogo.js'
 import { ATALHOS, LIMITE_DIAS, SITUACOES, diasDoPeriodo, erroDoPeriodo, rotuloPeriodo } from './filtros.js'
-import { dataDoDia, diaDe, iniciais, rotuloSituacao, somarDias } from './formato.js'
+import { contagem, dataDoDia, diaDe, iniciais, numero, rotuloSituacao, somarDias } from './formato.js'
 
 const $ = (s, raiz = document) => raiz.querySelector(s)
 
@@ -42,6 +42,13 @@ export function escolherOpcao(s, v, rotulo) {
   s.value = valor
 }
 
+// As pendências da Moderação no item do menu (kit: nav em). O nome lido leva o número: o menu recolhido não o mostra.
+export function contagemNoItem(a, rotulo, n) {
+  a.querySelector('em')?.remove()
+  if (n) a.append(no('em', null, numero(n)))
+  a.setAttribute('aria-label', n ? `${rotulo}, ${contagem(n, 'pendência', 'pendências')}` : rotulo)
+}
+
 // recorte: criarRecorte() de filtros.js. aoMudarRecorte: a pessoa trocou período ou filtro. aoMudarTema: as
 // telas com mapa trocam a cartografia.
 export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema = () => {} }) {
@@ -59,6 +66,7 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
   let bairros = []
   let propria = null // a barra da tela aberta (personalizarFiltros)
   let relogio
+  let pendencias = null
 
   function avisar(texto) {
     toast.textContent = texto
@@ -86,6 +94,7 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
       a.title = m.rotulo
       if (m.tela === atual) { a.className = 'active'; a.setAttribute('aria-current', 'page') }
       a.append(icone(m.icone), no('span', null, m.rotulo))
+      if (m.tela === 'moderacao') contagemNoItem(a, m.rotulo, pendencias)
       itens.push(a)
     }
     nav.replaceChildren(...itens)
@@ -177,6 +186,11 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
   return {
     avisar,
     pintarRecorte,
+    pintarPendencias(n) {
+      pendencias = n
+      const a = $('a[href="#moderacao"]', nav)
+      if (a) contagemNoItem(a, a.title, n)
+    },
     // Lista de admin_mapa_bairros, em ordem alfabética no filtro.
     definirBairros(lista) {
       bairros = lista.filter((b) => b.bairro_id != null).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'))
@@ -230,6 +244,7 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
       document.title = titulo + ' · Juntos de Olho'
       h1.textContent = titulo
       nav.replaceChildren()
+      pendencias = null
       pintarPessoa(membro)
       sair.hidden = !comSair
       botaoData.hidden = true

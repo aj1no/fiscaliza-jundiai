@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { criarDocumentoFalso } from '../teste/dom-falso.js'
-import { escolherOpcao } from './shell.js'
+import { contagemNoItem, escolherOpcao } from './shell.js'
 
 afterEach(() => vi.unstubAllGlobals())
 
@@ -27,5 +27,20 @@ describe('filtro com um valor que veio do endereço', () => {
     escolherOpcao(s, 'aberto', 'x')
     escolherOpcao(s, null)
     expect(valores(s)).toEqual(['', 'aberto'])
+  })
+})
+
+describe('contagem no menu', () => {
+  it('entra só na Moderação, também no nome lido, e some com zero ou sem número', () => {
+    vi.stubGlobal('document', criarDocumentoFalso())
+    const a = document.createElement('a')
+    contagemNoItem(a, 'Moderação', 1500)
+    expect([a.querySelector('em').textContent, a.getAttribute('aria-label')]).toEqual(['1.500', 'Moderação, 1.500 pendências'])
+    contagemNoItem(a, 'Moderação', 1)
+    expect(a.getAttribute('aria-label')).toBe('Moderação, 1 pendência')
+    for (const n of [0, null]) {
+      contagemNoItem(a, 'Moderação', n)
+      expect([a.querySelector('em'), a.getAttribute('aria-label')]).toEqual([null, 'Moderação'])
+    }
   })
 })

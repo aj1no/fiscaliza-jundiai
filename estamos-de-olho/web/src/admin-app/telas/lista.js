@@ -18,8 +18,8 @@ const ABAS = [['todas', 'Todas'], ['aberto', 'Em aberto', 'st0'], ['validacao', 
 const COLUNAS = [['categoria', 'Ocorrência'], ['local', 'Localização'], ['registro', 'Registro'], ['duracao', 'Duração'], ['apoios', 'Apoios'], ['situacao', 'Situação']]
 const TAMANHOS = [10, 25, 50]
 const ESPERAS = [[0, 'Qualquer duração'], [7, '7 dias ou mais'], [15, '15 dias ou mais'], [30, '30 dias ou mais']]
-// "Sinalizadas para revisão" entra com a fila nova (lote 05): até lá o servidor responderia sempre zero.
-const EXIBIR = [['', 'Todas as ocorrências'], ['acompanhadas', 'Somente as que acompanho'], ['com_foto', 'Com foto']]
+// "Sinalizadas" é da moderação: sem moderação R o servidor não sinaliza nenhuma, e a opção não é oferecida.
+const EXIBIR = [['', 'Todas as ocorrências'], ['acompanhadas', 'Somente as que acompanho'], ['sinalizadas', 'Sinalizadas para revisão'], ['com_foto', 'Com foto']]
 const DEMORA = 15 * 1440 // minutos: pendente há 15 dias ou mais ganha destaque
 const ESPERA_BUSCA = 300
 
@@ -32,7 +32,7 @@ export const filtrosDaLista = (r, { busca, dias, exibir }) => ({
 // O que o servidor lê como protocolo exato (app.admin_lista_filtros).
 export const ehProtocolo = (t) => /^(jo[- ]?)?\d{1,18}$/i.test(t.trim())
 
-export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, definirBairros, personalizarFiltros, esquecerParametros, exportarDados }) {
+export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, definirBairros, personalizarFiltros, esquecerParametros, exportarDados, aoDecidir }) {
   const controle = new AbortController()
   const sinal = controle.signal
   const altera = can('lista', 'w')
@@ -113,7 +113,7 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
       return [l, s]
     }
     const [l1, dias] = seletor('Tempo sem resolução', 'delay', ESPERAS, extra.dias)
-    const [l2, exibir] = seletor('Exibir', 'special', EXIBIR, extra.exibir)
+    const [l2, exibir] = seletor('Exibir', 'special', EXIBIR.filter(([v]) => v !== 'sinalizadas' || can('moderacao', 'r')), extra.exibir)
     const form = no('form')
     form.append(l1, l2, no('button', 'primary', 'Aplicar filtros'))
     const { fechar } = abrirDialogo({ titulo: 'Mais filtros', corpo: [form] })
@@ -331,7 +331,7 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
   function abrirUma(x, aoSairDaPrimeira) {
     let ultimoLugar = 1
     abrirFicha({ id: x.problema_id, protocolo: x.protocolo }, {
-      modo: 'lista', dados, cliente, can, avisar, aoSairDaPrimeira,
+      modo: 'lista', dados, cliente, can, avisar, aoSairDaPrimeira, aoDecidir,
       foco: (item) => acharFoco('abrir-' + item.id),
       reserva: () => acharFoco('aba-' + (recorte.atual().situacao ?? 'todas')) ?? campo,
       sequencia: {
@@ -379,6 +379,7 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
 
   return {
     aoMudarRecorte: recomecar,
+    aoDecidir: () => bloco.carregar(),
     // O total só vale para os filtros com que foi contado (a busca pode ter acabado de mudar).
     exportar() {
       const f = filtros()

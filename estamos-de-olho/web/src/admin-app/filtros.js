@@ -101,7 +101,7 @@ export function criarRecorte({ hoje }) {
         origem = null
       }
       telaAtual = tela
-      if (tela === 'estatisticas' || (tela !== 'lista' && SO_DA_LISTA.includes(r.situacao))) r = { ...r, situacao: null }
+      if (tela === 'estatisticas' || tela === 'moderacao' || (tela !== 'lista' && SO_DA_LISTA.includes(r.situacao))) r = { ...r, situacao: null }
     },
   }
 }

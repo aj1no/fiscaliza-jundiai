@@ -1,0 +1,337 @@
+// A decisão da moderação dentro da ficha (kit: moderation, dash.js:721-803). O servidor diz o que está pendente, o que
+// dá para decidir, o rótulo e o efeito de cada decisão (D14); aqui só se escolhe, se escreve o motivo e se envia o
+// estado como veio. O motivo por enviar fica em memória, por alvo, até a troca de conta: a resposta pode chegar com a
+// ficha fechada, reaberta ou em outra ocorrência.
+import { no } from '../../dom.js'
+import { contagem, data, numero, protocoloTexto, rotuloSituacao } from '../formato.js'
+import { icone } from '../icones.js'
+import { botao } from '../pecas.js'
+import { registrarCache, sinalGlobal } from '../sessao.js'
+import { dizerFalha, fichaAberta } from './ficha-aberta.js'
+import { nomeDoAutor, quando } from './ficha-linha.js'
+
+export const LIMITE_MOTIVO = 500
+// Os cartões da fila, na ordem do kit; a posição é a cor (q0 a q3).
+export const TIPOS_DA_FILA = [['validacao', 'Validações', 'clock-3'], ['conta', 'Contas suspeitas', 'user-round-search'], ['denuncia', 'Denúncias', 'flag'], ['fraude', 'Fraudes e duplicidades', 'copy']]
+export const iconeDaFila = ({ tipo, causa }) => (causa === 'deslocamento' ? 'route' : TIPOS_DA_FILA.find(([t]) => t === tipo)?.[2] ?? 'history')
+// O nome de uma conta na moderação, num lugar só: o lote 05 C2 põe aqui o botão da atividade da conta.
+export const nomeDaConta = (c) => (c.excluida ? 'Conta excluída' : nomeDoAutor(c))
+const contaCompleta = (c) => nomeDaConta(c) + (c.apelido ? ' · ' + c.apelido : '')
+
+const ROTULOS_CONTA = { liberada: 'Conta liberada', mantida: 'Observação mantida', sem_restricao: 'Sinal revisado, sem restrição', colocada: 'Conta colocada em observação' }
+export const rotuloDaRevisao = (r) => r.rotulo ?? ROTULOS_CONTA[r.decisao] ?? 'Conta revisada'
+
+// Como cada decisão se apresenta. A que não está aqui aparece com o rótulo do servidor, num botão comum.
+const JEITO = {
+  aprovar: { classe: 'primary', icone: 'check', confirma: 'Confirmar aprovação' },
+  continua: { classe: 'primary', icone: 'check', confirma: 'Confirmar análise' },
+  dispensar: { classe: 'primary', icone: 'check', confirma: 'Confirmar dispensa' },
+  liberar: { classe: 'primary', confirma: 'Confirmar decisão' },
+  recusar: { classe: 'btn refuse', icone: 'x', confirma: 'Confirmar recusa', perigo: true },
+  ocultar: { classe: 'btn refuse', icone: 'x', confirma: 'Confirmar ocultação', perigo: true },
+  resolvido: { status: true, confirma: 'Confirmar resolução' },
+  falso: { status: true, confirma: 'Confirmar decisão', perigo: true },
+}
+const jeitoDe = (d) => JEITO[d] ?? { classe: 'btn', confirma: 'Confirmar decisão' }
+const STATUS = 'status' // o botão "Alterar status", que reúne as decisões com `status`
+
+// Depois destes erros, o que a ficha mostra não vale mais.
+const RELER = new Set(['estado_mudou', 'nao_elegivel', 'nao_encontrado', 'decisao_invalida', 'alvo_da_equipe'])
+
+// ===== motivos por enviar =====
+// chave → { registro, escolha, decisao, motivo, intencao, enviando, falha, repintar }. escolha: o botão clicado.
+const rascunhos = registrarCache(new Map())
+const doRegistro = (registro) => [...rascunhos].filter(([, r]) => r.registro === registro)
+function rascunhoDe(chave, registro, dados) {
+  if (!rascunhos.has(chave)) rascunhos.set(chave, { registro, escolha: null, decisao: null, motivo: '', intencao: dados.intencao(), enviando: false, falha: '', repintar: null })
+  return rascunhos.get(chave)
+}
+// Cancelar esquece o motivo, e não a operação: se a resposta de um envio se perdeu, repeti-lo igual leva a mesma.
+const esquecer = (r) => Object.assign(r, { escolha: null, decisao: null, motivo: '', falha: '' })
+export const temDecisaoPorEnviar = (registro) => doRegistro(registro).some(([, r]) => r.motivo.trim() || r.enviando)
+
+// ===== textos =====
+const metros = (m) => (m >= 1000 ? numero(Math.round(m / 100) / 10) + ' km' : numero(m) + ' m')
+export function textoDaEvidencia({ regra, evidencia: e = {} }) {
+  const partes = []
+  if (e.acoes != null) partes.push(contagem(e.acoes, 'ação', 'ações'))
+  if (e.confirmacoes != null) partes.push(contagem(e.confirmacoes, 'confirmação', 'confirmações') + ' no dia')
+  if (e.metros != null) partes.push(metros(e.metros))
+  if (e.contas != null) partes.push(contagem(e.contas, 'conta', 'contas'))
+  if (e.ocorrencias != null) partes.push(contagem(e.ocorrencias, 'ocorrência', 'ocorrências') + (regra === 'grupinho' ? ' em comum' : ''))
+  const texto = partes.join(' · ')
+  return e.minutos == null ? texto : [texto, contagem(e.minutos, 'minuto', 'minutos')].filter(Boolean).join(' em ')
+}
+function textoDoResultado(objeto, r) {
+  if (objeto === 'conta') return { titulo: r.rotulo, efeito: r.efeito }
+  if (objeto === 'relato') {
+    return { titulo: r.decisao === 'ocultado' ? 'Relato ocultado' : 'Denúncia dispensada', efeito: contagem(r.denuncias_encerradas, 'denúncia encerrada', 'denúncias encerradas') + '.' }
+  }
+  const [de, para] = [r.situacao_painel_antes, r.situacao_painel_depois].map(rotuloSituacao)
+  return { titulo: null, efeito: de === para ? `A situação continua ${para}.` : `A situação passou de ${de} para ${para}.` }
+}
+
+// ===== envio =====
+// A resposta vale para quem está à vista agora: a ficha deste registro é relida, e a tela de trás, sempre.
+async function enviar(r, { objeto, rpc, args, nome }, { dados, avisar, aoDecidir }) {
+  if (r.enviando) return
+  const daConta = sinalGlobal()
+  const minhaFicha = () => { const f = fichaAberta(); return f?.id() === r.registro ? f : null }
+  Object.assign(r, { enviando: true, falha: '' })
+  r.repintar?.()
+  let resposta
+  try {
+    resposta = await dados.rpc(rpc, args, { escrita: true, operacao: r.intencao.operacao(JSON.stringify([rpc, args])) })
+  } catch (e) {
+    if (daConta.aborted || e.codigo === 'abortado') return
+    r.enviando = false
+    r.falha = e.message
+    if (RELER.has(e.codigo) || e.codigo === 'operacao_reutilizada') r.intencao.concluir()
+    const reler = RELER.has(e.codigo)
+    const ficha = minhaFicha()
+    if (reler) aoDecidir?.()
+    if (ficha && reler) return ficha.releu(null)
+    if (ficha && r.naTela?.()) return r.repintar()
+    dizerFalha(r.registro, { minha: `A decisão não foi registrada. ${e.message}`, outra: `A decisão sobre ${nome} não foi registrada. ${e.message} O motivo ficou na ficha.` }, avisar)
+    return
+  }
+  if (daConta.aborted) return
+  r.intencao.concluir()
+  const resultado = { ...textoDoResultado(objeto, resposta), motivo: args.p_motivo, objeto, nome }
+  for (const [k, v] of rascunhos) if (v === r) rascunhos.delete(k)
+  aoDecidir?.()
+  const ficha = minhaFicha()
+  if (ficha) return ficha.releu(resultado)
+  const texto = `Decisão registrada: ${nome}. ${resultado.efeito}`
+  if (fichaAberta()) fichaAberta().avisar(texto)
+  else avisar(texto)
+}
+
+// ===== o bloco =====
+export function notaDaDecisao({ titulo, efeito, motivo, sub }) {
+  const n = no('div', 'last-review')
+  n.setAttribute('role', 'status')
+  n.tabIndex = -1
+  n.append(no('b', null, titulo))
+  for (const t of [efeito, motivo]) if (t) n.append(no('p', null, t))
+  if (sub) n.append(no('small', null, sub))
+  return n
+}
+
+// registro: o id da ficha (ocorrência ou item de conta). nome: como dizer dela em outro lugar. relatos: os da ficha.
+// aoDecidir(): a decisão mudou o que está na tela de trás. Devolve os nós, sem nada quando não há item nem motivo por enviar.
+export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = [], dados, avisar, aoDecidir }) {
+  const alvos = []
+  const partes = itens.flatMap(pintarItem)
+  // Um motivo escrito para um item que saiu da fila não some sem a pessoa saber.
+  for (const [chave, r] of doRegistro(registro)) {
+    if (alvos.some((a) => a.chave === chave) || r.enviando || !r.motivo.trim()) continue
+    const d = notaDaDecisao({ titulo: 'Este caso não está mais na fila', efeito: r.falha, motivo: 'Motivo que você escreveu: ' + r.motivo.trim() })
+    const descartar = botao('btn', 'Descartar')
+    descartar.addEventListener('click', () => { rascunhos.delete(chave); d.remove() })
+    d.append(descartar)
+    partes.push(d)
+  }
+  return partes
+
+  function pintarItem(item) {
+    const sinal = no('div', 'signal')
+    const b = no('b')
+    b.append(icone(iconeDaFila(item)), item.causa_rotulo)
+    sinal.append(b, no('p', null, item.explicacao))
+    if (item.denuncias) sinal.append(...pintarDenuncias(item))
+    // Uma conta suspeita: tudo na mesma caixa. Numa fraude, uma caixa por conta.
+    if (item.tipo === 'conta' && item.contas.length === 1) return pintarConta(item, item.contas[0], sinal)
+    if (item.contas.length) return [sinal, ...item.contas.flatMap((c) => pintarConta(item, c))]
+    const doRelato = item.objeto_tipo === 'relato'
+    return [sinal, ...pintarDecisoes(item.item, item.decisoes_permitidas, (d, motivo) => ({
+      objeto: item.objeto_tipo, nome,
+      rpc: doRelato ? 'admin_decidir_relato' : 'admin_decidir_problema',
+      args: {
+        ...(doRelato ? { p_relato: item.objeto_id } : { p_problema: item.objeto_id, p_motivo_fila: item.motivo_fila }),
+        p_decisao: d.decisao, p_motivo: motivo, p_estado_esperado: item.estado_esperado,
+      },
+    }))]
+  }
+
+  function pintarDenuncias({ denuncias, objeto_id }) {
+    const relato = relatos.length > 1 && relatos.find((r) => r.relato_id === objeto_id)
+    const quantas = contagem(denuncias.quantidade, 'denúncia', 'denúncias')
+    return [
+      no('p', null, quantas + (relato ? ` sobre o relato de ${nomeDoAutor(relato.autor)}, de ${quando(relato.criado_em)}` : '')),
+      ...denuncias.motivos.map((m) => no('p', 'descricao', `${data(m.criado_em)} · ${m.motivo || 'Sem motivo escrito.'}`)),
+    ]
+  }
+
+  function pintarSinal(s, semTitulo) {
+    const d = no('div', 'evidencia')
+    d.append(...(semTitulo ? [] : [no('b', null, s.rotulo)]), no('p', null, [textoDaEvidencia(s), 'Alerta de ' + quando(s.criado_em)].filter(Boolean).join(' · ')))
+    if (s.contas_ligadas.length) d.append(no('p', null, 'Com ' + s.contas_ligadas.map(contaCompleta).join(', ')))
+    if (s.ocorrencias.length) d.append(no('p', null, 'Em ' + s.ocorrencias.map((o) => protocoloTexto(o.protocolo)).join(', ')))
+    return d
+  }
+  function pintarConta(item, c, daCausa = null) {
+    const caixa = daCausa ?? no('div', 'signal')
+    const b = no('b', daCausa ? 'conta' : null)
+    b.append(icone('user-round'), contaCompleta(c))
+    caixa.append(b, no('p', null, [c.em_observacao ? (c.observacao_desde ? 'Em observação desde ' + data(c.observacao_desde) : 'Em observação') : 'Não está em observação', c.da_equipe && 'Pessoa da equipe'].filter(Boolean).join(' · ')))
+    const sinais = c.sinais.map((s) => pintarSinal(s, Boolean(daCausa) && c.sinais.length === 1 && s.rotulo === item.causa_rotulo))
+    if (!sinais.length) caixa.append(no('p', null, 'Nenhum sinal por revisar.'))
+    caixa.append(...sinais.slice(0, 3))
+    if (sinais.length > 3) {
+      const resto = no('details')
+      resto.append(no('summary', null, `Mais ${contagem(sinais.length - 3, 'sinal', 'sinais')}`), ...sinais.slice(3))
+      caixa.append(resto)
+    }
+    const u = c.ultima_revisao
+    if (u) caixa.append(no('p', 'descricao', `Última decisão: ${rotuloDaRevisao(u)}, em ${quando(u.criado_em)}.${u.motivo ? ' Motivo: ' + u.motivo : ''}`))
+    const qual = (d) => (d.sinais.length && d.sinais.length < c.sinais.length ? ` Vale para ${d.sinais.length} de ${c.sinais.length} sinais.` : '')
+    return [caixa, ...pintarDecisoes(`${item.item}|${c.conta_id}`, c.decisoes_permitidas, (d, motivo) => ({
+      objeto: 'conta', nome: nomeDaConta(c), rpc: 'admin_decidir_conta',
+      args: { p_usuario: c.conta_id, p_decisao: d.decisao, p_motivo: motivo, p_sinais: d.sinais, p_estado_esperado: c.estado_esperado },
+    }), (d) => `A decisão se aplica à conta ${nomeDaConta(c).replace(/^Conta /, '')}. ${d.efeito}${qual(d)}`)]
+  }
+
+  // Os botões e o formulário de um alvo. pedir(decisão, motivo): a chamada inteira.
+  function pintarDecisoes(chave, permitidas, pedir, efeitoDe = (d) => d.efeito) {
+    if (!podeDecidir || !permitidas.length) return []
+    const alvo = { chave, fechar }
+    alvos.push(alvo)
+    const botoes = no('div', 'decide')
+    const lugar = no('div')
+    const deStatus = permitidas.filter((d) => jeitoDe(d.decisao).status)
+    const diretas = permitidas.filter((d) => !jeitoDe(d.decisao).status)
+    const ordem = (d) => (jeitoDe(d.decisao).classe === 'primary' ? 0 : 1)
+    const opcoes = [
+      ...diretas.sort((a, b) => ordem(a) - ordem(b)).map((d) => ({ escolha: d.decisao, rotulo: d.rotulo, ...jeitoDe(d.decisao) })),
+      ...(deStatus.length ? [{ escolha: STATUS, rotulo: 'Alterar status', classe: 'btn', icone: 'sliders-horizontal' }] : []),
+    ]
+    for (const o of opcoes) {
+      const b = botao(o.classe, ...(o.icone ? [icone(o.icone)] : []), o.rotulo)
+      b.dataset.escolha = o.escolha
+      b.addEventListener('click', () => {
+        // Um formulário por vez: com um envio no caminho, os outros esperam.
+        if (doRegistro(registro).some(([, r]) => r.enviando)) return
+        for (const a of alvos) if (a !== alvo) a.fechar({ guardar: true })
+        const r = rascunhoDe(chave, registro, dados)
+        Object.assign(r, { escolha: o.escolha, decisao: o.escolha === STATUS ? null : o.escolha, falha: '' })
+        abrir(r, true)
+      })
+      botoes.append(b)
+    }
+    const guardado = rascunhos.get(chave)
+    if (guardado?.escolha) {
+      // A decisão que estava aberta pode ter deixado de existir: o motivo fica, e a pessoa escolhe de novo.
+      if (opcoes.some((o) => o.escolha === guardado.escolha)) abrir(guardado, false)
+      else { guardado.escolha = guardado.decisao = null; if (guardado.falha) lugar.append(no('p', 'exp-erro', guardado.falha)) }
+    }
+    return [botoes, lugar]
+
+    // guardar: a pessoa abriu outra decisão, sem cancelar esta. O que escreveu volta quando reabrir.
+    function fechar({ guardar = false } = {}) {
+      const r = rascunhos.get(chave)
+      if (r && guardar) Object.assign(r, { escolha: null, decisao: null })
+      else if (r) esquecer(r)
+      lugar.replaceChildren()
+      botoes.hidden = false
+    }
+
+    function abrir(r, comFoco) {
+      botoes.hidden = true
+      const form = no('form')
+      form.id = 'decision'
+      const o = opcoes.find((x) => x.escolha === r.escolha)
+      const cancelar = () => {
+        if (r.enviando) return
+        fechar()
+        ;[...botoes.children].find((b) => b.dataset.escolha === o.escolha)?.focus({ preventScroll: true })
+      }
+      const x = botao('close', icone('x'))
+      x.setAttribute('aria-label', 'Cancelar decisão')
+      x.addEventListener('click', cancelar)
+      const topo = no('div', 'row')
+      topo.append(no('h3', null, o.rotulo), x)
+      form.append(topo)
+      let novo = null
+      if (r.escolha === STATUS) {
+        novo = no('select')
+        novo.required = true
+        for (const [v, t] of [['', 'Escolha a situação'], ...deStatus.map((d) => [d.decisao, d.rotulo])]) { const op = no('option', null, t); op.value = v; novo.append(op) }
+        const l = no('label', null, 'Novo status')
+        l.append(novo)
+        form.append(l)
+      }
+      const efeito = no('p')
+      efeito.setAttribute('role', 'status')
+      const campo = no('textarea')
+      campo.maxLength = LIMITE_MOTIVO
+      campo.rows = 3
+      campo.required = true
+      campo.placeholder = 'Explique brevemente o motivo…'
+      campo.setAttribute('aria-describedby', 'decision-help')
+      const rotulo = no('label', null, 'Motivo da decisão')
+      rotulo.append(campo)
+      const ajuda = no('small', 'row')
+      ajuda.id = 'decision-help'
+      const quantos = no('span')
+      ajuda.append(no('span', null, 'Visível no histórico administrativo.'), quantos)
+      const falha = no('p', 'exp-erro')
+      falha.setAttribute('role', 'alert')
+      const desistir = botao('btn', 'Cancelar')
+      desistir.addEventListener('click', cancelar)
+      const confirmar = no('button', 'primary')
+      confirmar.type = 'submit'
+      const pe = no('div', 'decide')
+      pe.append(desistir, confirmar)
+      form.append(efeito, rotulo, ajuda, falha, pe)
+
+      const escolhida = () => permitidas.find((d) => d.decisao === r.decisao)
+      if (novo) novo.value = escolhida() ? r.decisao : ''
+      campo.value = r.motivo
+      const pintar = () => {
+        const d = escolhida()
+        const texto = d ? efeitoDe(d) : ''
+        if (efeito.textContent !== texto) efeito.textContent = texto
+        quantos.textContent = `${campo.value.length}/${LIMITE_MOTIVO}`
+        falha.textContent = r.falha
+        confirmar.textContent = d ? jeitoDe(d.decisao).confirma : 'Salvar alteração'
+        confirmar.className = 'primary' + (d && jeitoDe(d.decisao).perigo ? ' danger' : '')
+        confirmar.disabled = r.enviando || !d || !campo.value.trim()
+        campo.readOnly = r.enviando
+        desistir.disabled = x.disabled = r.enviando
+        if (novo) novo.disabled = r.enviando
+        if (r.enviando) form.setAttribute('aria-busy', 'true')
+        else form.removeAttribute('aria-busy')
+      }
+      const mudou = () => {
+        if (r.enviando) return
+        r.motivo = campo.value
+        if (novo) r.decisao = novo.value || null
+        r.falha = ''
+        pintar()
+      }
+      form.addEventListener('input', mudou)
+      form.addEventListener('change', mudou)
+      form.addEventListener('submit', (e) => {
+        e.preventDefault()
+        const d = escolhida()
+        const motivo = campo.value.trim()
+        if (r.enviando || !d || !motivo) return
+        enviar(r, pedir(d, motivo), { dados, avisar, aoDecidir })
+      })
+      r.naTela = () => form.isConnected
+      r.repintar = () => {
+        if (!form.isConnected) return
+        const tinhaFoco = form.contains(document.activeElement)
+        pintar()
+        if (tinhaFoco || document.activeElement === document.body) campo.focus({ preventScroll: true })
+      }
+      pintar()
+      lugar.replaceChildren(form)
+      if (comFoco) (novo ?? campo).focus()
+    }
+  }
+}
+
+// Para onde vai o foco depois de reler a ficha: o formulário que continua aberto ou o que aconteceu.
+export const focoDaRevisao = (caixa) => caixa?.querySelector('textarea') ?? caixa?.querySelector('.last-review') ?? null

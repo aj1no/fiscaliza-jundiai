@@ -1,0 +1,198 @@
+// Tela Moderação: cartões, abas, o que vai ao servidor, sequência da ficha, contas em observação e respostas fora de ordem.
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { adiada, assentar, comDado, comTexto, instalarDom } from '../../teste/dom-painel.js'
+import { criarRecorte } from '../filtros.js'
+import { ErroPainel } from '../erros.js'
+import { desmontarTudo } from '../sessao.js'
+import { fecharTodos } from '../dialogo.js'
+
+const fichas = vi.hoisted(() => ({ ocorrencia: [], conta: [] }))
+vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
+vi.mock('./ficha.js', async (o) => ({ ...(await o()), abrirFicha: (item, op) => fichas.ocorrencia.push({ item, ...op }) }))
+vi.mock('./ficha-conta.js', () => ({ abrirConta: (item, op) => fichas.conta.push({ item, ...op }) }))
+const { montarModeracao } = await import('./moderacao.js')
+
+const HOJE = '2026-12-22'
+const prob = (n) => ({ problema_id: 'id-' + n, protocolo: n, categoria: 'buraco', bairro: 'Centro', situacao: 'validacao' })
+const item = (n, extra = {}) => ({ item: 'problema:id-' + n + ':publicacao', tipo: 'validacao', objeto_tipo: 'problema', objeto_id: 'id-' + n, causa: 'publicacao', causa_rotulo: 'Publicação em análise', data_fila: '2026-12-21T15:00:00Z', problema: prob(n), conta: null, ...extra })
+const conta = (id, extra = {}) => item(0, { item: 'conta:' + id, tipo: 'conta', causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico', problema: null, conta: { conta_id: id, apelido: 'ana' }, ...extra })
+const decisao = (extra = {}) => ({ id: 9, item: 'problema:id-1:publicacao', tipo: 'validacao', objeto_tipo: 'problema', objeto_id: 'id-1', acao: 'recusa', rotulo: 'Publicação recusada', motivo: 'Repetida', causa: 'publicacao', causa_rotulo: 'Publicação em análise', ator_nome: 'Bia', criado_em: '2026-12-21T15:00:00Z', antes: {}, depois: {}, problema: prob(1), conta: null, ...extra })
+const contagens = { validacao: 11, conta: 2, denuncia: 1, fraude: 0 }
+
+let pedidos, responder, recorte, raiz, barra, tela, lista, observadas, mudancas
+const filas = () => pedidos.filter((p) => p.nome === 'admin_fila_listar').map((p) => p.args)
+const ultima = () => filas().at(-1)
+const cartao = (t) => comTexto(raiz, 'button', t)
+const texto = () => raiz.textContent
+
+function abrir({ letras = { lista: 'RW', moderacao: 'RW' }, rota = {} } = {}) {
+  recorte = criarRecorte({ hoje: HOJE })
+  raiz = document.createElement('div')
+  document.body.append(raiz)
+  tela = montarModeracao({
+    raiz, recorte, rota: { params: {}, consulta: {}, ...rota }, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), cliente: {},
+    dados: { rpc: async (nome, args, o = {}) => { pedidos.push({ nome, args, ...o }); return responder(nome, args) } },
+    avisar() {}, definirBairros() {}, aoDecidir() {}, mudar: (m) => { mudancas.push(m); recorte.mudar(m); tela.aoMudarRecorte() },
+    personalizarFiltros: (b) => { barra = b; return () => { barra = null } },
+  })
+  return assentar()
+}
+beforeEach(() => {
+  pedidos = []; fichas.ocorrencia = []; fichas.conta = []; mudancas = []
+  lista = () => ({ itens: [item(1)], total: 14, contagens })
+  observadas = () => ({ itens: [], total: 0 })
+  responder = (n, a) => (n === 'admin_fila_listar' ? lista(a) : n === 'admin_contas_em_observacao' ? observadas(a) : [])
+  instalarDom()
+})
+afterEach(() => { tela?.dispose(); fecharTodos(); desmontarTudo(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
+
+describe('cartões, abas e pedidos', () => {
+  it('abre na fila, sem tipo, pelos mais recentes; os cartões contam cada tipo', async () => {
+    await abrir()
+    expect(ultima()).toMatchObject({ p_aba: 'pendentes', p_tipo: null, p_ordem: 'recentes', p_pagina: 1 })
+    expect(cartao('Validações').textContent).toContain('11')
+    expect(cartao('Validações').getAttribute('aria-pressed')).toBe('false')
+    expect(texto()).toContain('Pendências · 14')
+    expect(texto()).toContain('1–10 de 14')
+  })
+  it('o cartão liga e desliga o tipo; trocar de aba volta a todas', async () => {
+    await abrir()
+    cartao('Denúncias').click(); await assentar()
+    expect(ultima().p_tipo).toBe('denuncia')
+    expect(cartao('Denúncias').getAttribute('aria-pressed')).toBe('true')
+    cartao('Denúncias').click(); await assentar()
+    expect(ultima().p_tipo).toBe(null)
+    cartao('Fraudes').click(); await assentar()
+    lista = () => ({ itens: [decisao()], total: 1, contagens })
+    comTexto(raiz, 'button', 'Histórico de decisões').click(); await assentar()
+    expect(ultima()).toMatchObject({ p_aba: 'historico', p_tipo: null })
+    for (const x of ['Decisões · 1', 'Publicação recusada', 'Bia', 'Decidido em', 'Ver histórico']) expect(texto()).toContain(x)
+  })
+  it('diz que o período vale só para o histórico, sem texto de simulação', async () => {
+    await abrir()
+    expect(raiz.querySelector('.info').textContent).toMatch(/todas as pendências, de qualquer data.*período.*só para o histórico/i)
+    expect(texto()).not.toMatch(/simulad|navegador/i)
+  })
+  it('ordem, busca e limpar', async () => {
+    await abrir()
+    comTexto(raiz, 'button', 'Mais recentes').click(); await assentar()
+    expect(ultima().p_ordem).toBe('antigas')
+    const campo = barra.antes[0].querySelector('input')
+    campo.value = ' JO-1 '; campo.disparar('input'); campo.disparar('keydown', { key: 'Enter', preventDefault() {} }); await assentar()
+    expect(ultima().p_filtros.busca).toBe('JO-1')
+    barra.depois[0].click(); await assentar()
+    expect(ultima()).toMatchObject({ p_tipo: null, p_filtros: { busca: null, bairro: null } })
+    expect(campo.value).toBe('')
+  })
+  it('vazio, com texto de cada aba', async () => {
+    lista = () => ({ itens: [], total: 0, contagens })
+    await abrir()
+    expect(texto()).toContain('Nenhuma pendência neste recorte.')
+    comTexto(raiz, 'button', 'Histórico').click(); await assentar()
+    expect(texto()).toContain('Nenhuma decisão encontrada neste período.')
+  })
+  it('?fila=contas abre nas contas, uma vez', async () => {
+    await abrir({ rota: { consulta: { fila: 'contas' } } })
+    expect(ultima().p_tipo).toBe('conta')
+  })
+  it('a fila continua como estava ao voltar para a tela, e não passa para outra conta', async () => {
+    await abrir()
+    cartao('Denúncias').click(); await assentar()
+    tela.dispose(); await abrir()
+    expect(ultima().p_tipo).toBe('denuncia')
+    tela.dispose(); desmontarTudo(); await abrir()
+    expect(ultima().p_tipo).toBe(null)
+  })
+  it('resposta de um filtro anterior não pinta por cima; erro não deixa a fila velha', async () => {
+    await abrir()
+    const lenta = adiada()
+    const outra = lista
+    lista = () => lenta.promessa
+    cartao('Denúncias').click(); await assentar()
+    lista = () => ({ itens: [item(77)], total: 1, contagens })
+    cartao('Validações').click(); await assentar()
+    lenta.ok({ itens: [item(55)], total: 1, contagens }); await assentar()
+    expect(texto()).toContain('JO-00077')
+    expect(texto()).not.toContain('JO-00055')
+    lista = () => { throw new ErroPainel('rede') }
+    tela.aoMudarRecorte(); await assentar()
+    expect(texto()).not.toContain('JO-00077')
+    expect(cartao('Validações').textContent).toContain('—')
+    lista = outra
+  })
+  it('uma página que deixou de existir volta para a última', async () => {
+    await abrir()
+    comDado(raiz, 'foco', 'proxima').click(); await assentar()
+    expect(ultima().p_pagina).toBe(2)
+    lista = (a) => ({ itens: a.p_pagina === 1 ? [item(1)] : [], total: 10, contagens })
+    tela.aoDecidir(); await assentar()
+    expect(ultima().p_pagina).toBe(1)
+    expect(texto()).toContain('JO-00001')
+  })
+})
+
+describe('Analisar', () => {
+  it('com ocorrência, a ficha; sem ela, a da conta', async () => {
+    lista = () => ({ itens: [item(1), conta('abcdef12-1')], total: 2, contagens })
+    await abrir()
+    const bs = raiz.querySelectorAll('button').filter((b) => b.textContent === 'Analisar')
+    bs[0].click(); bs[1].click()
+    expect(fichas.ocorrencia[0].item).toMatchObject({ id: 'id-1', protocolo: 1 })
+    expect(fichas.ocorrencia[0].abaInicial).toBe('Resumo')
+    expect(fichas.conta[0].item).toMatchObject({ item: 'conta:abcdef12-1', conta_id: 'abcdef12-1' })
+    expect(texto()).toContain('Conta #abcdef12')
+  })
+  it('Anterior e Próxima seguem a fila, pulam conta sem ocorrência e atravessam a página', async () => {
+    const todos = [...Array(9)].map((_, i) => item(i + 1)).concat(conta('abcdef12-1'), item(11), item(12))
+    lista = (a) => ({ itens: todos.slice((a.p_pagina - 1) * 10, a.p_pagina * 10), total: 12, contagens })
+    await abrir()
+    comDado(raiz, 'foco', 'abrir-problema:id-9:publicacao').click()
+    const { sequencia, item: aberto } = fichas.ocorrencia[0]
+    const l = await sequencia.lugar(aberto)
+    expect([l.rotulo, l.anterior.id, l.proxima.id]).toEqual(['9 de 12', 'id-8', 'id-11'])
+    expect((await sequencia.lugar(l.proxima)).rotulo).toBe('11 de 12')
+    todos.splice(10, 1)
+    const fora = await sequencia.lugar(l.proxima)
+    expect([fora.fora, fora.rotulo, fora.proxima.id, fora.anterior.id]).toEqual([true, 'Fora da fila', 'id-12', 'id-9'])
+  })
+  it('no histórico: a ocorrência abre na aba Histórico; a conta mostra a decisão, e a excluída nunca é identificada', async () => {
+    await abrir()
+    lista = () => ({ total: 2, contagens, itens: [decisao(), decisao({ id: 10, tipo: 'conta', objeto_tipo: 'conta', objeto_id: null, item: null, rotulo: 'Conta liberada', motivo: 'Engano', problema: null, conta: { excluida: true }, antes: { em_observacao: true }, depois: { em_observacao: false } })] })
+    comTexto(raiz, 'button', 'Histórico').click(); await assentar()
+    const bs = raiz.querySelectorAll('button').filter((b) => b.textContent === 'Ver histórico')
+    bs[0].click()
+    expect(fichas.ocorrencia[0].abaInicial).toBe('Histórico')
+    bs[1].click()
+    const d = document.querySelector('dialog')
+    for (const x of ['Conta excluída', 'Conta liberada', 'Engano', 'Bia', 'Em observação', 'Sem observação']) expect(d.textContent).toContain(x)
+    expect(d.textContent + texto()).not.toMatch(/undefined|null|#/)
+  })
+})
+
+describe('contas em observação sem pendência', () => {
+  beforeEach(() => { observadas = () => ({ total: 1, itens: [{ item: 'conta:abcdef12-1', conta_id: 'abcdef12-1', apelido: 'ana', observacao_desde: '2026-12-10T15:00:00Z', causa: 'rajada', causa_rotulo: 'Ações em sequência', ultima_revisao: { decisao: 'mantida', rotulo: null, motivo: 'x', criado_em: '2026-12-11T15:00:00Z' } }] }) })
+  it('só em Contas suspeitas: abre a lista à parte, com Analisar, e volta', async () => {
+    await abrir()
+    expect(comTexto(raiz, 'button', 'Em observação')).toBe(null)
+    cartao('Contas suspeitas').click(); await assentar()
+    comTexto(raiz, 'button', 'Em observação sem pendência · 1').click(); await assentar()
+    for (const x of ['Conta #abcdef12', 'Observação mantida', '10/12/2026', 'os filtros e o período não valem nesta lista']) expect(texto()).toContain(x)
+    comTexto(raiz, 'button', 'Analisar').click()
+    expect(fichas.conta[0].item.item).toBe('conta:abcdef12-1')
+    comTexto(raiz, 'button', 'Voltar às pendências').click(); await assentar()
+    expect(texto()).toContain('Contas suspeitas · 14')
+  })
+  it('sem nenhuma, o botão não aparece', async () => {
+    observadas = () => ({ itens: [], total: 0 })
+    await abrir()
+    cartao('Contas suspeitas').click(); await assentar()
+    expect(comTexto(raiz, 'button', 'Em observação')).toBe(null)
+  })
+  it('falhar só essa leitura não derruba a fila', async () => {
+    observadas = () => { throw new ErroPainel('desconhecido') }
+    await abrir()
+    cartao('Contas suspeitas').click(); await assentar()
+    expect(texto()).toContain('JO-00001')
+    expect(comTexto(raiz, 'button', 'Em observação')).not.toBe(null)
+  })
+})
