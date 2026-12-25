@@ -397,3 +397,15 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 **Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
 
 **App cidadão:** a frase de privacidade aprovada (D3) está em "Dados do mapa", no fim do parágrafo sobre o que fica registrado.
+
+## Lote 05, parte C3 (devolução às outras pessoas)
+
+O kit não tem este caso: a conta foi banida por engano e a pessoa a excluiu. A reversão de sempre não a encontra (D9), e as outras pessoas ficariam sem os pontos e sem a ocorrência.
+
+- **O que volta:** o mesmo que na reversão, para quem ainda tem conta: a publicação e o conserto que caíram com aquele banimento, com as datas e os eventos de antes, e os pontos das outras pessoas. Vale para todas as ocorrências do banimento, uma vez só.
+- **O que não volta:** nada para a conta excluída, nem pontos, nem emblemas, nem apelido. Ela continua excluída. As fotos dela continuam sem aparecer, e os relatos, sem identificação.
+- **O que veio depois vale:** recusa ou "continua" da equipe, relato novo, outra conta banida, relato ocultado. É a mesma lógica da reversão.
+- **Quem era não aparece (D9):** nem a conta, nem a penalidade, nem o motivo do banimento, que pode citar a pessoa. A leitura diz só o dia do banimento e se há outras ocorrências, sem dizer quais nem quantas. O código do caso é outro em cada ocorrência, para elas não se ligarem.
+- **Auditoria:** uma linha, na ocorrência em que a pessoa da equipe estava, com o motivo, quantas ocorrências mudaram, quantas pessoas receberam e quantos pontos. As outras ocorrências não ganham linha: isso as ligaria à mesma conta.
+- **Nada novo é guardado de quem se excluiu:** o que caiu já ficava guardado, sem os pontos da própria conta.
+- **Se outra conta banida também contava,** a ocorrência pode continuar fora do mapa até o outro banimento ser desfeito.

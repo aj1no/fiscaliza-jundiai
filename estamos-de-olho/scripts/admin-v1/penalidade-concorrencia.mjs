@@ -3,6 +3,7 @@
 //   Com a mesma operação, B devolve a resposta de A.
 // - Banimento e reversão contra a varredura do cron, a decisão da Moderação, o relato e a confirmação de outra pessoa, o
 //   vencimento por idade, a exclusão de conta e outro banimento nas mesmas ocorrências: nenhum cai em deadlock, qualquer que seja o primeiro.
+// - A devolução às outras pessoas (conta banida que se excluiu), contra outra devolução e contra o mesmo resto: uma vez só.
 // - O cron que encerra suspensões não espera quem está com a conta travada.
 // O pgTAP não prova isto: cada arquivo é uma conexão só. Cria contas e ocorrências próprias e as apaga no fim, no Ctrl+C
 // e, se a execução foi morta, no começo da seguinte. A auditoria fica (é imutável) até recriar a pilha.
@@ -256,6 +257,43 @@ select app.resolver(x) from unnest(array[${problemas.map(lit).join(', ')}]::uuid
     const vencer = () => sqlDescartavel(`insert into app.penalidades (usuario_id, tipo, dias, inicio, termina_em, motivo) values (${uuid(c.a)}, 'suspensao', 1, now() - interval '2 days', now() - interval '1 day', 'Vencida')`)
     await cruzar('banir × cron das vencidas', vencer, () => aplicar('a', 'banimento'), () => 'select app.encerrar_penalidades();', semErro(() =>
       abertas('a') === 'banimento' && auditoria('expiracao') === 1))
+
+    // ===== a conta banida se excluiu: devolver às outras =====
+    const banirEExcluir = () => { banir('a'); sqlDescartavel(excluir('a')()) }
+    const devolver = (op = randomUUID()) => {
+      const [caso, estado] = sqlDescartavel(`begin;\n${como('membro')}
+select (x->>'caso') || ' ' || (x->>'estado') from jsonb_array_elements(public.admin_devolucao_ocorrencia(${uuid(problemas[0])})->'casos') x;\ncommit;`).split(' ')
+      return `${como('membro')}\nselect public.admin_devolver_banimento(${uuid(problemas[0])}, ${uuid(caso)}, 'Disputa', ${lit(estado)}, ${uuid(op)});`
+    }
+    const daExcluida = () => sqlDescartavel(`select count(*) from public.pontos_lancamentos where usuario_id = ${uuid(c.a)}`)
+    const devolvidas = () => Number(sqlDescartavel(`select count(*) from app.admin_auditoria where objeto_id in (${problemas.map(lit).join(', ')}) and acao = 'reversao'`))
+    // 4 ocorrências, 2 pessoas que ainda têm conta em cada
+    const tudoDeVolta = (mais = 0) => pontos() === String(8 + mais) && abertos() === String(N) && daExcluida() === '0' && devolvidas() === 1
+    await disputa('duas devoluções', banirEExcluir, () => devolver(), () => devolver(), (a, b, ok) => {
+      ok(/ERROR:\s+estado_mudou/.test(b.erros()) && tudoDeVolta(), `B devia receber estado_mudou; pontos ${pontos()}`)
+      return 'B recebeu estado_mudou; devolvido uma vez, nada para a excluída'
+    })
+    const opDevolver = randomUUID()
+    await disputa('devolução, mesma operação', banirEExcluir, () => devolver(opDevolver), () => devolver(opDevolver), (a, b, ok) => {
+      ok(!b.erros() && a.resposta() === b.resposta() && tudoDeVolta(), 'B devia repetir a resposta de A')
+      return 'mesma resposta; 1 linha de auditoria'
+    })
+    // o que chega primeiro pode mudar o caso: aí a devolução é recusada inteira, e nada sai pela metade
+    const devolvidaOuRecusada = (certo) => (s, o) => {
+      if (o.erros()) return 'o outro não devia falhar'
+      if (!s.erros()) return certo() || 'a devolução saiu incompleta'
+      return (/ERROR:\s+estado_mudou/.test(s.erros()) && devolvidas() === 0 && daExcluida() === '0') || 'a devolução falhou por outro motivo, ou pela metade'
+    }
+    await cruzar('devolver × varredura', banirEExcluir, () => devolver(), varredura, devolvidaOuRecusada(() =>
+      // a varredura põe as outras duas em observação (relatos na mesma hora): aí os pontos delas saem, pela regra de sempre
+      devolvidas() === 1 && daExcluida() === '0' && (tudoDeVolta() || sqlDescartavel(`select bool_and(em_observacao) from public.perfis where id in (${uuid(c.b)}, ${uuid(c.c)})`) === 't')))
+    await cruzar('devolver × relato de outra pessoa', banirEExcluir, () => devolver(), relatar('d'), devolvidaOuRecusada(() => tudoDeVolta(1)))
+    await cruzar('devolver × confirmação de outra pessoa', banirEExcluir, () => devolver(), confirmar('d'), (s, o) =>
+      (s.erros() ? 'a devolução não devia falhar' : ((!o.erros() || /status_invalido/.test(o.erros())) && tudoDeVolta()) || 'devia voltar tudo'))
+    await cruzar('devolver × vencimento por idade', () => { envelhecer(); sqlDescartavel(excluir('a')()) }, () => devolver(), () => 'select app.expirar_pendentes();', devolvidaOuRecusada(() => tudoDeVolta()))
+    await cruzar('devolver × exclusão de outra autora', banirEExcluir, () => devolver(), excluir('b'), devolvidaOuRecusada(() =>
+      sqlDescartavel(`select app.encerrar_penalidades(); select count(*) from app.penalidade_pontos where usuario_id = ${uuid(c.b)}`).endsWith('0') && abertos() === String(N) && daExcluida() === '0'))
+    await cruzar('devolver × banir outra', banirEExcluir, () => devolver(), () => `begin;\n${aplicar('b', 'banimento')}\ncommit;`, devolvidaOuRecusada(() => pontos() === '0' && abertos() === '0'))
 
     const titulo = 'cron com a conta travada'
     if (titulo.includes(filtro)) {
