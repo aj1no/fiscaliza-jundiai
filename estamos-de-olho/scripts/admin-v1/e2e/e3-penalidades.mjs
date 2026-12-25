@@ -8,8 +8,8 @@
 //    continua em observação, desde a mesma data.
 // 5. Suspensão trocada por banimento, duas abas, resposta perdida; só com o teclado; clique duplo e Enter mantido em "Revisar".
 // 6. A devolução aos moradores, pela API e pela ficha: motivo, revisar, confirmar, teclado, resposta perdida, duas abas; e a
-//    ocorrência que já tinha voltado por outro caminho, também a que era publicada por relatos; e o que a tela diz quando não
-//    dá para saber se a devolução valeu.
+//    ocorrência que já tinha voltado por outro caminho, também a que era publicada por relatos; duas contas
+//    banidas na mesma ocorrência; e o que a tela diz quando não dá para saber se a devolução valeu.
 // O cenário entra em cada parte e sai no fim. Só algumas partes: node e3-penalidades.mjs dias suspender
 import { randomUUID } from 'node:crypto'
 import { CENARIO, idDaConta, idDoCaso, lugarDoCaso, moradorNaFila, resumo } from '../casos-moderacao.mjs'
@@ -427,7 +427,7 @@ async function gestos(o) {
 async function abrirDevolucao(page, base, jo) {
   await abrir(page, base, 'lista?protocolo=' + Number(jo.slice(3)))
   await esperarFicha(page, jo)
-  await page.locator('#devolucao .signal').waitFor()
+  await page.locator('#devolucao .signal').first().waitFor()
 }
 const DEVOLVER = '#devolucao form'
 // Nem no texto nem nos atributos: a conta excluída, o número dela ou o código do caso.
@@ -570,15 +570,12 @@ commit;`)
   await g.ctx.close()
 }
 
-// Publicada por relatos, caiu com o banimento, voltou pelas respostas dos moradores e só então foi devolvida. A regra é a da
-// reversão (app.restaurar_problema): volta a publicação por relatos, e os pontos das respostas saem; as respostas ficam. Só
-// existe com o que foi publicado antes do sorteio: com ele ligado, relatos sozinhos não publicam mais.
-async function devolucaoPorRelatos(o) {
-  const como = (quem) => `select set_config('request.jwt.claims', '{"sub":"${quem}","role":"authenticated","aal":"aal2"}', true);`
-  const as = (t) => `select set_config('app.agora_teste', '2026-12-22 ${t}-03', true);`
-  const relatar = (t, quem) => `${as(t)} ${como(idDaConta(quem))} select public.relatar('arvore', -23.166, -46.912, -23.166, -46.912, p_descricao => 'Galho caído na calçada.', p_precisao_m => 12);`
-  const banida = idDaConta('ponto_final')
-  const daEquipe = sqlDescartavel("select usuario_id from app.admin_equipe where email = 'gestao_teste@teste.local'")
+// Uma ocorrência publicada por três relatos: rua_de_cima, duas_rodas e ponto_final. Só existe com o que foi publicado antes do
+// sorteio: com ele ligado, relatos sozinhos não publicam mais.
+const comoConta = (quem) => `select set_config('request.jwt.claims', '{"sub":"${quem}","role":"authenticated","aal":"aal2"}', true);`
+const as = (t) => `select set_config('app.agora_teste', '2026-12-22 ${t}-03', true);`
+function publicarPorRelatos() {
+  const relatar = (t, quem) => `${as(t)} ${comoConta(idDaConta(quem))} select public.relatar('arvore', -23.166, -46.912, -23.166, -46.912, p_descricao => 'Galho caído na calçada.', p_precisao_m => 12);`
   sqlDescartavel(`begin;
 update public.config set valor = 0 where chave = 'validacao_sorteio';
 ${relatar('09:00', 'rua_de_cima')}
@@ -586,14 +583,25 @@ ${relatar('09:30', 'duas_rodas')}
 ${relatar('10:00', 'ponto_final')}
 update public.config set valor = 1 where chave = 'validacao_sorteio';
 commit;`)
-  const id = sqlDescartavel(`select problema_id from public.relatos where usuario_id = '${banida}' and criado_em = '2026-12-22 10:00-03'`)
+  return sqlDescartavel(`select problema_id from public.relatos where usuario_id = '${idDaConta('ponto_final')}' and criado_em = '2026-12-22 10:00-03'`)
+}
+function banirEExcluir(apelido, banida, excluida) {
+  const conta = idDaConta(apelido)
+  const daEquipe = sqlDescartavel("select usuario_id from app.admin_equipe where email = 'gestao_teste@teste.local'")
+  sqlDescartavel(`begin;
+${as(banida)} ${comoConta(daEquipe)} select public.admin_penalidade_aplicar('${conta}', 'banimento', null, 'Prova: banida por engano.', '${randomUUID()}');
+${as(excluida)} ${comoConta(conta)} select public.excluir_minha_conta();
+commit;`)
+}
+
+// Publicada por relatos, caiu com o banimento, voltou pelas respostas dos moradores e só então foi devolvida. A regra é a da
+// reversão (app.restaurar_problema): volta a publicação por relatos, e os pontos das respostas saem; as respostas ficam.
+async function devolucaoPorRelatos(o) {
+  const id = publicarPorRelatos()
   const estado = () => sqlDescartavel(`select status || ' ' || coalesce(publicado_sorteio_limiar::text, 'por relatos') from public.problemas where id = '${id}'`)
   const osDosRelatos = { duas_rodas: 'relato 10', rua_de_cima: 'pioneiro 5, relato 10' }
   igual('publicada por três relatos', [estado(), pontosDe(id)], ['aberto por relatos', { duas_rodas: 'relato 10', ponto_final: 'relato 10', rua_de_cima: 'pioneiro 5, relato 10' }])
-  sqlDescartavel(`begin;
-${as('11:00')} ${como(daEquipe)} select public.admin_penalidade_aplicar('${banida}', 'banimento', null, 'Prova: banida por engano.', '${randomUUID()}');
-${as('11:30')} ${como(banida)} select public.excluir_minha_conta();
-commit;`)
+  banirEExcluir('ponto_final', '11:00', '11:30')
   igual('com o banimento: volta a aguardar validação, sem pontos', [estado(), pontosDe(id)], ['pendente por relatos', {}])
   sqlDescartavel(`begin;
 ${as('12:00')}
@@ -611,6 +619,47 @@ commit;`)
   await g.page.locator('#devolucao .last-review').waitFor()
   igual('devolvida: vale por relatos de novo, e só os pontos das respostas saem', [estado(), pontosDe(id)], ['aberto por relatos', osDosRelatos])
   igual('as respostas continuam registradas', contarNo(`select count(*) from public.sorteios where problema_id = '${id}' and resposta = 'sim'`), 2)
+  await g.ctx.close()
+}
+
+// Dois banimentos na mesma ocorrência, dois casos: devolvido um, o outro continua à espera, e a tela não diz que acabou.
+async function devolucaoDoisCasos(o) {
+  const id = publicarPorRelatos()
+  banirEExcluir('ponto_final', '11:00', '11:30')
+  banirEExcluir('duas_rodas', '12:00', '12:30')
+  const g = await equipe(o)
+  const { page } = g
+  const [escrita, recusada] = [await g.nova(), await g.nova()]
+  const jo = 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`)
+  const primeiro = (p) => p.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).first()
+  for (const [p, motivo] of [[page, 'devolvido'], [escrita, 'escrito'], [recusada, 'recusado']]) {
+    await abrirDevolucao(p, o.base, jo)
+    igual(`${motivo}: dois casos à vista`, await p.locator('#devolucao .signal').count(), 2)
+    await primeiro(p).click()
+    await p.locator('#devolucao form textarea').fill(`Prova: ${motivo}.`)
+  }
+  for (const p of [recusada, page]) await enviarDe(p, 'Revisar devolução', DEVOLVER).click()
+  await enviarDe(page, 'Confirmar devolução', DEVOLVER).click()
+  await page.locator('#devolucao .last-review').waitFor()
+  await page.locator('#devolucao .signal').waitFor()
+  igual('devolvido um: não basta, e o outro continua à espera', [sqlDescartavel(`select status from public.problemas where id = '${id}'`), await page.locator('#devolucao .signal').count()], ['pendente', 1])
+
+  for (const aba of ['Histórico', 'Resumo']) await escrita.locator('.case-tabs button', { hasText: aba }).click()
+  await enviarDe(recusada, 'Confirmar devolução', DEVOLVER).click()
+  for (const [p, onde, linhas] of [
+    [escrita, 'motivo não enviado', ['Motivo que você escreveu: Prova: escrito.']],
+    [recusada, 'recusa', ['A devolução não foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.', 'Motivo que você escreveu: Prova: recusado.']],
+  ]) {
+    await p.locator('#devolucao .last-review').waitFor()
+    igual(`${onde}: só o que foi escrito, com o outro caso à vista`, [(await p.locator('#devolucao .last-review').innerText()).split(/\n+/), await p.locator('#devolucao .signal').count()], [linhas, 1])
+  }
+
+  await primeiro(page).click()
+  await page.locator('#devolucao form textarea').fill('Prova: o segundo caso.')
+  await enviarDe(page, 'Revisar devolução', DEVOLVER).click()
+  await enviarDe(page, 'Confirmar devolução', DEVOLVER).click()
+  await page.locator('#devolucao .signal').waitFor({ state: 'detached' })
+  igual('devolvidos os dois: a ocorrência volta, e só quem tem conta recebe', [sqlDescartavel(`select status from public.problemas where id = '${id}'`), pontosDe(id)], ['aberto', { rua_de_cima: 'pioneiro 5, relato 10' }])
   await g.ctx.close()
 }
 
@@ -668,7 +717,7 @@ const doZero = (parte) => async (o) => {
   retrato = agora
   await parte(o)
 }
-const PARTES = Object.fromEntries(Object.entries({ dias, devolucao, devolucaoTardia, devolucaoPorRelatos, devolucaoIncerta, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
+const PARTES = Object.fromEntries(Object.entries({ dias, devolucao, devolucaoTardia, devolucaoPorRelatos, devolucaoDoisCasos, devolucaoIncerta, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
 export const e3 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 
 if (ehPrincipal(import.meta.url)) {
