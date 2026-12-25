@@ -434,7 +434,7 @@ Estão em `pendentes`, em `divergencias.json`. Não são regiões e não estão 
 
 | Diferença | Telas |
 |---|---|
-| Sem "Exportar dados": o servidor não exporta a Moderação nem Penalidades | 10, 11, 12, 14 e 15 (na 12 e na 15, atrás do diálogo). Na 10 e na 11, o período muda de lugar e é conferido lá, pixel a pixel |
+| Sem "Exportar dados": o servidor não exporta a Moderação nem Penalidades | 10, 11, 12, 14 e 15 (na 12 e na 15, atrás do diálogo). Na 10, na 11 e na 14, o retângulo é conferido, pixel a pixel, com o kit sem o botão: na 10 e na 11, o período vai para o lugar dele |
 | Contador "0/500" no motivo | 09 e 13 |
 | Rótulo "Publicação em análise", no lugar de "Só contas novas" | 09 e 10 |
 | A explicação embaixo desse rótulo | 09 |

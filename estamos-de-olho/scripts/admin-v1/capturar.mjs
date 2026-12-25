@@ -17,7 +17,7 @@
 // - Recusa gravar se a página mostrar QR code ou segredo da segunda etapa, ou um e-mail fora de @teste.local.
 // Saída: pasta temporária (%TEMP%/jdo-admin-v1/capturas/…); comparar.mjs copia para docs/ o que passar.
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, join } from 'node:path'
+import { basename, dirname, join } from 'node:path'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescartavel } from './comum.mjs'
 import { folhaDoKit } from './fotos-prova.mjs'
 import { CENARIO } from './casos-moderacao.mjs'
@@ -338,7 +338,7 @@ export function mesmoMapa(janela, caixaJanela, final, caixaFinal, minimo = BLOCO
   return diferenca <= 0.25 * contraste
 }
 
-async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso) {
+async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso, vez) {
   const conferirPreparo = await prepararPagina(page, caso, alvo)
   await page.clock.setFixedTime(new Date(AGORA_FIXA_ISO))
   await page.goto(base + caso.path)
@@ -392,6 +392,14 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso) {
   const fullPage = !await page.locator('dialog[open]').count()
   if (!conferirPreparo().mapa && await page.locator('.maplibregl-map').count()) throw new ErroCurto(`${caso.id}: há mapa, e a transição dos nomes não foi achada no MapLibre`)
   await fotografar(page, arquivo, fullPage)
+  // Pendência com `sem`: o kit de novo, sem o elemento que o painel não tem, só para conferir o que foi para o lugar dele.
+  for (const p of alvo === 'kit-ajustado' && !vez ? pendentesDe(lerExplicacoes(), caso.id, inverso).filter((x) => x.sem) : []) {
+    if (await page.locator(p.sem).count() !== 1) throw new ErroCurto(`${caso.id}: o kit não tem ${p.sem}`)
+    await page.locator(p.sem).evaluate((e) => e.remove())
+    const pasta = join(dirname(arquivo), 'sem', p.id)
+    mkdirSync(pasta, { recursive: true })
+    await fotografar(page, join(pasta, caso.id + '.png'), fullPage)
+  }
   return { id: caso.id, path: caso.path, steps: passos, fullPage, title: info.title, overflow: info.overflow, dialog: info.dialog, textos }
 }
 
@@ -445,7 +453,7 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
         page.on('response', (r) => { if (r.status() >= 400) daPagina.push([caso.id, r.status(), new URL(r.url()).pathname]) })
         try {
           const arquivo = vez ? join(destino, 'rep', `${caso.id}.${vez}.png`) : join(destino, caso.id + '.png')
-          const r = await capturarCaso(page, base, caso, passosNoTema(caso.steps, inverso), arquivo, alvo, inverso)
+          const r = await capturarCaso(page, base, caso, passosNoTema(caso.steps, inverso), arquivo, alvo, inverso, vez)
           erros.push(...daPagina)
           if (!vez) { results.push(r); console.log(`${caso.id}: ${r.title}`) } else {
             const primeira = results.find((x) => x.id === caso.id)

@@ -206,10 +206,11 @@ export function caixaDoQueFalta({ mapa }, largura) {
 // Diferenças sem decisão do proprietário (`pendentes` de divergencias.json). Enquanto houver uma aberta, o par reprova, com ou sem
 // diferença: quem a encerra é a decisão, e não a imagem. Aqui se diz quanto da diferença está dentro delas. Cada uma tem:
 // - x, y, w, h, ou `caixas: [[x, y, w, h], …]`: cada retângulo tem de ter diferença, senão é erro, dito com o nome;
-// - `movido: { x, y, w, h, do_kit }`: o que mudou de lugar por causa dela tem de ser o mesmo desenho do kit, pixel a pixel;
+// - com `sem: '#botao'` (o painel não tem esse elemento do kit): o painel ali tem de ser igual, pixel a pixel, à captura do kit
+//   sem ele (`kitSem[id]`, tirada à parte). Assim se confere o que foi para o lugar dele;
 // - ou `fora_da_imagem: true` e `ajuste`: a diferença não aparece na captura, e o ajuste com esse id a compensa no kit.
 // `so`: além delas, nada falta explicar.
-export function esperaDoDono(r, pendentes, produto, kit, ajustes = []) {
+export function esperaDoDono(r, pendentes, produto, ajustes = [], kitSem = {}) {
   if (!pendentes.length || !r.mapa) return null
   const { largura } = produto
   const erros = []
@@ -219,7 +220,7 @@ export function esperaDoDono(r, pendentes, produto, kit, ajustes = []) {
       return []
     }
     const caixas = (p.caixas ?? [[p.x, p.y, p.w, p.h]]).map(([x, y, w, h]) => ({ x, y, w, h }))
-    return [...caixas, ...(p.movido ? [p.movido] : [])].map((c) => ({ ...c, id: p.id, n: 0 }))
+    return caixas.map((c) => ({ ...c, id: p.id, sem: p.sem, n: 0 }))
   })
   let dentroDelas = 0
   r.mapa.forEach((v, p) => {
@@ -229,10 +230,12 @@ export function esperaDoDono(r, pendentes, produto, kit, ajustes = []) {
   })
   for (const c of partes) {
     if (!c.n) erros.push(`pendência sem diferença: ${c.id} (${c.x},${c.y})`)
-    if (!c.do_kit) continue
+    if (!c.sem) continue
+    const kit = kitSem[c.id]
+    if (kit?.largura !== largura || kit.altura !== produto.altura) { erros.push(`pendência ${c.id}: falta a captura do kit sem ${c.sem}`); continue }
     let outro = 0
-    for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (!iguais(produto, ((c.y + y) * largura + c.x + x) * 3, kit, ((c.do_kit[1] + y) * largura + c.do_kit[0] + x) * 3)) outro++
-    if (outro) erros.push(`pendência ${c.id}: o que mudou de lugar não é o desenho do kit (${outro} pixels)`)
+    for (let y = c.y; y < c.y + c.h; y++) for (let x = c.x; x < c.x + c.w; x++) if (!iguais(produto, (y * largura + x) * 3, kit, (y * largura + x) * 3)) outro++
+    if (outro) erros.push(`pendência ${c.id}: ${outro} pixels não são os do kit sem ${c.sem}`)
   }
   const outros = r.erros.filter((e) => !/^\d+ pixels diferentes fora das regiões explicadas$/.test(e))
   const resto = r.fora - dentroDelas

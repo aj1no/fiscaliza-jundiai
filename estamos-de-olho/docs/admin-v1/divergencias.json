@@ -208,11 +208,11 @@
       {"id": "contador", "motivo": "Contador do limite de 500 letras do motivo: o kit só limita, sem dizer quantas.", "x": 1364, "y": 624, "w": 35, "h": 10}
     ],
     "10-moderacao": [
-      {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Sem o botão, o período vai para o lugar dele, e é conferido lá pixel a pixel.", "x": 1031, "y": 54, "w": 179, "h": 43, "movido": {"x": 1210, "y": 54, "w": 187, "h": 43, "do_kit": [1031, 54]}},
+      {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Sem o botão, o período vai para o lugar dele, e é conferido lá, pixel a pixel, com o kit sem o botão.", "x": 1031, "y": 54, "w": 366, "h": 43, "sem": "#export"},
       {"id": "rotulo-da-analise", "motivo": "O kit diz \"Só contas novas\", e o painel, \"Publicação em análise\": na análise anterior à causa gravada, o servidor não sabe se foram só contas novas ou respostas divididas.", "caixas": [[682, 593, 140, 15], [682, 665, 140, 15], [682, 737, 140, 15], [682, 881, 140, 15], [682, 953, 140, 15], [682, 1025, 140, 15], [682, 1184, 140, 15]]}
     ],
     "11-contas": [
-      {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Sem o botão, o período vai para o lugar dele, e é conferido lá pixel a pixel.", "x": 1031, "y": 54, "w": 179, "h": 43, "movido": {"x": 1210, "y": 54, "w": 187, "h": 43, "do_kit": [1031, 54]}}
+      {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Sem o botão, o período vai para o lugar dele, e é conferido lá, pixel a pixel, com o kit sem o botão.", "x": 1031, "y": 54, "w": 366, "h": 43, "sem": "#export"}
     ],
     "12-trecho": [
       {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Aqui ele aparece desfocado, atrás do diálogo.", "x": 1271, "y": 46, "w": 134, "h": 59}
@@ -222,7 +222,7 @@
       {"id": "caixa-do-alerta", "motivo": "Acima do formulário, a caixa do alerta do painel é mais alta: mostra o apelido, desde quando a conta está em observação e os números e a hora do alerta. Sai a frase do kit que explica a observação. Fica rolada para fora da captura.", "fora_da_imagem": true, "ajuste": "alertas-acima-da-vista"}
     ],
     "14-penalidades": [
-      {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta Penalidades.", "x": 1230, "y": 54, "w": 167, "h": 43}
+      {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta Penalidades.", "x": 1230, "y": 54, "w": 167, "h": 43, "sem": "#export"}
     ],
     "15-reverter": [
       {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta Penalidades. Aqui ele aparece desfocado, atrás do diálogo.", "x": 1222, "y": 46, "w": 183, "h": 59},

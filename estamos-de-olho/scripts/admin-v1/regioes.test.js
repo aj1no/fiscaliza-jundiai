@@ -164,7 +164,7 @@ describe('comparar', () => {
   })
   it('sem decisão do proprietário: conta à parte, nunca aprova, e não esconde o que está fora', () => {
     const p = [{ id: 'contador', motivo: 'm', x: 10, y: 10, w: 5, h: 5 }]
-    const de = (pontos, pend = p, ajustes) => { const r = comparar(imagem(pontos), imagem()); return [r.ok, esperaDoDono(r, pend, imagem(pontos), imagem(), ajustes)] }
+    const de = (pontos, pend = p, ajustes) => { const r = comparar(imagem(pontos), imagem()); return [r.ok, esperaDoDono(r, pend, imagem(pontos), ajustes)] }
     expect(de({ '11,11': 0 })).toEqual([false, { pixels: 1, resto: 0, outros: 0, so: true, erros: [], itens: [{ id: 'contador', pixels: 1 }] }])
     expect(de({ '11,11': 0, '50,50': 201 })).toMatchObject([false, { pixels: 1, resto: 1, so: false }])
     expect(de({ '50,50': 0 })).toMatchObject([false, { so: false, erros: ['pendência sem diferença: contador (10,10)'] }])
@@ -181,18 +181,19 @@ describe('comparar', () => {
     expect(motivosDeFalha({ resumo: [{ id: '09', ok: false, espera: { so: false, resto: 2, erros: ['pendência sem diferença: x (1,1)'] } }], errosDeCaptura: [] })).toEqual(['Há diferença sem explicação.', '09: pendência sem diferença: x (1,1).', 'Sem aprovação do proprietário: 09.'])
   })
   it('pendência aberta com imagens iguais: reprova, com o nome, e não se grava', () => {
-    const r = comPendentes(comparar(imagem(), imagem()), [{ id: 'contador', motivo: 'm', x: 10, y: 10, w: 5, h: 5 }], imagem(), imagem())
+    const r = comPendentes(comparar(imagem(), imagem()), [{ id: 'contador', motivo: 'm', x: 10, y: 10, w: 5, h: 5 }], imagem())
     expect([r.fora, r.ok]).toEqual([0, false])
     expect(motivosDeFalha({ resumo: [{ id: '13', ...r }], errosDeCaptura: [] })).toEqual(['13: pendência sem diferença: contador (10,10).', 'Sem aprovação do proprietário: 13.'])
-    const fora = comPendentes(comparar(imagem(), imagem()), [{ id: 'caixa', motivo: 'm', fora_da_imagem: true, ajuste: 'espaco' }], imagem(), imagem(), [{ id: 'espaco' }])
+    const fora = comPendentes(comparar(imagem(), imagem()), [{ id: 'caixa', motivo: 'm', fora_da_imagem: true, ajuste: 'espaco' }], imagem(), [{ id: 'espaco' }])
     expect([fora.ok, motivosDeFalha({ resumo: [{ id: '13', ...fora }], errosDeCaptura: [] })]).toEqual([false, ['Sem aprovação do proprietário: 13.']])
-    expect(comPendentes(comparar(imagem(), imagem()), [], imagem(), imagem())).toMatchObject({ ok: true, espera: null })
+    expect(comPendentes(comparar(imagem(), imagem()), [], imagem())).toMatchObject({ ok: true, espera: null })
   })
-  it('o que mudou de lugar por causa de uma pendência é o desenho do kit, pixel a pixel', () => {
-    const p = [{ id: 'botao', motivo: 'm', x: 10, y: 10, w: 5, h: 5, movido: { x: 20, y: 10, w: 5, h: 5, do_kit: [10, 10] } }]
-    const de = (produto) => { const k = imagem({ '12,12': 0 }); const i = imagem(produto); return esperaDoDono(comparar(i, k), p, i, k) }
-    expect(de({ '22,12': 0 })).toMatchObject({ pixels: 2, resto: 0, so: true })
-    expect(de({ '22,12': 0, '23,12': 199 })).toMatchObject({ so: false, erros: ['pendência botao: o que mudou de lugar não é o desenho do kit (1 pixels)'] })
+  it('elemento que o painel não tem: o que foi para o lugar dele é o do kit sem ele, pixel a pixel', () => {
+    const p = [{ id: 'botao', motivo: 'm', x: 10, y: 10, w: 20, h: 5, sem: '#botao' }]
+    const de = (produto, sem) => { const i = imagem(produto); return esperaDoDono(comparar(i, imagem({ '12,12': 0, '25,12': 0 })), p, i, [], { botao: sem }) }
+    expect(de({ '22,12': 0 }, imagem({ '22,12': 0 }))).toMatchObject({ pixels: 3, resto: 0, so: true })
+    expect(de({ '22,12': 1 }, imagem({ '22,12': 0 }))).toMatchObject({ so: false, erros: ['pendência botao: 1 pixels não são os do kit sem #botao'] })
+    expect(de({ '22,12': 0 }, null)).toMatchObject({ so: false, erros: ['pendência botao: falta a captura do kit sem #botao'] })
   })
   it('tela que falta só numa repetição é falha intermitente, não tela ausente', () => {
     expect(ausenciaDe('01-geral', 'área em preparação', 0)).toEqual({ ausente: { id: '01-geral', motivo: 'área em preparação' } })
