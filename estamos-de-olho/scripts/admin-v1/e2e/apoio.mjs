@@ -145,6 +145,9 @@ export async function abrirDaFila(page, item, busca) {
   await linha.locator(`[data-foco="acao-${item}"]`).click()
   await page.locator('#sheet .casebody:not([aria-busy]) #review-box .signal').first().waitFor()
 }
+// Os botões de uma conta na ficha: numa fraude há um bloco por conta, e os sinais de uma citam as outras.
+export const blocoDaConta = (page, conta) => page.locator(`#review-box > .signal:has(> b .account-link:text("#${conta.slice(0, 8)}"))`).first()
+  .locator('xpath=following-sibling::div[contains(@class,"decide")][1]')
 // O botão de enviar da decisão, da sanção ou da reversão, já fora da espera entre as etapas.
 export const enviarDe = (page, rotulo, form = '#decision') => page.locator(`${form} [type=submit]:not([aria-disabled]):enabled`, { hasText: rotulo })
 export const lugarNaFicha = (page) => page.locator('#sheet .lugar span').textContent()
