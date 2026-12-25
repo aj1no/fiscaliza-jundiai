@@ -161,7 +161,8 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
   const controle = new AbortController()
   const recorte = dia ? { ...escolhido, de: dia, ate: dia } : escolhido
   const datas = dia ? `registrada em ${dataDoDia(dia)}, fora do período escolhido` : `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
-  const p = no('p', null, `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
+  const oQue = dia && !total ? `Nenhuma ocorrência nesta aba. A do protocolo foi ${datas}` : `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}`
+  const p = no('p', null, `${oQue}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
   const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipo)
   const [lFormato, sFormato] = opcoes('format', 'Formato', [['csv', 'CSV para Excel e Planilhas Google'], ['json', 'JSON para análise']])
   const nota = no('div', 'info')

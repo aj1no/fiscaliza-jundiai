@@ -340,6 +340,10 @@ describe('exportar a busca por protocolo', () => {
     await assentar(); await assentar()
     expect(gerado.de).toBe(de)
   })
+  it('protocolo de outra aba: o diálogo não diz que há ocorrência a exportar', () => {
+    abrirExportacao({ area: 'lista', dados: {}, can: () => true, recorte: criarRecorte({ hoje: HOJE }).atual(), filtros: { busca: '123' }, total: 0, dia: '2025-03-05', avisar() {} })
+    expect(document.body.children.at(-1).textContent).toContain('Nenhuma ocorrência nesta aba. A do protocolo foi registrada em 05/03/2025, fora do período escolhido. Todos os filtros ativos')
+  })
   it('sem a resposta, não abre com datas que podem ser falsas: avisa', async () => {
     abrir()
     await assentar()
@@ -347,7 +351,51 @@ describe('exportar a busca por protocolo', () => {
     digitar('123')
     await tela.exportar()
     expect(exportacoes).toEqual([])
-    expect(avisos).toEqual(['Espere a lista carregar para exportar.'])
+    expect(avisos).toEqual(['A lista não carregou. Tente de novo antes de exportar.'])
+  })
+  it('um segundo clique enquanto a busca carrega não atrapalha o primeiro', async () => {
+    abrir()
+    await assentar()
+    const lenta = adiada()
+    responder = () => lenta.promessa
+    digitar('123')
+    const antes = listagens().length
+    const cliques = [tela.exportar(), tela.exportar()]
+    lenta.ok(velha())
+    await Promise.all(cliques)
+    expect(listagens()).toHaveLength(antes + 1)
+    expect(exportacoes).toEqual([expect.objectContaining({ total: 1, dia: '2025-03-05' })])
+    expect(avisos).toEqual([])
+  })
+  it('a busca mudou enquanto carregava: avisa para esperar', async () => {
+    abrir()
+    await assentar()
+    const lenta = adiada()
+    responder = () => lenta.promessa
+    digitar('123')
+    const clique = tela.exportar()
+    digitar('1234')
+    lenta.ok(velha())
+    await clique
+    expect([exportacoes, avisos]).toEqual([[], ['Espere a lista carregar para exportar.']])
+  })
+  it('em outra aba, sem a ocorrência na lista: o dia dela vai do mesmo jeito', async () => {
+    abrir({ inicial: { situacao: 'resolvido' } })
+    await assentar()
+    responder = (_n, a) => (a.p_filtros.aba === 'todas' ? velha() : { ...resposta([], 0), abas: { ...abas, todas: 1 } })
+    digitar('123')
+    await tela.exportar()
+    expect(exportacoes).toEqual([expect.objectContaining({ total: 0, dia: '2025-03-05' })])
+    expect(exportacoes[0].filtros).toMatchObject({ aba: 'resolvido', busca: '123' })
+    expect(ultima()).toMatchObject({ p_pagina: 1, p_tamanho: 10, p_filtros: { aba: 'todas' } }) // o servidor só aceita 10, 25 ou 50
+  })
+  it('se o dia não puder ser lido, não abre com o período errado', async () => {
+    abrir({ inicial: { situacao: 'resolvido' } })
+    await assentar()
+    responder = (_n, a) => { if (a.p_filtros.aba === 'todas') throw new ErroPainel('rede'); return { ...resposta([], 0), abas: { ...abas, todas: 1 } } }
+    digitar('123')
+    await tela.exportar()
+    expect([exportacoes, avisos]).toEqual([[], ['A lista não carregou. Tente de novo antes de exportar.']])
   })
 })
 
@@ -420,6 +468,13 @@ describe('abrir a ficha', () => {
     await assentar()
     expect(listagens().some((p) => p.args.p_filtros.busca === 'JO-43817' && p.args.p_filtros.aba === 'todas')).toBe(true)
     expect(ficha.abertas.map((f) => f.item.id)).toEqual(['id-43817'])
+  })
+  it('#lista?protocolo=N de fora do período também abre a ficha', async () => {
+    responder = (_n, a) => (a.p_filtros?.busca ? resposta([linha(123, { registrado_em: '2025-03-05T15:00:00Z' })], 1) : resposta())
+    abrir({ params: { protocolo: '123' } })
+    await assentar()
+    expect(ficha.abertas.map((f) => f.item.id)).toEqual(['id-123'])
+    expect(avisos).toEqual([])
   })
   it('protocolo do endereço que não existe: a busca fica preenchida e a tela explica', async () => {
     responder = (_n, a) => (a.p_filtros?.busca ? resposta([], 0) : resposta())

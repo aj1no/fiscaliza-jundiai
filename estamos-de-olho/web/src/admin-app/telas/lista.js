@@ -22,6 +22,7 @@ const ESPERAS = [[0, 'Qualquer duração'], [7, '7 dias ou mais'], [15, '15 dias
 const EXIBIR = [['', 'Todas as ocorrências'], ['acompanhadas', 'Somente as que acompanho'], ['sinalizadas', 'Sinalizadas para revisão'], ['com_foto', 'Com foto']]
 const DEMORA = 15 * 1440 // minutos: pendente há 15 dias ou mais ganha destaque
 const ESPERA_BUSCA = 300
+const NAO_CARREGOU = 'A lista não carregou. Tente de novo antes de exportar.'
 
 const PADRAO = { ordem: 'registro', dir: -1, tamanho: 10 }
 const preferencias = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) } })
@@ -48,6 +49,8 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
   let resposta = null
   let contados = null // os filtros de `resposta`
   let espera
+  let falhou = false // a última leitura da lista
+  let exportando = false // à espera da leitura da busca, antes do diálogo
 
   const filtros = () => filtrosDaLista(recorte.atual(), extra)
 
@@ -295,10 +298,11 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     sinal,
     pedir: async (s) => {
       const f = filtros()
+      falhou = false
       return { r: await listar(f, pagina, preferencias.tamanho, s), f }
     },
     pintar({ r, f }) { contados = f; pintar(r) },
-    aoFalhar: (e, tentar) => { resposta = null; area.replaceChildren(estadoDoErro(e, tentar)) },
+    aoFalhar: (e, tentar) => { falhou = true; resposta = null; area.replaceChildren(estadoDoErro(e, tentar)) },
   })
 
   // ===== acompanhar e ficha =====
@@ -392,13 +396,23 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     async exportar() {
       const lida = () => (resposta && JSON.stringify(filtros()) === JSON.stringify(contados) ? resposta : null)
       // A busca por protocolo pode achar uma ocorrência de fora do período: só a resposta diz de que dia.
-      if (ehProtocolo(extra.busca) && !lida()) {
-        await recomecar()
+      if (!ehProtocolo(extra.busca)) return exportarDados({ filtros: filtros(), total: lida()?.total ?? null, dia: null })
+      if (exportando) return
+      exportando = true
+      try {
+        if (!lida()) await recomecar()
         if (sinal.aborted) return
-        if (!lida()) { avisar('Espere a lista carregar para exportar.'); return }
-      }
-      const r = lida()
-      exportarDados({ filtros: filtros(), total: r?.total ?? null, dia: r && diaForaDoPeriodo(r, contados) })
+        const r = lida()
+        if (!r) return avisar(falhou ? NAO_CARREGOU : 'Espere a lista carregar para exportar.')
+        const f = contados
+        // Na aba de outra situação a ocorrência não vem, mas o servidor usa o dia dela do mesmo jeito.
+        const dela = r.itens.length || !r.abas.todas ? r : await listar({ ...f, aba: 'todas' }, 1, TAMANHOS[0], sinal)
+        if (sinal.aborted) return
+        if (lida() !== r) return avisar('Espere a lista carregar para exportar.')
+        exportarDados({ filtros: f, total: r.total, dia: diaForaDoPeriodo(dela, f) })
+      } catch (e) {
+        if (!sinal.aborted && e.codigo !== 'abortado') avisar(NAO_CARREGOU)
+      } finally { exportando = false }
     },
     dispose() { clearTimeout(espera); controle.abort(); desfazer() },
   }

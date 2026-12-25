@@ -1,5 +1,5 @@
 // admin-v1:e8 — E8 (Ocorrências): os estados da lista e da ficha, contra a pilha descartável.
-// 1. Vazio: período sem registro, busca sem resultado protocolo fora do período, que aparece e diz isso, e protocolo que não existe.
+// 1. Vazio: período sem registro, busca sem resultado, protocolo fora do período, que aparece e diz isso, e protocolo que não existe.
 // 2. Erro do servidor e falta de conexão, na lista e na ficha, com a volta pelo "Tentar novamente".
 // 3. Sessão que expira com a ficha aberta.
 // 4. Foto que não abre, conta excluída (a foto não abre para ninguém) e relato oculto.
