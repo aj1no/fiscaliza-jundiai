@@ -263,6 +263,15 @@ export function idDoCaso(nome) {
 }
 export const lugarDoCaso = (nome) => EM[nome]
 
+// O morador de teste ganha um alerta de verdade, para aparecer na fila: dois relatos longe um do outro em um minuto.
+export function moradorNaFila() {
+  sqlDescartavel(`begin;${SQL_AJUDA}
+select set_config('request.jwt.claims', json_build_object('sub', (select id from auth.users where email = 'cidadao_teste@teste.local'), 'role', 'authenticated')::text, true);
+${[['09:00', 'rapido1'], ['09:01', 'rapido2']].map(([h, c]) => `select set_config('app.agora_teste', '2026-12-22 ${h}-03', true); select public.relatar('outros', ${EM[c].join(', ')}, ${EM[c].join(', ')}, p_descricao => 'Relato do morador de teste.', p_precisao_m => 12);`).join('\n')}
+select set_config('app.agora_teste', '2026-12-22 09:05-03', true); select app.varrer_deslocamentos();
+commit;`)
+}
+
 // Para as provas que mexem nele (rodarPartes): entra com o relógio fixo, sai sem deixar nada.
 export const CENARIO = {
   async criar() { await fixar(); criarCasosModeracao() },

@@ -1,0 +1,460 @@
+// admin-v1:e3 — E3 (Penalidades): suspender, expirar, banir e reverter na tela de verdade, e o que o morador passa a poder
+// fazer no app, contra a pilha descartável, com o relógio dela e os casos de casos-moderacao.mjs.
+// 1. Dias inválidos pela API, inclusive 1,5: nada é gravado.
+// 2. Suspender pela ficha. O morador, com o app já aberto, não consegue responder, relatar nem confirmar, e lê até quando.
+// 3. O relógio passa do término: ele volta a poder na hora, e o cron encerra a suspensão.
+// 4. Banir e reverter: as três ações, os textos, a ocorrência que deixa de contar e volta, e a conta que estava em observação
+//    continua em observação, desde a mesma data.
+// 5. Suspensão trocada por banimento, duas abas, resposta perdida; só com o teclado; clique duplo e Enter mantido em "Revisar".
+// 6. A devolução aos moradores, só pela API: a tela dela espera a aprovação do proprietário.
+// O cenário entra em cada parte e sai no fim. Só algumas partes: node e3-penalidades.mjs dias suspender
+import { randomUUID } from 'node:crypto'
+import { CENARIO, idDaConta, idDoCaso, lugarDoCaso, moradorNaFila } from '../casos-moderacao.mjs'
+import { cliente, ehPrincipal, ErroCurto, rodar, sqlDescartavel, statusDescartavel } from '../comum.mjs'
+import { entrar } from '../previa.mjs'
+import { AGORA_FIXA, fixar } from '../relogio.mjs'
+import { abrir, abrirDaFila, blocoDaConta, contarNo, criarConferencia, enviarDe, fecharFicha, focoAtual, nomeDoMembro, rodarPartes, rpc } from './apoio.mjs'
+
+const contador = criarConferencia()
+const { conferir, igual } = contador
+
+// ----- o que as partes dividem -----
+let hora = AGORA_FIXA
+const irPara = async (t) => { hora = t; await fixar(t) }
+const iso = (t) => new Date(t.replace(' ', 'T').replace(/-03$/, '-03:00'))
+const penalidades = (conta) => JSON.parse(sqlDescartavel(`select coalesce(json_agg(json_build_object('tipo', tipo, 'dias', dias, 'fim', encerrada_motivo, 'motivo', motivo) order by id), '[]') from app.penalidades where usuario_id = '${conta}'`))
+const quantas = () => contarNo('select count(*) from app.penalidades')
+const perfil = (conta) => sqlDescartavel(`select banido || ' ' || em_observacao || ' ' || coalesce((observacao_desde at time zone 'UTC')::text, '-') from public.perfis where id = '${conta}'`)
+const morador = () => sqlDescartavel("select id from auth.users where email = 'cidadao_teste@teste.local'")
+const abertaDe = (conta) => JSON.parse(sqlDescartavel(`select json_build_object('id', id, 'versao', versao) from app.penalidades where usuario_id = '${conta}' and encerrada_em is null`) || 'null')
+
+async function equipe(o, conta = 'gestao_teste') {
+  const c = await o.contexto(conta)
+  const nova = async () => { const p = await c.nova(); await p.clock.setFixedTime(iso(hora)); return p }
+  await c.page.clock.setFixedTime(iso(hora))
+  return { ...c, nova }
+}
+// A ficha da conta, aberta da fila, com as sanções já conferidas.
+async function ficha(page, base, conta, busca) {
+  await abrir(page, base, 'moderacao')
+  await abrirDaFila(page, 'conta:' + conta, busca)
+  await page.waitForFunction(() => !document.querySelector('.penalidade')?.textContent.includes('Conferindo'))
+}
+// Preenche, revisa e confirma. Devolve o texto da confirmação.
+async function punir(page, conta, { banir = false, dias = null, motivo }) {
+  await blocoDaConta(page, conta).locator(banir ? '.refuse[data-escolha=banir]' : '.pause-user').click()
+  if (dias && [1, 7, 30].includes(dias)) await page.locator(`.periods [data-days="${dias}"]`).click()
+  else if (dias) { await page.locator('.periods [data-days="0"]').click(); await page.locator('#custom-days input').fill(String(dias)) }
+  await page.locator('#decision textarea').fill(motivo)
+  await enviarDe(page, 'Revisar decisão').click()
+  igual(`${motivo} ao revisar, o botão de confirmar espera à vista`, await page.locator('#decision [type=submit]').getAttribute('aria-disabled'), 'true')
+  const texto = await page.locator('.confirm-penalty').innerText()
+  if (banir) conferir(`${motivo} a confirmação diz qual conta`, texto.includes('#' + conta.slice(0, 8)), texto) // a de suspender, aprovada, não diz
+  await enviarDe(page, banir ? 'Confirmar banimento' : 'Confirmar suspensão').click()
+  await page.locator('.last-review', { hasText: motivo }).first().waitFor()
+  const nota = await page.locator('.last-review', { hasText: motivo }).first().innerText()
+  conferir(`${motivo} o resultado diz qual conta`, nota.includes('#' + conta.slice(0, 8)), nota)
+  return { texto, nota }
+}
+async function abrirPenalidades(page, base, aba = 'ativas') {
+  await abrir(page, base, 'penalidades')
+  await page.locator(`.case-tabs [data-aba=${aba}]`).click()
+  await page.waitForFunction((a) => document.querySelector(`.case-tabs [data-aba=${a}]`)?.getAttribute('aria-pressed') === 'true' && !document.querySelector('.central[aria-busy=true]'), aba)
+}
+const linhaDa = (page, conta) => page.locator('.penalties tbody tr', { hasText: '#' + conta.slice(0, 8) })
+async function reverterNaTela(page, base, conta, motivo) {
+  await abrirPenalidades(page, base)
+  await page.locator('#pen-search').fill('#' + conta.slice(0, 8))
+  await page.waitForFunction((c) => { const l = [...document.querySelectorAll('.penalties tbody tr')]; return l.length === 1 && l[0].textContent.includes(c) }, conta.slice(0, 8))
+  await linhaDa(page, conta).locator('.btn', { hasText: 'Reverter' }).click()
+  await page.locator('#revoke-form textarea').fill(motivo)
+  const texto = await page.locator('#revoke-form p').first().textContent()
+  await enviarDe(page, 'Confirmar reversão', '#revoke-form').click()
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  await page.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('Penalidade revertida'))
+  return { texto, aviso: await page.locator('#toast').textContent() }
+}
+
+// O app cidadão: a conta de teste, com GPS no lugar pedido e a hora do banco. O GPS emulado entrega uma leitura só; a última
+// é repetida, com a hora da página, como em scripts/v5/fluxo.mjs.
+async function app(o, nome) {
+  const [latitude, longitude] = lugarDoCaso(nome)
+  const c = await o.contexto('cidadao_teste', { sessao: await entrar(o.contas.cidadao_teste, 'aal1') })
+  await c.ctx.grantPermissions(['geolocation'], { origin: new URL(o.base).origin })
+  await c.ctx.setGeolocation({ latitude, longitude, accuracy: 10 })
+  await c.ctx.route('**/rest/v1/rpc/minhas_conquistas_novas*', (r) => r.fulfill({ status: 200, contentType: 'application/json', body: '[]' }))
+  await c.page.clock.setFixedTime(iso(hora))
+  await c.page.addInitScript(({ latitude, longitude }) => {
+    const dar = (ok) => setTimeout(() => ok({ coords: { latitude, longitude, accuracy: 10 }, timestamp: Date.now() }), 50)
+    navigator.geolocation.getCurrentPosition = (ok) => { dar(ok) }
+    navigator.geolocation.watchPosition = (ok) => { dar(ok); return 1 }
+  }, { latitude, longitude })
+  return c
+}
+const abrirPergunta = async (page, base) => { await page.goto(base + '#mapa', { waitUntil: 'load' }); await page.locator('#pergunta-titulo').waitFor({ timeout: 40000 }) }
+async function responder(page) {
+  await page.locator('#ficha .actions button', { hasText: 'Sim' }).click()
+  await page.waitForFunction(() => document.querySelector('#ficha .f-erro')?.textContent || /Obrigado!/.test(document.querySelector('#ficha')?.textContent ?? ''))
+  return page.evaluate(() => document.querySelector('#ficha .f-erro')?.textContent || 'respondeu')
+}
+async function relatar(page, base) {
+  await page.goto('about:blank')
+  await page.goto(base + '#mapa/relatar', { waitUntil: 'load' })
+  await page.locator('.relatar-categorias .relatar-categoria', { hasText: 'Árvore' }).click()
+  // Quem está bloqueado já é recusado aqui, na busca por parecidos, antes de escrever qualquer coisa.
+  const confirma = page.locator('.relatar-folha button:not([disabled])', { hasText: 'Confirmar este ponto' })
+  const recusa = page.locator('.relatar-folha .folha-aviso.erro')
+  await confirma.or(recusa).first().waitFor()
+  if (await recusa.count()) return recusa.first().textContent()
+  await confirma.click()
+  await page.locator('#relatar-descricao').fill('Relato da prova.')
+  await page.locator('button', { hasText: 'Enviar sem foto' }).click()
+  await page.waitForFunction(() => document.querySelector('.relatar-ok, .detalhe-msg.erro:not(:empty)'))
+  return page.evaluate(() => (document.querySelector('.relatar-ok') ? 'relatou' : document.querySelector('.detalhe-msg.erro').textContent))
+}
+async function confirmar(page, base, id) {
+  await page.goto('about:blank')
+  await page.goto(base + '#/p/' + id, { waitUntil: 'load' })
+  await page.locator('.detalhe-acoes button:not([disabled])', { hasText: 'Foi consertado' }).click()
+  await page.waitForFunction(() => document.querySelector('.detalhe-msg')?.textContent)
+  return page.locator('.detalhe-msg').first().textContent()
+}
+// As mesmas ações pela API, sem a tela: código e, na suspensão, até quando.
+async function pelaApi(sessao, id, nome) {
+  const s = statusDescartavel()
+  const c = cliente(s.url, s.anon)
+  await c.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token })
+  const [lat, lng] = lugarDoCaso(nome)
+  const eu = { p_user_lat: lat, p_user_lng: lng }
+  const r = {}
+  for (const [acao, rpcName, args] of [
+    ['relatar', 'relatar', { p_categoria: 'mato_alto', p_lat: lat, p_lng: lng, ...eu, p_precisao_m: 10 }],
+    ['confirmar', 'confirmar_resolucao', { p_problema_id: id, ...eu, p_precisao_m: 10 }],
+    ['contestar', 'contestar_resolucao', { p_problema_id: id, ...eu }],
+    ['responder', 'responder_pergunta', { p_sorteio_id: randomUUID(), p_resposta: 'sim', ...eu }],
+    ['eu também vi', 'eu_tambem_vi', { p_problema_id: id }],
+  ]) { const { error } = await c.rpc(rpcName, args); r[acao] = error ? [error.message, error.details ?? null] : 'passou' }
+  const ver = await c.rpc('detalhe_problema', { p_id: id })
+  return { ...r, 'ver o mapa': ver.error ? ver.error.message : 'passou' }
+}
+const todas = (x) => Object.fromEntries([...['relatar', 'confirmar', 'contestar', 'responder', 'eu também vi'].map((a) => [a, x]), ['ver o mapa', 'passou']])
+const SUSPENSA = (quando) => `Esta conta está suspensa até ${quando}. Até lá, você pode ver o mapa, mas não pode relatar, confirmar nem responder perguntas.`
+const BANIDA = 'Esta conta foi banida e não pode mais relatar, confirmar nem responder perguntas.'
+
+// ----- 1 -----
+async function dias(o) {
+  const { ctx, page } = await equipe(o)
+  await abrir(page, o.base, 'penalidades')
+  const n = quantas()
+  const conta = idDaConta('carro_rapido')
+  const pedir = (tipo, d) => rpc(page, 'admin_penalidade_aplicar', { p_usuario: conta, p_tipo: tipo, p_dias: d, p_motivo: 'Prova: dias inválidos.', p_operacao: randomUUID() })
+  for (const d of [0, -1, 366, 100000, null]) igual(`suspensão de ${d} dias`, (await pedir('suspensao', d)).erro, 'dias_invalidos')
+  for (const d of [1.5, '1,5', '1.5', 'sete', 3e9]) { const r = await pedir('suspensao', d); conferir(`suspensão de ${JSON.stringify(d)} dias: recusada pelo tipo`, ['22P02', '22003'].includes(r.codigo), JSON.stringify(r)) }
+  igual('banimento com dias', (await pedir('banimento', 7)).erro, 'dias_invalidos')
+  igual('tipo que não existe', (await pedir('advertencia', 7)).erro, 'parametros_invalidos')
+  igual('sem motivo', (await rpc(page, 'admin_penalidade_aplicar', { p_usuario: conta, p_tipo: 'suspensao', p_dias: 7, p_motivo: '  ', p_operacao: randomUUID() })).erro, 'motivo_obrigatorio')
+  // Pessoa da equipe não é punida.
+  igual('alguém da equipe', (await rpc(page, 'admin_penalidade_aplicar', { p_usuario: sqlDescartavel("select id from auth.users where email = 'moderacao_teste@teste.local'"), p_tipo: 'suspensao', p_dias: 7, p_motivo: 'Prova.', p_operacao: randomUUID() })).erro, 'alvo_da_equipe')
+  // Na tela: o botão não liga, e a tela diz por quê.
+  await ficha(page, o.base, conta, 'carro_rapido')
+  await page.locator('.sanctions .pause-user').first().click()
+  await page.locator('#decision textarea').fill('Prova: dias inválidos.')
+  await page.locator('.periods [data-days="0"]').click()
+  for (const d of ['', '0', '366', '1.5', '-3']) {
+    await page.locator('#custom-days input').fill(d)
+    igual(`na tela, "${d}" dias: não segue`, [await page.locator('#until').textContent(), await page.locator('#decision [type=submit]').isDisabled()], ['Escolha de 1 a 365 dias inteiros.', true])
+  }
+  await page.locator('#custom-days input').fill('365')
+  igual('na tela, 365 dias: segue', await page.locator('#decision [type=submit]').isDisabled(), false)
+  igual('nada foi gravado', quantas(), n)
+  await ctx.close()
+}
+
+// ----- 2 e 3 -----
+async function suspender(o) {
+  const eu = morador()
+  moradorNaFila()
+  const dispensado = idDoCaso('dispensado')
+  const antes = await app(o, 'devolver')
+  await abrirPergunta(antes.page, o.base)
+  const local = await app(o, 'dispensado')
+
+  const g = await equipe(o)
+  await ficha(g.page, o.base, eu, 'cidadao_teste')
+  const { texto, nota } = await punir(g.page, eu, { dias: 3, motivo: 'Prova: suspender o morador.' })
+  conferir('a confirmação diz os dias e o término previsto', texto.includes('Suspender por 3 dias, com término previsto em 25/12/2026') && texto.includes('Os relatos existentes permanecem inalterados.'), texto)
+  conferir('o resultado traz o término do servidor', nota.includes('Suspensa por 3 dias') && /25\/12\/2026/.test(nota), nota)
+  igual('uma penalidade, com os dias e o motivo', penalidades(eu), [{ tipo: 'suspensao', dias: 3, fim: null, motivo: 'Prova: suspender o morador.' }])
+  igual('a conta não muda de estado', perfil(eu), 'false false -')
+  igual('os relatos dela continuam', contarNo(`select count(*) from public.relatos where usuario_id = '${eu}' and not oculto`), 2)
+
+  const ate = SUSPENSA('25/12/2026 às 15h30')
+  igual('morador suspenso, com a pergunta já aberta: responder', await responder(antes.page), ate)
+  igual('morador suspenso: relatar', await relatar(local.page, o.base), ate)
+  igual('morador suspenso: confirmar o conserto', await confirmar(local.page, o.base, dispensado), ate)
+  const sessao = await entrar(o.contas.cidadao_teste, 'aal1')
+  igual('morador suspenso, pela API', await pelaApi(sessao, dispensado, 'dispensado'), todas(['conta_suspensa', '2026-12-25T15:30']))
+  igual('nada do morador entrou', contarNo(`select (select count(*) from public.relatos where usuario_id = '${eu}') + (select count(*) from public.confirmacoes_resolucao where usuario_id = '${eu}') + (select count(*) from public.vistos where usuario_id = '${eu}') + (select count(*) from public.sorteios where usuario_id = '${eu}' and resposta is not null)`), 2)
+  igual('sem pergunta nova para quem está suspenso', (await pergunta(sessao, 'novas1')), null)
+  await antes.ctx.close()
+  await local.ctx.close()
+  await g.ctx.close()
+
+  // O relógio: um minuto antes, ainda não; passado o término, na hora, com ou sem o cron.
+  await irPara('2026-12-25 15:29:00-03')
+  igual('um minuto antes do término: ainda suspensa', (await pelaApi(sessao, dispensado, 'dispensado')).relatar, ['conta_suspensa', '2026-12-25T15:30'])
+  await irPara('2026-12-25 15:31:00-03')
+  const volta = await app(o, 'dispensado')
+  igual('passou o término: confirma o conserto', await confirmar(volta.page, o.base, dispensado).then((t) => /Confirmação registrada\./.test(t) || t), true)
+  igual('passou o término: relata', await relatar(volta.page, o.base), 'relatou')
+  await volta.ctx.close()
+  for (const fim = Date.now() + 90000; penalidades(eu)[0].fim === null && Date.now() < fim;) await new Promise((r) => setTimeout(r, 2000))
+  igual('o cron encerrou a suspensão, sem ninguém pedir', penalidades(eu)[0].fim, 'expirou')
+  const t = await equipe(o)
+  await abrirPenalidades(t.page, o.base, 'encerradas')
+  await t.page.locator('#pen-search').fill('#' + eu.slice(0, 8))
+  await linhaDa(t.page, eu).waitFor()
+  await t.page.waitForFunction(() => document.querySelectorAll('.penalties tbody tr').length === 1)
+  conferir('em Encerradas: Expirada, só com Histórico', /Expirada/.test(await linhaDa(t.page, eu).innerText()) && await linhaDa(t.page, eu).locator('.btn', { hasText: 'Reverter' }).count() === 0, await linhaDa(t.page, eu).innerText())
+  await linhaDa(t.page, eu).locator('.btn', { hasText: 'Histórico' }).click()
+  await t.page.locator('dialog .pen-log').first().waitFor()
+  const log = await t.page.locator('dialog').innerText()
+  conferir('o histórico diz quem aplicou, o motivo e que terminou', [nomeDoMembro('gestao_teste'), 'Prova: suspender o morador.', 'Suspensão encerrada em'].every((x) => log.includes(x)), log)
+  await t.ctx.close()
+}
+async function pergunta(sessao, nome) {
+  const s = statusDescartavel()
+  const c = cliente(s.url, s.anon)
+  await c.auth.setSession({ access_token: sessao.access_token, refresh_token: sessao.refresh_token })
+  const [lat, lng] = lugarDoCaso(nome)
+  return (await c.rpc('sortear_pergunta', { p_user_lat: lat, p_user_lng: lng })).data
+}
+
+// ----- 4 -----
+async function banir(o) {
+  const eu = morador()
+  moradorNaFila()
+  const dispensado = idDoCaso('dispensado')
+  const g = await equipe(o)
+  const antes = await app(o, 'devolver')
+  await abrirPergunta(antes.page, o.base)
+  await ficha(g.page, o.base, eu, 'cidadao_teste')
+  const { texto, nota } = await punir(g.page, eu, { banir: true, motivo: 'Prova: banir o morador.' })
+  conferir('a confirmação diz que é definitivo e o que acontece com os relatos', texto.includes('definitivamente?') && texto.includes('Os relatos da conta continuam no mapa, mas deixam de contar'), texto)
+  conferir('o resultado diz que a conta foi banida', nota.includes('Banida definitivamente'), nota)
+  igual('banida, com a penalidade em aberto', [perfil(eu).split(' ')[0], penalidades(eu).at(-1)], ['true', { tipo: 'banimento', dias: null, fim: null, motivo: 'Prova: banir o morador.' }])
+  igual('a conta banida sai da fila', contarNo(`select count(*) from app.fila_itens() where usuario_id = '${eu}'`), 0)
+  igual('morador banido, com a pergunta já aberta: responder', await responder(antes.page), BANIDA)
+  await antes.ctx.close()
+  const local = await app(o, 'dispensado')
+  igual('morador banido: relatar', await relatar(local.page, o.base), BANIDA)
+  igual('morador banido: eu também vi, pela tela', await euTambemVi(local.page, o.base, dispensado), BANIDA)
+  const sessao = await entrar(o.contas.cidadao_teste, 'aal1')
+  igual('morador banido, pela API', await pelaApi(sessao, dispensado, 'dispensado'), todas(['conta_banida', null]))
+
+  const r = await reverterNaTela(g.page, o.base, eu, 'Prova: reverter o morador.')
+  conferir('reverter: a tela diz o que volta e o que não volta', r.texto.startsWith('A conta volta a poder relatar, confirmar e responder perguntas na hora. As ocorrências que o banimento mudou são reavaliadas, mas nem tudo volta ao que era.'), r.texto)
+  igual('revertida', [perfil(eu).split(' ')[0], penalidades(eu).at(-1).fim], ['false', 'revertida'])
+  igual('o morador volta a relatar na hora', await relatar(local.page, o.base), 'relatou')
+  await local.ctx.close()
+
+  // Em observação antes do banimento: a reversão devolve a observação, desde a mesma data.
+  const observada = idDaConta('dupla_a')
+  const era = perfil(observada)
+  conferir('dupla_a está em observação desde o dia 20', era === 'false true 2026-12-20 18:30:00', era)
+  await ficha(g.page, o.base, observada, 'dupla_a')
+  await punir(g.page, observada, { banir: true, motivo: 'Prova: banir quem está em observação.' })
+  conferir('dupla_a banida', perfil(observada).startsWith('true'), perfil(observada))
+  const v = await reverterNaTela(g.page, o.base, observada, 'Prova: devolver a observação.')
+  conferir('reverter: a tela diz que a conta está em observação', v.aviso.includes('A conta está em observação'), v.aviso)
+  igual('a observação volta com a data de antes', perfil(observada), era)
+
+  // Quem ajudou a publicar: sem a resposta dela a ocorrência sai do mapa; revertido, volta.
+  const id = idDoCaso('dispensado')
+  const ajudou = sqlDescartavel(`select usuario_id from public.sorteios where problema_id = '${id}' and tipo = 'publicar' and resposta = 'sim' order by respondida_em limit 1`)
+  const noMapa = async () => { const s = statusDescartavel(); const { data, error } = await cliente(s.url, s.anon).rpc('detalhe_problema', { p_id: id }); return error ? error.message : data.status }
+  // Quantas mudaram de situação, contado nas tabelas, ocorrência por ocorrência.
+  const situacoes = () => new Map(sqlDescartavel('select id, status from public.problemas').split(/\r?\n/).map((l) => l.split('|')))
+  const mudaram = (x, y) => [...x].filter(([k, v]) => y.get(k) !== v).length
+  igual('no app, antes', await noMapa(), 'aberto')
+  const deAntes = situacoes()
+  const b = await rpc(g.page, 'admin_penalidade_aplicar', { p_usuario: ajudou, p_tipo: 'banimento', p_dias: null, p_motivo: 'Prova: quem ajudou a publicar.', p_operacao: randomUUID() })
+  const comBanimento = situacoes()
+  conferir('banir muda ocorrências de situação', mudaram(deAntes, comBanimento) > 0)
+  igual('banir: a resposta conta as que mudaram, e a ocorrência sai do app', [b.data?.problemas_mudaram, await noMapa()], [mudaram(deAntes, comBanimento), 'nao_encontrado'])
+  const aberta = abertaDe(ajudou)
+  const f = await rpc(g.page, 'admin_penalidade_reverter', { p_penalidade: aberta.id, p_motivo: 'Prova: volta.', p_versao: aberta.versao, p_operacao: randomUUID() })
+  igual('reverter: as mesmas voltam, nenhuma fica diferente, e a ocorrência volta ao app', [f.data?.problemas_mudaram, mudaram(deAntes, situacoes()), await noMapa()], [mudaram(deAntes, comBanimento), 0, 'aberto'])
+  await g.ctx.close()
+}
+async function euTambemVi(page, base, id) {
+  await page.goto('about:blank')
+  await page.goto(base + '#/p/' + id, { waitUntil: 'load' })
+  await page.locator('.detalhe-acoes button:not([disabled])', { hasText: 'Eu também vi' }).click()
+  await page.waitForFunction(() => document.querySelector('.detalhe-msg')?.textContent)
+  return page.locator('.detalhe-msg').first().textContent()
+}
+
+// ----- 5 -----
+const temFoco = (page, s) => page.evaluate((x) => Boolean(document.activeElement?.matches(x)), s)
+async function ate(page, seletor) {
+  for (let i = 0; i < 80; i++) { if (await temFoco(page, seletor)) return; await page.keyboard.press('Tab') }
+  throw new ErroCurto(`o teclado não chegou a ${seletor}`)
+}
+async function gestos(o) {
+  const conta = idDaConta('mao_dupla')
+  const { ctx, page, nova } = await equipe(o)
+  await ficha(page, o.base, conta, 'mao_dupla')
+  const sancoes = []
+  page.on('request', (r) => { if (r.url().endsWith('/rpc/admin_penalidade_aplicar') && r.method() === 'POST') sancoes.push(r.postDataJSON()) })
+
+  // Clique duplo em "Revisar": o segundo clique não confirma.
+  await page.locator('.sanctions .pause-user').click()
+  await page.locator('#decision textarea').fill('Prova: clique duplo.')
+  await page.locator('#decision [type=submit]').dblclick()
+  await page.waitForTimeout(300)
+  igual('clique duplo em Revisar: parou na confirmação, sem gravar', [await page.locator('#decision [type=submit]').textContent(), penalidades(conta).length], ['Confirmar suspensão', 0])
+  await page.locator('#decision .cancel-penalty').click()
+  igual('Editar volta com o que foi escrito e o foco no motivo', [await page.locator('#decision textarea').inputValue(), await temFoco(page, 'textarea')], ['Prova: clique duplo.', true])
+  await page.locator('#decision .close').click()
+  igual('fechar o formulário devolve o foco ao botão', await temFoco(page, '.pause-user'), true)
+
+  // Só com o teclado. Enter mantido em "Revisar" não chega a confirmar; solto e apertado de novo, sim.
+  await page.keyboard.press('Enter')
+  igual('o foco começa na duração', await temFoco(page, '.periods [data-days="7"]'), true)
+  await ate(page, '#decision textarea')
+  await page.keyboard.type('Prova: suspender com o teclado.')
+  await ate(page, '#decision [type=submit]')
+  for (let i = 0; i < 30; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(40) }
+  await page.keyboard.up('Enter')
+  // O formulário pode terminar na confirmação ou de volta à edição (o foco vai para "Editar"); o que não pode é punir.
+  igual('Enter mantido em Revisar: nenhum pedido ao servidor e nada gravado', [sancoes.length, penalidades(conta).length], [0, 0])
+  if (await page.locator('.confirm-penalty').isHidden()) { await ate(page, '#decision [type=submit]'); await enviarDe(page, 'Revisar').waitFor(); await page.keyboard.press('Enter') }
+  await enviarDe(page, 'Confirmar suspensão').waitFor()
+  await ate(page, '#decision [type=submit]')
+  await page.keyboard.press('Enter')
+  await page.locator('.last-review', { hasText: 'Prova: suspender com o teclado.' }).first().waitFor()
+  igual('teclado: suspensa uma vez, por 7 dias', penalidades(conta), [{ tipo: 'suspensao', dias: 7, fim: null, motivo: 'Prova: suspender com o teclado.' }])
+  await page.waitForFunction(() => document.activeElement?.matches('.last-review, #case-title'))
+  conferir('teclado: o foco fica no resultado', true)
+  await fecharFicha(page)
+
+  // Suspensa: só cabe banir, e a tela avisa que a suspensão não volta. A resposta se perde depois de gravar.
+  await ficha(page, o.base, conta, 'mao_dupla')
+  igual('já suspensa: só oferece banir', [await page.locator('.sanctions .pause-user').count(), await page.locator('.sanctions .refuse').count()], [0, 1])
+  const pedidos = []
+  page.on('request', (r) => { if (r.url().endsWith('/rpc/admin_penalidade_aplicar') && r.method() === 'POST') pedidos.push(r.postDataJSON()) })
+  let perder = true
+  await page.route('**/rpc/admin_penalidade_aplicar', async (r) => { if (!perder) return r.continue(); perder = false; await r.fetch(); await r.abort() })
+  await page.locator('.sanctions .refuse').click()
+  conferir('banir quem está suspenso: diz que a suspensão termina e não volta', (await page.locator('.ban-info').innerText()).includes('A suspensão atual termina e não volta se o banimento for revertido.'))
+  await page.locator('#decision textarea').fill('Prova: trocar a suspensão.')
+  await enviarDe(page, 'Revisar decisão').click()
+  await enviarDe(page, 'Confirmar banimento').click()
+  const falha = page.locator('.exp-erro:not(:empty)').first()
+  await falha.waitFor()
+  conferir('resposta perdida: a tela diz que não sabe', (await falha.textContent()).startsWith('Não foi possível confirmar se a decisão foi registrada.'), await falha.textContent())
+  igual('resposta perdida: o banco já tem o banimento, uma vez', penalidades(conta).map((p) => [p.tipo, p.fim]), [['suspensao', 'substituida'], ['banimento', null]])
+  // A tela confere sozinha: a conta já está banida, e a sanção deixa de caber.
+  await page.locator('.penalidade', { hasText: 'Conta banida.' }).waitFor()
+  igual('a tela descobre o banimento e não oferece outro', [await page.locator('.sanctions').count(), pedidos.length], [0, 1])
+  await page.unroute('**/rpc/admin_penalidade_aplicar')
+  const repetida = await rpc(page, 'admin_penalidade_aplicar', pedidos[0])
+  igual('repetir a mesma operação devolve a primeira resposta, sem outra penalidade', [repetida.data?.tipo, penalidades(conta).length], ['banimento', 2])
+  await fecharFicha(page)
+
+  // Duas abas revertem a mesma penalidade.
+  const outra = await nova()
+  for (const p of [page, outra]) {
+    await abrirPenalidades(p, o.base)
+    await p.locator('#pen-search').fill('#' + conta.slice(0, 8))
+    await p.waitForFunction((c) => { const l = [...document.querySelectorAll('.penalties tbody tr')]; return l.length === 1 && l[0].textContent.includes(c) }, conta.slice(0, 8))
+    await linhaDa(p, conta).locator('.btn', { hasText: 'Reverter' }).click()
+    await p.locator('#revoke-form textarea').fill('Prova: duas abas.')
+  }
+  const aviso = await page.locator('#revoke-form p').first().textContent()
+  conferir('reverter um banimento que trocou uma suspensão: diz que ela não retorna', aviso.includes('A suspensão que ele substituiu não retorna.'), aviso)
+  await enviarDe(page, 'Confirmar reversão', '#revoke-form').click()
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  await enviarDe(outra, 'Confirmar reversão', '#revoke-form').click()
+  await outra.locator('#revoke-form .exp-erro:not(:empty)').waitFor()
+  igual('a segunda aba: diz que já terminou, guarda o motivo e não envia de novo', [await outra.locator('#revoke-form .exp-erro').textContent(), await outra.locator('#revoke-form textarea').inputValue(), await outra.locator('#revoke-form [type=submit]').isDisabled()],
+    ['A reversão não foi registrada. Esta penalidade já terminou ou foi alterada. Confira a lista atualizada.', 'Prova: duas abas.', true])
+  igual('uma reversão só', [penalidades(conta).map((p) => p.fim), contarNo(`select count(*) from app.admin_auditoria where acao = 'reversao' and objeto_id = '${conta}'`)], [['substituida', 'revertida'], 1])
+
+  // Reverter só com o teclado, e o foco de volta à lista.
+  const alvo = idDaConta('carro_rapido')
+  const { data } = await rpc(page, 'admin_penalidade_aplicar', { p_usuario: alvo, p_tipo: 'suspensao', p_dias: 1, p_motivo: 'Prova: para reverter com o teclado.', p_operacao: randomUUID() })
+  await abrirPenalidades(page, o.base)
+  await page.locator(`[data-foco="acao-${data.penalidade_id}"]`).waitFor()
+  await ate(page, `[data-foco="acao-${data.penalidade_id}"]`)
+  await page.keyboard.press('Enter')
+  await page.locator('#revoke-form textarea').waitFor()
+  await page.keyboard.press('Escape')
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  igual('Escape devolve o foco ao botão da linha', await focoAtual(page), 'acao-' + data.penalidade_id)
+  await page.keyboard.press('Enter')
+  await page.locator('#revoke-form textarea').waitFor()
+  await page.keyboard.type('Prova: reverter com o teclado.')
+  await enviarDe(page, 'Confirmar reversão', '#revoke-form').waitFor()
+  await ate(page, '#revoke-form [type=submit]')
+  await page.keyboard.press('Enter')
+  await page.locator('dialog').waitFor({ state: 'detached' })
+  igual('teclado: revertida', penalidades(alvo).map((p) => p.fim), ['revertida'])
+  await page.waitForFunction(() => document.activeElement?.closest('.central'))
+  conferir('teclado: o foco fica na lista', true)
+  await ctx.close()
+}
+
+// ----- 6 -----
+async function devolucao(o) {
+  const id = idDoCaso('devolver')
+  const g = await equipe(o)
+  await abrir(g.page, o.base, 'penalidades')
+  const situacao = () => sqlDescartavel(`select status from public.problemas where id = '${id}'`)
+  const pontos = () => contarNo(`select coalesce(sum(pontos), 0) from public.pontos_lancamentos where problema_id = '${id}'`)
+  const daExcluida = () => contarNo(`select count(*) from public.pontos_lancamentos where usuario_id = '${idDaConta('sem_rastro')}'`)
+  const ver = (page = g.page) => rpc(page, 'admin_devolucao_ocorrencia', { p_problema: id })
+  const { data } = await ver()
+  const { publicacao, conserto, pessoas, pontos: aDevolver, outras, outro_banimento } = data.casos[0]
+  igual('o caso, com quem ganha e quanto', [data.pode_devolver, data.casos.length, publicacao, conserto, pessoas, aDevolver, outras, outro_banimento], [true, 1, true, false, 2, 20, false, false])
+  igual('o caso só tem estes campos', Object.keys(data.casos[0]).sort(), ['caso', 'conserto', 'estado', 'outras', 'outro_banimento', 'pessoas', 'pontos', 'publicacao'])
+  conferir('a resposta não traz a conta nem a penalidade', !JSON.stringify(data).includes(idDaConta('sem_rastro')) && !/penalidade|usuario|conta/.test(JSON.stringify(data)), JSON.stringify(data))
+  const { caso, estado } = data.casos[0]
+  const pedir = (args = {}, page = g.page) => rpc(page, 'admin_devolver_banimento', { p_problema: id, p_caso: caso, p_motivo: 'Prova: devolver aos moradores.', p_estado: estado, p_operacao: randomUUID(), ...args })
+  igual('antes: em validação, sem pontos', [situacao(), pontos()], ['pendente', 0])
+  igual('estado de outra hora', (await pedir({ p_estado: 'velho' })).erro, 'estado_mudou')
+  igual('caso que não é desta ocorrência', (await pedir({ p_caso: randomUUID() })).erro, 'nao_encontrado')
+  igual('sem motivo', (await pedir({ p_motivo: ' ' })).erro, 'motivo_obrigatorio')
+  const m = await equipe(o, 'moderacao_teste')
+  await abrir(m.page, o.base, 'penalidades')
+  igual('quem só vê Penalidades lê, mas não devolve', [(await ver(m.page)).data?.pode_devolver, (await pedir({}, m.page)).erro], [false, 'sem_permissao'])
+  igual('nada mudou até aqui', [situacao(), pontos()], ['pendente', 0])
+  await m.ctx.close()
+
+  const p_operacao = randomUUID()
+  const r = await pedir({ p_operacao })
+  igual('devolvida: a ocorrência volta ao mapa, e duas pessoas recebem 20 pontos', [r.data?.situacao_antes, r.data?.situacao, r.data?.ocorrencias_mudaram, r.data?.pessoas, r.data?.pontos], ['validacao', 'aberto', 1, 2, 20])
+  igual('no banco', [situacao(), pontos(), daExcluida()], ['aberto', 20, 0])
+  igual('repetir a operação devolve a mesma resposta, sem somar de novo', [await pedir({ p_operacao }), pontos()], [r, 20])
+  conferir('outra devolução do mesmo caso é recusada', ['nao_encontrado', 'estado_mudou', 'penalidade_mudou'].includes((await pedir()).erro))
+  igual('não há mais caso nesta ocorrência', (await ver()).data.casos, [])
+  igual('a conta excluída continua excluída, sem nome e sem login; só o banimento foi desfeito', sqlDescartavel(`select excluido, apelido is null, banido, exists (select 1 from auth.users u where u.id = pf.id) from public.perfis pf where id = '${idDaConta('sem_rastro')}'`), 't|t|f|f')
+  await g.ctx.close()
+}
+
+// Cada parte começa com o cenário novo e a hora dele: o que uma faz com o morador, a hora ou uma ocorrência não chega à outra.
+const doZero = (parte) => async (o) => { await CENARIO.apagar(); await CENARIO.criar(); hora = AGORA_FIXA; await parte(o) }
+const PARTES = Object.fromEntries(Object.entries({ dias, devolucao, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
+export const e3 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
+
+if (ehPrincipal(import.meta.url)) {
+  rodar(async () => {
+    const pedidas = process.argv.slice(2)
+    const estranha = pedidas.find((p) => !PARTES[p])
+    if (estranha) throw new ErroCurto(`Parte desconhecida: ${estranha}. Use ${Object.keys(PARTES).join(', ')}.`)
+    const r = await e3(pedidas.length ? pedidas : undefined)
+    console.log(`E3: ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    if (r.falhas.length) throw new ErroCurto('E3 reprovou.')
+  })
+}
