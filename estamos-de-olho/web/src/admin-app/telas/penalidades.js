@@ -5,12 +5,14 @@
 import { no } from '../../dom.js'
 import { criarBloco, criarConsulta } from '../bloco.js'
 import { abrirDialogo, dialogosAbertos } from '../dialogo.js'
-import { contagem, hora, numero } from '../formato.js'
+import { contagem, numero } from '../formato.js'
+import { criarGesto } from '../gesto.js'
 import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, linhaInfo, paginaCerta } from '../pecas.js'
 import { escolhaDasPenalidades as escolha, momento, noAr, proporcao, restante } from '../penalidade.js'
 import { registrarCache, sinalGlobal } from '../sessao.js'
 import { LIMITE_MOTIVO, nomeDaConta } from './decisao.js'
+import { dizerAVista } from './ficha-aberta.js'
 
 const PAGINA = 10
 const ESPERA_BUSCA = 300
@@ -38,7 +40,7 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
   let agora = null
   let sozinha = false // o pedido em curso é a atualização automática
   let espera
-  let aberto = null // { id, repintar, fechar }: o diálogo de uma penalidade
+  let aberto = null // { id, repintar, fechar }: o diálogo de uma penalidade. repintar(): o formulário mostrou como está?
 
   // ===== barra =====
   const campo = no('input')
@@ -117,7 +119,7 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
     },
     aoFalhar(e) {
       if (sozinha) {
-        dizerNota(`Não foi possível atualizar. Esta é a lista de ${hora(resposta.agora)}.`)
+        dizerNota(`Não foi possível atualizar. Esta é a lista de ${momento(resposta.agora)}.`)
         return pintar()
       }
       resposta = null
@@ -227,7 +229,7 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
       foco: () => acharFoco(veioDe + id), reserva: () => acharFoco('aba-' + escolha.aba),
       aoFechar() { fim.abort(); if (aberto === eu) aberto = null },
     })
-    const eu = aberto = { id, fechar, repintar() {} }
+    const eu = aberto = { id, fechar, repintar: () => false }
     const titulo = conteudo.querySelector('h2')
     buscarDetalhe()
 
@@ -258,7 +260,7 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
       let focar = null
       if (formulario) {
         const f = formularioDaReversao(d, nome)
-        eu.repintar = f.pintar
+        eu.repintar = () => { f.pintar(); return true }
         partes.push(f.form)
         focar = f.campo
       } else if (ativa && altera && d.pode_reverter) {
@@ -274,7 +276,7 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
     function formularioDaReversao(d, nome) {
       if (!reversoes.has(id)) reversoes.set(id, { motivo: '', intencao: dados.intencao(), enviando: false, falha: '', parada: false })
       const r = reversoes.get(id)
-      if (!r.enviando) Object.assign(r, { falha: '', parada: false })
+      if (!r.enviando) r.parada = false // a falha fica até a pessoa escrever, repetir ou cancelar
       const form = no('form')
       form.id = 'revoke-form'
       const campo = no('textarea')
@@ -290,6 +292,8 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
       const pe = no('div', 'row')
       pe.append(cancelar, confirmar)
       form.append(no('p', null, efeitoDaReversao(d)), rotulo, falha, pe)
+      const gesto = criarGesto(form)
+      confirmar.addEventListener('click', (e) => { if (!gesto.vale(e)) e.preventDefault() })
       const pintar = () => {
         falha.textContent = r.falha
         campo.readOnly = r.enviando
@@ -323,20 +327,19 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
     } catch (e) {
       if (daConta.aborted || e.codigo === 'abortado') return
       const incerta = INCERTOS.has(e.codigo)
-      const texto = e.codigo === 'estado_mudou' ? 'As ocorrências desta conta mudaram enquanto você decidia. Nada foi revertido. Tente de novo.' : e.codigo === 'alvo_da_equipe' ? OUTRA_PESSOA : e.message
+      const texto = e.codigo === 'estado_mudou' ? 'As ocorrências desta conta mudaram enquanto você decidia. Tente de novo.' : e.codigo === 'alvo_da_equipe' ? OUTRA_PESSOA : e.message
       const mudou = e.codigo === 'penalidade_mudou' || e.codigo === 'nao_encontrado'
-      Object.assign(r, { enviando: false, falha: incerta ? 'Não foi possível confirmar se a reversão foi registrada. ' + texto : texto, parada: mudou || e.codigo === 'alvo_da_equipe' })
+      Object.assign(r, { enviando: false, falha: incerta ? 'Não foi possível confirmar se a reversão foi registrada. ' + texto : 'A reversão não foi registrada. ' + texto, parada: mudou || e.codigo === 'alvo_da_equipe' })
       if (mudou || e.codigo === 'operacao_reutilizada') r.intencao.concluir()
       if (mudou || incerta) aoDecidir()
-      if (meu()) meu().repintar()
-      else avisar(incerta ? `Não foi possível confirmar se a reversão foi registrada: ${nome}. ${texto}` : `A reversão não foi registrada: ${nome}. ${texto}`)
+      if (!meu()?.repintar()) dizerAVista(incerta ? `Não foi possível confirmar se a reversão foi registrada: ${nome}. ${texto}` : `A reversão não foi registrada: ${nome}. ${texto}`, {}, avisar)
       return
     }
     if (daConta.aborted) return
     r.intencao.concluir()
     reversoes.delete(id)
     meu()?.fechar()
-    avisar(`Penalidade revertida · ${nome} · ${res.em_observacao ? 'A conta está em observação' : 'Veja em Encerradas'}`)
+    dizerAVista(`Penalidade revertida · ${nome} · ${res.em_observacao ? 'A conta está em observação' : 'Veja em Encerradas'}`, { certo: true }, avisar)
     aoDecidir() // relê também esta lista
   }
 
@@ -348,9 +351,15 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
 }
 
 const tituloDaReversao = (p) => `Reverter ${p.tipo === 'suspensao' ? 'suspensão' : 'banimento'}?`
-// Só o que é verdade (docs/admin-v1/divergencias.md, "O que ainda não volta com a reversão").
-const efeitoDaReversao = (p) => 'A conta volta a poder relatar, confirmar e responder perguntas na hora. ' + (p.tipo === 'suspensao' ? ''
-  : 'As ocorrências que o banimento mudou são reavaliadas, mas nem tudo volta: vale o que a equipe ou a comunidade decidiu depois, e a suspensão que ele substituiu não retorna. ') + 'O histórico é preservado.'
+// Só o que é verdade (docs/admin-v1/divergencias.md, "O que ainda não volta com a reversão"). Nesta ordem.
+const EFEITO = {
+  conta: 'A conta volta a poder relatar, confirmar e responder perguntas na hora.',
+  ocorrencias: 'As ocorrências que o banimento mudou são reavaliadas, mas nem tudo volta ao que era.', // só no banimento
+  suspensao: 'A suspensão que ele substituiu não retorna.', // só se houve
+  historico: 'O histórico é preservado.',
+}
+const substituiu = (d) => d.outras.some((o) => o.encerrada_motivo === 'substituida' && o.encerrada_em === d.inicio)
+const efeitoDaReversao = (d) => [EFEITO.conta, ...(d.tipo === 'banimento' ? [EFEITO.ocorrencias, substituiu(d) && EFEITO.suspensao] : []), EFEITO.historico].filter(Boolean).join(' ')
 
 function registro(titulo, sub, texto, depois) {
   const r = no('div', 'pen-log')

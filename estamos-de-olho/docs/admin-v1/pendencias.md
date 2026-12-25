@@ -115,7 +115,9 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 05, parte C2B (suspender, banir e Penalidades)
 
-- **Redirecionamento de `#/admin`, esperando decisão:** ainda não foi ligado. Os pares 17 e 18 de `v5:final` fotografam a tela antiga em `#/admin`, e as métricas das perguntas só existem nela até o lote 09 (D21). Há uma mudança pronta e provada, fora do repositório: `#/admin` leva ao painel novo, `#/admin?antigo` mantém a tela anterior, um link em Configurações leva às métricas, e os dois pares passam a usar o endereço novo.
+- **Redirecionamento de `#/admin`, esperando decisão:** ainda não foi ligado. Os pares 17 e 18 de `v5:final` fotografam a tela antiga em `#/admin`, e as métricas das perguntas só existem nela até o lote 09 (D21). Há uma mudança pronta e provada, fora do repositório: `#/admin` leva ao painel novo, `#/admin?antigo` mantém a tela anterior, um link em Configurações leva às métricas, e os dois pares passam a usar o endereço novo. A troca espera o service worker novo assumir; se ele não assume a tempo, abre a tela anterior.
 - **`da_equipe` na ficha:** é o que o servidor diz na hora da leitura. Se a pessoa entrar na equipe depois, a sanção é recusada com o texto próprio.
 - **Banimentos sem linha em `app.penalidades`** (os da semente, gravados direto no perfil): a ficha não os vê e ofereceria a sanção, que o servidor recusa. Contas banidas não entram na fila, então o caso é raro.
+- **Suspensão que outra pessoa aplicou no meio:** quem está banindo não é avisado de que ela será substituída. `admin_penalidade_aplicar` não recebe o estado que a pessoa viu; avisar com certeza pede uma mudança no servidor.
+- **Textos da reversão de banimento e do aviso "O banimento não tem prazo…":** esperam a aprovação do proprietário.
 - **E3 (parte D):** falta o E2E de suspender, expirar, banir e reverter. O E1 já confere a lista e os botões por permissão.

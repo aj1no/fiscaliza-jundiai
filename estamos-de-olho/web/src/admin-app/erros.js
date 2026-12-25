@@ -40,6 +40,10 @@ const MENSAGENS = {
 // Os que mudam o que a sessão pode: o painel desmonta tudo e relê admin_sessao.
 export const PERDA_DE_ACESSO = new Set(['sem_permissao', 'membro_inativo', 'mfa_necessario', 'nao_autenticado', 'sessao_expirada'])
 
+// Permissão retirada com a tela aberta. A atualização automática também descobre isso, sem ação nenhuma da pessoa.
+export const avisoDeAcesso = (codigo, { escrita }) => (codigo !== 'sem_permissao' ? null
+  : `Seu acesso mudou${escrita ? ', e esta ação foi recusada' : ''}. O painel foi atualizado.`)
+
 export const mensagemDe = (codigo) => (Object.hasOwn(MENSAGENS, codigo) ? MENSAGENS[codigo] : MENSAGENS.desconhecido)
 
 export class ErroPainel extends Error {

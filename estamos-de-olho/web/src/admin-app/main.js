@@ -12,6 +12,7 @@ import { no } from '../dom.js'
 import { montarSegundaEtapa } from '../telas/segunda-etapa.js'
 import { iniciarSessao, configurarDesmontagem, desmontarTudo, registrarCache } from './sessao.js'
 import { criarDados } from './dados.js'
+import { avisoDeAcesso } from './erros.js'
 import { fecharTodos } from './dialogo.js'
 import { iniciarShell } from './shell.js'
 import { criarHistoria } from './historia.js'
@@ -64,9 +65,10 @@ const shell = iniciarShell({
 })
 shell.aoExportar(() => tela?.exportar?.())
 // Permissão retirada com a tela aberta: ela é desmontada, e a pessoa fica sabendo por quê.
-function aoPerderAcesso(codigo) {
+function aoPerderAcesso(codigo, pedido) {
   sessao?.perdeuAcesso(codigo)
-  if (codigo === 'sem_permissao') shell.avisar('Seu acesso mudou, e esta ação foi recusada. O painel foi atualizado.')
+  const aviso = avisoDeAcesso(codigo, pedido)
+  if (aviso) shell.avisar(aviso)
 }
 const dados = criarDados({ cliente: supabase, aoPerderAcesso })
 const pendencias = criarContagem({ dados, pintar: (n) => shell.pintarPendencias(n) })

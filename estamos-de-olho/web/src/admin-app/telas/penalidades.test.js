@@ -160,7 +160,7 @@ describe('atualização a cada 60 s', () => {
     lista = () => { throw new Error('Failed to fetch') }
     await passar(60000)
     expect(raiz.textContent).toContain('Conta #abcdef12')
-    expect(raiz.textContent).toMatch(/Não foi possível atualizar.*15:30/)
+    expect(raiz.textContent).toContain('Não foi possível atualizar. Esta é a lista de 22/12/2026, 15:30.')
   })
   it('ao sair da tela, para', async () => {
     vi.useFakeTimers()
@@ -204,10 +204,61 @@ describe('detalhe e reversão', () => {
     await abrir()
     comDado(raiz, 'foco', 'acao-2').click(); await assentar()
     const t = dialogo().querySelector('form#revoke-form').textContent
-    expect(t).toMatch(/nem tudo volta/i)
-    expect(t).toMatch(/decidiu depois/)
-    expect(t).toMatch(/suspensão .*substituiu/)
-    expect(t).not.toMatch(/tudo volta como era|devolve tudo|reverte tudo/i)
+    expect(t).toContain('A conta volta a poder relatar, confirmar e responder perguntas na hora. As ocorrências que o banimento mudou são reavaliadas, mas nem tudo volta ao que era. O histórico é preservado.')
+    fecharTodos(); await assentar()
+    // Só fala da suspensão que este banimento substituiu: nem a que expirou, nem a substituída por outro.
+    const outra = (extra) => pen(1, { situacao: 'encerrada', encerrada_motivo: 'substituida', encerrada_em: banida(2).inicio, ...extra })
+    const texto = async (outras) => {
+      detalhe = () => ({ ...banida(2), pode_reverter: true, historico: [], outras, agora: AGORA })
+      comDado(raiz, 'foco', 'acao-2').click(); await assentar()
+      const s = dialogo().querySelector('form#revoke-form').textContent
+      fecharTodos(); await assentar()
+      return s
+    }
+    expect(await texto([outra({ encerrada_motivo: 'expirou' }), outra({ encerrada_em: '2026-11-01T00:00:00Z' })])).not.toContain('substituiu')
+    expect(await texto([outra()])).toContain('nem tudo volta ao que era. A suspensão que ele substituiu não retorna. O histórico é preservado.')
+  })
+  it('o clique que abre a reversão, com o motivo guardado, não a confirma', async () => {
+    await abrir()
+    botaoDe('Reverter').click(); await assentar(); escrever('Guardado')
+    fecharTodos(); await assentar()
+    botaoDe('Reverter').click(); await assentar()
+    const preventDefault = vi.fn()
+    const clique = (ev) => comTexto(dialogo(), 'button', 'Confirmar reversão').disparar('click', { detail: 1, timeStamp: performance.now(), preventDefault, ...ev })
+    clique(); clique({ detail: 2, timeStamp: performance.now() + 5000 })
+    expect(preventDefault).toHaveBeenCalledTimes(2)
+    clique({ timeStamp: performance.now() + 5000 })
+    expect(preventDefault).toHaveBeenCalledTimes(2)
+  })
+  it('resultado com outra penalidade aberta: dito dentro do diálogo dela, e a falha espera na primeira', async () => {
+    const vista = () => dialogo().querySelector('p.recado')
+    let lenta = adiada(); const certo = reverter; reverter = () => lenta.promessa
+    await abrir()
+    botaoDe('Reverter').click(); await assentar(); escrever('Engano'); await submeter()
+    fecharTodos(); await assentar()
+    comDado(raiz, 'foco', 'conta-2').click(); await assentar()
+    expect(vista().hidden).toBe(true)
+    lenta.falha(new Error('versao_conflito')); await assentar()
+    expect([vista().hidden, vista().getAttribute('role'), avisar.mock.calls.length]).toEqual([false, 'alert', 0])
+    expect(vista().textContent).toMatch(/A reversão não foi registrada: Conta #abcdef12/)
+    fecharTodos(); await assentar()
+    botaoDe('Reverter').click(); await assentar()
+    expect([motivo().value, dialogo().querySelector('.exp-erro').textContent]).toEqual(['Engano', expect.stringMatching(/^A reversão não foi registrada\./)])
+    lenta = adiada(); await submeter()
+    fecharTodos(); await assentar()
+    comDado(raiz, 'foco', 'conta-2').click(); await assentar()
+    lenta.ok(certo({ p_penalidade: 1 })); await assentar()
+    expect(vista().textContent).toContain('Penalidade revertida · Conta #abcdef12')
+    expect(avisar).not.toHaveBeenCalled()
+  })
+  it('a falha chega com a mesma penalidade aberta só no histórico: também é dita', async () => {
+    const lenta = adiada(); reverter = () => lenta.promessa
+    await abrir()
+    botaoDe('Reverter').click(); await assentar(); escrever('Engano'); await submeter()
+    fecharTodos(); await assentar()
+    botaoDe('Conta #abcdef12').click(); await assentar()
+    lenta.falha(new Error('Failed to fetch')); await assentar()
+    expect(dialogo().textContent).toContain('Não foi possível confirmar se a reversão foi registrada')
   })
   it('envia motivo e versão uma vez, avisa, relê a lista e o que está em volta', async () => {
     const lenta = adiada(); const certo = reverter; reverter = () => lenta.promessa

@@ -11,7 +11,7 @@ describe('dados.rpc: erros que tiram o acesso', () => {
     const aoPerderAcesso = vi.fn()
     const d = criarDados({ cliente: clienteCom('JWT expired'), aoPerderAcesso })
     await expect(d.rpc('admin_equipe_listar', {}, { sinal: null })).rejects.toMatchObject({ codigo: 'sessao_expirada' })
-    expect(aoPerderAcesso).toHaveBeenCalledWith('sessao_expirada')
+    expect(aoPerderAcesso).toHaveBeenCalledWith('sessao_expirada', { escrita: false })
   })
   it('um erro de regra não mexe na sessão', async () => {
     const aoPerderAcesso = vi.fn()

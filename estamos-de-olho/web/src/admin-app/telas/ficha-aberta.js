@@ -1,6 +1,7 @@
 // A ficha que está aberta agora (uma só: a da ocorrência ou a da conta), para o que chega depois achar o lugar certo.
 // Cada ficha traz id(), avisar(texto, { certo }), esvaziar() e releu(resultado, texto), que relê e diz o texto se o bloco da
 // decisão não estiver à vista; a da ocorrência, também salvou() e marcou().
+import { dizerNoDialogo } from '../dialogo.js'
 import { registrarCache } from '../sessao.js'
 
 let aberta = null
@@ -15,4 +16,10 @@ registrarCache({ clear: () => aberta?.esvaziar() })
 export function dizerFalha(id, { minha, outra, fora = outra }, avisar) {
   if (aberta) aberta.avisar(aberta.id() === id ? minha : outra)
   else avisar(fora)
+}
+// O que precisa ser visto agora, seja qual for a camada de cima: um diálogo, a ficha ou a tela.
+export function dizerAVista(texto, opcoes, avisar) {
+  if (dizerNoDialogo(texto, opcoes)) return
+  if (aberta) aberta.avisar(texto, opcoes)
+  else avisar(texto)
 }

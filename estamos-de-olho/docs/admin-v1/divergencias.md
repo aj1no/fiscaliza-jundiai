@@ -374,23 +374,25 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **Término:** antes de confirmar, é "previsto" ("Suspender por 7 dias, com término previsto em …?"). Depois, é o que o servidor gravou.
 - **Depois do banimento,** a ficha diz quantas ocorrências mudaram de situação.
 - **Motivo:** até 500 caracteres, com contador, como nas outras decisões. "Simulação local" deu lugar ao apelido.
-- **Resposta que não chegou, caso que mudou, troca de conta:** como na parte C1.
+- **Resposta que não chegou, caso que mudou, troca de conta:** como na parte C1. Sem resposta certa, a ficha confere de novo a penalidade em vigor, porque a sanção pode ter valido.
+- **Um gesto não atravessa as duas etapas:** "Revisar decisão" e "Confirmar" são o mesmo botão. O segundo clique de um clique duplo, um toque nos primeiros 0,7 segundo da etapa e o Enter segurado não confirmam. Vale também para "Editar" e "Cancelar", para as decisões da parte C1 e para a reversão, quando o motivo já estava escrito. Nada muda na aparência. No kit, o clique duplo confirma.
 
 **Tela Penalidades**
 - **As contagens seguem a busca,** nos cartões e nas abas: é assim que o servidor conta. No kit, a busca muda só a tabela. Trocar de aba ou de cartão limpa a busca, como no kit.
 - **"Substituída por banimento":** encerramento que o kit não tem.
-- **Atualização a cada 60 segundos que falha:** a lista continua, o tempo anda, e a linha do rodapé diz de que horas ela é.
+- **Atualização a cada 60 segundos que falha:** a lista continua, o tempo anda, e a linha do rodapé diz o dia e a hora dela.
 - **Sem "Exportar dados":** o servidor não exporta Penalidades.
 - **Sem período:** como no kit. Bairro e categoria também não valem aqui.
 - **Só leitura:** o botão da linha é "Histórico". No kit, "Reverter" aparece e recusa depois.
 - **Autor da decisão:** o nome guardado na auditoria. Sem ele, "Autor não identificado".
 
 **Reversão**
-- **O que a tela promete:** a conta volta a agir na hora, e o histórico é preservado. No banimento, diz também que as ocorrências são reavaliadas, mas nem tudo volta: vale o que a equipe ou a comunidade decidiu depois, e a suspensão substituída não retorna. A lista completa está em "O que ainda não volta com a reversão", acima.
+- **O que a tela promete:** a conta volta a agir na hora, e o histórico é preservado. No banimento, diz também que as ocorrências são reavaliadas, mas nem tudo volta ao que era. Só quando o banimento substituiu uma suspensão, diz que ela não retorna. O texto espera a aprovação do proprietário e está num lugar só, em `EFEITO` (`telas/penalidades.js`). A lista completa está em "O que ainda não volta com a reversão", acima.
 - **Própria penalidade:** a tela diz que outra pessoa da equipe precisa reverter.
-- **"Confirmar reversão" legível:** no kit, o texto do botão ligado sai verde sobre verde, por uma regra geral de `.row>button`. Aqui é branco, ou verde-escuro no tema escuro, como nos outros botões principais.
+- **"Confirmar reversão" legível:** no kit, o texto do botão sai verde sobre verde, ligado ou desligado, por uma regra geral de `.row>button`. Aqui, nos dois estados, é branco, ou verde-escuro no tema escuro, como nos outros botões principais.
+- **Resultado com outra penalidade aberta:** aparece dentro do diálogo que está à vista. O aviso comum ficaria atrás dele. A falha também fica na penalidade, com o motivo, até a pessoa escrever, repetir ou cancelar.
 - **Aviso no fim:** se a conta ficou em observação, o aviso diz isso no lugar de "Veja em Encerradas".
 
-**Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê.
+**Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
 
 **App cidadão:** a frase de privacidade aprovada (D3) está em "Dados do mapa", no fim do parágrafo sobre o que fica registrado.

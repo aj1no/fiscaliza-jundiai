@@ -314,7 +314,7 @@ export function abrirFicha(primeiro, {
     if (m) {
       caixa.append(...pintarRevisao({
         registro: item.id, nome: protocoloTexto(f.protocolo), itens: m.itens, podeDecidir: m.pode_decidir && can('moderacao', 'w'), can,
-        relatos: f.relatos, dados, avisar, aoDecidir,
+        relatos: f.relatos, dados, avisar, aoDecidir, atalhoDe: resultado?.conta_id,
         aoDescartar() {
           const nova = pintarModeracao()
           caixa.replaceWith(nova)

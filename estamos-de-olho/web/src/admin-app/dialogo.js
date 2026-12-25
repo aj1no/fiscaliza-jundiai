@@ -40,7 +40,11 @@ export function abrirDialogo({ titulo, corpo = [], classe = '', aoFechar, foco, 
   fecharBotao.setAttribute('aria-label', 'Fechar')
   fecharBotao.append(icone('x'))
   linha.append(h2, fecharBotao)
-  conteudo.append(linha, ...corpo)
+  // O resultado de outra coisa que chega com este diálogo aberto (o aviso comum ficaria atrás dele).
+  const recado = no('p', 'recado ficha-aviso')
+  recado.setAttribute('role', 'alert')
+  recado.hidden = true
+  conteudo.append(linha, recado, ...corpo)
   d.append(conteudo)
   const fechar = abrirCamada(d, { aoFechar, foco, reserva })
   fecharBotao.addEventListener('click', fechar)
@@ -65,3 +69,12 @@ export function fecharTodos() {
 }
 
 export const dialogosAbertos = () => pilha.length
+// Diz o texto dentro do diálogo de cima. false: não há diálogo, ou o de cima não tem onde.
+export function dizerNoDialogo(texto, { certo = false } = {}) {
+  const p = pilha.filter((d) => d.open).at(-1)?.querySelector('p.recado')
+  if (!p) return false
+  p.className = 'recado ficha-aviso' + (certo ? ' certo' : '')
+  p.hidden = false
+  p.textContent = texto
+  return true
+}

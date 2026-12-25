@@ -71,7 +71,7 @@ export function abrirConta({ item, conta_id, apelido }, { dados, can, avisar, ao
       corpo.replaceChildren(nova)
       ;(focoDaRevisao(nova) ?? titulo).focus({ preventScroll: true })
     }
-    caixa.append(...pintarRevisao({ registro: item, nome, itens: d ? [d] : [], podeDecidir: can('moderacao', 'w'), can, dados, avisar, aoDecidir, aoDescartar }))
+    caixa.append(...pintarRevisao({ registro: item, nome, itens: d ? [d] : [], podeDecidir: can('moderacao', 'w'), can, dados, avisar, aoDecidir, aoDescartar, atalhoDe: resultado?.conta_id }))
     if (resultado) caixa.append(notaDaDecisao({ ...resultado, titulo: resultado.objeto === 'penalidade' ? resultado.titulo : `${resultado.titulo} · ${resultado.nome}` }))
     else if (saiu) caixa.append(no('p', null, 'Esta conta não está mais na fila de revisão nem em observação.'))
     return caixa

@@ -17,7 +17,7 @@ export function criarDados({ cliente, aoPerderAcesso = () => {} }) {
     }
     if (resposta.error) {
       const codigo = codigoDoErro(resposta.error)
-      if (PERDA_DE_ACESSO.has(codigo)) aoPerderAcesso(codigo)
+      if (PERDA_DE_ACESSO.has(codigo)) aoPerderAcesso(codigo, { escrita })
       throw new ErroPainel(codigo)
     }
     return resposta.data

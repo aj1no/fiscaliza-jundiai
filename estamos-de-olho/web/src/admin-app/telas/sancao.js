@@ -2,6 +2,7 @@
 // término só é certo na resposta do servidor; antes disso é "previsto". Quem envia é decisao.js.
 import { no } from '../../dom.js'
 import { contagem } from '../formato.js'
+import { criarGesto } from '../gesto.js'
 import { icone } from '../icones.js'
 import { momento } from '../penalidade.js'
 import { botao } from '../pecas.js'
@@ -95,6 +96,7 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
   seguir.type = 'submit'
   const pe = no('div', 'decide')
   pe.append(voltar, seguir)
+  const gesto = criarGesto(form)
   form.append(topo, no('p', null, [nome, apelido].filter(Boolean).join(' · ')), campos, confirma, falha, pe)
 
   const previsto = () => momento(agora() + diasDe(r) * DIA)
@@ -124,10 +126,13 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
     if (r.enviando) form.setAttribute('aria-busy', 'true')
     else form.removeAttribute('aria-busy')
   }
-  voltar.addEventListener('click', () => {
+  // Os dois botões trocam de papel sem sair do lugar.
+  let trocou = false
+  const trocarEtapa = (revisando) => { Object.assign(r, { revisando, falha: '' }); trocou = true; pintar(); gesto.nova() }
+  voltar.addEventListener('click', (e) => {
+    if (trocou && !gesto.vale(e)) return
     if (!r.revisando) return aoCancelar()
-    Object.assign(r, { revisando: false, falha: '' })
-    pintar()
+    trocarEtapa(false)
     campo.focus()
   })
   form.addEventListener('input', () => {
@@ -135,12 +140,12 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
     Object.assign(r, { motivo: campo.value, outro: outro.value ?? '', falha: '' })
     pintar()
   })
+  seguir.addEventListener('click', (e) => { if (!gesto.vale(e)) e.preventDefault() })
   form.addEventListener('submit', (e) => {
     e.preventDefault()
     if (r.enviando || !vale()) return
     if (r.revisando) return aoConfirmar(banir ? null : diasDe(r), r.motivo.trim())
-    Object.assign(r, { revisando: true, falha: '' })
-    pintar()
+    trocarEtapa(true)
     voltar.focus()
   })
   pintar()

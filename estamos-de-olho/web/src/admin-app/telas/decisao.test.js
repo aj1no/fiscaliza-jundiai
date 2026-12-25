@@ -574,6 +574,14 @@ describe('suspender e banir', () => {
   const digitar = (v) => { outros().value = v; form().disparar('input') }
   const submeter = () => form().querySelectorAll('button').at(-1)
   const ate = () => form().querySelector('p#until').textContent
+  const passar = (ms) => { const t = performance.now() + ms; vi.spyOn(performance, 'now').mockImplementation(() => t) }
+  // Um clique no botão de enviar, como o navegador faz: se ninguém o impede, o formulário é enviado.
+  const clicar = async (bt = submeter(), ev = {}) => {
+    let impedido = false
+    if (!bt.disabled) bt.disparar('click', { detail: 1, timeStamp: performance.now(), preventDefault() { impedido = true }, ...ev })
+    if (!impedido && !bt.disabled && bt.type === 'submit') form().disparar('submit', { preventDefault() {} })
+    await assentar()
+  }
   beforeEach(() => {
     moderacao = com(deConta())
     decidir = (_n, a) => ({ penalidade_id: 9, conta_id: a.p_usuario, tipo: a.p_tipo, dias: a.p_dias, inicio: '2026-12-22T18:31:00Z', termina_em: a.p_dias ? '2026-12-29T18:31:00Z' : null, agora: '2026-12-22T18:31:00Z', versao: 1, problemas_mudaram: a.p_dias ? 0 : 2 })
@@ -663,6 +671,7 @@ describe('suspender e banir', () => {
     expect(confirma.hidden).toBe(false)
     expect(confirma.textContent).toMatch(/7 dias.*previsto.*29\/12\/2026, 15:30/)
     expect([submeter().textContent, submeter().className, document.activeElement.textContent]).toEqual(['Confirmar suspensão', 'primary danger', 'Editar'])
+    passar(1000)
     document.activeElement.click()
     expect([area().value, document.activeElement, submeter().textContent]).toEqual(['  Conferi  ', area(), 'Revisar decisão'])
     await enviar(); await enviar()
@@ -729,6 +738,84 @@ describe('suspender e banir', () => {
     fecharTodos(); await assentar()
     await abrir({ letras: PEN })
     expect([area().value, ligar(30).getAttribute('aria-pressed')]).toEqual(['Pela metade', 'true'])
+  })
+  it('o mesmo gesto não revisa e confirma, nem volta e cancela', async () => {
+    for (const escolha of ['Banir conta', 'Suspender conta']) {
+      await abrir({ letras: PEN })
+      b(escolha).click(); escrever('Motivo'); await clicar(); await clicar(); await clicar(submeter(), { detail: 2, timeStamp: performance.now() + 5000 })
+      expect([aplicadas().length, submeter().className]).toEqual([0, 'primary danger'])
+      passar(1000)
+      const voltar = comTexto(form(), 'button', 'Editar')
+      await clicar(voltar); await clicar(voltar)
+      expect([area().value, submeter().textContent]).toEqual(['Motivo', 'Revisar decisão'])
+      passar(1000); await clicar(); passar(1000)
+      fecharTodos(); await assentar()
+    }
+    await abrir({ letras: PEN }); passar(1000)
+    await clicar()
+    expect(aplicadas()).toHaveLength(1)
+  })
+  it('decisão com motivo guardado: o clique que a abre não a confirma', async () => {
+    await abrir({ letras: PEN })
+    b('Liberar conta').click(); escrever('Guardado')
+    fecharTodos(); await assentar(); await abrir({ letras: PEN })
+    await clicar(); expect(decisoes()).toHaveLength(0)
+    passar(1000); await clicar()
+    expect(decisoes()).toHaveLength(1)
+  })
+  it('depois de suspender, um atalho só para as penalidades', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click(); escrever('x'); await enviar()
+    ativas = () => ({ itens: [suspensa()], agora: '2026-12-22T18:30:00Z' })
+    await enviar(); await assentar()
+    expect(caixa().textContent).toContain('Conta suspensa até 27/12/2026, 15:30.')
+    expect(caixa().querySelectorAll('button').filter((x) => x.textContent === 'Ver penalidades da conta')).toHaveLength(1)
+  })
+  it('suspensão com resposta perdida que valeu: confere de novo, e banir avisa que ela termina', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click(); escrever('Um'); await enviar()
+    decidir = () => { throw new Error('Failed to fetch') }
+    ativas = () => ({ itens: [suspensa()], agora: '2026-12-22T18:30:00Z' })
+    await enviar(); await assentar()
+    expect(caixa().textContent).toContain('Conta suspensa até 27/12/2026, 15:30.')
+    expect(caixa().textContent).toContain('Não foi possível confirmar se a decisão foi registrada.')
+    expect([form(), b('Suspender conta')]).toEqual([null, null])
+    b('Banir conta').click()
+    expect(form().textContent).toMatch(/suspensão atual termina.*não volta/)
+  })
+  it('resposta perdida e conferência também: não oferece outra sanção sem saber; a mesma pode ser repetida', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click(); escrever('Um'); await enviar()
+    decidir = ativas = () => { throw new Error('Failed to fetch') }
+    await enviar(); await assentar()
+    expect([submeter().textContent, submeter().disabled]).toEqual(['Confirmar suspensão', false])
+    expect(caixa().textContent).toContain('Não foi possível conferir se a conta já tem penalidade.')
+    passar(1000); comTexto(form(), 'button', 'Editar').click(); passar(1000); comTexto(form(), 'button', 'Cancelar').click()
+    expect([form(), b('Banir conta')]).toEqual([null, null])
+  })
+  it('conferência atrasada de uma ficha já redesenhada não toma o formulário que está à vista', async () => {
+    const lenta = adiada()
+    await abrir({ letras: PEN })
+    b('Banir conta').click(); escrever('x')
+    fecharTodos(); await assentar()
+    const agora = ativas; ativas = () => lenta.promessa
+    await abrir({ letras: PEN })
+    fecharTodos(); await assentar()
+    ativas = agora
+    await abrir({ letras: PEN }); await enviar()
+    lenta.ok(agora()); await assentar()
+    decidir = () => { throw new Error('Failed to fetch') }
+    await enviar()
+    expect(form().textContent).toContain('Não foi possível confirmar se a decisão foi registrada.')
+  })
+  it('virou pessoa da equipe no meio: diz que a decisão não foi registrada', async () => {
+    await abrir({ letras: PEN })
+    b('Banir conta').click(); escrever('x'); await enviar()
+    decidir = () => { throw new Error('alvo_da_equipe') }
+    moderacao = com(deConta([umaConta({ da_equipe: true })]))
+    await enviar(); await assentar()
+    expect(form()).toBe(null)
+    expect(caixa().textContent).toMatch(/A decisão não foi registrada\. Esta conta é de uma pessoa da equipe/)
   })
   it('trocou de conta no meio: a resposta não aparece para quem entrou', async () => {
     const lenta = adiada(); decidir = () => lenta.promessa
