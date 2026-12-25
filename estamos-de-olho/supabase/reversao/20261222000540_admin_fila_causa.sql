@@ -206,6 +206,41 @@ as $$
                  and (p_tipo <> 'denuncia' or r.id::text = p_objeto_id) and (p_tipo <> 'conta' or r.usuario_id = p_usuario)))
 $$;
 
+create or replace function app.fila_historico(p jsonb)
+returns table (id bigint, tipo text, objeto_tipo text, objeto_id text, item text, protocolo bigint, conta uuid, apelido text,
+               acao text, antes jsonb, depois jsonb, motivo text, rotulo text, causa text, ator_nome text, criado_em timestamptz)
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  with a as (
+    select a.*, coalesce(a.contexto->>'tipo', case a.objeto_tipo when 'problema' then 'validacao' when 'relato' then 'denuncia' else 'conta' end) as t,
+           coalesce(a.contexto->>'causa', a.antes->>'analise_motivo', case when a.objeto_tipo = 'relato' then 'denuncia' end) as c
+      from app.admin_auditoria a
+     where a.fase = 'concluida' and a.objeto_tipo in ('problema', 'relato', 'conta')
+       and ((a.area = 'moderacao' and a.acao in ('aprovacao', 'recusa', 'decisao'))
+            or (a.acao in ('suspensao', 'banimento') and a.contexto->>'item' is not null))
+       and a.criado_em >= ((p->>'de')::date)::timestamp at time zone 'America/Sao_Paulo'
+       and a.criado_em < ((p->>'ate')::date + 1)::timestamp at time zone 'America/Sao_Paulo'
+  )
+  select a.id, a.t, a.objeto_tipo, case when a.objeto_tipo <> 'conta' or pf.id is not null then a.objeto_id end,
+         case when a.objeto_tipo <> 'conta' or pf.id is not null then a.contexto->>'item' end,
+         a.protocolo, pf.id, pf.apelido::text, a.acao, a.antes, a.depois, a.motivo, a.contexto->>'rotulo', a.c, a.ator_nome, a.criado_em
+    from a
+    left join public.problemas pr on pr.protocolo = a.protocolo
+    left join public.bairros b on b.id = pr.bairro_id
+    left join public.perfis pf on a.objeto_tipo = 'conta' and pf.id = app.uuid_ou_nulo(a.objeto_id) and not pf.excluido
+   where (p->>'bairro' is null or pr.bairro_id = (p->>'bairro')::int)
+     and (p->>'categoria' is null or pr.categoria = (p->>'categoria')::public.categoria)
+     and (p->>'protocolo' is null or a.protocolo = (p->>'protocolo')::bigint)
+     and (p->>'conta' is null or starts_with(pf.id::text, p->>'conta'))
+     and (p->>'busca' is null
+          or strpos(app.sem_acento(normalize(a.motivo)), p->>'busca') > 0
+          or strpos(app.sem_acento(a.contexto->>'rotulo'), p->>'busca') > 0
+          or strpos(app.sem_acento(app.fila_causa_texto(a.c)), p->>'busca') > 0
+          or strpos(app.sem_acento(b.nome), p->>'busca') > 0
+          or strpos(app.sem_acento(pf.apelido::text), p->>'busca') > 0)
+$$;
+
 create or replace function public.admin_fila_listar(p_filtros jsonb, p_aba text, p_tipo text, p_ordem text, p_pagina int) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -265,6 +300,276 @@ begin
 end;
 $$;
 
+create or replace function public.admin_decidir_problema(p_problema uuid, p_motivo_fila text, p_decisao text, p_motivo text, p_estado_esperado jsonb, p_operacao uuid) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_motivo text;
+  v_pedido jsonb;
+  v_res jsonb;
+  v_pr public.problemas;
+  v_dep public.problemas;
+  v_estado jsonb;
+  v_antes jsonb;
+  v_depois jsonb;
+  v_sit_antes text;
+  v_sit_depois text;
+  v_mudou boolean;
+  v_rotulo text;
+begin
+  perform app.exigir_permissao('moderacao', 'w');
+  v_motivo := app.exigir_motivo(p_motivo);
+  v_pedido := jsonb_build_object('problema', p_problema, 'motivo_fila', p_motivo_fila, 'decisao', p_decisao, 'motivo', v_motivo, 'estado', p_estado_esperado);
+  v_res := app.decisao_repetida(p_operacao, 'decisao_problema', v_pedido);
+  if v_res is not null then
+    return v_res;
+  end if;
+  if (p_motivo_fila in ('publicacao', 'resolucao') and p_decisao in ('aprovar', 'recusar')) is not true
+     and (p_motivo_fila = 'verificacao' and p_decisao in ('continua', 'resolvido', 'falso')) is not true then
+    raise exception 'decisao_invalida';
+  end if;
+  if jsonb_typeof(p_estado_esperado) is distinct from 'object' then
+    raise exception 'parametros_invalidos';
+  end if;
+
+  -- a trava vem antes de ler o estado: a segunda decisão simultânea espera e lê o que a primeira deixou
+  select * into v_pr from public.problemas pr where pr.id = p_problema for update;
+  if not found then
+    raise exception 'nao_encontrado';
+  end if;
+  v_estado := app.problema_estado(v_pr);
+  if exists (select 1 from jsonb_object_keys(v_estado) k where not p_estado_esperado ? k) then
+    raise exception 'parametros_invalidos';
+  end if;
+  if exists (select 1 from jsonb_each(v_estado) e where e.value is distinct from p_estado_esperado->e.key) then
+    raise exception 'estado_mudou';
+  end if;
+  v_antes := jsonb_build_object('status', v_pr.status, 'em_analise', v_pr.em_analise, 'analise_motivo', v_pr.analise_motivo, 'ciclo_atual', v_pr.ciclo_atual);
+  if not app.em_analise_decidivel(v_pr) or v_pr.analise_motivo <> p_motivo_fila then
+    raise exception 'nao_elegivel';
+  end if;
+  v_sit_antes := app.situacao_painel(v_pr);
+
+  if p_motivo_fila = 'verificacao' then
+    perform app.decidir_verificacao_interna(p_problema, p_decisao);
+  else
+    perform app.decidir_analise_interna(p_problema, p_decisao = 'aprovar');
+  end if;
+
+  select * into v_dep from public.problemas pr where pr.id = p_problema;
+  v_mudou := v_dep.status <> v_pr.status;
+  v_depois := jsonb_build_object('status', v_dep.status, 'em_analise', v_dep.em_analise, 'analise_motivo', v_dep.analise_motivo, 'ciclo_atual', v_dep.ciclo_atual);
+  -- app.situacao_painel lê a linha de auditoria que ainda vai ser gravada. Num problema pendente, a recusa da publicação
+  -- é Recusado por definição (D13), e a do conserto não é
+  v_sit_depois := case when p_decisao = 'recusar' and v_dep.status = 'pendente'
+                       then case p_motivo_fila when 'publicacao' then 'recusado' else 'validacao' end
+                       else app.situacao_painel(v_dep) end;
+  v_rotulo := case p_motivo_fila || ' ' || p_decisao
+    when 'publicacao aprovar' then case when v_mudou then 'Publicação aprovada' else 'Publicação aprovada, sem atingir o mínimo' end
+    when 'publicacao recusar' then 'Publicação recusada'
+    when 'resolucao aprovar' then case when v_mudou then 'Conserto aprovado' else 'Conserto aprovado, sem atingir o mínimo' end
+    when 'resolucao recusar' then 'Conserto recusado'
+    when 'verificacao continua' then 'Verificação: continua aberto'
+    when 'verificacao resolvido' then 'Verificação: resolvido pela equipe'
+    when 'verificacao falso' then 'Verificação: marcado como falso' end;
+
+  perform app.auditar(p_operacao, case p_decisao when 'aprovar' then 'aprovacao' when 'recusar' then 'recusa' else 'decisao' end, 'moderacao',
+                      'problema', p_problema::text, v_pr.protocolo,
+                      v_antes || jsonb_build_object('situacao', v_sit_antes),
+                      v_depois || jsonb_build_object('situacao', v_sit_depois, 'decisao', p_decisao), v_motivo,
+                      jsonb_build_object('origem', 'painel', 'rotulo', v_rotulo, 'tipo', 'validacao', 'causa', p_motivo_fila,
+                                         'item', 'problema:' || p_problema || ':' || p_motivo_fila));
+  v_res := jsonb_build_object('antes', v_antes, 'depois', v_depois, 'situacao_painel_antes', v_sit_antes, 'situacao_painel_depois', v_sit_depois,
+                              'publicado', v_pr.status = 'pendente' and v_dep.status = 'aberto', 'resolvido', v_mudou and v_dep.status = 'resolvido');
+  perform app.operacao_concluir(p_operacao, 'decisao_problema', jsonb_build_object('pedido', md5(v_pedido::text), 'resultado', v_res));
+  return v_res;
+end;
+$$;
+
+create or replace function public.admin_decidir_conta(p_usuario uuid, p_decisao text, p_motivo text, p_sinais uuid[], p_estado_esperado jsonb, p_operacao uuid) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_motivo text;
+  v_pedido jsonb;
+  v_res jsonb;
+  v_sinais uuid[];
+  v_pendentes uuid[];
+  v_pf public.perfis;
+  v_estado jsonb;
+  v_problemas uuid[];
+  v_problema uuid;
+  v_situacoes jsonb;
+  v_caso text;
+  v_causa text;
+  v_da_conta boolean;
+  v_mudaram int := 0;
+  v_rotulo text;
+  v_efeito text;
+begin
+  perform app.exigir_permissao('moderacao', 'w');
+  v_motivo := app.exigir_motivo(p_motivo);
+  select coalesce(array_agg(distinct x order by x), '{}') into v_sinais from unnest(p_sinais) x where x is not null;
+  v_pedido := jsonb_build_object('usuario', p_usuario, 'decisao', p_decisao, 'motivo', v_motivo, 'sinais', v_sinais, 'estado', p_estado_esperado);
+  v_res := app.decisao_repetida(p_operacao, 'decisao_conta', v_pedido);
+  if v_res is not null then
+    return v_res;
+  end if;
+  if p_decisao is null or p_decisao not in ('liberar', 'manter') then
+    raise exception 'decisao_invalida';
+  end if;
+  if jsonb_typeof(p_estado_esperado) is distinct from 'object' then
+    raise exception 'parametros_invalidos';
+  end if;
+
+  -- a ordem de travas do resto do sistema: problemas por id, depois a conta
+  select coalesce(array_agg(t order by t), '{}') into v_problemas from app.problemas_tocados(p_usuario) t;
+  foreach v_problema in array v_problemas loop
+    perform 1 from public.problemas pr where pr.id = v_problema for update;
+  end loop;
+  -- "no key": a varredura grava o sinal, que segura a chave desta linha, antes de pedir as ocorrências. Um "for update"
+  -- esperaria por ela enquanto ela espera por nós
+  select * into v_pf from public.perfis pf where pf.id = p_usuario for no key update;
+  if not found or v_pf.excluido then
+    raise exception 'nao_encontrado';
+  end if;
+  -- a conta entrou em outra ocorrência enquanto esperávamos: ela não está travada, e o efeito não a contaria
+  if v_problemas is distinct from (select coalesce(array_agg(t order by t), '{}') from app.problemas_tocados(p_usuario) t) then
+    raise exception 'estado_mudou';
+  end if;
+  v_estado := app.conta_estado(v_pf);
+  if exists (select 1 from jsonb_object_keys(v_estado) k where not p_estado_esperado ? k) then
+    raise exception 'parametros_invalidos';
+  end if;
+  if v_pf.banido or exists (select 1 from jsonb_each(v_estado) e where e.value is distinct from p_estado_esperado->e.key) then
+    raise exception 'estado_mudou';
+  end if;
+  if exists (select 1 from unnest(v_sinais) x where not exists (select 1 from public.sinais_suspeita s where s.id = x and s.usuario_id = p_usuario)) then
+    raise exception 'parametros_invalidos';
+  end if;
+  select coalesce(array_agg(s.sinal_id order by s.sinal_id), '{}') into v_pendentes from app.sinais_pendentes() s where s.usuario_id = p_usuario;
+
+  v_caso := case when v_pf.em_observacao then case p_decisao when 'liberar' then 'liberada' else 'mantida' end
+                 else case p_decisao when 'liberar' then 'sem_restricao' else 'colocada' end end;
+  if not v_sinais <@ v_pendentes or (v_caso <> 'sem_restricao' and not v_pendentes <@ v_sinais) then
+    raise exception 'estado_mudou';
+  end if;
+  if cardinality(v_sinais) = 0 and v_caso <> 'liberada' then
+    raise exception 'nao_elegivel';
+  end if;
+  if v_caso = 'colocada' and app.conta_da_equipe(p_usuario) then
+    raise exception 'alvo_da_equipe';
+  end if;
+  select (array_agg(s.regra order by s.criado_em desc, s.id))[1], bool_or(s.regra = 'deslocamento') into v_causa, v_da_conta
+    from public.sinais_suspeita s where s.id = any (v_sinais);
+  v_da_conta := v_pf.em_observacao or coalesce(v_da_conta, false);
+
+  -- a situação do painel, e não só o status: um Recusado pode voltar a Em validação
+  select jsonb_object_agg(pr.id, app.situacao_painel(pr)) into v_situacoes from public.problemas pr where pr.id = any (v_problemas);
+  insert into app.sinais_revisao (sinal_id, decisao, ator, motivo) select x, v_caso, auth.uid(), v_motivo from unnest(v_sinais) x;
+  if v_caso = 'liberada' then
+    perform app.liberar_interna(p_usuario);
+  elsif v_caso = 'colocada' then
+    perform app.colocar_em_observacao(p_usuario, 'decisao_equipe', '{}'::jsonb);
+    -- o sinal que a função interna acabou de gravar já nasce revisado: ele é a própria decisão
+    insert into app.sinais_revisao (sinal_id, decisao, ator, motivo)
+    select s.id, v_caso, auth.uid(), v_motivo from public.sinais_suspeita s
+     where s.usuario_id = p_usuario and s.regra = 'decisao_equipe' and not exists (select 1 from app.sinais_revisao v where v.sinal_id = s.id);
+  end if;
+  -- uma contribuição da conta não espera a nossa trava: se uma entrou depois da releitura, a função interna a tratou sem
+  -- a ordem de travas e a conta abaixo não a veria. Desfaz tudo
+  if v_problemas is distinct from (select coalesce(array_agg(t order by t), '{}') from app.problemas_tocados(p_usuario) t) then
+    raise exception 'estado_mudou';
+  end if;
+  select count(*) into v_mudaram from public.problemas pr where pr.id = any (v_problemas) and app.situacao_painel(pr) <> v_situacoes->>pr.id::text;
+
+  v_rotulo := case v_caso when 'liberada' then 'Conta liberada' when 'mantida' then 'Observação mantida'
+                          when 'sem_restricao' then 'Sinal revisado, sem restrição' else 'Conta colocada em observação' end;
+  v_efeito := case v_caso
+      when 'mantida' then 'A conta continua em observação. Nenhum problema mudou.'
+      when 'sem_restricao' then 'Os sinais foram revisados. A conta e os problemas não mudaram.'
+      else case v_caso when 'liberada' then 'A conta foi liberada, e as ações dela voltam a contar. '
+                       else 'A conta está em observação, e as ações dela deixam de contar até a equipe liberar. ' end
+        || case v_mudaram when 0 then 'Nenhum problema mudou de situação.'
+                          when 1 then 'Pela regra automática, 1 problema mudou de situação.'
+                          else 'Pela regra automática, ' || v_mudaram || ' problemas mudaram de situação.' end end;
+  v_res := jsonb_build_object('conta_id', p_usuario, 'decisao', p_decisao, 'caso', v_caso, 'rotulo', v_rotulo, 'efeito', v_efeito,
+                              'em_observacao_antes', v_pf.em_observacao, 'em_observacao_depois', v_caso in ('mantida', 'colocada'),
+                              'sinais_revisados', cardinality(v_sinais), 'problemas_mudaram', v_mudaram);
+  -- sem protocolo nem ocorrência: a conta pode ser excluída depois, e a auditoria não se apaga (D9)
+  perform app.auditar(p_operacao, 'decisao', 'moderacao', 'conta', p_usuario::text, null,
+                      jsonb_build_object('em_observacao', v_pf.em_observacao),
+                      jsonb_build_object('em_observacao', v_res->'em_observacao_depois', 'decisao', v_caso, 'sinais_revisados', cardinality(v_sinais), 'problemas_mudaram', v_mudaram), v_motivo,
+                      jsonb_build_object('origem', 'painel', 'rotulo', v_rotulo, 'tipo', case when v_da_conta then 'conta' else 'fraude' end, 'causa', v_causa)
+                      || case when v_da_conta then jsonb_build_object('item', 'conta:' || p_usuario) else '{}'::jsonb end);
+  perform app.operacao_concluir(p_operacao, 'decisao_conta', jsonb_build_object('pedido', md5(v_pedido::text), 'resultado', v_res));
+  return v_res;
+end;
+$$;
+
+create or replace function app.penalidade_origem(p_usuario uuid) returns jsonb
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select case when s.em_observacao or s.regra = 'deslocamento' then jsonb_build_object('item', 'conta:' || p_usuario, 'tipo', 'conta', 'causa', s.regra)
+              when cardinality(app.sinal_problemas(s.regra, s.detalhe)) > 0
+                then jsonb_build_object('item', 'fraude:' || (app.sinal_problemas(s.regra, s.detalhe))[1], 'tipo', 'fraude', 'causa', s.regra) end
+    from app.sinais_pendentes() s where s.usuario_id = p_usuario
+   order by s.criado_em desc, s.sinal_id limit 1
+$$;
+
+create or replace function public.admin_conta_atividade(p_usuario uuid, p_grupo text, p_dias int default 365) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_conta jsonb;
+  v_de timestamptz;
+  v jsonb;
+begin
+  perform app.exigir_permissao('moderacao', 'r');
+  if p_grupo is null or p_grupo not in ('tudo', 'relatos', 'confirmacoes', 'alerta') or p_dias is null or p_dias not between 1 and 365 then
+    raise exception 'parametros_invalidos';
+  end if;
+  v_conta := app.conta_do_painel(p_usuario);
+  if v_conta is null then
+    raise exception 'nao_encontrado';
+  end if;
+  v_de := app.agora() - make_interval(days => p_dias);
+  with t as materialized (select * from app.trechos(p_usuario, v_de, 'infinity')),
+  e as materialized (
+    select x.*, exists (select 1 from t where t.alerta and x.evento in (t.de_evento, t.ate_evento)) as alerta from app.eventos_da_conta(p_usuario, v_de, 'infinity') x
+    union all
+    select 'apoio:' || v.id, 'apoio', pr.id, pr.protocolo, pr.categoria, b.nome, null, v.criado_em, false
+      from public.vistos v join public.problemas pr on pr.id = v.problema_id left join public.bairros b on b.id = pr.bairro_id
+     where v.usuario_id = p_usuario and v.criado_em >= v_de
+  ),
+  g as (
+    select e.*, row_number() over (order by e.criado_em desc, e.evento desc) as pos from e
+     where case p_grupo when 'tudo' then true when 'relatos' then e.tipo = 'relato' when 'confirmacoes' then e.tipo = 'confirmacao' else e.alerta end
+  )
+  select jsonb_build_object(
+    'conta', v_conta, 'grupo', p_grupo, 'dias', p_dias, 'agora', app.agora(),
+    'contagens', (select jsonb_build_object('relatos', count(*) filter (where e.tipo = 'relato'), 'confirmacoes', count(*) filter (where e.tipo = 'confirmacao'),
+                                            'apoios', count(*) filter (where e.tipo = 'apoio'), 'alertas', (select count(*) from t where t.alerta)) from e),
+    'total', (select count(*) from g),
+    'itens', (select coalesce(jsonb_agg(jsonb_build_object('evento', g.evento, 'tipo', g.tipo, 'problema_id', g.problema_id, 'protocolo', g.protocolo, 'categoria', g.categoria,
+                                                           'bairro', g.bairro, 'criado_em', g.criado_em, 'dia', app.dia_local(g.criado_em), 'alerta', g.alerta,
+                                                           'ponto', case when g.ponto is not null then jsonb_build_object('lat', ST_Y(g.ponto::geometry), 'lng', ST_X(g.ponto::geometry)) end)
+                                        order by g.pos), '[]'::jsonb) from g where g.pos <= 500),
+    'alertas', (select coalesce(jsonb_agg(jsonb_build_object('dia', app.dia_local(e.criado_em), 'de_evento', t.de_evento, 'ate_evento', t.ate_evento,
+                                                             'metros', round(t.metros), 'minutos', t.minutos, 'kmh_margem', round(t.kmh_margem, 1))
+                                          order by e.criado_em desc, e.evento desc), '[]'::jsonb)
+                  from t join e on e.evento = t.ate_evento where t.alerta))
+    into v;
+  perform app.auditar(null, 'consulta', 'moderacao', 'conta', p_usuario::text, null, null, null, null,
+                      jsonb_build_object('origem', 'painel', 'rotulo', 'Abriu a atividade da conta', 'grupo', p_grupo));
+  return v;
+end;
+$$;
+
 drop trigger esquecer_analise_causa on public.problemas;
-drop function app.fila_deslocamentos(uuid[]), app.gravar_analise_causa(uuid, text), app.esquecer_analise_causa();
+drop function app.fila_deslocamentos(uuid[]), app.gravar_analise_causa(uuid, text), app.esquecer_analise_causa(), app.causa_da_conta(text[]);
 drop table app.analise_causa;

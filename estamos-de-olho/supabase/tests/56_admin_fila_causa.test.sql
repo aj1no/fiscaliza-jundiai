@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(55);
+select plan(69);
 
 -- Lote 05, parte C2A: por que a publicação foi para análise (gravado na entrada, esquecido no fim, invisível para o
 -- cidadão) e o deslocamento na linha da fila. As análises nascem das funções do aplicativo, nunca de um insert.
@@ -42,6 +42,10 @@ end; $$;
 create function tests.item(p_item text, p_filtros jsonb default '{}') returns jsonb language sql as $$
   select x from jsonb_array_elements(admin_fila_listar(p_filtros, 'pendentes', null, 'recentes', 1)->'itens') x where x->>'item' = p_item
 $$;
+create function tests.no_historico(p_conta uuid, p_problema uuid default null) returns jsonb language sql as $$
+  select x from jsonb_array_elements(admin_fila_listar('{}', 'historico', null, 'recentes', 1)->'itens') with ordinality t(x, o)
+   where x->>'objeto_id' in (p_conta::text, p_problema::text) order by o limit 1
+$$;
 create function tests.pub(p uuid) returns text language sql as $$ select 'problema:' || p || ':publicacao' $$;
 
 select tests.criar_usuario('velha' || i, true, '2026-01-01') from generate_series(1, 32) i \g /dev/null
@@ -71,6 +75,8 @@ select is(tests.analise(:'p1'), 'pendente true publicacao -', 'análise já aber
 select tests.equipe();
 select is(tests.item(tests.pub(:'p1'))->>'causa_rotulo' || ' ' || (tests.item(tests.pub(:'p1')) ? 'causa_detalhe'), 'Publicação em análise false', 'fila: sem causa, o texto geral e nenhuma chave');
 select is(admin_sinal_detalhe(tests.pub(:'p1'))->>'explicacao', 'As contribuições vieram só de contas novas ou as respostas se dividiram. A equipe decide se a ocorrência é publicada.', 'detalhe: sem causa, as duas possibilidades');
+select admin_decidir_problema(:'p1', 'publicacao', 'recusar', 'Teste', admin_sinal_detalhe(tests.pub(:'p1'))->'estado_esperado', gen_random_uuid()) \g /dev/null
+select is((select (x->>'causa_rotulo') || ' ' || (x ? 'causa_detalhe') from tests.no_historico(null, :'p1') x), 'Publicação em análise false', 'histórico: sem causa, o texto geral');
 rollback to aberta;
 
 -- ===== o que a equipe vê =====
@@ -88,6 +94,8 @@ select ok(admin_sinal_detalhe(tests.pub(:'p1'))->'estado_esperado' = (select app
 savepoint decidir;
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'Teste', admin_sinal_detalhe(tests.pub(:'p1'))->'estado_esperado')), 'ok', 'recusar com o estado do detalhe');
 select is(tests.analise(:'p1'), 'pendente false - -', 'recusar tira a causa');
+select is((select concat_ws('|', x->>'causa', x->>'causa_rotulo', x->>'causa_detalhe', x->>'causa_detalhe_rotulo') from tests.no_historico(null, :'p1') x), 'publicacao|Publicação em análise|contas_novas|Só contas novas', 'histórico: o motivo que a pessoa viu ao decidir');
+select ok(jsonb_array_length(admin_fila_listar('{"busca":"so contas novas"}', 'historico', null, 'recentes', 1)->'itens') = 1 and jsonb_array_length(admin_fila_listar('{"busca":"divididas"}', 'historico', null, 'recentes', 1)->'itens') = 0, 'e a busca do histórico acha por ele');
 select is(tests.erro(format('select admin_decidir_problema(%L, %L, %L, %L, %L, gen_random_uuid())', :'p1', 'publicacao', 'recusar', 'Teste', (select app.problema_estado(pr) from problemas pr where id = :'p1'))), 'nao_elegivel', 'e não há mais o que decidir');
 select tests.em('2026-12-10 14:00-03');
 select tests.relatam(array['nova6'], 0) \g /dev/null
@@ -159,11 +167,11 @@ rollback to banir;
 -- ===== o cidadão nunca vê =====
 select is((select string_agg(n.nspname || '.' || p.proname, ' ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname in ('app', 'public') and p.prosrc ~ 'analise_causa'),
-  'public.admin_fila_listar app.avaliar_pendente app.esquecer_analise_causa app.fila_filtrada app.fila_item_json app.gravar_analise_causa app.tentar_publicar', 'só a fila lê a causa, e só a entrada e o fim da análise a gravam');
+  'public.admin_decidir_problema public.admin_fila_listar app.avaliar_pendente app.esquecer_analise_causa app.fila_filtrada app.fila_item_json app.gravar_analise_causa app.tentar_publicar', 'só a fila e a decisão leem a causa, e só a entrada e o fim da análise a gravam');
 select ok(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate') and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate'), 'tabela fechada')
   from pg_class c where c.oid = 'app.analise_causa'::regclass;
 select is(has_schema_privilege('anon', 'app', 'usage')::int + has_schema_privilege('authenticated', 'app', 'usage')::int + (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'app' and p.proname in ('gravar_analise_causa', 'esquecer_analise_causa', 'fila_deslocamentos', 'fila_itens', 'fila_filtrada', 'fila_item_json')
+            where n.nspname = 'app' and p.proname in ('gravar_analise_causa', 'esquecer_analise_causa', 'fila_deslocamentos', 'causa_da_conta', 'fila_itens', 'fila_filtrada', 'fila_item_json')
               and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0, 'funções internas: nenhum cliente executa');
 select is((select count(*)::int from information_schema.columns where table_schema = 'public' and column_name ~ 'causa'), 0, 'nenhuma coluna nova em public');
 select tests.como(tests.id('nova1'));
@@ -214,10 +222,50 @@ select is((select (x->>'data_fila')::timestamptz from tests.item(tests.conta('ve
 select is(tests.item(tests.conta('velha21'))->'deslocamento'->'tambem', '[]'::jsonb, 'sinal já revisado não entra em Também');
 select ok(tests.item(tests.conta('velha20'), '{"busca":"acoes em sequencia"}') is not null and tests.item(tests.conta('velha21'), '{"busca":"acoes em sequencia"}') is null, 'busca acha pelo outro sinal pendente');
 select is(admin_sinal_detalhe(tests.conta('velha20'))->>'causa', 'deslocamento', 'detalhe: o mesmo motivo da linha');
-select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, gen_random_uuid())', tests.id('velha20'), 'manter', 'Teste',
-    (select array_agg(s::uuid) from jsonb_array_elements_text((select d->'sinais' from jsonb_array_elements(c->'decisoes_permitidas') d where d->>'decisao' = 'manter')) s), c->'estado_esperado')), 'ok', 'decidir a conta com o que o detalhe devolve')
+-- o histórico diz o mesmo motivo da fila, qualquer que seja o sinal mais novo; a sanção também
+savepoint sancao;
+select admin_penalidade_aplicar(tests.id('velha20'), 'suspensao', 7, 'Teste', gen_random_uuid()) \g /dev/null
+select is((select concat_ws('|', x->>'item', x->>'tipo', x->>'causa_rotulo') from tests.no_historico(tests.id('velha20')) x), tests.conta('velha20') || '|conta|Deslocamento atípico', 'suspender: o histórico diz o motivo da fila');
+rollback to sancao;
+select tests.equipe();
+-- sem observação, com um deslocamento mais antigo que o sinal de grupo: o item da conta é o do deslocamento
+insert into sinais_suspeita (usuario_id, regra, detalhe, criado_em) values (tests.id('velha21'), 'problema_falso', jsonb_build_object('problema_id', :'p1'), '2026-12-11 12:40-03');
+select is(app.penalidade_origem(tests.id('velha21')), jsonb_build_object('item', tests.conta('velha21'), 'tipo', 'conta', 'causa', 'deslocamento'), 'e aponta o item da conta que está na fila');
+rollback to sancao;
+select tests.equipe();
+select is(app.penalidade_origem(tests.id('velha1')), null, 'conta sem sinal: sem item');
+select is(array[app.causa_da_conta(array['rajada', 'deslocamento', 'grupinho']), app.causa_da_conta(array['rajada', 'grupinho']), app.causa_da_conta(null)], array['deslocamento', 'rajada', null], 'uma regra só: deslocamento, ou o mais recente');
+select gen_random_uuid() as op \gset
+select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)', tests.id('velha20'), 'manter', 'Teste',
+    (select array_agg(s::uuid) from jsonb_array_elements_text((select d->'sinais' from jsonb_array_elements(c->'decisoes_permitidas') d where d->>'decisao' = 'manter')) s), c->'estado_esperado', :'op')), 'ok', 'decidir a conta com o que o detalhe devolve')
   from (select admin_sinal_detalhe(tests.conta('velha20'))->'contas'->0 as c) x;
 select ok(tests.item(tests.conta('velha20')) is null, 'e ela sai da fila');
+select is((select concat_ws('|', x->>'causa', x->>'causa_rotulo', x->>'rotulo') from tests.no_historico(tests.id('velha20')) x), 'deslocamento|Deslocamento atípico|Observação mantida', 'histórico: o motivo que estava na linha');
+-- ===== o item aberto da atividade: situação, descrição e registro da ocorrência =====
+savepoint ativ;
+create function tests.ativ(p_quem text, p_evento text) returns jsonb language sql as $$
+  select x from jsonb_array_elements(admin_conta_atividade(tests.id(p_quem), 'tudo')->'itens') x where x->>'evento' = p_evento
+$$;
+select problema_id as pr_e1 from relatos where id = :'e1' \gset
+select problema_id as pr_e2 from confirmacoes_resolucao where id = :'e2' \gset
+update relatos set descricao = 'Do próprio relato' where id = :'e1';
+insert into relatos (problema_id, ciclo, usuario_id, categoria, ponto, criado_em, descricao, oculto)
+select pr.id, 1, tests.id(q), 'arvore', pr.ponto, h::timestamptz, d, o from problemas pr, (values ('velha22', '2026-12-10 08:00-03', 'Ocultado', true), ('velha23', '2026-12-10 09:00-03', 'Primeiro à vista', false), ('velha24', '2026-12-10 10:00-03', 'Segundo', false)) v(q, h, d, o)
+ where pr.id in (:'pr_e1', :'pr_e2');
+insert into vistos (problema_id, usuario_id, dia, criado_em) values (:'pr_e1', tests.id('velha23'), '2026-12-11', '2026-12-11 09:00-03') returning id as visto \gset
+select is((select x->>'descricao' from tests.ativ('velha20', 'relato:' || :'e1') x), 'Do próprio relato', 'relato: a descrição que a conta escreveu, e não a de outro morador');
+select is((select x->>'descricao' from tests.ativ('velha20', 'confirmacao:' || :'e2') x), 'Primeiro à vista', 'conserto: a do primeiro relato que não foi ocultado');
+select is((select x - array['criado_em', 'dia', 'protocolo'] from tests.ativ('velha23', 'apoio:' || :'visto') x),
+  jsonb_build_object('evento', 'apoio:' || :'visto', 'tipo', 'apoio', 'problema_id', :'pr_e1', 'categoria', 'arvore', 'bairro', (select b.nome from bairros b join problemas pr on pr.bairro_id = b.id where pr.id = :'pr_e1'), 'alerta', false, 'ponto', null,
+                     'situacao', 'aberto', 'registrado_em', (select criado_em from problemas where id = :'pr_e1'), 'descricao', 'Primeiro à vista'), 'apoio: os mesmos três campos, sem ponto e sem nada de quem relatou');
+select is((select count(*)::int from jsonb_array_elements(admin_conta_atividade(tests.id('velha20'), 'tudo')->'itens') x join problemas pr on pr.id = (x->>'problema_id')::uuid
+            where x->>'situacao' is distinct from app.situacao_painel(pr) or (x->>'registrado_em')::timestamptz <> pr.criado_em), 0, 'situação e registro de todos: os do painel');
+update problemas set status = 'pendente', analise_recusada_em = app.agora() where id = :'pr_e1';
+select is((select x->>'situacao' from tests.ativ('velha20', 'relato:' || :'e1') x), (select app.situacao_painel(pr) from problemas pr where id = :'pr_e1'), 'também a recusada');
+delete from relatos where problema_id = :'pr_e2';
+select ok((select x ? 'descricao' and x->'descricao' = 'null' from tests.ativ('velha20', 'confirmacao:' || :'e2') x), 'sem relato à vista: nula, e a tela diz que não há');
+rollback to ativ;
+
 update perfis set excluido = true, apelido = null where id = (select usuario_id from sinais_suspeita where regra = 'deslocamento' and usuario_id <> tests.id('velha20') limit 1);
 select is((select count(*)::int from jsonb_array_elements(admin_fila_listar('{}', 'pendentes', 'conta', 'recentes', 1)->'itens') x where x ? 'deslocamento'), 0, 'conta excluída: nem linha nem trecho');
 
