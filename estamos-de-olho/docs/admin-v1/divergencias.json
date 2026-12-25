@@ -209,7 +209,7 @@
     ],
     "10-moderacao": [
       {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Sem o botão, o período vai para o lugar dele, e é conferido lá, pixel a pixel, com o kit sem o botão.", "x": 1031, "y": 54, "w": 366, "h": 43, "sem": "#export"},
-      {"id": "rotulo-da-analise", "motivo": "O kit diz \"Só contas novas\", e o painel, \"Publicação em análise\": na análise anterior à causa gravada, o servidor não sabe se foram só contas novas ou respostas divididas.", "caixas": [[682, 593, 140, 15], [682, 665, 140, 15], [682, 737, 140, 15], [682, 881, 140, 15], [682, 953, 140, 15], [682, 1025, 140, 15], [682, 1184, 140, 15]]}
+      {"id": "rotulo-da-analise", "motivo": "O kit diz \"Só contas novas\", e o painel, \"Publicação em análise\": na análise anterior à causa gravada, o servidor não sabe se foram só contas novas ou respostas divididas.", "caixas": [[680, 593, 142, 15], [680, 665, 142, 15], [680, 737, 142, 15], [680, 881, 142, 15], [680, 953, 142, 15], [680, 1025, 142, 15], [680, 1184, 142, 15]]}
     ],
     "11-contas": [
       {"id": "sem-exportar", "motivo": "O kit tem \"Exportar dados\" nesta tela, e o painel não: o servidor não exporta a Moderação. Sem o botão, o período vai para o lugar dele, e é conferido lá, pixel a pixel, com o kit sem o botão.", "x": 1031, "y": 54, "w": 366, "h": 43, "sem": "#export"}
