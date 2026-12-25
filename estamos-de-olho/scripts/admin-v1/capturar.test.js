@@ -88,6 +88,10 @@ it('o que espera o proprietário: por tela, com motivo e retângulo, e fora das 
   expect(pendentesDe(e, '13-suspender', true)).toBe(pendentesDe(e, '13-suspender'))
   expect(pendentesDe({ pendentes: { a: [{ id: 'x' }], 'a-inverso': [] } }, 'a', true)).toHaveLength(1) // vazia no inverso não encerra
   expect(pendentesDe(e, '10-moderacao').map((p) => p.id)).toEqual(['sem-exportar', 'rotulo-da-analise'])
+  // Sem a decisão, o lado do kit diz o rótulo dele; os outros motivos são os do servidor.
+  const { para } = ajustesDe(e, '10-moderacao').find((a) => a.id === 'motivo-do-servidor')
+  const rotulo = new Function('reasons', `${para}; return cause`)([['Validações', 'clock-3', 'Só contas novas']])
+  expect(['Publicação em análise', 'Validação em atraso', 'Ações em sequência'].map((causa) => rotulo({ kind: 0, accountKey: 'k', causa }))).toEqual(['Só contas novas', 'Validação em atraso', 'Ações em sequência'])
   expect(pendentesDe(e, '01-geral')).toEqual([])
   expect(COM_CENARIO).toHaveLength(6)
 })
