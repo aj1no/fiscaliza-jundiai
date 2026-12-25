@@ -80,7 +80,7 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
   const quantos = no('span')
   const ajuda = no('small', 'row')
   ajuda.id = 'decision-help'
-  ajuda.append(no('span', null, 'Visível no histórico administrativo.'), quantos)
+  ajuda.append(no('span', null, 'O motivo ficará no histórico administrativo.'), quantos)
   campos.append(rotulo, ajuda)
 
   const pergunta = no('b')
@@ -151,11 +151,12 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
     form, pintar,
     // Onde o foco fica quando a resposta não muda a ficha: na confirmação, em "Editar"; senão, no motivo.
     foco: () => (r.revisando ? voltar : campo),
-    // Ao abrir: a duração vem antes do motivo, e o formulário sobe ao alto da ficha, como no kit.
+    // Ao abrir: a duração vem antes do motivo, e o formulário sobe ao alto da ficha, 8 px abaixo da borda, pela conta do kit.
     entrar() {
       const primeiro = r.revisando ? voltar : banir || r.motivo ? campo : [...periodos.children].find((b) => b.getAttribute('aria-pressed') === 'true')
       primeiro.focus({ preventScroll: true })
-      form.scrollIntoView({ block: 'start' })
+      const corpo = form.closest?.('.casebody')
+      if (corpo) corpo.scrollTop = form.offsetTop - corpo.offsetTop - 8
     },
   }
 }

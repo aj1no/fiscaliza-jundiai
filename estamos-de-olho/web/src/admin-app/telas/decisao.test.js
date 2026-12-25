@@ -668,6 +668,16 @@ describe('suspender e banir', () => {
     for (const v of ['0', '366', '1.5', '-3', '1e2x', '']) { digitar(v); expect(submeter().disabled, v).toBe(true) }
     for (const v of ['1', '365']) { digitar(v); expect(submeter().disabled, v).toBe(false) }
   })
+  it('ao abrir, o formulário para 8 px abaixo do alto da ficha, pela conta do kit; a ajuda é a do kit', async () => {
+    await abrir({ letras: PEN })
+    const corpo = caixa().closest('.casebody')
+    corpo.offsetTop = 243
+    const criar = document.createElement
+    document.createElement = (n) => Object.assign(criar(n), n === 'form' ? { offsetTop: 460 } : {})
+    try { b('Suspender conta').click() } finally { document.createElement = criar }
+    expect(corpo.scrollTop).toBe(460 - 243 - 8)
+    expect(form().querySelector('#decision-help').textContent).toBe('O motivo ficará no histórico administrativo.0/500')
+  })
   it('duas etapas: revisar não envia; Editar volta com tudo; confirmar envia e mostra o término do servidor', async () => {
     await abrir({ letras: PEN })
     b('Suspender conta').click()

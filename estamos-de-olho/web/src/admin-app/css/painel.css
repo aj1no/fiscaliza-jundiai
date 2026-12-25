@@ -61,7 +61,7 @@
 #case-title{outline-offset:4px}
 .sheetfoot .lugar{display:flex;flex-direction:column;align-items:center;gap:2px}
 #retry-place{color:var(--ink);font-weight:700;font-size:12px}
-.cases small span{display:inline-flex}
+.cases small span:not(:has(.lucide-flag)){display:inline-flex}
 
 /* ===== Moderação (lote 05) ===== */
 /* Duas ações à direita da contagem (o kit tem uma), conta sem ocorrência e itens com mais de um sinal ou conta. */
@@ -87,7 +87,7 @@
 .signal b.conta{margin-top:12px}
 .evidencia{border-top:1px solid var(--edge);margin-top:11px;padding-top:11px}
 .evidencia b{color:var(--ink);font-size:13px}.casebody .evidencia p{margin-top:4px}
-#decision .row{align-items:center}#decision small.row{display:flex}
+#decision .row{align-items:center}#decision small.row{display:flex;margin-top:7px}
 #decision .exp-erro:empty{display:none}
 .motivo-da-decisao{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
 .ficha-aviso.certo{color:var(--ink)}
@@ -96,8 +96,7 @@
 /* no celular a grade encolhia e a lista de pontos cobria "Atividade A" e "Atividade B" (também no kit) */
 @media(max-width:680px){.point-grid{flex:1 0 auto}}
 .signal .account-link{font-size:inherit}
-/* Sanção e Penalidades (lote 05 C2B). O formulário para um pouco abaixo da borda da ficha, como no kit. */
-#decision.sanction-form{scroll-margin-top:8px}
+/* Sanção e Penalidades (lote 05 C2B) */
 .penalidade .btn{margin-top:9px}
 .ban-info svg{flex:none}
 .in-penalidades .central .estado{padding:22px 23px}
