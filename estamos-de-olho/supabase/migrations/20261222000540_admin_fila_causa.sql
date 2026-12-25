@@ -207,16 +207,36 @@ as $$
     from contas k
 $$;
 
--- Igual à de 20261222000500, com a mesma regra da fila também para quem está em observação sem nada pendente.
+-- O motivo de quem está em observação sem nada pendente: o que a última decisão (mantida ou colocada) gravou, igual ao
+-- histórico; sem ele, o sinal mais recente que ninguém descartou. Só vale o que é desta observação: um sinal de antes de
+-- uma liberação não explica a restrição de agora.
 create or replace function app.contas_observacao_sem_sinal() returns table (usuario_id uuid, desde timestamptz, causa text)
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select pf.id, pf.observacao_desde,
-         (select app.causa_da_conta(array_agg(s.regra order by s.criado_em desc, s.id)) from public.sinais_suspeita s where s.usuario_id = pf.id)
-    from public.perfis pf
-   where pf.em_observacao and not pf.excluido and not pf.banido
-     and not exists (select 1 from app.sinais_pendentes() p where p.usuario_id = pf.id)
+  with c as (
+    select pf.id, pf.observacao_desde as desde
+      from public.perfis pf
+     where pf.em_observacao and not pf.excluido and not pf.banido
+       and not exists (select 1 from app.sinais_pendentes() p where p.usuario_id = pf.id)
+  ), decisao as (
+    select distinct on (c.id) c.id, a.contexto->>'causa' as causa
+      from c
+      join app.admin_auditoria a on a.objeto_tipo = 'conta' and a.objeto_id = c.id::text
+     where a.area = 'moderacao' and a.acao = 'decisao' and a.depois->>'decisao' in ('mantida', 'colocada')
+       and a.criado_em >= coalesce(c.desde, '-infinity')
+     order by c.id, a.id desc
+  ), sinal as (
+    select distinct on (c.id) c.id, s.regra
+      from c
+      join public.sinais_suspeita s on s.usuario_id = c.id and s.criado_em >= coalesce(c.desde, '-infinity')
+     where not exists (select 1 from app.sinais_revisao v where v.sinal_id = s.id and v.decisao in ('sem_restricao', 'liberada'))
+     order by c.id, s.criado_em desc, s.id
+  )
+  select c.id, c.desde, coalesce(d.causa, s.regra)
+    from c
+    left join decisao d on d.id = c.id
+    left join sinal s on s.id = c.id
 $$;
 
 -- Igual à de 20261222000500, e o deslocamento diz os dois eventos dele, para a ficha abrir exatamente esse trecho.

@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(77);
+select plan(88);
 
 -- Lote 05, parte C2A: por que a publicação foi para análise (gravado na entrada, esquecido no fim, invisível para o
 -- cidadão) e o deslocamento na linha da fila. As análises nascem das funções do aplicativo, nunca de um insert.
@@ -241,6 +241,7 @@ rollback to sancao;
 select tests.equipe();
 select is(app.penalidade_origem(tests.id('velha1')), null, 'conta sem sinal: sem item');
 select is(array[app.causa_da_conta(array['rajada', 'deslocamento', 'grupinho']), app.causa_da_conta(array['rajada', 'grupinho']), app.causa_da_conta(null)], array['deslocamento', 'rajada', null], 'uma regra só: deslocamento, ou o mais recente');
+select tests.em('2026-12-11 12:40-03');
 select gen_random_uuid() as op \gset
 select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)', tests.id('velha20'), 'manter', 'Teste',
     (select array_agg(s::uuid) from jsonb_array_elements_text((select d->'sinais' from jsonb_array_elements(c->'decisoes_permitidas') d where d->>'decisao' = 'manter')) s), c->'estado_esperado', :'op')), 'ok', 'decidir a conta com o que o detalhe devolve')
@@ -248,6 +249,45 @@ select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)'
 select ok(tests.item(tests.conta('velha20')) is null, 'e ela sai da fila');
 select is((select concat_ws('|', x->>'causa', x->>'causa_rotulo', x->>'rotulo') from tests.no_historico(tests.id('velha20')) x), 'deslocamento|Deslocamento atípico|Observação mantida', 'histórico: o motivo que estava na linha');
 select is((select x->>'causa_rotulo' from jsonb_array_elements(admin_contas_em_observacao(1)->'itens') x where x->>'conta_id' = tests.id('velha20')::text), 'Deslocamento atípico', 'em observação sem pendência: o mesmo motivo do histórico');
+-- ===== em observação sem pendência: o motivo é o que a última decisão gravou, só desta observação =====
+savepoint motivo;
+create function tests.decide(p_quem text, p_decisao text) returns text language sql as $$
+  select admin_decidir_conta(pf.id, p_decisao, 'Teste', (select array_agg(s.sinal_id) from app.sinais_pendentes() s where s.usuario_id = pf.id), app.conta_estado(pf), gen_random_uuid())->>'caso'
+    from perfis pf where pf.id = tests.id(p_quem)
+$$;
+-- lista, detalhe e última linha do histórico
+create function tests.motivos(p_quem text) returns text language sql as $$
+  select concat_ws('|', (select x->>'causa' from jsonb_array_elements(admin_contas_em_observacao(1)->'itens') x where x->>'conta_id' = tests.id(p_quem)::text),
+                   admin_sinal_detalhe(tests.conta(p_quem))->>'causa', tests.no_historico(tests.id(p_quem))->>'causa')
+$$;
+select tests.em('2026-12-12 10:00-03');
+select tests.evento(q, '2026-12-12 09:00-03', 0), tests.evento(q, '2026-12-12 09:01-03', 9) from unnest(array['velha26', 'velha27', 'velha28']) q \g /dev/null
+select app.varrer_deslocamentos() \g /dev/null
+select tests.equipe();
+select is(tests.decide('velha26', 'liberar') || ' ' || tests.decide('velha28', 'liberar') || ' ' || tests.decide('velha27', 'manter'), 'sem_restricao sem_restricao colocada', 'dois deslocamentos descartados, e um que levou à observação');
+select is(tests.motivos('velha27'), 'deslocamento|deslocamento|deslocamento', 'colocada: o motivo gravado, e não a própria decisão da equipe');
+select tests.em('2026-12-13 10:00-03');
+select app.colocar_em_observacao(tests.id('velha26'), 'rajada', '{"acoes":6,"minutos":3}') \g /dev/null
+select is(tests.decide('velha26', 'manter'), 'mantida', 'depois do descarte, outro sinal pôs a conta em observação, e a equipe manteve');
+select is(tests.motivos('velha26'), 'rajada|rajada|rajada', 'mantida: o deslocamento descartado não volta como motivo; lista, detalhe e histórico iguais');
+insert into sinais_suspeita (usuario_id, regra, detalhe, criado_em) values (tests.id('velha28'), 'confirmacao_em_massa', '{"confirmacoes":7}', app.agora());
+select is(tests.decide('velha28', 'manter'), 'colocada', 'e outra, a equipe colocou');
+select is(tests.motivos('velha28'), 'confirmacao_em_massa|confirmacao_em_massa|confirmacao_em_massa', 'colocada depois de um descarte: também');
+-- liberada e, depois, em observação de novo: o que valeu na primeira não vale na segunda
+select is(tests.decide('velha26', 'liberar') || ' ' || tests.decide('velha27', 'liberar'), 'liberada liberada', 'as duas são liberadas');
+select tests.em('2026-12-14 10:00-03');
+select app.colocar_em_observacao(tests.id(q), 'confirmacao_em_massa', '{"confirmacoes":7}') from unnest(array['velha26', 'velha27']) q \g /dev/null
+-- revisão das funções antigas, sem motivo na auditoria
+insert into app.sinais_revisao (sinal_id, decisao, motivo) select id, 'mantida', 'antiga' from sinais_suspeita where usuario_id = tests.id('velha27') and criado_em = app.agora();
+select is(split_part(tests.motivos('velha27'), '|', 1) || ' ' || split_part(tests.motivos('velha27'), '|', 2), 'confirmacao_em_massa confirmacao_em_massa', 'observação nova sem decisão com motivo: o sinal dela, e não o da anterior');
+select is(tests.decide('velha26', 'manter'), 'mantida', 'e a outra é mantida outra vez');
+select is(tests.motivos('velha26'), 'confirmacao_em_massa|confirmacao_em_massa|confirmacao_em_massa', 'observação nova mantida: o motivo dela');
+-- sem decisão com motivo, o sinal mais recente que ninguém descartou
+select app.colocar_em_observacao(tests.id('velha29'), 'rajada', '{"acoes":6,"minutos":3}') \g /dev/null
+insert into sinais_suspeita (usuario_id, regra, detalhe, criado_em) values (tests.id('velha29'), 'confirmacao_em_massa', '{"confirmacoes":7}', app.agora() + interval '1 minute');
+insert into app.sinais_revisao (sinal_id, decisao, motivo) select id, case regra when 'rajada' then 'mantida' else 'sem_restricao' end, 'antiga' from sinais_suspeita where usuario_id = tests.id('velha29');
+select is(tests.motivos('velha29'), 'rajada|rajada', 'sem decisão com motivo: o sinal mais recente, menos os descartados');
+rollback to motivo;
 -- ===== acima do limite nunca aparece igual a ele =====
 select is(array[app.velocidade_exibida(162.24), app.velocidade_exibida(120), app.velocidade_exibida(120.04), app.velocidade_exibida(120.06), app.velocidade_exibida(null)], array[162.2, 120, 120.04, 120.1, null], 'uma casa, menos quando ela esconderia o limite');
 savepoint limite;
