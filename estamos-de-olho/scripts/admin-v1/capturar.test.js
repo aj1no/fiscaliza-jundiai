@@ -75,13 +75,19 @@ it('o que espera o proprietário: por tela, com motivo e retângulo, e fora das 
   const e = lerExplicacoes()
   for (const [chave, lista] of Object.entries(e.pendentes)) {
     expect(Number(chave.slice(0, 2)), chave).toBeGreaterThanOrEqual(9)
-    for (const p of lista) expect([p.motivo.length > 20, [p.x, p.y, p.w, p.h].every(Number.isInteger)], p.id).toEqual([true, true])
+    expect(lista.length, chave).toBeGreaterThan(0)
+    for (const p of lista) {
+      const lugar = p.fora_da_imagem ? ajustesDe(e, chave.replace('-inverso', '')).some((a) => a.id === p.ajuste) : (p.caixas ?? [[p.x, p.y, p.w, p.h]]).flat().every(Number.isInteger)
+      expect([p.motivo.length > 20, lugar], p.id).toEqual([true, true])
+    }
     const ids = lista.map((p) => p.id)
     expect((e.telas[chave] ?? []).filter((r) => ids.includes(r.id))).toEqual([])
   }
   expect(pendentesDe(e, '15-reverter').map((p) => p.id)).toEqual(['sem-exportar', 'confirmar-legivel'])
   expect(pendentesDe(e, '15-reverter', true).map((p) => p.id)).toEqual(['sem-exportar'])
   expect(pendentesDe(e, '13-suspender', true)).toBe(pendentesDe(e, '13-suspender'))
+  expect(pendentesDe({ pendentes: { a: [{ id: 'x' }], 'a-inverso': [] } }, 'a', true)).toHaveLength(1) // vazia no inverso não encerra
+  expect(pendentesDe(e, '10-moderacao').map((p) => p.id)).toEqual(['sem-exportar', 'rotulo-da-analise'])
   expect(pendentesDe(e, '01-geral')).toEqual([])
   expect(COM_CENARIO).toHaveLength(6)
 })

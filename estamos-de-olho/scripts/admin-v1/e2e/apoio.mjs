@@ -245,6 +245,7 @@ async function comPainel(contador, contas, fazer, aoAbrir) {
 // aqui são refeitas; então se guarda o original, e só depois o cenário é tirado e posto, para um dano do próprio
 // `apagar` aparecer na conferência do fim.
 // cenario: { criar, apagar } (casos-moderacao.mjs). fazer({ contas, guarda, aoAbrir }): aoAbrir(navegador), para o Ctrl+C fechá-lo.
+// refazerContas: para quem troca a equipe de teste de propósito (as capturas), as contas voltam antes da conferência.
 const PRAZO_DO_FIM = 15000
 // O que uma execução interrompida deixou, nesta ordem: o que impediria de apagar; o banco; o relógio que a prova da limpeza fixou.
 export async function recuperar() {
@@ -260,7 +261,7 @@ export async function recuperar() {
 export const comBancoDeVolta = (...a) => comTrava(() => devolvendo(...a))
 // As provas partem da hora real. O relógio que alguém fixou de propósito sai antes e volta no fim. Com o cenário ligado à mão,
 // nenhuma roda: umas o apagariam, e nas outras o cron, na hora real, encerraria as suspensões dele.
-async function devolvendo(contador, cenario, fazer) {
+async function devolvendo(contador, cenario, fazer, { refazerContas = false } = {}) {
   await recuperar()
   if (cenarioLigado()) throw new ErroCurto('O cenário da Moderação está ligado: rode admin-v1:casos-moderacao -- apagar antes.')
   const contas = await contasDeTeste()
@@ -270,8 +271,9 @@ async function devolvendo(contador, cenario, fazer) {
   let interrompida = false
   let falta
   let erroAoDesfazer
-  // Cada passo roda mesmo se o anterior falhar.
-  const desfazer = () => comLimpeza(() => cenario?.apagar(), () => porRelogio(hora), async () => { falta = await guarda.desfazer() }).catch((e) => { erroAoDesfazer = e; throw e })
+  // Cada passo roda mesmo se o anterior falhar. Uma vez só: depois de um Ctrl+C, a parte e o prazo pedem a mesma volta.
+  let volta
+  const desfazer = () => volta ??= comLimpeza(() => cenario?.apagar(), () => refazerContas && criarContas(), () => porRelogio(hora), async () => { falta = await guarda.desfazer() }).catch((e) => { erroAoDesfazer = e; throw e })
   // Numa interrupção o processo sai com 130 e ninguém mais diria o que falhou.
   const dizerOFim = () => {
     if (interrompida && erroAoDesfazer) console.error(`A limpeza falhou: ${erroAoDesfazer.message}. A próxima execução tenta de novo.`)
@@ -299,7 +301,7 @@ async function devolvendo(contador, cenario, fazer) {
     await cenario?.apagar()
     await cenario?.criar()
     if (interrompida) throw new ErroCurto('Interrompida.')
-    await fazer({ contas, guarda, aoAbrir: (n) => { navegador = n } })
+    await fazer({ contas, guarda, aoAbrir: (n) => { navegador = n; if (interrompida) throw new ErroCurto('Interrompida.') } })
   }, desfazer, () => {
     process.off('SIGINT', aoInterromper)
     process.off('unhandledRejection', aoSoltar)
@@ -318,7 +320,7 @@ export async function rodarPartes(contador, partes, so = Object.keys(partes), ce
     for (const p of so) {
       contador.em(p)
       await partes[p]({ ...o, guarda })
-      console.log(`${p}: ${contador.porParte[p]} conferências`)
+      console.log(`${p}: ${contador.porParte[p] ?? 0} conferências`)
     }
   }, aoAbrir))
   return { total: contador.total, falhas: contador.falhas, porParte: contador.porParte }

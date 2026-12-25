@@ -21,7 +21,7 @@ import { basename, join } from 'node:path'
 import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescartavel } from './comum.mjs'
 import { folhaDoKit } from './fotos-prova.mjs'
 import { CENARIO } from './casos-moderacao.mjs'
-import { criarContas, NOMES } from './contas.mjs'
+import { NOMES } from './contas.mjs'
 import { nomearDono, semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
 import { comBancoDeVolta, criarConferencia } from './e2e/apoio.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from './previa.mjs'
@@ -39,8 +39,9 @@ export const ajustesDe = ({ ajustes }, id) => ajustes.telas[id]?.flatMap((g) => 
 // No tema inverso valem as mesmas, a não ser que a tela tenha as dela (<id>-inverso): uma cor declarada muda com o tema.
 export const regioesDe = (explicacoes, id, inverso = false) => [...(ajustesDe(explicacoes, id) ? [] : explicacoes.todas),
   ...((inverso && explicacoes.telas[id + '-inverso']) || (explicacoes.telas[id] ?? []))]
-// O que difere do kit e ainda não tem decisão do proprietário: não é região, e o par continua reprovado.
-export const pendentesDe = ({ pendentes = {} }, id, inverso = false) => (inverso && pendentes[id + '-inverso']) || (pendentes[id] ?? [])
+// O que difere do kit e ainda não tem decisão do proprietário: não é região, e o par continua reprovado. Uma lista vazia no
+// inverso não encerra as da tela.
+export const pendentesDe = ({ pendentes = {} }, id, inverso = false) => (inverso && pendentes[id + '-inverso']?.length ? pendentes[id + '-inverso'] : pendentes[id] ?? [])
 
 // Na página: as palavras visíveis (e os valores de campos) com o centro dentro de cada região.
 function lerTextos(regioes) {
@@ -418,9 +419,10 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
     // Sem repinte parcial: a borda de uma curva muda até 4/255 conforme o pedaço que o navegador repintou antes da foto.
     const explicacoes = lerExplicacoes()
     const abertos = {}
+    // Com o banco mexido, quem trata o Ctrl+C é comBancoDeVolta: o Playwright encerraria o processo antes de ele voltar.
     const navegadorDe = async (id) => {
       const pintura = ajustesDe(explicacoes, id) ? 'processador' : 'video'
-      abertos[pintura] ??= await abrirNavegador('msedge', pintura === 'processador' ? ['--disable-gpu-rasterization', '--disable-partial-raster'] : [])
+      abertos[pintura] ??= await abrirNavegador('msedge', pintura === 'processador' ? ['--disable-gpu-rasterization', '--disable-partial-raster'] : [], aoAbrir ? { handleSIGINT: false } : {})
       aoAbrir?.({ close: () => Promise.all(Object.values(abertos).map((n) => n.close())) })
       return abertos[pintura]
     }
@@ -428,8 +430,10 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
       for (const doKit of quais) {
         const caso = alvo === 'produto' || (alvo === 'kit-ajustado' && NOS_DOIS.includes(doKit.id)) ? casoNoProduto(doKit) : doKit
         if (ausentes.some((x) => x.id === caso.id)) continue
+        // Primeiro o navegador: depois de um Ctrl+C, aoAbrir para aqui, antes de mexer de novo no banco.
+        const navegador = await navegadorDe(caso.id)
         antesDeCada()
-        const ctx = await (await navegadorDe(caso.id)).newContext({
+        const ctx = await navegador.newContext({
           locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1,
           ...(alvo === 'produto' ? { serviceWorkers: 'block', storageState: armazenamentoCom(base, sessao) } : {}),
         })
@@ -467,9 +471,9 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
   }
 
   // O banco volta ao que era no fim, também com erro, Ctrl+C ou, na execução seguinte, morte (comBancoDeVolta).
-  const devolvendo = async (cenario, fazer) => {
+  const devolvendo = async (cenario, fazer, opcoes) => {
     const contador = criarConferencia()
-    await comBancoDeVolta(contador, cenario, fazer)
+    await comBancoDeVolta(contador, cenario, fazer, opcoes)
     if (contador.falhas.length) throw new ErroCurto('A captura não devolveu o banco como estava.')
   }
   let browser
@@ -487,11 +491,9 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
       await devolvendo(null, async ({ contas, guarda, aoAbrir }) => {
         const sessao = await entrar(contas.dono_teste)
         guarda.lembrarAuditoria()
-        try {
-          semearEquipeDoKit()
-          browser = await comRelogioFixo(() => tirar(servidor.url, sessao, daSemente, () => semearAtividadesDoKit(), aoAbrir))
-        } finally { await criarContas() }
-      })
+        semearEquipeDoKit()
+        browser = await comRelogioFixo(() => tirar(servidor.url, sessao, daSemente, () => semearAtividadesDoKit(), aoAbrir))
+      }, { refazerContas: true })
     } else if (daSemente.length) browser = await tirar(servidor.url, null, daSemente)
   } finally { servidor.stop() }
   for (const { id } of results) {

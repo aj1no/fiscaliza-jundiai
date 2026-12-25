@@ -203,20 +203,40 @@ export function caixaDoQueFalta({ mapa }, largura) {
   return x1 < 0 ? null : [x0, y0, x1 + 1, y1 + 1]
 }
 
-// Diferenças sem decisão do proprietário (`pendentes` de divergencias.json): o par continua reprovado, e isto só diz quanto da
-// diferença está dentro delas. `so`: nada além delas falta explicar. Uma que não tem mais diferença é erro.
-export function esperaDoDono(r, pendentes, largura) {
+// Diferenças sem decisão do proprietário (`pendentes` de divergencias.json). Enquanto houver uma aberta, o par reprova, com ou sem
+// diferença: quem a encerra é a decisão, e não a imagem. Aqui se diz quanto da diferença está dentro delas. Cada uma tem:
+// - x, y, w, h, ou `caixas: [[x, y, w, h], …]`: cada retângulo tem de ter diferença, senão é erro, dito com o nome;
+// - `movido: { x, y, w, h, do_kit }`: o que mudou de lugar por causa dela tem de ser o mesmo desenho do kit, pixel a pixel;
+// - ou `fora_da_imagem: true` e `ajuste`: a diferença não aparece na captura, e o ajuste com esse id a compensa no kit.
+// `so`: além delas, nada falta explicar.
+export function esperaDoDono(r, pendentes, produto, kit, ajustes = []) {
   if (!pendentes.length || !r.mapa) return null
-  const usos = new Map(pendentes.map((p) => [p, 0]))
+  const { largura } = produto
+  const erros = []
+  const partes = pendentes.flatMap((p) => {
+    if (p.fora_da_imagem) {
+      if (!ajustes.some((a) => a.id === p.ajuste)) erros.push(`pendência ${p.id}: fora da imagem, e sem o ajuste ${p.ajuste}`)
+      return []
+    }
+    const caixas = (p.caixas ?? [[p.x, p.y, p.w, p.h]]).map(([x, y, w, h]) => ({ x, y, w, h }))
+    return [...caixas, ...(p.movido ? [p.movido] : [])].map((c) => ({ ...c, id: p.id, n: 0 }))
+  })
   let dentroDelas = 0
   r.mapa.forEach((v, p) => {
     if (v !== 1) return
-    const aqui = pendentes.find((g) => dentro(g, p % largura, Math.floor(p / largura)))
-    if (aqui) { dentroDelas++; usos.set(aqui, usos.get(aqui) + 1) }
+    const aqui = partes.find((c) => dentro(c, p % largura, Math.floor(p / largura)))
+    if (aqui) { dentroDelas++; aqui.n++ }
   })
-  const semUso = [...usos].filter(([, n]) => !n).map(([p]) => p.id)
+  for (const c of partes) {
+    if (!c.n) erros.push(`pendência sem diferença: ${c.id} (${c.x},${c.y})`)
+    if (!c.do_kit) continue
+    let outro = 0
+    for (let y = 0; y < c.h; y++) for (let x = 0; x < c.w; x++) if (!iguais(produto, ((c.y + y) * largura + c.x + x) * 3, kit, ((c.do_kit[1] + y) * largura + c.do_kit[0] + x) * 3)) outro++
+    if (outro) erros.push(`pendência ${c.id}: o que mudou de lugar não é o desenho do kit (${outro} pixels)`)
+  }
   const outros = r.erros.filter((e) => !/^\d+ pixels diferentes fora das regiões explicadas$/.test(e))
-  return { pixels: dentroDelas, resto: r.fora - dentroDelas, so: r.fora === dentroDelas && !semUso.length && !outros.length, itens: [...usos].map(([p, n]) => ({ id: p.id, pixels: n })), semUso }
+  const resto = r.fora - dentroDelas
+  return { pixels: dentroDelas, resto, outros: outros.length, so: !resto && !erros.length && !outros.length, erros, itens: pendentes.map((p) => ({ id: p.id, pixels: partes.reduce((n, c) => n + (c.id === p.id ? c.n : 0), 0) })) }
 }
 
 // kit | produto

@@ -422,7 +422,7 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 - **Dados do servidor (10 a 15):** o cenário da Moderação não existe no kit. O código do kit desenha a fila, as contas e as penalidades que o servidor entrega (`scripts/admin-v1/moderacao-kit.mjs`). Estes pares provam o desenho, e não os dados: um dado errado no servidor sairia igual dos dois lados. Os dados são provados pelo pgTAP e pelas provas `admin-v1:e2` e `admin-v1:e3`.
 - **Período:** a fila mostra todas as pendências, de qualquer data (decisão do proprietário, 24/12/2026). O kit ajustado também, e a contagem do menu é a do cenário.
 - **Caminho da 09:** o painel não tem `?revisar=1`. Os dois lados vão pela lista, com 25 por página, abrem a JO-43799 e escolhem "Recusar".
-- **O que a 13 não mostra:** a caixa do alerta fica rolada para fora da imagem. No painel ela é mais alta, com a evidência do servidor. No kit ajustado entra um espaço vazio com essa altura, para o formulário cair na mesma fração de pixel. Essa caixa não é provada pela 13.
+- **O que a 13 não mostra:** a caixa do alerta fica rolada para fora da imagem. No painel ela é mais alta, com a evidência do servidor. No kit ajustado entra um espaço vazio com essa altura, para o formulário cair na mesma fração de pixel. Essa caixa não é provada pela 13, e a diferença espera o proprietário (tabela abaixo).
 - **Pintura:** nas telas com kit ajustado, o Edge roda sem repinte parcial (`--disable-partial-raster`), dos dois lados. Com ele, a borda de uma curva mudava até 4/255 conforme o pedaço repintado antes da foto, com as mesmas medidas.
 - **Ordem:** primeiro as telas com o cenário, com a equipe de teste; depois as outras, com a equipe do kit. No fim o banco volta ao que era, também com erro, e a execução reprova se não voltou.
 
@@ -430,11 +430,13 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Estão em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Fora delas, a diferença é de 0 px.
+Estão em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Fora delas, a diferença é de 0 px. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
 | Diferença | Telas |
 |---|---|
-| Sem "Exportar dados": o servidor não exporta a Moderação nem Penalidades | 10, 11, 12, 14 e 15 (na 12 e na 15, atrás do diálogo) |
+| Sem "Exportar dados": o servidor não exporta a Moderação nem Penalidades | 10, 11, 12, 14 e 15 (na 12 e na 15, atrás do diálogo). Na 10 e na 11, o período muda de lugar e é conferido lá, pixel a pixel |
 | Contador "0/500" no motivo | 09 e 13 |
-| Explicação de "Publicação em análise" | 09 |
+| Rótulo "Publicação em análise", no lugar de "Só contas novas" | 09 e 10 |
+| A explicação embaixo desse rótulo | 09 |
+| Caixa do alerta, mais alta e com outro texto | 13, rolada para fora da imagem |
 | "Confirmar reversão" legível | 15, no tema claro |

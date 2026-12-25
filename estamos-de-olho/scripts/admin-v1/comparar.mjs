@@ -9,8 +9,8 @@
 //   pelas telas que ainda não existem: serve de registro, não de aceite).
 // - Escreve lado a lado e diff na pasta temporária; --gravar põe a captura do produto, o diff e o resumo em
 //   docs/admin-v1/provas/ (com ids, na captura ou aqui, troca só esses no resumo; sem ids, troca o resumo inteiro).
-// - Uma diferença em `pendentes` de divergencias.json não está aceita: o par reprova e não é gravado, com ESPERA O PROPRIETÁRIO
-//   se for só ela (regioes.mjs, esperaDoDono).
+// - Uma tela com `pendentes` em divergencias.json reprova sempre e não é gravada, mesmo sem diferença: ESPERA O PROPRIETÁRIO se
+//   for só isso (regioes.mjs, esperaDoDono).
 // - Reprova se a captura teve erro, com ou sem --gravar.
 //   O lado a lado fica de fora: metade dele é a tela do kit, com contas que não são @teste.local.
 import { spawnSync } from 'node:child_process'
@@ -32,11 +32,14 @@ export function mesclar(gravado, novo, chave) {
 }
 // Só a comparação completa (captura e comparação sem ids) troca tudo: o que não foi refeito não fica como atual.
 export const resumoAGravar = (gravado, novo, chave, { completa }) => (completa ? novo : mesclar(gravado, novo, chave))
+// Uma pendência aberta reprova a tela, com ou sem diferença.
+export const comPendentes = (r, pendentes, ...a) => ({ ...r, ok: r.ok && !pendentes.length, espera: esperaDoDono(r, pendentes, ...a) })
 export function motivosDeFalha({ resumo, errosDeCaptura }) {
   return [
     ...(errosDeCaptura.length ? [`A captura teve ${errosDeCaptura.length} erro(s): ${JSON.stringify(errosDeCaptura.slice(0, 5))}`] : []),
-    ...(resumo.some((x) => !x.ok && !x.espera?.so) ? ['Há diferença sem explicação.'] : []),
-    ...(resumo.some((x) => x.espera?.so) ? [`Sem aprovação do proprietário: ${resumo.filter((x) => x.espera?.so).map((x) => x.id).join(', ')}.`] : []),
+    ...(resumo.some((x) => !x.ok && !(x.espera && !x.espera.resto && !x.espera.outros)) ? ['Há diferença sem explicação.'] : []),
+    ...resumo.flatMap((x) => (x.espera?.erros ?? []).map((e) => `${x.id}: ${e}.`)),
+    ...(resumo.some((x) => x.espera) ? [`Sem aprovação do proprietário: ${resumo.filter((x) => x.espera).map((x) => x.id).join(', ')}.`] : []),
   ]
 }
 const lerJson = (arquivo, padrao) => (existsSync(arquivo) ? JSON.parse(readFileSync(arquivo, 'utf8')) : padrao)
@@ -85,7 +88,7 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
     copyFileSync(join(produto, id + '.png'), join(saida, 'produto', nome + '.png'))
     gravarPng(join(saida, 'lado', nome + '.png'), ladoALado(k, p))
     gravarPng(join(saida, 'diff', nome + '.png'), desenharDiff(p, r, regioes))
-    const { mapa, ...resto } = r
+    const { mapa, ...resto } = comPendentes(r, pendentesDe(explicacoes, id, inverso), p, k, ajustes ?? [])
     const daPasta = (d) => { const f = join(d, id + '.png'); return existsSync(f) ? lerPng(f) : null }
     const oficial = inverso ? null : daPasta(oficiais)
     const simples = daPasta(kitDaqui)
@@ -94,7 +97,7 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
     resumo.push({
       id: nome, referencia: qual.alvo, navegador: versoes.produto, ajustes: ajustes?.length ?? 0, altura: p.altura,
       bruto: { produto_oficial: entre(p, oficial), produto_kit: entre(p, simples), kit_oficial: entre(simples, oficial) },
-      maior_regiao: maior ? { id: maior.id, pct: (100 * maior.w * maior.h) / (p.largura * p.altura) } : null, ...resto, espera: esperaDoDono(r, pendentesDe(explicacoes, id, inverso), p.largura), falta: caixaDoQueFalta({ mapa }, p.largura),
+      maior_regiao: maior ? { id: maior.id, pct: (100 * maior.w * maior.h) / (p.largura * p.altura) } : null, ...resto, falta: caixaDoQueFalta({ mapa }, p.largura),
     })
   }
   const doKit = inverso ? null : compararDoKit(kit, produto)
