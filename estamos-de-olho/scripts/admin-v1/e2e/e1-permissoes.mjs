@@ -25,7 +25,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
-const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação; a Moderação tem conteúdo, sem exportação
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -150,6 +150,22 @@ const passa = (s, portao) => s.estado === 'pronto' && (portao === 'dono' ? Boole
 // Os números do banco no recorte padrão, e só os caminhos que a pessoa pode seguir. A lista conta as recusadas (D13).
 const totalDaLista = () => Number(sqlDescartavel("select count(*) from app.admin_recorte_base(app.admin_filtros('{}'))"))
 const totalPadrao = () => Number(sqlDescartavel("select count(*) from app.admin_recorte(app.admin_filtros('{}'))"))
+// A fila inteira, com ou sem os controles conforme a letra W; as contas da ficha são do E2E da decisão (parte D).
+async function conteudoDaModeracao(s, page) {
+  await page.locator('.qtable tbody tr').first().waitFor()
+  const total = Number(sqlDescartavel('select count(*) from app.fila_itens()'))
+  const n = (t) => Number(t.replace(/\D/g, ''))
+  igual('#moderacao: todas as pendências do banco, na tela, nos cartões e no menu', [
+    n(await page.locator('.qcount span').textContent()),
+    (await page.locator('.qcard strong').allTextContents()).reduce((t, x) => t + n(x), 0),
+    n(await page.locator('nav em').textContent()),
+  ], [total, total, total])
+  igual('#moderacao: sem exportar', await page.locator('#export').isVisible(), false)
+  await page.locator('.qtable .btn').first().click()
+  await page.locator('#sheet .casebody:not([aria-busy]) .signal').first().waitFor()
+  igual('#moderacao: decidir só com Alterar', await page.locator('#review-box .decide').count() > 0, (letrasDe(s).moderacao ?? '').includes('W'))
+}
+
 async function conteudoDaArea(s, page, tela) {
   const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
   igual(`#${tela}: o total do banco na tela`, await totalDaTela(page, tela), tela === 'lista' ? totalDaLista() : totalPadrao())
@@ -179,7 +195,10 @@ async function telasDaSessao(s, page, base) {
       if (tela === 'administradores') await page.locator(alvo === 'historico' ? '#au-events .au-item' : '#tm-list [data-user]').first().waitFor()
       const v = await lerTela(page)
       igual(`#${alvo}: abre`, [v.hash, v.ativo, v.h1, v.menu], ['#' + alvo, tela, TITULOS[alvo], menu])
-      if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
+      if (menu.includes('moderacao')) await page.locator('nav em').waitFor() // chega depois da tela
+      igual(`#${alvo}: contagem no menu só com a Moderação`, await page.locator('nav em').count(), menu.includes('moderacao') ? 1 : 0)
+      if (tela === 'moderacao') await conteudoDaModeracao(s, page)
+      else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
       else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {
       const v = await lerTela(page)

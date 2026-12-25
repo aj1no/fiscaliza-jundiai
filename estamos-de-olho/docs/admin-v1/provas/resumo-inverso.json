@@ -7,7 +7,7 @@
     "altura": 1182,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": 71655,
+      "produto_kit": 71521,
       "kit_oficial": null
     },
     "maior_regiao": {
@@ -52,7 +52,7 @@
     "altura": 1000,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": 138458,
+      "produto_kit": 138325,
       "kit_oficial": null
     },
     "maior_regiao": null,
@@ -88,7 +88,7 @@
     "altura": 1141,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": 19893,
+      "produto_kit": 19747,
       "kit_oficial": null
     },
     "maior_regiao": {
@@ -97,7 +97,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 19893,
+    "total": 19747,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -113,9 +113,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.2107434998539293,
+    "pct_total": 1.2018575323790048,
     "pct_fora": 0,
-    "pct_livre": 2.1666544941084815,
+    "pct_livre": 2.1813224267211995,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -123,9 +123,9 @@
         "pixels": 2642
       },
       {
-        "id": "selo-moderacao",
-        "tipo": "vazio",
-        "pixels": 438
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
       },
       {
         "id": "menu-de-baixo",
@@ -208,7 +208,7 @@
     "altura": 1141,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": 21117,
+      "produto_kit": 20971,
       "kit_oficial": null
     },
     "maior_regiao": {
@@ -217,7 +217,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 21117,
+    "total": 20971,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -233,9 +233,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.2852395559450773,
+    "pct_total": 1.276353588470153,
     "pct_fora": 0,
-    "pct_livre": 2.343886941279579,
+    "pct_livre": 2.358554873892297,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -243,9 +243,9 @@
         "pixels": 2642
       },
       {
-        "id": "selo-moderacao",
-        "tipo": "vazio",
-        "pixels": 438
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
       },
       {
         "id": "menu-de-baixo",

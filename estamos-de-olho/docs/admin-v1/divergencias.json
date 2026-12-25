@@ -1,7 +1,7 @@
 {
   "todas": [
     {"id": "dados-simulados", "motivo": "Etiqueta \"Dados simulados\" do kit: rótulo de simulação.", "x": 368, "y": 31, "w": 110, "h": 25, "vazio": true},
-    {"id": "selo-moderacao", "motivo": "Contagem da fila no menu: chega com a moderação (lote 05).", "x": 168, "y": 312, "w": 26, "h": 19, "vazio": true},
+    {"id": "contagem-moderacao", "motivo": "Decisão do proprietário (24/12/2026): a contagem do menu é de todas as pendências, e não só as do período.", "x": 160, "y": 311, "w": 35, "h": 21, "texto": "150"},
     {"id": "menu-de-baixo", "motivo": "O botão \"Sair\", pedido pelo plano, sobe \"Abrir aplicativo\" e o tema em 50 px. O desenho é o mesmo.", "x": 16, "y": 755, "w": 192, "h": 97, "do_kit": [16, 805]},
     {"id": "sair", "motivo": "Botão \"Sair\", pedido pelo plano: o kit não tem.", "x": 30, "y": 869, "w": 120, "h": 20, "texto": "Sair"},
     {"id": "pessoa-nome", "motivo": "Nome real da sessão, no lugar do nome fixo do kit.", "x": 78, "y": 943, "w": 96, "h": 18, "texto": "Dono Teste"},
@@ -14,7 +14,7 @@
         {"id": "dados-simulados", "tipo": "layout", "motivo": "Etiqueta \"Dados simulados\": rótulo de simulação, retirado. No lugar fica um espaço vazio de 25 px de altura, a que ele dava ao cabeçalho e o painel mantém.", "arquivo": "index.html", "de": "Jundiaí, SP <span>Dados simulados</span></small>", "para": "Jundiaí, SP <svg width=\"0\" height=\"25\"></svg></small>"},
         {"id": "sair", "tipo": "layout", "motivo": "Botão \"Sair\", pedido pelo plano: o kit não tem. Ele sobe \"Abrir aplicativo\" e o tema.", "arquivo": "index.html", "de": "<button id=\"theme\"></button>", "para": "<button id=\"theme\"></button><button id=\"sair\"><i data-lucide=\"log-out\"></i>Sair</button>"},
         {"id": "pessoa", "tipo": "texto", "motivo": "Nome e papel reais da sessão, no lugar dos fixos do kit.", "arquivo": "index.html", "de": "<b>R</b><div>Rodolfo<small>Administrador</small>", "para": "<b>D</b><div>Dono Teste<small>Proprietário</small>"},
-        {"id": "contagem-moderacao", "tipo": ["estado", "layout"], "motivo": "Contagem da fila no menu: chega com a moderação (lote 05).", "arquivo": "dash.js", "de": "(k==='moderacao'?'<em>'+moderationRows.filter(x=>x.flag&&queueDay(x)>=z&&queueDay(x)<=a).length+'</em>':'')", "para": "''"},
+        {"id": "contagem-moderacao", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): a contagem do menu é de todas as pendências, e não só as do período. 150 é o total delas na semente (87 análises, 34 denúncias e 29 contas).", "arquivo": "dash.js", "de": "moderationRows.filter(x=>x.flag&&queueDay(x)>=z&&queueDay(x)<=a).length+'</em>'", "para": "'150</em>'"},
         {"id": "categorias", "tipo": "texto", "motivo": "Rótulos do catálogo do app cidadão (Global Constraints, Textos).", "arquivo": "dash.js", "de": "'Lixo e entulho','Calçada','Sinalização','Árvore em risco','Vazamento e esgoto','Outro']", "para": "'Lixo/entulho','Calçada danificada','Sinalização','Árvore (queda/risco/poda)','Vazamento/esgoto','Outros']"},
         {"id": "filtro-de-categorias", "tipo": "dado", "motivo": "O seletor fechado tem a largura do kit; as opções, com os rótulos do app, não aparecem na captura.", "arquivo": "dash.js", "de": "'Todas as categorias',cats,'shapes'", "para": "'Todas as categorias',['Buraco na via','Mato alto','Iluminação pública','Lixo e entulho','Calçada','Sinalização','Árvore em risco','Vazamento e esgoto','Outro'],'shapes'"}
       ],

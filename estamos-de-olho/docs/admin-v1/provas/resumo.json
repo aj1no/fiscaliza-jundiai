@@ -6,8 +6,8 @@
     "ajustes": 9,
     "altura": 1672,
     "bruto": {
-      "produto_oficial": 219038,
-      "produto_kit": 76464,
+      "produto_oficial": 218930,
+      "produto_kit": 76330,
       "kit_oficial": 163084
     },
     "maior_regiao": {
@@ -51,8 +51,8 @@
     "ajustes": 10,
     "altura": 1000,
     "bruto": {
-      "produto_oficial": 124940,
-      "produto_kit": 32062,
+      "produto_oficial": 124904,
+      "produto_kit": 31859,
       "kit_oficial": 98566
     },
     "maior_regiao": null,
@@ -87,8 +87,8 @@
     "ajustes": 10,
     "altura": 1721,
     "bruto": {
-      "produto_oficial": 667563,
-      "produto_kit": 489529,
+      "produto_oficial": 667455,
+      "produto_kit": 489395,
       "kit_oficial": 230292
     },
     "maior_regiao": null,
@@ -123,8 +123,8 @@
     "ajustes": 10,
     "altura": 1721,
     "bruto": {
-      "produto_oficial": 749756,
-      "produto_kit": 489927,
+      "produto_oficial": 749648,
+      "produto_kit": 489793,
       "kit_oficial": 312489
     },
     "maior_regiao": null,
@@ -231,8 +231,8 @@
     "ajustes": 11,
     "altura": 1182,
     "bruto": {
-      "produto_oficial": 109080,
-      "produto_kit": 70707,
+      "produto_oficial": 108972,
+      "produto_kit": 70573,
       "kit_oficial": 71979
     },
     "maior_regiao": {
@@ -276,8 +276,8 @@
     "ajustes": 15,
     "altura": 1000,
     "bruto": {
-      "produto_oficial": 184525,
-      "produto_kit": 137632,
+      "produto_oficial": 184414,
+      "produto_kit": 137499,
       "kit_oficial": 142574
     },
     "maior_regiao": null,
@@ -312,8 +312,8 @@
     "ajustes": 0,
     "altura": 1141,
     "bruto": {
-      "produto_oficial": 39919,
-      "produto_kit": 19917,
+      "produto_oficial": 39795,
+      "produto_kit": 19771,
       "kit_oficial": 22843
     },
     "maior_regiao": {
@@ -322,7 +322,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 19917,
+    "total": 19771,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -338,9 +338,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.2122042068361087,
+    "pct_total": 1.203318239361184,
     "pct_fora": 0,
-    "pct_livre": 2.1666544941084815,
+    "pct_livre": 2.1813224267211995,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -348,9 +348,9 @@
         "pixels": 2642
       },
       {
-        "id": "selo-moderacao",
-        "tipo": "vazio",
-        "pixels": 438
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
       },
       {
         "id": "menu-de-baixo",
@@ -432,8 +432,8 @@
     "ajustes": 0,
     "altura": 1141,
     "bruto": {
-      "produto_oficial": 40214,
-      "produto_kit": 21146,
+      "produto_oficial": 40090,
+      "produto_kit": 21000,
       "kit_oficial": 21957
     },
     "maior_regiao": {
@@ -442,7 +442,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 21146,
+    "total": 21000,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -458,9 +458,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.2870045768818774,
+    "pct_total": 1.278118609406953,
     "pct_fora": 0,
-    "pct_livre": 2.343886941279579,
+    "pct_livre": 2.358554873892297,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -468,9 +468,9 @@
         "pixels": 2642
       },
       {
-        "id": "selo-moderacao",
-        "tipo": "vazio",
-        "pixels": 438
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
       },
       {
         "id": "menu-de-baixo",
@@ -547,8 +547,8 @@
     "ajustes": 0,
     "altura": 1292,
     "bruto": {
-      "produto_oficial": 49345,
-      "produto_kit": 27365,
+      "produto_oficial": 49221,
+      "produto_kit": 27219,
       "kit_oficial": 30457
     },
     "maior_regiao": {
@@ -557,7 +557,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 27365,
+    "total": 27219,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -573,9 +573,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.470856983144135,
+    "pct_total": 1.4630095459236325,
     "pct_fora": 0,
-    "pct_livre": 3.196701926384589,
+    "pct_livre": 3.2096555727554184,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -583,9 +583,9 @@
         "pixels": 2642
       },
       {
-        "id": "selo-moderacao",
-        "tipo": "vazio",
-        "pixels": 438
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
       },
       {
         "id": "menu-de-baixo",
@@ -707,8 +707,8 @@
     "ajustes": 9,
     "altura": 1672,
     "bruto": {
-      "produto_oficial": 220024,
-      "produto_kit": 77124,
+      "produto_oficial": 219916,
+      "produto_kit": 76990,
       "kit_oficial": 163770
     },
     "maior_regiao": {
@@ -752,8 +752,8 @@
     "ajustes": 10,
     "altura": 1721,
     "bruto": {
-      "produto_oficial": 741462,
-      "produto_kit": 491367,
+      "produto_oficial": 741354,
+      "produto_kit": 491233,
       "kit_oficial": 305283
     },
     "maior_regiao": null,
@@ -788,8 +788,8 @@
     "ajustes": 0,
     "altura": 1292,
     "bruto": {
-      "produto_oficial": 57148,
-      "produto_kit": 27786,
+      "produto_oficial": 57024,
+      "produto_kit": 27640,
       "kit_oficial": 40305
     },
     "maior_regiao": {
@@ -798,7 +798,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 27786,
+    "total": 27640,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -814,9 +814,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.493485552115583,
+    "pct_total": 1.4856381148950808,
     "pct_fora": 0,
-    "pct_livre": 3.196701926384589,
+    "pct_livre": 3.2096555727554184,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -824,9 +824,9 @@
         "pixels": 2642
       },
       {
-        "id": "selo-moderacao",
-        "tipo": "vazio",
-        "pixels": 438
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
       },
       {
         "id": "menu-de-baixo",
