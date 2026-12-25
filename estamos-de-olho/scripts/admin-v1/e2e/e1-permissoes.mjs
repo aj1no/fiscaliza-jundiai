@@ -7,16 +7,16 @@
 //    formulário da decisão, da sanção e da reversão já preenchido na tela.
 // 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
 // 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
-// Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim.
+// Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim,
+// também com erro ou Ctrl+C (comBancoDeVolta). Uma letra de permissão que falte é reposta na execução seguinte (contasDeTeste).
 // O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel. As
 // telas dos próximos lotes só mostram "Área em preparação": nelas se confere o acesso, não o conteúdo.
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { ARQUIVO_CONTAS, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
-import { apagarCasosModeracao, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
-import { CONTAS, criarContas, FIXTURE, matrizDe } from '../contas.mjs'
-import { abrirNavegador, armazenamentoCom, codigoDe, entrar, lerContas, subirPrevia } from '../previa.mjs'
-import { abrir, abrirDaFila, assentar, baixarPelaTela, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
+import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
+import { CENARIO, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
+import { CONTAS, FIXTURE, matrizDe } from '../contas.mjs'
+import { abrirNavegador, armazenamentoCom, codigoDe, entrar, subirPrevia } from '../previa.mjs'
+import { abrir, abrirDaFila, assentar, baixarPelaTela, comBancoDeVolta, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
 
 const AREAS = FIXTURE.areas
 const TELAS = [...AREAS, 'administradores']
@@ -348,11 +348,13 @@ async function rpcsDaSessao(s, page) {
 }
 
 // ===== execução =====
+// Com a hora real, o cron encerraria as suspensões vencidas no meio da prova: encerra antes.
+const CASOS = { criar() { criarCasosModeracao(); sqlDescartavel('select app.encerrar_penalidades()') }, apagar: CENARIO.apagar }
 export async function e1() {
-  // As capturas trocam a equipe pela do kit: sem os 7 membros de teste, as contas são refeitas.
-  const membros = Number(sqlDescartavel(`select count(*) from app.admin_equipe where email::text in (${CONTAS.map((n) => lit(n + '@teste.local')).join(', ')})`))
-  if (!existsSync(ARQUIVO_CONTAS) || membros !== CONTAS.length - 1) await criarContas()
-  const contas = lerContas()
+  await comBancoDeVolta(contador, CASOS, percorrer)
+  return { total: contador.total, falhas, porParte }
+}
+async function percorrer({ contas, aoAbrir }) {
   em('preparo')
   // A tabela cobre todas as admin_* do catálogo: uma função nova sem linha aqui reprova.
   const catalogo = sqlDescartavel("select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\\_%'").split(',')
@@ -361,11 +363,9 @@ export async function e1() {
 
   const previa = await subirPrevia()
   let navegador
-  try {
-    // Com a hora real, o cron encerraria as suspensões vencidas no meio da prova: encerra antes.
-    criarCasosModeracao()
-    sqlDescartavel('select app.encerrar_penalidades()')
-    navegador = await abrirNavegador('chrome')
+  await comLimpeza(async () => {
+    navegador = await abrirNavegador('chrome', [], { handleSIGINT: false })
+    aoAbrir(navegador)
     const problemas = []
     const contexto = async (sessao) => {
       const ctx = await navegador.newContext({
@@ -394,12 +394,7 @@ export async function e1() {
     await outrosCaminhos({ contas, contexto, base: previa.base })
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
-  } finally {
-    await navegador?.close()
-    previa.parar()
-    apagarCasosModeracao()
-  }
-  return { total: contador.total, falhas, porParte }
+  }, () => navegador?.close(), () => previa.parar())
 }
 
 const irPara = (page, hash) => page.evaluate((h) => { location.hash = h }, hash)
@@ -467,11 +462,13 @@ async function formularioAberto({ contas, contexto, base }) {
   await abrir(dono.page, base, 'administradores')
   const quem = { moderacao: 'moderacao_teste', penalidades: 'gestao_teste' }
   const idDe = (conta) => sqlDescartavel(`select id from app.admin_equipe where email = ${lit(conta + '@teste.local')}`)
-  const letras = (conta) => sqlDescartavel(`select string_agg(area || ler || alterar || exportar, ',' order by area) from app.admin_permissoes where membro_id = '${idDe(conta)}'`)
+  const letras = (conta) => sqlDescartavel(`select e.perfil || ' ' || string_agg(area || ler || alterar || exportar, ',' order by area) from app.admin_permissoes p join app.admin_equipe e on e.id = p.membro_id where e.id = '${idDe(conta)}' group by e.perfil`)
   const marcar = async (conta, area, marcado) => {
     await dono.page.locator(`[data-user="${idDe(conta)}"]`).click()
     await dono.page.locator('#tm-save').waitFor()
-    await dono.page.locator(`[data-area="${area}"][data-perm="w"]`).setChecked(marcado)
+    // Tirar a letra muda o perfil para Personalizado; devolver é escolher o perfil outra vez, que traz a letra.
+    if (marcado) await dono.page.locator('[name=role]').selectOption(FIXTURE.contas_teste[conta].perfil)
+    else await dono.page.locator(`[data-area="${area}"][data-perm="w"]`).uncheck()
     const gravou = dono.page.waitForResponse((r) => r.url().endsWith('/rpc/admin_equipe_salvar') && r.request().method() === 'POST')
     await dono.page.locator('#tm-save').click()
     if (!(await gravou).ok()) throw new ErroCurto('admin_equipe_salvar recusou a mudança de permissão.')
@@ -503,7 +500,7 @@ async function formularioAberto({ contas, contexto, base }) {
         igual('#moderacao: sem decidir', await page.locator('#review-box .decide').count(), 0)
       }
     } finally { await marcar(quem[area], area, true) }
-    igual(`${quem[area]}: as permissões voltaram`, letras(quem[area]), antes)
+    igual(`${quem[area]}: o perfil e as permissões voltaram`, letras(quem[area]), antes)
   }
 
   const m = await contexto(await entrar(contas.moderacao_teste))

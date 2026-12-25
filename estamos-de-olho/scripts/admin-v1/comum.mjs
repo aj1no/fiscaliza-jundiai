@@ -17,6 +17,18 @@ export const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 export const WEB = fileURLToPath(new URL('../../web/', import.meta.url))
 export const AQUI = fileURLToPath(new URL('./', import.meta.url))
 
+// Roda e depois faz cada limpeza, em ordem, mesmo que algo falhe no caminho: uma que falha não impede a seguinte. O erro que
+// chega a quem chamou é o primeiro; os seguintes são ditos na tela.
+export async function comLimpeza(fazer, ...limpezas) {
+  let valor
+  const erros = []
+  try { valor = await fazer() } catch (e) { erros.push(e) }
+  for (const limpar of limpezas) try { await limpar() } catch (e) { erros.push(e) }
+  for (const e of erros.slice(1)) console.error(`A limpeza também falhou: ${e.message}`)
+  if (erros.length) throw erros[0]
+  return valor
+}
+
 // ===== pilha descartável =====
 export const PROJETO = 'jdo-admin-v1'
 export const CONTAINER_DB = `supabase_db_${PROJETO}`

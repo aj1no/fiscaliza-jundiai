@@ -9,11 +9,9 @@
 // 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela, e o protocolo de fora do período.
 // As datas são fixas, dentro da semente (o relógio não precisa ser fixado). O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
-import { existsSync } from 'node:fs'
-import { ARQUIVO_CONTAS, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
-import { CONTAS, criarContas } from '../contas.mjs'
-import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
-import { abrir, baixarPelaTela, criarConferencia, lerCSV, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
+import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
+import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from '../previa.mjs'
+import { abrir, baixarPelaTela, contasDeTeste, criarConferencia, lerCSV, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
 
 const DE = '2026-09-24'
 const ATE = '2026-12-20' // dois dias antes do fim da semente: sobra quem entre no recorte com protocolo maior
@@ -98,9 +96,7 @@ async function exportarEConferir(page, { area, tipo, formato, total, quem, f = {
 }
 
 export async function e7() {
-  const membros = Number(sqlDescartavel(`select count(*) from app.admin_equipe where email::text in (${CONTAS.map((n) => lit(n + '@teste.local')).join(', ')})`))
-  if (!existsSync(ARQUIVO_CONTAS) || membros !== CONTAS.length - 1) await criarContas()
-  const contas = lerContas()
+  const contas = await contasDeTeste()
   const nomeDe = (c) => sqlDescartavel(`select nome from app.admin_equipe where email = ${lit(c + '@teste.local')}`)
   const antes = digital()
   const total = contar()

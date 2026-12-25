@@ -8,7 +8,7 @@
 // - dono_teste vira proprietário por app.definir_proprietario (lote 02, D10), o mesmo comando da
 //   implantação: tornarProprietario().
 import { randomBytes } from 'node:crypto'
-import { readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { totp } from '../teste/admin-mfa.mjs'
 import {
@@ -81,6 +81,8 @@ with m as (
   returning id
 )
 ${linhas.length ? `insert into app.admin_permissoes (membro_id, area, ler, alterar, exportar) values ${linhas.join(', ')}` : 'select 1 from m'};
+-- como nas funções da equipe: quem está ativo e vinculado tem perfis.admin
+select app.sincronizar_perfil_admin(${lit(conta.id)}, ${c.ativo !== false});
 commit;`)
 }
 
@@ -125,6 +127,20 @@ export async function criarContas() {
     from auth.users u join public.perfis p on p.id = u.id left join app.admin_equipe e on e.usuario_id = u.id
    where u.email like '%\\_teste@teste.local' escape '\\'`)
   return { contas: contas.map(({ nome, id }) => ({ nome, id })), dono, resumo: JSON.parse(resumo) }
+}
+
+// As contas estão no arquivo, e cada membro tem o perfil, a situação e as letras da fixture? As capturas trocam a equipe pela
+// do kit, e uma prova morta no meio pode deixar uma letra a menos.
+export function contasCertas() {
+  if (!existsSync(ARQUIVO_CONTAS)) return false
+  const ordenar = (o) => JSON.stringify(Object.entries(o).filter(([, l]) => l).sort())
+  const gravadas = JSON.parse(sqlDescartavel(`select coalesce(json_object_agg(split_part(e.email::text, '@', 1), json_build_object('perfil', e.perfil, 'ativo', e.ativo, 'admin', (select pf.admin from public.perfis pf where pf.id = e.usuario_id), 'letras',
+      (select coalesce(json_object_agg(p.area, case when p.ler then 'R' else '' end || case when p.alterar then 'W' else '' end || case when p.exportar then 'X' else '' end), '{}') from app.admin_permissoes p where p.membro_id = e.id))), '{}')
+    from app.admin_equipe e where e.email::text in (${CONTAS.map((n) => lit(emailDe(n))).join(', ')}) and e.usuario_id is not null`))
+  return CONTAS.filter((n) => FIXTURE.contas_teste[n].membro !== false).every((n) => {
+    const [c, g] = [FIXTURE.contas_teste[n], gravadas[n]]
+    return g && g.perfil === c.perfil && g.ativo === (c.ativo !== false) && g.admin === g.ativo && ordenar(g.letras) === ordenar(matrizDe(n))
+  })
 }
 
 if (ehPrincipal(import.meta.url)) {

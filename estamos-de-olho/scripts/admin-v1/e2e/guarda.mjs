@@ -10,12 +10,21 @@ export const ARQUIVO_GUARDA = join(DIR_TRABALHO, 'fichas-originais.json')
 
 // O retrato do que se confere. Só as contas de teste têm login: o perfil delas só se compara enquanto não são
 // refeitas. A nota entra com o autor, e o acompanhamento, com o membro: os de uma conta apagada depois não têm como voltar.
-const impressao = (tabela, onde = 'true') => `(select md5(coalesce(string_agg(x::text, ',' order by x.id), '')) from ${tabela} x where ${onde})`
-const retrato = () => JSON.parse(sqlDescartavel(`select json_build_object(
+const impressao = (tabela, onde = 'true', ordem = 'id') => `(select md5(coalesce(string_agg(x::text, ',' order by x.${ordem}), '')) from ${tabela} x where ${onde})`
+// Da auditoria, que só acrescenta, compara-se o que já havia: as linhas até a última do original (ate). As ações das provas
+// sobre dados da semente ficam; as que apontam para uma ocorrência que não existe mais, não podem ficar.
+const retrato = (ate = null) => JSON.parse(sqlDescartavel(`select json_build_object(
   'pilha', (select system_identifier::text from pg_control_system()) || '/' || (select created_at::text from storage.buckets where id = 'fotos'),
   'membros', (select coalesce(json_agg(id), '[]') from app.admin_equipe),
   'linhas', json_build_object('ocorrências', ${impressao('public.problemas')}, 'relatos', ${impressao('public.relatos')},
-    'contas', ${impressao('public.perfis', 'x.id not in (select id from auth.users)')}),
+    'contas', ${impressao('public.perfis', 'x.id not in (select id from auth.users)')},
+    'pontos', ${impressao('public.pontos_lancamentos')}, 'sinais', ${impressao('public.sinais_suspeita')}, 'revisões de sinais', ${impressao('app.sinais_revisao', 'true', 'sinal_id')},
+    'penalidades', ${impressao('app.penalidades')}, 'quedas por banimento', ${impressao('app.penalidade_quedas')},
+    'configuração', ${impressao('public.config', 'true', 'chave')}, 'histórico da configuração', ${impressao('public.config_historico')},
+    'próximo protocolo', (select last_value || '/' || is_called from public.problemas_protocolo_seq),
+    'auditoria sem ocorrência', (select count(*)::text from app.admin_auditoria a where a.protocolo is not null and not exists (select 1 from public.problemas p where p.protocolo = a.protocolo))),
+  'auditoria', (select json_build_object('ate', u.ate, 'md5', ${impressao('app.admin_auditoria', 'x.id <= u.ate')}) from (select coalesce(${ate === null ? 'null' : Number(ate)}, (select max(id) from app.admin_auditoria), 0) as ate) u),
+  'relogio', coalesce(nullif(current_setting('app.agora_teste', true), ''), 'solto'),
   'testes', json_build_object('ids', (select coalesce(json_agg(id order by id), '[]') from auth.users), 'md5', ${impressao('public.perfis', 'x.id in (select id from auth.users)')}),
   'notas', (select coalesce(json_agg(json_build_object('id', n.id, 'membro_id', n.autor, 'md5', md5(n::text)) order by n.id), '[]') from app.admin_notas n),
   'seguindo', (select coalesce(json_agg(a order by a.membro_id, a.problema_id), '[]') from app.admin_acompanhamentos a),
@@ -28,6 +37,8 @@ export function diferencas(antes, agora) {
   return [
     ...Object.keys(antes.linhas).filter((k) => antes.linhas[k] !== agora.linhas[k]),
     ...(igual(antes.testes.ids, agora.testes.ids) && antes.testes.md5 !== agora.testes.md5 ? ['contas de teste'] : []),
+    ...(igual(antes.auditoria, agora.auditoria) ? [] : ['auditoria anterior']),
+    ...((agora.relogio ?? 'solto') === 'solto' ? [] : ['relógio']),
     ...(igual(vivos(antes.notas), agora.notas) ? [] : ['notas']),
     ...(igual(vivos(antes.seguindo), agora.seguindo) ? [] : ['acompanhamentos']),
     ...(igual(antes.fotos, agora.fotos) ? [] : ['fotos']),
@@ -60,14 +71,14 @@ commit;`)
     const { error } = await cliente(s.url, s.service).storage.from('fotos').remove(arquivos)
     if (error) throw new ErroCurto(`apagar a foto da prova: ${error.message}`)
   }
-  const falta = diferencas(antes, retrato())
+  const falta = diferencas(antes, retrato(antes.auditoria.ate))
   if (!falta.length) rmSync(ARQUIVO_GUARDA, { force: true })
   return falta
 }
 
-// No começo de cada execução: desfaz o que uma interrompida deixou. O arquivo de uma pilha que já foi recriada não
+// No começo de cada execução: desfaz o que uma interrompida deixou, primeiro o cenário (apagarCenario). O arquivo de uma pilha que já foi recriada não
 // serve para a de agora: é descartado, e a tela diz.
-export async function recuperarFichas() {
+export async function recuperarFichas(apagarCenario) {
   if (!existsSync(ARQUIVO_GUARDA)) return
   const guardado = JSON.parse(readFileSync(ARQUIVO_GUARDA, 'utf8'))
   if (guardado.antes.pilha !== retrato().pilha) {
@@ -75,6 +86,7 @@ export async function recuperarFichas() {
     console.log('Uma execução anterior foi interrompida em outra pilha, que já foi recriada: o estado guardado não foi aplicado, e o arquivo dele saiu.')
     return
   }
+  await apagarCenario()
   const falta = await restaurar(guardado)
   if (falta.length) throw new ErroCurto(`Uma execução anterior foi interrompida, e isto não voltou ao original: ${falta.join(', ')}. Recrie a pilha (admin-v1:ambiente -- recriar) e semeie de novo.`)
   console.log('Uma execução anterior foi interrompida; o estado original do banco foi restaurado e conferido.')

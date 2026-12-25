@@ -4,13 +4,13 @@
 //   denunciar, as varreduras do cron, admin_decidir_* e admin_penalidade_*), na ordem do tempo, com o relógio da transação.
 //   Só duas coisas são postas à mão: as contas, em auth.users (o perfil nasce do gatilho), e o fim do banimento sem histórico
 //   que a semente grava em conta_2042 e conta_2105, que o kit mostra com data, motivo e autor.
-// - É determinístico: mesmos ids, contas, protocolos, horas, textos e operações. `resumo()` é o retrato que as provas comparam.
+// - É determinístico: mesmos ids, contas, protocolos, horas, textos e operações. `resumo()` é o retrato, que o E3 compara de uma criação para a outra.
 // - Dentro da transação, e só nela, a chance do sorteio vai a 100%, para a pergunta sempre sair, e os ids que o banco sorteia
 //   seguem uma sequência (a fila desempata por eles). Os dois voltam antes do fim.
 // - `criar` deixa o relógio fixo em 22/12/2026 15h30: com a hora real, o cron encerraria as suspensões. `apagar` tira tudo,
 //   inclusive a auditoria do cenário, e solta o relógio.
 // Precisa da semente e das contas de teste (admin-v1:semear e admin-v1:contas).
-import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from './comum.mjs'
+import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from './comum.mjs'
 import { AGORA_FIXA, fixar, soltar } from './relogio.mjs'
 import { idDe, sha256 } from './semear.mjs'
 
@@ -220,6 +220,7 @@ delete from app.penalidades where usuario_id in (select id from _c union select 
 delete from public.problemas where id in (select id from _p);
 ${['pontos_lancamentos', 'denuncias', 'relatos', 'confirmacoes_resolucao', 'contestacoes', 'vistos', 'sorteios', 'sinais_suspeita'].map((t) => `delete from public.${t} where usuario_id in (select id from _c);`).join('\n')}
 update public.perfis set banido = false, em_observacao = false, observacao_desde = null, liberada_em = null where id in (select id from _c union select id from _k);
+update public.perfis set recalculo_pendente = false where id in (select id from _c); -- nada delas ficou por recalcular
 update public.perfis set banido = true where apelido in (${BANIDAS_NA_SEMENTE.map(lit).join(', ')});
 delete from public.perfis where id in (select id from _c where sai);
 delete from auth.users where id in (select id from _c where sai);
@@ -274,9 +275,15 @@ commit;`)
 
 // Para as provas que mexem nele (rodarPartes): entra com o relógio fixo, sai sem deixar nada.
 export const CENARIO = {
-  async criar() { await fixar(); criarCasosModeracao() },
-  async apagar() { apagarCasosModeracao(); await soltar() },
+  // A base é conferida antes de mexer no relógio; se algo falhar depois, ele volta.
+  async criar() {
+    exigirBase()
+    try { await fixar(); criarCasosModeracao() } catch (e) { await comLimpeza(() => { throw e }, soltar) }
+  },
+  apagar: () => comLimpeza(apagarCasosModeracao, soltar),
 }
+// Há algo dele no banco?
+export const cenarioLigado = () => sqlDescartavel(`select exists (select 1 from public.problemas where protocolo > ${ULTIMO_PROTOCOLO}) or exists (select 1 from auth.users where email::text like 'caso\\_%@teste.local')`) === 't'
 
 // O retrato do cenário: igual a cada vez que ele é criado.
 export const resumo = () => sqlDescartavel(`
@@ -295,14 +302,12 @@ if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const cmd = process.argv[2]
     if (cmd === 'criar') {
-      await fixar()
-      criarCasosModeracao()
+      await CENARIO.criar()
       const r = resumo()
       console.log(r)
       console.log(`Cenário criado (retrato ${sha256(r).slice(0, 16)}). O relógio ficou fixo em ${AGORA_FIXA}: solte com "casos-moderacao -- apagar" ou "relogio -- soltar".`)
     } else if (cmd === 'apagar') {
-      apagarCasosModeracao()
-      await soltar()
+      await CENARIO.apagar()
       console.log('Cenário apagado e relógio solto.')
     } else throw new ErroCurto('Uso: npm run admin-v1:casos-moderacao -- criar|apagar')
   })

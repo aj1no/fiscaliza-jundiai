@@ -1,8 +1,9 @@
 // O que as provas E2E do painel dividem: a chamada pelo supabase-js da própria página, a exportação pela tela
 // com o arquivo de verdade, e a leitura estrita do CSV.
-import { existsSync, readFileSync } from 'node:fs'
-import { ARQUIVO_CONTAS, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
-import { CONTAS, criarContas } from '../contas.mjs'
+import { readFileSync } from 'node:fs'
+import { CENARIO, cenarioLigado } from '../casos-moderacao.mjs'
+import { comLimpeza, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
+import { contasCertas, criarContas } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
 import { guardarFichas, recuperarFichas } from './guarda.mjs'
 
@@ -109,10 +110,9 @@ export const linhas = (sql) => sqlDescartavel(sql).split(/\r?\n/).filter(Boolean
 export const contarNo = (sql) => Number(sqlDescartavel(sql))
 export const numeroDe = (t) => Number(String(t).replaceAll('.', ''))
 
-// As capturas trocam a equipe pela do kit: sem os 7 membros de teste, as contas são refeitas.
+// As capturas trocam a equipe pela do kit, e uma prova morta no meio pode deixar uma letra a menos: as contas são refeitas.
 export async function contasDeTeste() {
-  const membros = contarNo(`select count(*) from app.admin_equipe where email::text in (${CONTAS.map((n) => lit(n + '@teste.local')).join(', ')})`)
-  if (!existsSync(ARQUIVO_CONTAS) || membros !== CONTAS.length - 1) await criarContas()
+  if (!contasCertas()) await criarContas()
   return lerContas()
 }
 const membroDe = (conta) => `(select id from app.admin_equipe where email = ${lit(conta + '@teste.local')})`
@@ -160,6 +160,14 @@ export async function fecharFicha(page) {
   await page.locator('#sheet').waitFor({ state: 'detached' })
 }
 export const abaDaFicha = (page, nome) => page.locator(`#sheet [data-pane="${nome}"]`).click()
+// Tab até o foco chegar ao elemento (o `qual`-ésimo que casa com o seletor).
+export async function ateOFoco(page, seletor, qual = 0) {
+  for (let i = 0; i < 80; i++) {
+    if (await page.locator(seletor).evaluateAll((l, n) => l[n] !== undefined && l[n] === document.activeElement, qual)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new ErroCurto(`o teclado não chegou a ${seletor}: parou em ${await focoAtual(page)}`)
+}
 export const focoAtual = (page) => page.evaluate(() => document.activeElement?.dataset.foco ?? document.activeElement?.className ?? '')
 // A lista deste endereço, com os dados na tela.
 export async function abrirLista(page, base, f) {
@@ -206,7 +214,7 @@ async function comPainel(contador, contas, fazer, aoAbrir) {
   const previa = await subirPrevia()
   const problemas = []
   let navegador
-  try {
+  await comLimpeza(async () => {
     navegador = await abrirNavegador('chrome', [], { handleSIGINT: false })
     aoAbrir(navegador)
     const contexto = async (conta, { sessao } = {}) => {
@@ -227,52 +235,60 @@ async function comPainel(contador, contas, fazer, aoAbrir) {
     await fazer({ base: previa.base, contas, contexto })
     contador.em('página')
     contador.igual('sem erro de página nem violação de CSP', problemas, [])
-  } finally {
-    await navegador?.close()
-    previa.parar()
-  }
+  }, () => navegador?.close(), () => previa.parar())
 }
 
-// Roda as partes de uma prova ({nome: função}; so: nomes, para rodar só alguns) e devolve o banco como estava.
+// O que toda prova que muda o banco usa: devolve o banco como estava, também com erro ou Ctrl+C.
 // A ordem importa: primeiro volta o que uma execução interrompida deixou; depois as contas, que as capturas apagam e
-// aqui são refeitas; só então se guarda o original.
-// cenario: { criar, apagar } (casos-moderacao.mjs), posto depois de guardar o original e tirado antes de conferir.
+// aqui são refeitas; então se guarda o original, e só depois o cenário é tirado e posto, para um dano do próprio
+// `apagar` aparecer na conferência do fim.
+// cenario: { criar, apagar } (casos-moderacao.mjs). fazer({ contas, guarda, aoAbrir }): aoAbrir(navegador), para o Ctrl+C fechá-lo.
 const PRAZO_DO_FIM = 15000
-export async function rodarPartes(contador, partes, so = Object.keys(partes), cenario = null) {
-  await cenario?.apagar()
-  await recuperarFichas()
+export async function comBancoDeVolta(contador, cenario, fazer) {
+  await recuperarFichas(CENARIO.apagar)
+  if (cenario && cenarioLigado()) throw new ErroCurto('O cenário da Moderação está ligado: rode admin-v1:casos-moderacao -- apagar antes, ou a prova o apagaria.')
   const contas = await contasDeTeste()
   const guarda = guardarFichas()
-  const desfazer = async () => { await cenario?.apagar(); return guarda.desfazer() }
   let navegador
   let interrompida = false
-  // Ctrl+C: sem navegador, a parte em curso falha e passa pelo `finally`, que desfaz. Se ela não cair, desfaz daqui.
+  let falta
+  // guarda.desfazer() roda mesmo se tirar o cenário falhar.
+  const desfazer = () => comLimpeza(() => cenario?.apagar(), async () => { falta = await guarda.desfazer() })
+  // Ctrl+C: sem navegador, a parte em curso falha e passa pela limpeza, que desfaz. Se ela não cair, desfaz daqui.
   const aoInterromper = () => {
     interrompida = true
     console.log('Interrompida: desfazendo o que a prova mudou…')
     navegador?.close().catch(() => {})
-    setTimeout(() => desfazer().finally(() => process.exit(130)), PRAZO_DO_FIM)
+    setTimeout(() => desfazer().catch(() => {}).finally(() => process.exit(130)), PRAZO_DO_FIM)
   }
   process.once('SIGINT', aoInterromper)
-  let falta
-  try {
+  await comLimpeza(async () => {
+    await cenario?.apagar()
     await cenario?.criar()
-    await comPainel(contador, contas, async (o) => {
-      for (const p of so) {
-        contador.em(p)
-        await partes[p]({ ...o, guarda })
-        console.log(`${p}: ${contador.porParte[p]} conferências`)
-      }
-    }, (n) => { navegador = n })
-  } finally {
-    falta = await desfazer()
+    if (interrompida) throw new ErroCurto('Interrompida.')
+    await fazer({ contas, guarda, aoAbrir: (n) => { navegador = n } })
+  }, desfazer, () => {
     process.off('SIGINT', aoInterromper)
+    if (falta?.length) console.log(`Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.`)
+    if (!contasCertas()) console.log('A equipe de teste ficou diferente da fixture: a próxima execução refaz as contas.')
     if (interrompida) {
-      console.log(falta.length ? `Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.` : 'Banco de volta ao original.')
+      if (falta && !falta.length) console.log('Banco de volta ao original.')
       process.exit(130)
     }
-  }
+  })
   contador.em('banco')
-  contador.igual('ocorrências, relatos, contas, notas, acompanhamentos e fotos voltaram ao que eram', falta, [])
+  contador.igual('ocorrências, relatos, contas, pontos, sinais, penalidades, configuração, auditoria, protocolo, notas, acompanhamentos, fotos e relógio voltaram ao que eram', falta, [])
+  contador.conferir('as contas de teste têm as permissões da fixture', contasCertas())
+}
+
+// Roda as partes de uma prova ({nome: função}; so: nomes, para rodar só alguns).
+export async function rodarPartes(contador, partes, so = Object.keys(partes), cenario = null) {
+  await comBancoDeVolta(contador, cenario, ({ contas, guarda, aoAbrir }) => comPainel(contador, contas, async (o) => {
+    for (const p of so) {
+      contador.em(p)
+      await partes[p]({ ...o, guarda })
+      console.log(`${p}: ${contador.porParte[p]} conferências`)
+    }
+  }, aoAbrir))
   return { total: contador.total, falhas: contador.falhas, porParte: contador.porParte }
 }
