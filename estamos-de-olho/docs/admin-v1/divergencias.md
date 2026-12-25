@@ -4,7 +4,7 @@ A semente das provas (`scripts/admin-v1/semear.mjs`) roda o gerador do próprio 
 
 Onde uma regra do servidor não aceita o dado do kit, vale a regra do servidor. Nenhuma regra foi afrouxada, e nenhum valor de `config` muda. Cada diferença está listada abaixo.
 
-Os números são os da execução de 22/12/2026. O SHA-256 da semente é `daf504b3…9ea1d` desde 24/12/2026. Antes foi `ff992798…34dd9` (23/12, quando mudaram só os bairros de teste, item 5) e `3be454d9…0a17d9`. A última troca pôs o caminho da foto nos relatos; todas as contagens de ocorrências, relatos, contas e filas continuam iguais.
+Os números são os da execução de 22/12/2026. O SHA-256 da semente é `0ead8c19…f952635` desde 25/12/2026, quando os bairros de teste passaram a dizer a fonte do contorno (`bairros.fonte`). Antes foi `daf504b3…9ea1d` (24/12), `ff992798…34dd9` (23/12, quando mudaram só os bairros de teste, item 5) e `3be454d9…0a17d9`. A troca de 24/12 pôs o caminho da foto nos relatos. Em todas elas, as contagens de ocorrências, relatos, contas e filas continuaram iguais.
 
 ## Igual ao kit
 
@@ -113,7 +113,7 @@ Visão geral, Mapa e exportações, ao lado das capturas 01 a 06, 35 e 36. Os n�
 - **Ocorrência, não relato (D24):** "Ocorrências recebidas" e "Evolução das ocorrências" no lugar de "Relatos recebidos" e "Evolução dos relatos". No Mapa, com bairro e categoria escolhidos, "Situação das ocorrências" no lugar de "Situação dos relatos".
 - **Nota do rodapé:** sem "Base simulada". Diz os consertos do período, as expiradas (quando há), que as recusadas não entram e que a comparação usa a situação de hoje. Por isso ocupa duas linhas na Visão geral. No Mapa, sai o tempo médio, que é dado da Visão geral.
 - **Categorias:** nomes do app cidadão ("Lixo/entulho", "Calçada danificada", "Árvore (queda/risco/poda)"…). Empates saem na ordem do catálogo, como no kit. O cabeçalho da matriz passa a duas linhas, e as colunas mudam de largura: o nome "Jardim Pacaembu" quebra em duas linhas na matriz, e a linha dele fica mais alta. Na tabela "Últimas ocorrências" da Visão geral, as colunas se deslocam até cerca de 24 px.
-- **Bairros:** o cadastro real tem 447, e só os que têm contorno são desenhados, com o traço simplificado em 0,00005° (cerca de 5 m). Nas provas, são os 74 do kit e mais um do cadastro. Os que têm ocorrências e não têm contorno ficam na caixa "Sem contorno no mapa", com os números. Com contornos à mostra, o crédito inclui "Bairros: © OpenStreetMap (ODbL)".
+- **Bairros:** o cadastro real tem 447, e só os que têm contorno são desenhados, com o traço simplificado em 0,00005° (cerca de 5 m). Nas provas, são os 74 do kit e mais um do cadastro. Os que têm ocorrências e não têm contorno ficam na caixa "Sem contorno no mapa", com os números. Com contornos à mostra, o crédito inclui a fonte deles, que o servidor diz (`bairros.fonte`, `0555`): no cadastro real, "Bairros: © OpenStreetMap (ODbL)", como antes; na pilha descartável, "Bairros: GeoJundiaí e © OpenStreetMap (ODbL)".
 - **Sem bairro:** linha própria nos rankings, na matriz e na caixa "Sem contorno no mapa", sem filtro ao clicar. O minimapa diz quantas ocorrências ficaram fora dele.
 - **Expiradas:** não existe pino para elas. O mapa usa o emblema da categoria, sem pino, e a legenda explica quando há alguma.
 - **Posição das bolhas e enquadramento:** as bolhas do minimapa ficam no centro do cadastro, e o mapa grande é enquadrado pelos centros dos bairros. Com os centros do kit na semente, o resultado é o do kit.
@@ -141,7 +141,7 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 | `nota-mapa` | dado | 03, 04, 05, 06, 36 | além do texto, sai o cálculo do tempo médio |
 | `total-da-matriz` | dado | 03, 04, 05, 06, 36 | o total passa a ser escrito com separador de milhar |
 | `pontos-do-banco` | dado | 03, 04, 05, 06, 08, 36 | os pontos do kit são arredondados em 7 casas, como na semente |
-| `credito-dos-bairros` | layout | 05, 06 | entra o crédito dos contornos do cadastro |
+| `credito-dos-bairros` | layout | 05, 06 | entra o crédito dos contornos à mostra: os de teste, do GeoJundiaí, e o do cadastro, do OpenStreetMap |
 | `contornos-do-banco` | dado | 05, 06 | o kit busca os contornos que o servidor entrega |
 | `contornos-no-mapa` | dado | 05, 06 | e os desenha no mapa |
 | `contornos-no-enquadramento` | dado | 05, 06 | e enquadra o mapa por eles |
@@ -174,7 +174,7 @@ Cada lado foi capturado 5 vezes, e as repetições saíram idênticas.
 ### Decisões do proprietário
 
 1. **Referência trocada: aprovada pelo proprietário em 24/12/2026.** A comparação não usa as imagens oficiais, e sim o kit capturado nesta máquina e, em oito telas, o kit ajustado. As telas 07 e 08 vieram depois da aprovação, com o mesmo método; os ajustes delas estão na tabela acima. O kit pede aprovação para trocar a base de comparação (`LEIA-ME-CLAUDE.md`, linha 221). "Igual ao kit" quer dizer igual a essas referências, não às imagens oficiais.
-2. **Contornos do GeoJundiaí: em aberto, não aprovado.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, enquanto o crédito na tela diz "Bairros: © OpenStreetMap (ODbL)", que vale para o cadastro real. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** O crédito do produto não foi alterado.
+2. **Contornos do GeoJundiaí: em aberto, não aprovado.** A D4 fala dos 12 contornos do kit como dado de teste, e a semente usa os 74. A fonte deles é o GeoJundiaí, e desde o lote 05, parte C3, o crédito na tela diz isso; as imagens 05 e 06 guardadas são anteriores e ainda mostram o crédito errado. A permissão de redistribuir, citada na D4, está pendente. **As imagens 05 e 06 (`provas/produto` e `provas/diff`) não podem ser enviadas ao GitHub antes da decisão.** No cadastro real, o crédito continua igual, porque já era verdadeiro.
 
 ## Lote 04 (ocorrências e ficha)
 

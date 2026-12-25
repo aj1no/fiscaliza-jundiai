@@ -7,6 +7,7 @@ import { estiloCidade } from '../v5/cartografia.js'
 import { desenharPinos } from '../v5/pinos.js'
 import { CATEGORIAS, srcMascote } from '../categorias.js'
 import { no } from '../dom.js'
+import { creditoDosBairros } from './mapa-classes.js'
 
 export { maplibregl }
 
@@ -30,12 +31,14 @@ export function criarMapaDoPainel(caixa, opcoes) {
   m.addControl(new maplibregl.NavigationControl({ showCompass: false }), 'top-right')
   const credito = no('span', 'map-credit', 'GeoJundiaí · ')
   credito.append(link('© OpenStreetMap', 'https://www.openstreetmap.org/copyright'))
-  const dosBairros = no('span', null, ' · Bairros: ')
-  dosBairros.append(link('© OpenStreetMap (ODbL)', 'https://www.openstreetmap.org/copyright'))
-  dosBairros.hidden = true
+  const dosBairros = no('span')
   credito.append(dosBairros)
   caixa.append(credito)
-  return { mapa: m, creditarBairros: (v) => { dosBairros.hidden = !v } }
+  const creditarBairros = (fontes) => {
+    dosBairros.replaceChildren(...creditoDosBairros(fontes).flatMap(({ texto, href }, i) => [i ? ' e ' : ' · Bairros: ', href ? link(texto, href) : texto]))
+    dosBairros.normalize() // um texto só: partido, o navegador muda o espaço entre as letras
+  }
+  return { mapa: m, creditarBairros }
 }
 
 // O mapa pequeno da ficha (dash.js:851-853): um ponto só, sem controles; o crédito fica na linha embaixo dele.

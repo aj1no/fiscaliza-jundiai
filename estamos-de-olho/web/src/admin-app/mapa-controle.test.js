@@ -40,8 +40,9 @@ let importar
 const criar = () => {
   aviso = document.createElement('div')
   acoes = { aoAbrirPonto: vi.fn(), aoEscolherNoCalor: vi.fn(), aoEscolherArea: vi.fn(), avisar: vi.fn() }
-  return criarControleDoMapa({ caixa: document.createElement('div'), aviso, vista, contornos: new Map([['geo', { features: [] }]]), importar, ...acoes })
+  return criarControleDoMapa({ caixa: document.createElement('div'), aviso, vista, contornos: new Map([['geo', { features: [], fontes: ['geojundiai', 'osm'] }]]), importar, ...acoes })
 }
+let creditadas
 const abrir = async () => {
   const c = criar()
   await c.mostrar()
@@ -57,13 +58,24 @@ beforeEach(() => {
   importar = vi.fn(async () => ({
     maplibregl: { Popup: Dica, LngLatBounds: Limites },
     carregarImagens: async () => ({}), porImagens() {},
-    criarMapaDoPainel: () => ({ mapa: m, creditarBairros() {} }),
+    criarMapaDoPainel: () => ({ mapa: m, creditarBairros: (f) => { creditadas = f } }),
     marcador: () => ({ remove() {} }),
   }))
 })
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
 
 const falharRecarga = (c) => { vista.d = null; c.vazio() }
+
+describe('crédito dos contornos', () => {
+  it('em Bairros, as fontes que o servidor disse; nos outros modos, nenhuma', async () => {
+    vista.modo = 'areas'
+    const c = await abrir()
+    expect(creditadas).toEqual(['geojundiai', 'osm'])
+    vista.modo = 'heat'
+    c.pintarModo()
+    expect(creditadas).toEqual([])
+  })
+})
 
 describe('recarga que falha: nada do recorte anterior fica no mapa', () => {
   it('em Bairros, os contornos pintados somem (cinza quer dizer "Sem dados", então não serve)', async () => {

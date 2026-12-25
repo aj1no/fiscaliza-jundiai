@@ -1,7 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { CORES_TAXA, CORES_VOLUME, SEM_DADOS, criarEscala, pontosParaMapa, resumoDosPontos, separarContornos, tamanhoDoGrupo } from './mapa-classes.js'
+import { CORES_TAXA, CORES_VOLUME, SEM_DADOS, creditoDosBairros, criarEscala, pontosParaMapa, resumoDosPontos, separarContornos, tamanhoDoGrupo } from './mapa-classes.js'
 
 const b = (bairro_id, nome, total, resolvidos, tem_contorno = true, centro = { lat: -23, lng: -46 }) => ({ bairro_id, nome, total, resolvidos, tem_contorno, centro })
+
+describe('crédito dos contornos', () => {
+  const texto = (f) => creditoDosBairros(f).map((x) => x.texto).join(' e ')
+  it('cadastro real: o mesmo texto de sempre, com o endereço da licença', () => {
+    expect(creditoDosBairros(['osm'])).toEqual([{ texto: '© OpenStreetMap (ODbL)', href: 'https://www.openstreetmap.org/copyright' }])
+  })
+  it('contornos do GeoJundiaí não são creditados ao OpenStreetMap', () => {
+    expect(texto(['geojundiai'])).toBe('GeoJundiaí')
+    expect(texto(['geojundiai', 'osm'])).toBe('GeoJundiaí e © OpenStreetMap (ODbL)')
+  })
+  it('nada desenhado ou ainda não lido: sem crédito', () => {
+    expect(creditoDosBairros([])).toEqual([])
+    expect(creditoDosBairros(undefined)).toEqual([])
+  })
+})
 
 describe('classes de quantidade (kit: colorScale)', () => {
   it('cinco classes iguais até o maior total', () => {

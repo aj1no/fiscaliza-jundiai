@@ -206,7 +206,7 @@ export function criarControleDoMapa({ caixa, aviso, vista, contornos, avisar, ao
     for (const id of CONTORNO) m.setLayoutProperty(id, 'visibility', visivel(areas && vista.d))
     m.setLayoutProperty('heat', 'visibility', visivel(vista.modo === 'heat'))
     m.setLayoutProperty('pinos', 'visibility', visivel(vista.modo === 'points'))
-    creditar(areas)
+    creditar(areas ? contornos.get('geo')?.fontes : [])
     if (areas && vista.d) {
       const escala = criarEscala({ taxa: vista.taxa, maior: maiorTotal(vista.d.bairros) })
       const cores = vista.d.bairros.filter((b) => b.tem_contorno).flatMap((b) => [b.bairro_id, escala.cor(b.total, b.resolvidos)])

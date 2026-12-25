@@ -74,8 +74,8 @@ describe('traduzir', () => {
     expect(r.sql).toContain("Descrição d''exemplo")
   })
   it('bairros: os do kit com o centro do kit; os outros contornos sem centro nem ocorrência', () => {
-    expect(r.sql).toMatch(new RegExp(`\\(${BAIRRO_BASE}, 'Centro', .*'SRID=4326;POINT\\(-46\\.8500000 -23\\.1500000\\)'\\)`))
-    expect(r.sql).toMatch(new RegExp(`\\(${BAIRRO_BASE + 1}, 'ALVORADA', .*, null\\)`))
+    expect(r.sql).toMatch(new RegExp(`\\(${BAIRRO_BASE}, 'Centro', .*'SRID=4326;POINT\\(-46\\.8500000 -23\\.1500000\\)', 'geojundiai'\\)`))
+    expect(r.sql).toMatch(new RegExp(`\\(${BAIRRO_BASE + 1}, 'ALVORADA', .*, null, 'geojundiai'\\)`))
     expect(r.resumo.bairros).toBe(2)
   })
   it('cria perfis para o diretório do kit e para as contas das penalidades', () => {

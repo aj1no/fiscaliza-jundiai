@@ -10,6 +10,11 @@ export const SEM_DADOS = '#b7c6c3'
 const CORTES_TAXA = [0, 30, 40, 50, 60]
 const ROTULOS_TAXA = ['<30%', '30 a <40%', '40 a <50%', '50 a <60%', '≥60%']
 
+// Crédito dos contornos pelas fontes que o servidor diz (admin_bairros_contornos). O cadastro real é todo do
+// OpenStreetMap; os bairros de teste da pilha descartável são do GeoJundiaí.
+const FONTES = { geojundiai: { texto: 'GeoJundiaí' }, osm: { texto: '© OpenStreetMap (ODbL)', href: 'https://www.openstreetmap.org/copyright' } }
+export const creditoDosBairros = (fontes = []) => fontes.map((f) => FONTES[f] ?? { texto: f })
+
 // {rotulos, cores, cor(total, resolvidos)}. A quantidade tem até cinco classes iguais até o maior total do
 // recorte; a taxa tem classes fixas. Total 0 é "Sem dados", diferente de taxa 0%.
 export function criarEscala({ taxa, maior }) {

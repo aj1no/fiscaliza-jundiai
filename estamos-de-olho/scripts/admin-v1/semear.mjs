@@ -172,11 +172,11 @@ export function traduzir(dados) {
 
   const geom = (g) => `extensions.st_multi(extensions.st_setsrid(extensions.st_geomfromgeojson(${q(JSON.stringify(g))}), 4326))`
   dados.bairros.forEach((nome, i) => {
-    t.bairros.push(`(${BAIRRO_BASE + i}, ${q(nome)}, ${geom(dados.contornos[i])}, ${ponto(dados.centros[i])})`)
+    t.bairros.push(`(${BAIRRO_BASE + i}, ${q(nome)}, ${geom(dados.contornos[i])}, ${ponto(dados.centros[i])}, 'geojundiai')`)
   })
   // Os outros contornos que o mapa do kit pinta de "Sem dados". O kit não tem centro (nem nome no mapa) para eles.
   dados.outros.forEach(({ nome, contorno }, i) => {
-    t.bairros.push(`(${BAIRRO_BASE + dados.bairros.length + i}, ${q(nome)}, ${geom(contorno)}, null)`)
+    t.bairros.push(`(${BAIRRO_BASE + dados.bairros.length + i}, ${q(nome)}, ${geom(contorno)}, null, 'geojundiai')`)
   })
 
   for (const x of registros) {
@@ -267,8 +267,8 @@ export function traduzir(dados) {
     'begin;',
     "set local search_path = public, extensions, app, pg_temp;",
     '-- bairros de teste (D4), ids a partir de 9001: os 12 do kit, com o contorno de bairros.json e o centro de',
-    '-- busca.json, e os outros contornos do mesmo arquivo, sem ocorrências',
-    lote('insert into public.bairros (id, nome, geom, centro) values', t.bairros),
+    '-- busca.json, e os outros contornos do mesmo arquivo, sem ocorrências. A fonte deles é o GeoJundiaí',
+    lote('insert into public.bairros (id, nome, geom, centro, fonte) values', t.bairros),
     lote('insert into public.perfis (id, apelido, criado_em, banido, em_observacao, observacao_desde) values', t.perfis),
     lote('insert into public.problemas (id, protocolo, categoria, ponto, bairro_id, status, criado_em, publicado_em, resolvido_em, em_analise, analise_motivo) values', t.problemas),
     `select setval('public.problemas_protocolo_seq', ${maxProtocolo});`,
