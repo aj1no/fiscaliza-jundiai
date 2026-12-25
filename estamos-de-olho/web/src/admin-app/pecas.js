@@ -31,6 +31,9 @@ export function linhaInfo(texto) {
   return d
 }
 
+// A página pedida por uma seta: um segundo clique chega antes da resposta e não pode sair de 1 à última.
+export const paginaCerta = (n, paginas) => Math.max(1, Math.min(n, paginas))
+
 export const vazio = (texto = 'Nenhum registro neste recorte.') => no('div', 'empty', texto)
 export const carregando = () => { const d = vazio('Carregando…'); d.setAttribute('role', 'status'); return d }
 

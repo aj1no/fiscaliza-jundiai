@@ -120,6 +120,22 @@ describe('cartões, abas e pedidos', () => {
     expect(cartao('Validações').textContent).toContain('—')
     lista = outra
   })
+  it('"Conta #…", como a tela escreve, busca pelo número', async () => {
+    await abrir()
+    const campo = barra.antes[0].querySelector('input')
+    for (const [digitado, enviado] of [['Conta #abcdef12', '#abcdef12'], ['  conta  #abcdef12 ', '#abcdef12'], ['Conta suspeita', 'Conta suspeita']]) {
+      campo.value = digitado; campo.disparar('input'); campo.disparar('keydown', { key: 'Enter', preventDefault() {} }); await assentar()
+      expect(ultima().p_filtros.busca).toBe(enviado)
+    }
+  })
+  it('cliques rápidos nas setas nunca saem de 1 a última', async () => {
+    await abrir()
+    const cliques = async (chave, n) => { const b = comDado(raiz, 'foco', chave); for (let i = 0; i < n; i++) b.click(); await assentar() }
+    await cliques('proxima', 3)
+    await cliques('anterior', 3)
+    expect(filas().map((f) => f.p_pagina)).toEqual([1, 2, 2, 2, 1, 1, 1])
+    expect(texto()).toContain('JO-00001')
+  })
   it('uma página que deixou de existir volta para a última', async () => {
     await abrir()
     comDado(raiz, 'foco', 'proxima').click(); await assentar()

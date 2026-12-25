@@ -211,6 +211,17 @@ describe('respostas e páginas', () => {
     expect(raiz.textContent).toContain('JO-00002')
     expect(raiz.textContent).not.toContain('JO-00001')
   })
+  it('cliques rápidos nas setas nunca saem de 1 a última', async () => {
+    responder = (nome) => (nome === 'admin_ocorrencias_listar' ? resposta([linha(1)], 12) : [])
+    abrir()
+    await assentar()
+    for (const [chave, certa] of [['pagina-proxima', 2], ['pagina-anterior', 1]]) {
+      const b = comDado(raiz, 'foco', chave)
+      b.click(); b.click(); b.click()
+      expect(ultima().p_pagina).toBe(certa)
+      await assentar()
+    }
+  })
   it('página além do fim volta à última', async () => {
     abrir()
     await assentar()

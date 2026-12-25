@@ -68,6 +68,7 @@ export function abrirFicha(primeiro, {
   let ficha = null
   let lugar = null
   let aba = abaInicial
+  let velha = null // depois de uma decisão, com outra aba à vista: Resumo espera a releitura. { erro } se ela falhou
   let resultado = null // a decisão que acabou de ser registrada aqui
   let fotos = null
   let mapa = null
@@ -131,7 +132,8 @@ export function abrirFicha(primeiro, {
   pe.append(anterior, meio, proxima)
   sheet.append(cabeca, corpo, pe)
 
-  const avisarAqui = (t) => { aviso.textContent = t; aviso.hidden = !t }
+  // certo: o que deu certo não sai na cor de erro.
+  const avisarAqui = (t, { certo = false } = {}) => { aviso.textContent = t; aviso.hidden = !t; aviso.className = 'ficha-aviso' + (certo ? ' certo' : '') }
 
   function soltarMidia() {
     vez++
@@ -146,7 +148,7 @@ export function abrirFicha(primeiro, {
     if (novo !== primeiro) aoSairDaPrimeira?.()
     if (novo !== item) resultado = null
     item = novo
-    ficha = null
+    ficha = velha = null
     soltarMidia()
     avisarAqui('')
     corpo.setAttribute('aria-busy', 'true')
@@ -175,6 +177,25 @@ export function abrirFicha(primeiro, {
     if (aviso.hidden) avisarAqui(falhaDaNota(novo.id))
     pintarCabeca()
     pintarCorpo()
+  }
+
+  // Uma decisão chegou com a pessoa em Histórico ou Notas: a ficha é relida por baixo. O campo da nota, com o texto e
+  // o foco, fica como está; Resumo não mostra o caso antigo enquanto isso.
+  async function relerPorBaixo() {
+    const minha = velha = {}
+    procurarLugar()
+    let r
+    let erro
+    try { r = await lerFicha((s) => dados.rpc('admin_ocorrencia_ficha', { p_problema: item.id }, { sinal: s })) } catch (e) { erro = e }
+    if (r?.velha || velha !== minha || sinal.aborted) return
+    if (erro) velha = { erro }
+    else {
+      velha = null
+      Object.assign(ficha, r.dados) // o mesmo objeto: a aba Notas à vista escreve nele
+      juntarNotas(item.id, ficha)
+      pintarCabeca()
+    }
+    if (aba === 'Resumo' || (aba === 'Histórico' && !erro)) pintarCorpo()
   }
 
   async function procurarLugar() {
@@ -258,6 +279,10 @@ export function abrirFicha(primeiro, {
     if (!ficha) return
     soltarMidia()
     for (const b of abas.children) b.setAttribute('aria-pressed', String(b.dataset.pane === aba))
+    if (velha && aba === 'Resumo') {
+      corpo.replaceChildren(velha.erro ? estadoDoErro(velha.erro, () => { relerPorBaixo(); pintarCorpo(); titulo.focus({ preventScroll: true }) }) : carregando())
+      return
+    }
     const partes = { Resumo: pintarResumo, 'Histórico': () => pintarLinhaDoTempo(ficha), Notas: abaDeNotas }[aba]()
     const cabecaDeFora = deFora ? contexto?.(item) : null
     corpo.replaceChildren(...[cabecaDeFora, ...partes].filter(Boolean))
@@ -286,6 +311,11 @@ export function abrirFicha(primeiro, {
       caixa.append(...pintarRevisao({
         registro: item.id, nome: protocoloTexto(f.protocolo), itens: m.itens, podeDecidir: m.pode_decidir && can('moderacao', 'w'),
         relatos: f.relatos, dados, avisar, aoDecidir,
+        aoDescartar() {
+          const nova = pintarModeracao()
+          caixa.replaceWith(nova)
+          ;(focoDaRevisao(nova) ?? titulo).focus({ preventScroll: true })
+        },
       }))
       const nota = notaDaUltima(f)
       if (nota) caixa.append(nota)
@@ -438,10 +468,12 @@ export function abrirFicha(primeiro, {
     avisar: avisarAqui,
     salvou(id) { if (ficha && id === item.id) juntarNotas(id, ficha) },
     marcou(id, ligado) { if (ficha && id === item.id) { ficha.acompanhando = ligado; pintarMarca() } },
-    async releu(r) {
+    async releu(r, texto) {
       if (r) resultado = r
+      if (aba !== 'Resumo' && ficha) { avisarAqui(texto, { certo: Boolean(r) }); return relerPorBaixo() }
       titulo.focus({ preventScroll: true })
       await mostrar(item)
+      if (!sinal.aborted && !corpo.querySelector('div#review-box')) avisarAqui(texto, { certo: Boolean(r) })
       if (document.activeElement === titulo && !sinal.aborted) focoDaRevisao(corpo.querySelector('div#review-box'))?.focus({ preventScroll: true })
     },
     esvaziar() {

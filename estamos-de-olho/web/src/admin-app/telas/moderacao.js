@@ -9,7 +9,7 @@ import { arte, etiqueta } from '../detalhe.js'
 import { abrirDialogo } from '../dialogo.js'
 import { SEM_BAIRRO, contagem, data, diaDe, diasEntre, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
 import { icone } from '../icones.js'
-import { botao, carregando, estadoDoErro, linhaInfo } from '../pecas.js'
+import { botao, carregando, estadoDoErro, linhaInfo, paginaCerta } from '../pecas.js'
 import { registrarCache } from '../sessao.js'
 import { paraServidor } from '../filtros.js'
 import { TIPOS_DA_FILA, iconeDaFila, nomeDaConta, rotuloDaRevisao } from './decisao.js'
@@ -23,6 +23,8 @@ const ACOES = { aprovacao: 'Aprovado', recusa: 'Recusado', decisao: 'Decisão da
 const PADRAO = { tipo: null, historico: false, antigas: false, busca: '', observadas: false, doEndereco: false }
 const fila = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) } })
 
+// A tela escreve "Conta #abcdef12"; o servidor procura a conta por "#abcdef12".
+const buscaDaConta = (t) => t.trim().replace(/^conta\s+(?=#)/i, '')
 const nomeDoTipo = (tipo) => TIPOS_DA_FILA.find(([t]) => t === tipo)?.[1] ?? 'Outros'
 const rotuloDaDecisao = (x) => x.rotulo ?? ACOES[x.acao] ?? 'Decisão da equipe'
 const chaveDe = (x) => (x.id != null ? 'decisao:' + x.id : x.item)
@@ -108,7 +110,7 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
   const escolha = () => {
     const { bairro, categoria, de, ate } = paraServidor(recorte.atual())
     return {
-      p_filtros: { de, ate, bairro, categoria, busca: fila.busca.trim() || null },
+      p_filtros: { de, ate, bairro, categoria, busca: buscaDaConta(fila.busca) || null },
       p_aba: fila.historico ? 'historico' : 'pendentes', p_tipo: fila.tipo, p_ordem: fila.antigas ? 'antigas' : 'recentes',
     }
   }
@@ -244,7 +246,7 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
       const b = comFoco(botao('', icone(desenho)), chave)
       b.setAttribute('aria-label', rotulo)
       b.disabled = pagina + n < 1 || pagina + n > paginas
-      b.addEventListener('click', () => { pagina += n; bloco.carregar(); caixa.scrollIntoView({ block: 'start' }) })
+      b.addEventListener('click', () => { pagina = paginaCerta(pagina + n, paginas); bloco.carregar(); caixa.scrollIntoView({ block: 'start' }) })
       return b
     }
     const ferramentas = no('div', 'tools')

@@ -46,6 +46,7 @@ export function abrirConta({ item, conta_id, apelido }, { dados, can, avisar, ao
   sheet.append(cabeca, corpo)
 
   async function mostrar() {
+    aviso.hidden = true
     corpo.setAttribute('aria-busy', 'true')
     corpo.inert = true
     let r
@@ -57,21 +58,35 @@ export function abrirConta({ item, conta_id, apelido }, { dados, can, avisar, ao
     const saiu = erro?.codigo === 'nao_encontrado' // liberada: não está mais na fila nem em observação
     if (erro && !saiu) return corpo.replaceChildren(estadoDoErro(erro, () => { titulo.focus({ preventScroll: true }); mostrar() }))
     const d = r?.dados
-    const caixa = no('div')
-    caixa.id = 'review-box'
     if (d?.contas[0]) quem.textContent = [d.contas[0].apelido, 'criada em ' + data(d.contas[0].criada_em)].filter(Boolean).join(' · ')
-    caixa.append(...pintarRevisao({ registro: item, nome, itens: d ? [d] : [], podeDecidir: can('moderacao', 'w'), dados, avisar, aoDecidir }))
-    if (resultado) caixa.append(notaDaDecisao({ titulo: `${resultado.titulo} · ${resultado.nome}`, efeito: resultado.efeito, motivo: resultado.motivo }))
-    else if (saiu) caixa.append(no('p', null, 'Esta conta não está mais na fila de revisão nem em observação.'))
+    const caixa = pintarCaixa(d, saiu)
     corpo.replaceChildren(caixa)
     if (document.activeElement === titulo) focoDaRevisao(caixa)?.focus({ preventScroll: true })
+  }
+  function pintarCaixa(d, saiu) {
+    const caixa = no('div')
+    caixa.id = 'review-box'
+    const aoDescartar = () => {
+      const nova = pintarCaixa(d, saiu)
+      corpo.replaceChildren(nova)
+      ;(focoDaRevisao(nova) ?? titulo).focus({ preventScroll: true })
+    }
+    caixa.append(...pintarRevisao({ registro: item, nome, itens: d ? [d] : [], podeDecidir: can('moderacao', 'w'), dados, avisar, aoDecidir, aoDescartar }))
+    if (resultado) caixa.append(notaDaDecisao({ titulo: `${resultado.titulo} · ${resultado.nome}`, efeito: resultado.efeito, motivo: resultado.motivo }))
+    else if (saiu) caixa.append(no('p', null, 'Esta conta não está mais na fila de revisão nem em observação.'))
+    return caixa
   }
 
   const encerrar = () => { controle.abort(); deixarLugar(eu) }
   const eu = {
     id: () => item,
-    avisar(t) { aviso.textContent = t; aviso.hidden = !t },
-    releu(r) { if (r) resultado = r; titulo.focus({ preventScroll: true }); return mostrar() },
+    avisar(t, { certo = false } = {}) { aviso.textContent = t; aviso.hidden = !t; aviso.className = 'ficha-aviso' + (certo ? ' certo' : '') },
+    async releu(r, texto) {
+      if (r) resultado = r
+      titulo.focus({ preventScroll: true })
+      await mostrar()
+      if (!controle.signal.aborted && !corpo.querySelector('div#review-box')) eu.avisar(texto, { certo: Boolean(r) })
+    },
     esvaziar() { encerrar(); sheet.replaceChildren() },
   }
   tomarLugar(eu)

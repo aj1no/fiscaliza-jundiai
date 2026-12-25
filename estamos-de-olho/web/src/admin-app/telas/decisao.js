@@ -33,10 +33,15 @@ const JEITO = {
   falso: { status: true, confirma: 'Confirmar decisão', perigo: true },
 }
 const jeitoDe = (d) => JEITO[d] ?? { classe: 'btn', confirma: 'Confirmar decisão' }
+// O título do formulário na análise de publicação é o do kit. Nos outros casos, o rótulo do servidor.
+const TITULOS_DA_PUBLICACAO = { aprovar: 'Aprovar relato', recusar: 'Recusar relato' }
 const STATUS = 'status' // o botão "Alterar status", que reúne as decisões com `status`
 
 // Depois destes erros, o que a ficha mostra não vale mais.
 const RELER = new Set(['estado_mudou', 'nao_elegivel', 'nao_encontrado', 'decisao_invalida', 'alvo_da_equipe'])
+
+// Sem resposta certa: o servidor pode ter gravado a decisão e a resposta ter se perdido. Nunca "não foi registrada".
+const INCERTOS = new Set(['rede', 'desconhecido'])
 
 // ===== motivos por enviar =====
 // chave → { registro, escolha, decisao, motivo, intencao, enviando, falha, repintar }. escolha: o botão clicado.
@@ -85,14 +90,17 @@ async function enviar(r, { objeto, rpc, args, nome }, { dados, avisar, aoDecidir
   } catch (e) {
     if (daConta.aborted || e.codigo === 'abortado') return
     r.enviando = false
-    r.falha = e.message
+    const incerta = INCERTOS.has(e.codigo)
+    r.falha = incerta ? 'Não foi possível confirmar se a decisão foi registrada. ' + e.message : e.message
+    const minha = incerta ? r.falha : `A decisão não foi registrada. ${e.message}`
+    const outra = `${incerta ? `Não foi possível confirmar se a decisão sobre ${nome} foi registrada.` : `A decisão sobre ${nome} não foi registrada.`} ${e.message} O motivo ficou na ficha.`
     if (RELER.has(e.codigo) || e.codigo === 'operacao_reutilizada') r.intencao.concluir()
     const reler = RELER.has(e.codigo)
     const ficha = minhaFicha()
-    if (reler) aoDecidir?.()
-    if (ficha && reler) return ficha.releu(null)
+    if (reler || incerta) aoDecidir?.()
+    if (ficha && reler) return ficha.releu(null, outra)
     if (ficha && r.naTela?.()) return r.repintar()
-    dizerFalha(r.registro, { minha: `A decisão não foi registrada. ${e.message}`, outra: `A decisão sobre ${nome} não foi registrada. ${e.message} O motivo ficou na ficha.` }, avisar)
+    dizerFalha(r.registro, { minha, outra }, avisar)
     return
   }
   if (daConta.aborted) return
@@ -101,9 +109,9 @@ async function enviar(r, { objeto, rpc, args, nome }, { dados, avisar, aoDecidir
   for (const [k, v] of rascunhos) if (v === r) rascunhos.delete(k)
   aoDecidir?.()
   const ficha = minhaFicha()
-  if (ficha) return ficha.releu(resultado)
   const texto = `Decisão registrada: ${nome}. ${resultado.efeito}`
-  if (fichaAberta()) fichaAberta().avisar(texto)
+  if (ficha) return ficha.releu(resultado, texto)
+  if (fichaAberta()) fichaAberta().avisar(texto, { certo: true })
   else avisar(texto)
 }
 
@@ -119,8 +127,8 @@ export function notaDaDecisao({ titulo, efeito, motivo, sub }) {
 }
 
 // registro: o id da ficha (ocorrência ou item de conta). nome: como dizer dela em outro lugar. relatos: os da ficha.
-// aoDecidir(): a decisão mudou o que está na tela de trás. Devolve os nós, sem nada quando não há item nem motivo por enviar.
-export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = [], dados, avisar, aoDecidir }) {
+// aoDecidir(): a decisão mudou o que está na tela de trás. aoDescartar(): o bloco precisa ser refeito. Devolve os nós, sem nada quando não há item nem motivo por enviar.
+export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = [], dados, avisar, aoDecidir, aoDescartar }) {
   const alvos = []
   const partes = itens.flatMap(pintarItem)
   // Um motivo escrito para um item que saiu da fila não some sem a pessoa saber.
@@ -128,7 +136,7 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
     if (alvos.some((a) => a.chave === chave) || r.enviando || !r.motivo.trim()) continue
     const d = notaDaDecisao({ titulo: 'Este caso não está mais na fila', efeito: r.falha, motivo: 'Motivo que você escreveu: ' + r.motivo.trim() })
     const descartar = botao('btn', 'Descartar')
-    descartar.addEventListener('click', () => { rascunhos.delete(chave); d.remove() })
+    descartar.addEventListener('click', () => { rascunhos.delete(chave); aoDescartar() })
     d.append(descartar)
     partes.push(d)
   }
@@ -151,7 +159,7 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
         ...(doRelato ? { p_relato: item.objeto_id } : { p_problema: item.objeto_id, p_motivo_fila: item.motivo_fila }),
         p_decisao: d.decisao, p_motivo: motivo, p_estado_esperado: item.estado_esperado,
       },
-    }))]
+    }), undefined, item.motivo_fila === 'publicacao' ? TITULOS_DA_PUBLICACAO : undefined)]
   }
 
   function pintarDenuncias({ denuncias, objeto_id }) {
@@ -193,7 +201,7 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
   }
 
   // Os botões e o formulário de um alvo. pedir(decisão, motivo): a chamada inteira.
-  function pintarDecisoes(chave, permitidas, pedir, efeitoDe = (d) => d.efeito) {
+  function pintarDecisoes(chave, permitidas, pedir, efeitoDe = (d) => d.efeito, titulos = {}) {
     if (!podeDecidir || !permitidas.length) return []
     const alvo = { chave, fechar }
     alvos.push(alvo)
@@ -250,7 +258,7 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
       x.setAttribute('aria-label', 'Cancelar decisão')
       x.addEventListener('click', cancelar)
       const topo = no('div', 'row')
-      topo.append(no('h3', null, o.rotulo), x)
+      topo.append(no('h3', null, titulos[o.escolha] ?? o.rotulo), x)
       form.append(topo)
       let novo = null
       if (r.escolha === STATUS) {

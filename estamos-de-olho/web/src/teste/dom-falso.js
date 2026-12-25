@@ -23,7 +23,8 @@ export class NoFalso {
   getAttribute(k) { return this.attributes.has(k) ? this.attributes.get(k) : null }
   append(...nos) { for (const n of nos) { if (n.parent) n.remove(); n.parent = this; this.children.push(n) } }
   prepend(...nos) { for (const n of [...nos].reverse()) { if (n.parent) n.remove(); n.parent = this; this.children.unshift(n) } }
-  replaceChildren(...nos) { this.children = []; this._texto = ''; this.append(...nos) }
+  replaceChildren(...nos) { for (const c of this.children) c.parent = null; this.children = []; this._texto = ''; this.append(...nos) }
+  replaceWith(no) { const p = this.parent; if (!p) return; no.remove(); p.children[p.children.indexOf(this)] = no; no.parent = p; this.parent = null }
   remove() { if (this.parent) { this.parent.children = this.parent.children.filter((c) => c !== this); this.parent = null } }
   addEventListener(tipo, fn, opcoes) { (this.ouvintes.get(tipo) ?? this.ouvintes.set(tipo, []).get(tipo)).push({ fn, once: !!opcoes?.once }) }
   disparar(tipo, evento = {}) {

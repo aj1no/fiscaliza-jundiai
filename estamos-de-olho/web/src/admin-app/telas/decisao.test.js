@@ -49,7 +49,7 @@ const enviar = async () => { form().disparar('submit', { preventDefault() {} });
 const base = (letras) => {
   const cliente = { rpc: (nome, args) => {
     chamadas.push({ nome, args })
-    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? ficha(moderacao, extraDaFicha) : nome === 'admin_sinal_detalhe' ? detalhe() : decidir(nome, args)))
+    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? Promise.resolve(moderacao).then((m) => ficha(m, extraDaFicha)) : nome === 'admin_sinal_detalhe' ? detalhe() : decidir(nome, args)))
     return r.then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
   } }
   return { dados: criarDados({ cliente }), cliente, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), avisar, aoDecidir }
@@ -116,6 +116,7 @@ describe('formulário', () => {
     await abrir()
     b('Aprovar').click()
     expect(form().textContent).toContain('Efeito de Aprovar')
+    expect(form().querySelector('h3').textContent).toBe('Aprovar relato')
     const enviarB = () => form().querySelectorAll('button').at(-1)
     expect([enviarB().textContent, enviarB().disabled, area().maxLength]).toEqual(['Confirmar aprovação', true, 500])
     expect(document.activeElement).toBe(area())
@@ -145,6 +146,39 @@ describe('formulário', () => {
     expect(area().value).toBe('')
     b('Aprovar').click()
     expect(area().value).toBe('Meia frase')
+  })
+  it('na publicação o título é o do kit, e o botão continua curto; no conserto, na denúncia e na conta, o do servidor', async () => {
+    const conserto = publicacao({ item: 'problema:id-1:resolucao', causa: 'resolucao', motivo_fila: 'resolucao' })
+    const titulos = []
+    for (const [item, rotulo] of [[publicacao(), 'Recusar'], [conserto, 'Recusar'], [denuncia(), 'Ocultar relato'], [deConta(), 'Liberar conta']]) {
+      moderacao = com(item)
+      await abrir()
+      b(rotulo).click()
+      titulos.push(form().querySelector('h3').textContent)
+      fecharTodos(); desmontarTudo(); await assentar()
+    }
+    expect(titulos).toEqual(['Recusar relato', 'Recusar', 'Ocultar relato', 'Liberar conta'])
+  })
+  it('fraude com duas contas: cada uma com a sua caixa, a sua decisão e os seus sinais', async () => {
+    const outra = '99999999-0000-0000-0000-000000000000'
+    decidir = () => ({ caso: 'mantida', rotulo: 'Observação mantida', efeito: 'Nenhum problema mudou.' })
+    moderacao = com(deConta([
+      umaConta({ conta_id: CONTA, estado_esperado: { conta: 1 } }),
+      umaConta({ conta_id: outra, apelido: 'beto', estado_esperado: { conta: 2 }, sinais: [sinal('s2')], decisoes_permitidas: [dec('liberar', 'Liberar conta', 'Voltam.', { sinais: ['s2'] }), dec('manter', 'Manter em observação', 'Continua.', { sinais: ['s2'] })] }),
+    ], { item: 'fraude:id-1', tipo: 'fraude', causa: 'grupinho', causa_rotulo: 'Atuação em grupo' }))
+    await abrir()
+    expect(caixa().querySelectorAll('.signal')).toHaveLength(3)
+    const liberar = caixa().querySelectorAll('button').filter((x) => x.textContent === 'Liberar conta')
+    expect(liberar).toHaveLength(2)
+    liberar[0].click(); escrever('Da primeira')
+    liberar[1].click()
+    expect(document.querySelectorAll('form#decision')).toHaveLength(1)
+    expect(form().textContent).toContain('A decisão se aplica à conta #99999999.')
+    escrever('Da segunda'); await enviar()
+    expect(decisoes()).toHaveLength(1)
+    expect(decisoes()[0].args).toMatchObject({ p_usuario: outra, p_sinais: ['s2'], p_estado_esperado: { conta: 2 }, p_motivo: 'Da segunda' })
+    caixa().querySelectorAll('button').filter((x) => x.textContent === 'Liberar conta')[0].click()
+    expect(area().value).toBe('Da primeira')
   })
   it('verificação: Continua aberto e, em Alterar status, Resolvido ou Falso', async () => {
     moderacao = com(verificacao())
@@ -235,7 +269,7 @@ describe('envio', () => {
     await enviar()
     expect(leituras()).toBe(2)
     expect(aoDecidir).toHaveBeenCalledTimes(1)
-    expect(form().textContent).toContain('Esta ficha já foi analisada por outra pessoa. Atualize a ficha.')
+    expect(form().textContent).toContain('Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.')
     expect(area().value).toBe('Conferido')
     await enviar()
     expect(decisoes()[1].args.p_estado_esperado).toBe(novo)
@@ -248,9 +282,22 @@ describe('envio', () => {
     await enviar()
     expect(form()).toBe(null)
     expect(caixa().textContent).toContain('Conferido')
-    expect(caixa().textContent).toContain('já foi analisada por outra pessoa')
+    expect(caixa().textContent).toContain('Este caso mudou enquanto você decidia')
+    b('Descartar').focus()
     b('Descartar').click()
     expect(caixa().textContent).not.toContain('Conferido')
+    expect(caixa().textContent).toContain('Aguardando validação da comunidade')
+    expect(document.activeElement.id).toBe('case-title')
+  })
+  it('descartar com outra decisão à vista: o foco vai para ela', async () => {
+    decidir = () => { throw new Error('estado_mudou') }
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); moderacao = com()
+    extraDaFicha = { linha_do_tempo: { eventos: [], ciclos: [], decisoes: [{ acao: 'recusa', rotulo: 'Publicação recusada', motivo: 'Repetido', ator_nome: 'Bia', criado_em: '2026-12-21T12:00:00Z' }] } }
+    await enviar()
+    b('Descartar').click()
+    expect(document.activeElement.className).toBe('last-review')
+    expect(document.activeElement.textContent).toContain('Publicação recusada')
   })
   it('os outros erros do servidor têm texto próprio', async () => {
     const textos = []
@@ -285,7 +332,28 @@ describe('fora de ordem', () => {
     b('Aprovar').click(); escrever('Conferido'); await enviar()
     fecharTodos(); await assentar()
     lenta.falha(new Error('Failed to fetch')); await assentar()
-    expect(avisar.mock.calls.flat().join()).toMatch(/JO-00001/)
+    const dito = avisar.mock.calls.flat().join()
+    expect(dito).toContain('Não foi possível confirmar se a decisão sobre JO-00001 foi registrada.')
+    expect(dito).not.toContain('não foi registrada')
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+  })
+  it.each([['Failed to fetch'], ['erro que o painel não conhece']])('sem resposta certa (%s), no formulário: a dúvida é dita, a fila é relida e a tentativa leva a mesma operação', async (erro) => {
+    decidir = () => { throw new Error(erro) }
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); await enviar()
+    expect(form().querySelector('.exp-erro').textContent).toContain('Não foi possível confirmar se a decisão foi registrada.')
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+    expect(leituras()).toBe(1)
+    await enviar()
+    expect(decisoes()[1].args.p_operacao).toBe(decisoes()[0].args.p_operacao)
+  })
+  it('recusa do servidor com a ficha fechada: aí sim, "não foi registrada"', async () => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); await enviar()
+    fecharTodos(); await assentar()
+    lenta.falha(new Error('nao_elegivel')); await assentar()
+    expect(avisar.mock.calls.flat().join()).toContain('A decisão sobre JO-00001 não foi registrada.')
   })
   it('troca de conta: o motivo some, e a resposta atrasada não diz nem recarrega nada', async () => {
     const lenta = adiada(); decidir = () => lenta.promessa
@@ -298,6 +366,87 @@ describe('fora de ordem', () => {
     await abrir()
     expect(form()).toBe(null)
     expect(document.body.textContent).not.toContain('segredo')
+  })
+})
+
+describe('resposta com a ficha em outra aba', () => {
+  const sheet = () => document.querySelector('dialog#sheet')
+  const aba = (t) => comTexto(sheet(), 'button', t).click()
+  const aviso = () => sheet().querySelector('.ficha-aviso')
+  const enviarEIrPara = async (t) => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); await enviar()
+    aba(t)
+    return lenta
+  }
+  it('Notas: diz o resultado e não mexe em quem está escrevendo; em Resumo, a ficha nova', async () => {
+    const lenta = await enviarEIrPara('Notas')
+    const nota = sheet().querySelector('textarea')
+    nota.focus(); nota.value = 'Meia no'; nota.disparar('input')
+    moderacao = com()
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto' }); await assentar()
+    expect([aviso().hidden, aviso().textContent]).toEqual([false, 'Decisão registrada: JO-00001. A situação passou de Em validação para Em aberto.'])
+    expect(aviso().className).toContain('certo')
+    expect(sheet().querySelector('textarea')).toBe(nota)
+    expect(nota.value).toBe('Meia no')
+    expect(document.activeElement).toBe(nota)
+    expect(leituras()).toBe(2)
+    aba('Resumo')
+    expect(b('Aprovar')).toBe(null)
+    expect(caixa().textContent).toContain('A situação passou de Em validação para Em aberto.')
+  })
+  it('Notas: a nota salva depois da releitura aparece na lista', async () => {
+    const lenta = await enviarEIrPara('Notas')
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto' }); await assentar()
+    const nota = sheet().querySelector('textarea')
+    decidir = () => ({ autor_nome: 'Bia', criado_em: '2026-12-22T12:00:00Z', texto: 'Fui ao local' })
+    nota.value = 'Fui ao local'; nota.disparar('input')
+    sheet().querySelector('form#draft').disparar('submit', { preventDefault() {} }); await assentar()
+    expect(sheet().querySelector('div#log').textContent).toContain('Fui ao local')
+  })
+  it.each(['Notas', 'Histórico'])('%s: a recusa do servidor é dita, e o motivo espera em Resumo', async (t) => {
+    const lenta = await enviarEIrPara(t)
+    lenta.falha(new Error('estado_mudou')); await assentar()
+    expect(aviso().hidden).toBe(false)
+    expect(aviso().textContent).toContain('A decisão sobre JO-00001 não foi registrada. Este caso mudou')
+    expect(aviso().className).not.toContain('certo')
+    aba('Resumo')
+    expect(area().value).toBe('Conferido')
+  })
+  it('Histórico: a resposta perdida é dita como dúvida', async () => {
+    const lenta = await enviarEIrPara('Histórico')
+    lenta.falha(new Error('Failed to fetch')); await assentar()
+    expect(aviso().textContent).toContain('Não foi possível confirmar se a decisão foi registrada.')
+    expect(aoDecidir).toHaveBeenCalledTimes(1)
+  })
+  it('Resumo aberto no meio da releitura: nunca o caso antigo', async () => {
+    const lenta = await enviarEIrPara('Notas')
+    const leitura = adiada(); moderacao = leitura.promessa
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto' }); await assentar()
+    aba('Resumo')
+    expect(sheet().textContent).not.toContain('Publicação em análise')
+    expect(aviso().textContent).toContain('Decisão registrada')
+    leitura.ok(com()); await assentar()
+    expect(caixa().textContent).toContain('A situação passou de')
+  })
+  it('a releitura falhou: o resultado continua dito, e Resumo oferece nova tentativa', async () => {
+    const lenta = await enviarEIrPara('Notas')
+    moderacao = Promise.reject(new Error('Failed to fetch')); moderacao.catch(() => {})
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto' }); await assentar()
+    expect(aviso().textContent).toContain('Decisão registrada')
+    expect(sheet().querySelector('form#draft')).not.toBe(null)
+    aba('Resumo')
+    moderacao = com()
+    comTexto(sheet(), 'button', 'Tentar').click(); await assentar()
+    expect(caixa().textContent).toContain('A situação passou de')
+  })
+  it('em Resumo, a releitura falhou: o resultado também é dito', async () => {
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido')
+    moderacao = Promise.reject(new Error('Failed to fetch')); moderacao.catch(() => {})
+    await enviar()
+    expect(aviso().textContent).toContain('Decisão registrada: JO-00001.')
   })
 })
 
@@ -314,6 +463,15 @@ describe('ficha da conta sem ocorrência', () => {
     expect(caixa().textContent).toContain('Nenhum problema mudou de situação.')
     expect(document.querySelector('dialog#sheet').textContent).not.toContain('Não encontramos')
     expect(aoDecidir).toHaveBeenCalledTimes(1)
+  })
+  it('decidiu, mas a releitura falhou: o resultado é dito', async () => {
+    detalhe = () => deConta(undefined, { problema: null })
+    decidir = () => ({ caso: 'liberada', rotulo: 'Conta liberada', efeito: 'Nenhum problema mudou de situação.' })
+    await abrirDaConta()
+    b('Liberar conta').click(); escrever('Tudo certo')
+    detalhe = () => { throw new Error('Failed to fetch') }
+    await enviar()
+    expect(document.querySelector('dialog#sheet').querySelector('.ficha-aviso').textContent).toContain('Decisão registrada: Conta #abcdef12.')
   })
   it('só leitura: sem controles', async () => {
     detalhe = () => deConta(undefined, { problema: null })

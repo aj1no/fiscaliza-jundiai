@@ -9,6 +9,7 @@ import { modelo } from '../shell.js'
 import { montarEstado } from '../estados.js'
 import { mensagemDe } from '../erros.js'
 import { dataHora, diaDe, hora, iniciais, numero, rotuloDia, somarDias } from '../formato.js'
+import { paginaCerta } from '../pecas.js'
 import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
 import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
 import { abrirFicha } from './ficha.js'
@@ -326,7 +327,7 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
     }
     if (b.id === 'au-open') abrirEscolhida()
     if (b.id === 'au-refresh') carregar()
-    if (b.id === 'au-prev' || b.id === 'au-next') { pagina += b.id === 'au-next' ? 1 : -1; escolhido = null; listar(); raiz.scrollIntoView() }
+    if (b.id === 'au-prev' || b.id === 'au-next') { pagina = paginaCerta(pagina + (b.id === 'au-next' ? 1 : -1), Math.ceil(total / TAMANHO)); escolhido = null; listar(); raiz.scrollIntoView() }
     if ((b.id === 'au-actor' || b.id === 'au-filter') && escolhido) filtrarPor(escolhido)
     if (b.id === 'au-clear') limpar()
   })

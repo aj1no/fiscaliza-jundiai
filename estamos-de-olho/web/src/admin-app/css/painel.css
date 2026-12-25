@@ -77,3 +77,4 @@
 #decision .row{align-items:center}#decision small.row{display:flex}
 #decision .exp-erro:empty{display:none}
 .motivo-da-decisao{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.ficha-aviso.certo{color:var(--deep)}

@@ -10,7 +10,7 @@ import { EXIBICOES } from '../exportar.js'
 import { paraServidor } from '../filtros.js'
 import { SEM_BAIRRO, contagem, data, dataDoDia, duracao, hora, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
 import { icone } from '../icones.js'
-import { botao, carregando, estadoDoErro, linhaInfo } from '../pecas.js'
+import { botao, carregando, estadoDoErro, linhaInfo, paginaCerta } from '../pecas.js'
 import { registrarCache } from '../sessao.js'
 import { abrirFicha, acompanhar, botaoMarca, dizerFalha } from './ficha.js'
 
@@ -249,7 +249,7 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
       const b = comFoco(botao('', icone(desenho)), chave)
       b.setAttribute('aria-label', rotulo)
       b.disabled = pagina + n < 1 || pagina + n > paginas
-      b.addEventListener('click', () => { pagina += n; bloco.carregar(); caixa.scrollIntoView({ block: 'start' }) })
+      b.addEventListener('click', () => { pagina = paginaCerta(pagina + n, paginas); bloco.carregar(); caixa.scrollIntoView({ block: 'start' }) })
       return b
     }
     const ferramentas = no('div', 'tools')

@@ -15,7 +15,7 @@ const MENSAGENS = {
   dono_protegido: 'O proprietário mantém acesso completo e não pode ser desativado.',
   dono_unico: 'Transfira a função de proprietário antes de excluir a conta.',
   versao_conflito: 'A equipe mudou em outra aba. Recarregue para continuar.',
-  estado_mudou: 'Esta ficha já foi analisada por outra pessoa. Atualize a ficha.',
+  estado_mudou: 'Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.',
   motivo_obrigatorio: 'Escreva o motivo, com até 500 caracteres.',
   decisao_invalida: 'Esta decisão não vale para este caso. Confira a ficha e escolha de novo.',
   nao_elegivel: 'Este caso não está mais na fila de revisão.',
