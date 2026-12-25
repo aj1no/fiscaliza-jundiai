@@ -39,7 +39,7 @@ const ficha = (moderacao, extra = {}) => ({
 const deslocamento = (extra = {}) => sinal('s2', { regra: 'deslocamento', rotulo: 'Deslocamento atípico', evidencia: { metros: 5405, minutos: 1, de_evento: 'relato:a', ate_evento: 'relato:b' }, ...extra })
 const com = (...itens) => ({ elegivel: itens.length > 0, pode_decidir: true, itens })
 
-let chamadas, moderacao, decidir, extraDaFicha, aoDecidir, avisar, detalhe
+let chamadas, moderacao, decidir, extraDaFicha, aoDecidir, avisar, detalhe, ativas
 const caixa = () => document.querySelector('dialog#sheet').querySelector('div#review-box')
 const form = () => document.querySelector('form#decision')
 const decisoes = () => chamadas.filter((c) => c.nome.startsWith('admin_decidir'))
@@ -59,7 +59,7 @@ const soConsulta = (nomes) => {
 const base = (letras) => {
   const cliente = { rpc: (nome, args) => {
     chamadas.push({ nome, args })
-    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? Promise.resolve(moderacao).then((m) => ficha(m, extraDaFicha)) : nome === 'admin_sinal_detalhe' ? detalhe() : decidir(nome, args)))
+    const r = Promise.resolve().then(() => (nome === 'admin_ocorrencia_ficha' ? Promise.resolve(moderacao).then((m) => ficha(m, extraDaFicha)) : nome === 'admin_sinal_detalhe' ? detalhe() : nome === 'admin_penalidades_listar' ? ativas(args) : decidir(nome, args)))
     return r.then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
   } }
   return { dados: criarDados({ cliente }), cliente, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), avisar, aoDecidir }
@@ -69,7 +69,7 @@ async function abrir({ letras = { lista: 'RW', moderacao: 'RW' }, item = { id: '
   await assentar()
 }
 beforeEach(() => {
-  chamadas = []; atividades.length = 0; extraDaFicha = {}; aoDecidir = vi.fn(); avisar = vi.fn(); moderacao = com(publicacao())
+  chamadas = []; atividades.length = 0; extraDaFicha = {}; aoDecidir = vi.fn(); avisar = vi.fn(); moderacao = com(publicacao()); ativas = () => ({ itens: [], total: 0, agora: '2026-12-22T18:30:00Z' })
   decidir = () => ({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto', publicado: true, resolvido: false })
   instalarDom()
   configurarDesmontagem({ fecharDialogos: fecharTodos, revogar() {} })
@@ -562,5 +562,189 @@ describe('ficha da conta sem ocorrência', () => {
     detalhe = () => deConta([umaConta({ sinais: [deslocamento()] })], { problema: null, causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico' })
     await abrirDaConta({ lista: 'R', moderacao: 'R' })
     soConsulta(['Ver histórico da conta #abcdef12', 'Ver trecho no mapa da conta #abcdef12'])
+  })
+})
+
+describe('suspender e banir', () => {
+  const PEN = { lista: 'RW', moderacao: 'RW', penalidades: 'RW' }
+  const suspensa = (extra = {}) => ({ penalidade_id: 5, conta: { conta_id: CONTA, apelido: 'ana' }, tipo: 'suspensao', dias: 7, inicio: '2026-12-20T18:30:00Z', termina_em: '2026-12-27T18:30:00Z', motivo: 'Antes', situacao: 'ativa', versao: 1, ...extra })
+  const aplicadas = () => chamadas.filter((c) => c.nome === 'admin_penalidade_aplicar').map((c) => c.args)
+  const ligar = (d) => form().querySelectorAll('button').find((x) => x.dataset.days === String(d))
+  const outros = () => form().querySelector('input')
+  const digitar = (v) => { outros().value = v; form().disparar('input') }
+  const submeter = () => form().querySelectorAll('button').at(-1)
+  const ate = () => form().querySelector('p#until').textContent
+  beforeEach(() => {
+    moderacao = com(deConta())
+    decidir = (_n, a) => ({ penalidade_id: 9, conta_id: a.p_usuario, tipo: a.p_tipo, dias: a.p_dias, inicio: '2026-12-22T18:31:00Z', termina_em: a.p_dias ? '2026-12-29T18:31:00Z' : null, agora: '2026-12-22T18:31:00Z', versao: 1, problemas_mudaram: a.p_dias ? 0 : 2 })
+  })
+
+  it('só com Penalidades W; sem R, nem se pergunta pela penalidade', async () => {
+    await abrir()
+    expect([b('Suspender conta'), b('Banir conta'), chamadas.some((c) => c.nome === 'admin_penalidades_listar')]).toEqual([null, null, false])
+    fecharTodos(); await assentar()
+    ativas = () => ({ itens: [suspensa()], total: 1, agora: '2026-12-22T18:30:00Z' })
+    await abrir({ letras: { ...PEN, penalidades: 'R' } })
+    expect([b('Suspender conta'), b('Banir conta')]).toEqual([null, null])
+    expect(caixa().textContent).toContain('Conta suspensa até 27/12/2026, 15:30.')
+  })
+  it('Penalidades W sem Moderação W: as sanções aparecem, as decisões não', async () => {
+    await abrir({ letras: { lista: 'R', moderacao: 'R', penalidades: 'RW' } })
+    expect([b('Liberar conta'), Boolean(b('Suspender conta')), Boolean(b('Banir conta'))]).toEqual([null, true, true])
+  })
+  it('pergunta pela conta certa e não oferece nada enquanto não sabe', async () => {
+    const lenta = adiada(); ativas = () => lenta.promessa
+    await abrir({ letras: PEN })
+    expect(chamadas.find((c) => c.nome === 'admin_penalidades_listar').args).toEqual({ p_filtros: { aba: 'ativas', busca: '#' + CONTA }, p_pagina: 1 })
+    expect([b('Suspender conta'), Boolean(b('Liberar conta'))]).toEqual([null, true])
+    lenta.ok({ itens: [], agora: '2026-12-22T18:30:00Z' }); await assentar()
+    expect(b('Suspender conta')).toBeTruthy()
+  })
+  it('não conseguiu saber: diz, não oferece e deixa tentar de novo', async () => {
+    ativas = () => { throw new Error('Failed to fetch') }
+    await abrir({ letras: PEN })
+    expect(caixa().textContent).toContain('Não foi possível conferir se a conta já tem penalidade.')
+    expect(b('Banir conta')).toBe(null)
+    ativas = () => ({ itens: [], agora: '2026-12-22T18:30:00Z' })
+    b('Tentar novamente').click(); await assentar()
+    expect(b('Banir conta')).toBeTruthy()
+  })
+  it('já suspensa: diz até quando e só oferece banir, dizendo que a suspensão não volta', async () => {
+    ativas = () => ({ itens: [suspensa()], agora: '2026-12-22T18:30:00Z' })
+    await abrir({ letras: PEN })
+    expect(b('Suspender conta')).toBe(null)
+    b('Banir conta').click()
+    expect(form().textContent).toMatch(/suspensão atual termina.*não volta/)
+  })
+  it('já banida: só diz', async () => {
+    ativas = () => ({ itens: [suspensa({ tipo: 'banimento', dias: null, termina_em: null })], agora: '2026-12-22T18:30:00Z' })
+    await abrir({ letras: PEN })
+    expect(caixa().textContent).toContain('Conta banida.')
+    expect([b('Suspender conta'), b('Banir conta')]).toEqual([null, null])
+  })
+  it('pessoa da equipe: explica no lugar dos botões; conta excluída: nada', async () => {
+    moderacao = com(deConta([umaConta({ da_equipe: true })]))
+    await abrir({ letras: PEN })
+    expect(b('Banir conta')).toBe(null)
+    expect(caixa().textContent).toMatch(/desative.*antes de suspender ou banir/i)
+    fecharTodos(); await assentar()
+    chamadas = []
+    moderacao = com(deConta([umaConta({ excluida: true, conta_id: undefined, decisoes_permitidas: [] })]))
+    await abrir({ letras: PEN })
+    expect([b('Banir conta'), chamadas.some((c) => c.nome === 'admin_penalidades_listar')]).toEqual([null, false])
+  })
+  it('a mesma conta em dois itens: um bloco de sanção só', async () => {
+    moderacao = com(deConta(), deConta(undefined, { item: 'fraude:id-1', tipo: 'fraude' }))
+    await abrir({ letras: PEN })
+    expect(caixa().querySelectorAll('button').filter((x) => x.textContent === 'Banir conta')).toHaveLength(1)
+  })
+  it('suspender: 7 dias de início, atalhos, e "Outro" só com inteiros de 1 a 365', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click()
+    expect(form().querySelector('h3').textContent).toBe('Suspender conta')
+    expect(document.activeElement).toBe(ligar(7))
+    expect(ligar(7).getAttribute('aria-pressed')).toBe('true')
+    expect(ate()).toBe('Reativação prevista em 29/12/2026, 15:30')
+    ligar(1).click()
+    expect([ate(), ligar(7).getAttribute('aria-pressed')]).toEqual(['Reativação prevista em 23/12/2026, 15:30', 'false'])
+    escrever('Conferi')
+    ligar(0).click()
+    expect([document.activeElement, submeter().disabled, ate()]).toEqual([outros(), true, 'Escolha de 1 a 365 dias inteiros.'])
+    for (const v of ['0', '366', '1.5', '-3', '1e2x', '']) { digitar(v); expect(submeter().disabled, v).toBe(true) }
+    for (const v of ['1', '365']) { digitar(v); expect(submeter().disabled, v).toBe(false) }
+  })
+  it('duas etapas: revisar não envia; Editar volta com tudo; confirmar envia e mostra o término do servidor', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click()
+    expect(submeter().disabled).toBe(true)
+    escrever('  Conferi  '); await enviar()
+    expect(aplicadas()).toEqual([])
+    const confirma = form().querySelector('.confirm-penalty')
+    expect(confirma.hidden).toBe(false)
+    expect(confirma.textContent).toMatch(/7 dias.*previsto.*29\/12\/2026, 15:30/)
+    expect([submeter().textContent, submeter().className, document.activeElement.textContent]).toEqual(['Confirmar suspensão', 'primary danger', 'Editar'])
+    document.activeElement.click()
+    expect([area().value, document.activeElement, submeter().textContent]).toEqual(['  Conferi  ', area(), 'Revisar decisão'])
+    await enviar(); await enviar()
+    const { p_operacao, ...args } = aplicadas()[0]
+    expect(p_operacao).toMatch(/^[0-9a-f-]{36}$/)
+    expect(args).toEqual({ p_usuario: CONTA, p_tipo: 'suspensao', p_dias: 7, p_motivo: 'Conferi' })
+    expect([aplicadas().length, aoDecidir.mock.calls.length, leituras()]).toEqual([1, 1, 2])
+    expect(caixa().querySelector('.last-review').textContent).toContain('Conta #abcdef12 · Suspensa por 7 dias · Término em 29/12/2026, 15:31')
+  })
+  it('banir: texto aprovado, sem dias no pedido, quantas ocorrências mudaram e o atalho para Penalidades', async () => {
+    vi.stubGlobal('location', { hash: '#moderacao' })
+    await abrir({ letras: PEN })
+    b('Banir conta').click()
+    expect([form().querySelector('h3').textContent, form().querySelector('fieldset')]).toEqual(['Banir definitivamente', null])
+    escrever('Reincidência'); await enviar()
+    expect(form().querySelector('.confirm-penalty').textContent).toContain('Os relatos da conta continuam no mapa, mas deixam de contar para publicar e resolver problemas.')
+    expect(form().textContent).not.toMatch(/inalterados|perde o acesso/)
+    await enviar()
+    expect(aplicadas()[0]).toMatchObject({ p_tipo: 'banimento', p_dias: null })
+    const nota = caixa().querySelector('.last-review')
+    expect(nota.textContent).toContain('Conta #abcdef12 · Banida definitivamente')
+    expect(nota.textContent).toContain('2 ocorrências mudaram de situação.')
+    comTexto(nota, 'button', 'Ver penalidades da conta').click()
+    expect(location.hash).toBe('#penalidades')
+  })
+  it('resposta perdida: não afirma, fica na confirmação e repete a mesma operação', async () => {
+    const certo = decidir
+    decidir = () => { throw new Error('Failed to fetch') }
+    await abrir({ letras: PEN })
+    b('Banir conta').click(); escrever('Um'); await enviar(); await enviar()
+    expect(form().textContent).toContain('Não foi possível confirmar se a decisão foi registrada.')
+    expect(submeter().textContent).toBe('Confirmar banimento')
+    decidir = certo
+    await enviar()
+    expect(aplicadas()).toHaveLength(2)
+    expect(aplicadas()[1].p_operacao).toBe(aplicadas()[0].p_operacao)
+  })
+  it('outra pessoa suspendeu antes: relê, diz e não oferece de novo; o motivo fica para banir', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click(); escrever('Meu motivo'); await enviar()
+    decidir = () => { throw new Error('ja_penalizada') }
+    ativas = () => ({ itens: [suspensa()], agora: '2026-12-22T18:30:00Z' })
+    await enviar(); await assentar()
+    expect(form()).toBe(null)
+    expect(caixa().textContent).toMatch(/já tem uma penalidade/)
+    expect(b('Suspender conta')).toBe(null)
+    b('Banir conta').click()
+    expect(area().value).toBe('Meu motivo')
+  })
+  it('dias recusados pelo servidor: volta para a escolha, com o texto próprio', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click(); escrever('x'); await enviar()
+    decidir = () => { throw new Error('dias_invalidos') }
+    await enviar()
+    expect(form().querySelector('.confirm-penalty').hidden).toBe(true)
+    expect(form().textContent).toMatch(/1 a 365 dias/)
+  })
+  it('Cancelar devolve o foco ao botão; reabrir a ficha traz a sanção por enviar', async () => {
+    await abrir({ letras: PEN })
+    b('Suspender conta').click()
+    comTexto(form(), 'button', 'Cancelar').click()
+    expect(document.activeElement).toBe(b('Suspender conta'))
+    b('Suspender conta').click(); ligar(30).click(); escrever('Pela metade')
+    fecharTodos(); await assentar()
+    await abrir({ letras: PEN })
+    expect([area().value, ligar(30).getAttribute('aria-pressed')]).toEqual(['Pela metade', 'true'])
+  })
+  it('trocou de conta no meio: a resposta não aparece para quem entrou', async () => {
+    const lenta = adiada(); decidir = () => lenta.promessa
+    await abrir({ letras: PEN })
+    b('Banir conta').click(); escrever('x'); await enviar(); await enviar()
+    desmontarTudo()
+    lenta.ok({ tipo: 'banimento', problemas_mudaram: 0 }); await assentar()
+    expect([avisar.mock.calls.length, aoDecidir.mock.calls.length]).toEqual([0, 0])
+  })
+  it('na ficha da conta: banida sai da fila, e o resultado fica', async () => {
+    detalhe = () => deConta()
+    abrirConta({ item: 'conta:' + CONTA, conta_id: CONTA, apelido: 'ana' }, base(PEN))
+    await assentar()
+    b('Banir conta').click(); escrever('x'); await enviar()
+    detalhe = () => { throw new Error('nao_encontrado') }
+    await enviar(); await assentar()
+    expect(caixa().querySelector('.last-review').querySelector('b').textContent).toBe('Conta #abcdef12 · Banida definitivamente')
   })
 })

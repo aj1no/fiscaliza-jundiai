@@ -83,3 +83,10 @@
 /* no celular a grade encolhia e a lista de pontos cobria "Atividade A" e "Atividade B" (também no kit) */
 @media(max-width:680px){.point-grid{flex:1 0 auto}}
 .signal .account-link{font-size:inherit}
+/* Sanção e Penalidades (lote 05 C2B). O formulário para um pouco abaixo da borda da ficha, como no kit. */
+#decision.sanction-form{scroll-margin-top:8px}
+.penalidade .btn{margin-top:9px}
+.ban-info svg{flex:none}
+.in-penalidades .central .estado{padding:22px 23px}
+/* No kit, .row>button dá a cor dos links ao texto: verde sobre verde, ilegível com o botão ligado. */
+#revoke-form .row .primary{color:#fff}.dark #revoke-form .row .primary{color:#063e36}

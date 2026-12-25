@@ -5,12 +5,14 @@
 import { no } from '../../dom.js'
 import { contagem, data, diaDe, numero, protocoloTexto, rotuloSituacao } from '../formato.js'
 import { icone } from '../icones.js'
+import { penalidadeAtiva, verPenalidades } from '../penalidade.js'
 import { botao } from '../pecas.js'
 import { registrarCache, sinalGlobal } from '../sessao.js'
 import { textoDoTrecho } from '../trecho.js'
 import { abrirAtividade, botaoDaConta, botaoDoTrecho } from './conta.js'
 import { dizerFalha, fichaAberta } from './ficha-aberta.js'
 import { nomeDoAutor, quando } from './ficha-linha.js'
+import { PADRAO_DA_SANCAO, SANCOES, formularioDaSancao, resultadoDaSancao, textoDaAtiva } from './sancao.js'
 
 export const LIMITE_MOTIVO = 500
 // Os cartões da fila, na ordem do kit; a posição é a cor (q0 a q3).
@@ -40,21 +42,21 @@ const TITULOS_DA_PUBLICACAO = { aprovar: 'Aprovar relato', recusar: 'Recusar rel
 const STATUS = 'status' // o botão "Alterar status", que reúne as decisões com `status`
 
 // Depois destes erros, o que a ficha mostra não vale mais.
-const RELER = new Set(['estado_mudou', 'nao_elegivel', 'nao_encontrado', 'decisao_invalida', 'alvo_da_equipe'])
+const RELER = new Set(['estado_mudou', 'nao_elegivel', 'nao_encontrado', 'decisao_invalida', 'alvo_da_equipe', 'ja_penalizada'])
 
 // Sem resposta certa: o servidor pode ter gravado a decisão e a resposta ter se perdido. Nunca "não foi registrada".
 const INCERTOS = new Set(['rede', 'desconhecido'])
 
 // ===== motivos por enviar =====
-// chave → { registro, escolha, decisao, motivo, intencao, enviando, falha, repintar }. escolha: o botão clicado.
+// chave → { registro, escolha, decisao, motivo, intencao, enviando, falha, repintar, e os dias da suspensão }. escolha: o botão clicado.
 const rascunhos = registrarCache(new Map())
 const doRegistro = (registro) => [...rascunhos].filter(([, r]) => r.registro === registro)
 function rascunhoDe(chave, registro, dados) {
-  if (!rascunhos.has(chave)) rascunhos.set(chave, { registro, escolha: null, decisao: null, motivo: '', intencao: dados.intencao(), enviando: false, falha: '', repintar: null })
+  if (!rascunhos.has(chave)) rascunhos.set(chave, { registro, escolha: null, decisao: null, motivo: '', intencao: dados.intencao(), enviando: false, falha: '', repintar: null, ...PADRAO_DA_SANCAO })
   return rascunhos.get(chave)
 }
 // Cancelar esquece o motivo, e não a operação: se a resposta de um envio se perdeu, repeti-lo igual leva a mesma.
-const esquecer = (r) => Object.assign(r, { escolha: null, decisao: null, motivo: '', falha: '' })
+const esquecer = (r) => Object.assign(r, { escolha: null, decisao: null, motivo: '', falha: '', ...PADRAO_DA_SANCAO })
 export const temDecisaoPorEnviar = (registro) => doRegistro(registro).some(([, r]) => r.motivo.trim() || r.enviando)
 
 // ===== textos =====
@@ -70,7 +72,8 @@ export function textoDaEvidencia({ regra, evidencia: e = {} }) {
   const texto = partes.join(' · ')
   return e.minutos == null ? texto : [texto, contagem(e.minutos, 'minuto', 'minutos')].filter(Boolean).join(' em ')
 }
-function textoDoResultado(objeto, r) {
+function textoDoResultado(objeto, r, nome) {
+  if (objeto === 'penalidade') return { ...resultadoDaSancao(r, nome), conta_id: r.conta_id }
   if (objeto === 'conta') return { titulo: r.rotulo, efeito: r.efeito }
   if (objeto === 'relato') {
     return { titulo: r.decisao === 'ocultado' ? 'Relato ocultado' : 'Denúncia dispensada', efeito: contagem(r.denuncias_encerradas, 'denúncia encerrada', 'denúncias encerradas') + '.' }
@@ -94,6 +97,7 @@ async function enviar(r, { objeto, rpc, args, nome }, { dados, avisar, aoDecidir
     if (daConta.aborted || e.codigo === 'abortado') return
     r.enviando = false
     const incerta = INCERTOS.has(e.codigo)
+    if (e.codigo === 'dias_invalidos') r.revisando = false
     r.falha = incerta ? 'Não foi possível confirmar se a decisão foi registrada. ' + e.message : e.message
     const minha = incerta ? r.falha : `A decisão não foi registrada. ${e.message}`
     const outra = `${incerta ? `Não foi possível confirmar se a decisão sobre ${nome} foi registrada.` : `A decisão sobre ${nome} não foi registrada.`} ${e.message} O motivo ficou na ficha.`
@@ -108,31 +112,40 @@ async function enviar(r, { objeto, rpc, args, nome }, { dados, avisar, aoDecidir
   }
   if (daConta.aborted) return
   r.intencao.concluir()
-  const resultado = { ...textoDoResultado(objeto, resposta), motivo: args.p_motivo, objeto, nome }
+  const resultado = { ...textoDoResultado(objeto, resposta, nome), motivo: args.p_motivo, objeto, nome }
   for (const [k, v] of rascunhos) if (v === r) rascunhos.delete(k)
   aoDecidir?.()
   const ficha = minhaFicha()
-  const texto = `Decisão registrada: ${nome}. ${resultado.efeito}`
+  const texto = `Decisão registrada: ${objeto === 'penalidade' ? resultado.titulo : nome}. ${resultado.efeito}`.trim()
   if (ficha) return ficha.releu(resultado, texto)
   if (fichaAberta()) fichaAberta().avisar(texto, { certo: true })
   else avisar(texto)
 }
 
 // ===== o bloco =====
-export function notaDaDecisao({ titulo, efeito, motivo, sub }) {
+function botaoDasPenalidades(conta_id) {
+  const b = botao('btn', 'Ver penalidades da conta')
+  b.addEventListener('click', () => verPenalidades(conta_id))
+  return b
+}
+// conta_id: a conta que acabou de receber uma penalidade.
+export function notaDaDecisao({ titulo, efeito, motivo, sub, conta_id }) {
   const n = no('div', 'last-review')
   n.setAttribute('role', 'status')
   n.tabIndex = -1
   n.append(no('b', null, titulo))
   for (const t of [efeito, motivo]) if (t) n.append(no('p', null, t))
   if (sub) n.append(no('small', null, sub))
+  if (conta_id) n.append(botaoDasPenalidades(conta_id))
   return n
 }
 
 // registro: o id da ficha (ocorrência ou item de conta). nome: como dizer dela em outro lugar. relatos: os da ficha.
+// can: as permissões da sessão, para suspender e banir (Penalidades), que não dependem de decidir na Moderação.
 // aoDecidir(): a decisão mudou o que está na tela de trás. aoDescartar(): o bloco precisa ser refeito. Devolve os nós, sem nada quando não há item nem motivo por enviar.
-export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = [], dados, avisar, aoDecidir, aoDescartar }) {
+export function pintarRevisao({ registro, nome, itens, podeDecidir, can, relatos = [], dados, avisar, aoDecidir, aoDescartar }) {
   const alvos = []
+  const comSancao = new Set() // a conta que está em dois itens tem um bloco de sanção só
   const partes = itens.flatMap(pintarItem)
   // Um motivo escrito para um item que saiu da fila não some sem a pessoa saber.
   for (const [chave, r] of doRegistro(registro)) {
@@ -218,12 +231,22 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
     return [caixa, ...pintarDecisoes(`${item.item}|${c.conta_id}`, c.decisoes_permitidas, (d, motivo) => ({
       objeto: 'conta', nome: nomeDaConta(c), rpc: 'admin_decidir_conta',
       args: { p_usuario: c.conta_id, p_decisao: d.decisao, p_motivo: motivo, p_sinais: d.sinais, p_estado_esperado: c.estado_esperado },
-    }), (d) => `A decisão se aplica à conta ${nomeDaConta(c).replace(/^Conta /, '')}. ${d.efeito}${qual(d)}`)]
+    }), (d) => `A decisão se aplica à conta ${nomeDaConta(c).replace(/^Conta /, '')}. ${d.efeito}${qual(d)}`, undefined, sancoesDe(c, caixa))]
   }
 
-  // Os botões e o formulário de um alvo. pedir(decisão, motivo): a chamada inteira.
-  function pintarDecisoes(chave, permitidas, pedir, efeitoDe = (d) => d.efeito, titulos = {}) {
-    if (!podeDecidir || !permitidas.length) return []
+  // O que dá para fazer com a penalidade desta conta: null se nada aparece. Pessoa da equipe não pode ser punida.
+  function sancoesDe(c, caixa) {
+    if (!can('penalidades', 'r') || c.excluida || comSancao.has(c.conta_id)) return null
+    comSancao.add(c.conta_id)
+    const altera = can('penalidades', 'w')
+    if (altera && c.da_equipe) caixa.append(no('p', null, 'Desative o acesso desta pessoa à equipe antes de suspender ou banir a conta.'))
+    return { conta: c, caixa, altera: altera && !c.da_equipe }
+  }
+
+  // Os botões e o formulário de um alvo. pedir(decisão, motivo): a chamada inteira. sancoes: ver sancoesDe.
+  function pintarDecisoes(chave, doServidor, pedir, efeitoDe = (d) => d.efeito, titulos = {}, sancoes = null) {
+    const permitidas = podeDecidir ? doServidor : []
+    if (!permitidas.length && !sancoes) return []
     const alvo = { chave, fechar }
     alvos.push(alvo)
     const botoes = no('div', 'decide')
@@ -235,7 +258,8 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
       ...diretas.sort((a, b) => ordem(a) - ordem(b)).map((d) => ({ escolha: d.decisao, rotulo: d.rotulo, ...jeitoDe(d.decisao) })),
       ...(deStatus.length ? [{ escolha: STATUS, rotulo: 'Alterar status', classe: 'btn', icone: 'sliders-horizontal' }] : []),
     ]
-    for (const o of opcoes) {
+    for (const o of opcoes) botoes.append(botaoDe(o))
+    function botaoDe(o) {
       const b = botao(o.classe, ...(o.icone ? [icone(o.icone)] : []), o.rotulo)
       b.dataset.escolha = o.escolha
       b.addEventListener('click', () => {
@@ -243,18 +267,54 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
         if (doRegistro(registro).some(([, r]) => r.enviando)) return
         for (const a of alvos) if (a !== alvo) a.fechar({ guardar: true })
         const r = rascunhoDe(chave, registro, dados)
-        Object.assign(r, { escolha: o.escolha, decisao: o.escolha === STATUS ? null : o.escolha, falha: '' })
+        Object.assign(r, { escolha: o.escolha, decisao: o.escolha === STATUS ? null : o.escolha, falha: '', revisando: false })
         abrir(r, true)
       })
-      botoes.append(b)
+      return b
     }
+    let sancao = null // { ativa, agora }: o que se sabe da penalidade da conta
+    if (sancoes) prepararSancoes()
     const guardado = rascunhos.get(chave)
-    if (guardado?.escolha) {
+    if (guardado?.escolha && !SANCOES[guardado.escolha]) {
       // A decisão que estava aberta pode ter deixado de existir: o motivo fica, e a pessoa escolhe de novo.
       if (opcoes.some((o) => o.escolha === guardado.escolha)) abrir(guardado, false)
       else { guardado.escolha = guardado.decisao = null; if (guardado.falha) lugar.append(no('p', 'exp-erro', guardado.falha)) }
     }
+    botoes.hidden = botoes.hidden || !botoes.children.length
     return [botoes, lugar]
+
+    // Só oferece o que cabe depois de saber da penalidade em vigor. O servidor confere de novo.
+    async function prepararSancoes() {
+      const { conta, caixa, altera } = sancoes
+      const aviso = no('div', 'penalidade')
+      aviso.setAttribute('role', 'status')
+      if (altera) aviso.append(no('p', null, 'Conferindo penalidades…'))
+      caixa.append(aviso)
+      const daConta = sinalGlobal()
+      try { sancao = await penalidadeAtiva(dados, conta.conta_id) } catch (e) {
+        if (daConta.aborted || e.codigo === 'abortado') return
+        const outra = botao('btn', 'Tentar novamente')
+        outra.addEventListener('click', () => { aviso.remove(); prepararSancoes() })
+        return aviso.replaceChildren(no('p', null, 'Não foi possível conferir se a conta já tem penalidade.'), outra)
+      }
+      if (daConta.aborted) return
+      const { ativa } = sancao
+      aviso.replaceChildren(...(ativa ? [no('p', null, textoDaAtiva(ativa)), botaoDasPenalidades(conta.conta_id)] : []))
+      if (!altera) return
+      const cabem = Object.keys(SANCOES).filter((k) => !ativa || (k === 'banir' && ativa.tipo === 'suspensao'))
+      if (cabem.length) {
+        const caixaDelas = no('div', 'sanctions')
+        caixaDelas.append(...cabem.map((k) => botaoDe({ escolha: k, ...SANCOES[k] })))
+        botoes.append(caixaDelas)
+        if (!lugar.querySelector('form')) botoes.hidden = false
+      }
+      const r = rascunhos.get(chave)
+      if (!SANCOES[r?.escolha]) return
+      // A sanção que estava aberta: continua, ou deixou de caber. O motivo fica guardado.
+      if (cabem.includes(r.escolha) || r.enviando) return abrir(r, document.activeElement?.id === 'case-title')
+      if (r.falha) { const p = no('p', 'exp-erro', r.falha); p.setAttribute('role', 'alert'); lugar.append(p) }
+      Object.assign(r, { escolha: null, decisao: null, falha: '', revisando: false })
+    }
 
     // guardar: a pessoa abriu outra decisão, sem cancelar esta. O que escreveu volta quando reabrir.
     function fechar({ guardar = false } = {}) {
@@ -265,15 +325,39 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
       botoes.hidden = false
     }
 
+    function focoNoBotao(escolha) { [...botoes.querySelectorAll('button')].find((b) => b.dataset.escolha === escolha)?.focus({ preventScroll: true }) }
+    function abrirSancao(r, comFoco) {
+      const { conta } = sancoes
+      const escolha = r.escolha
+      const f = formularioDaSancao(r, {
+        nome: nomeDaConta(conta), apelido: conta.apelido, ...sancao, limite: LIMITE_MOTIVO,
+        aoCancelar() { if (r.enviando) return; fechar(); focoNoBotao(escolha) },
+        aoConfirmar: (dias, motivo) => enviar(r, {
+          objeto: 'penalidade', nome: nomeDaConta(conta), rpc: 'admin_penalidade_aplicar',
+          args: { p_usuario: conta.conta_id, p_tipo: escolha === 'banir' ? 'banimento' : 'suspensao', p_dias: dias, p_motivo: motivo },
+        }, { dados, avisar, aoDecidir }),
+      })
+      r.naTela = () => f.form.isConnected
+      r.repintar = () => {
+        if (!f.form.isConnected) return
+        const tinhaFoco = f.form.contains(document.activeElement)
+        f.pintar()
+        if (tinhaFoco || document.activeElement === document.body) f.foco().focus({ preventScroll: true })
+      }
+      lugar.replaceChildren(f.form)
+      if (comFoco) f.entrar()
+    }
+
     function abrir(r, comFoco) {
       botoes.hidden = true
+      if (SANCOES[r.escolha]) return abrirSancao(r, comFoco)
       const form = no('form')
       form.id = 'decision'
       const o = opcoes.find((x) => x.escolha === r.escolha)
       const cancelar = () => {
         if (r.enviando) return
         fechar()
-        ;[...botoes.children].find((b) => b.dataset.escolha === o.escolha)?.focus({ preventScroll: true })
+        ;focoNoBotao(o.escolha)
       }
       const x = botao('close', icone('x'))
       x.setAttribute('aria-label', 'Cancelar decisão')

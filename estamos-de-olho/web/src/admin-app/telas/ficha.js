@@ -313,7 +313,7 @@ export function abrirFicha(primeiro, {
     caixa.id = 'review-box'
     if (m) {
       caixa.append(...pintarRevisao({
-        registro: item.id, nome: protocoloTexto(f.protocolo), itens: m.itens, podeDecidir: m.pode_decidir && can('moderacao', 'w'),
+        registro: item.id, nome: protocoloTexto(f.protocolo), itens: m.itens, podeDecidir: m.pode_decidir && can('moderacao', 'w'), can,
         relatos: f.relatos, dados, avisar, aoDecidir,
         aoDescartar() {
           const nova = pintarModeracao()
@@ -337,7 +337,7 @@ export function abrirFicha(primeiro, {
   function notaDaUltima(f) {
     if (resultado?.titulo) {
       const titulo = resultado.objeto === 'conta' ? `${resultado.titulo} · ${resultado.nome}` : resultado.titulo
-      return notaDaDecisao({ titulo, efeito: resultado.efeito, motivo: resultado.motivo })
+      return notaDaDecisao({ ...resultado, titulo })
     }
     const u = f.linha_do_tempo.decisoes.reduce((a, d) => (!a || Date.parse(d.criado_em) >= Date.parse(a.criado_em) ? d : a), null)
     if (u) return notaDaDecisao({ titulo: rotuloDaDecisao(u), efeito: resultado?.efeito, motivo: u.motivo, sub: `${u.ator_nome ?? 'Sistema'} · ${quando(u.criado_em)}` })
