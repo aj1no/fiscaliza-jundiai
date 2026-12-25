@@ -24,14 +24,14 @@ Itens abertos que um lote seguinte precisa fechar. Cada item diz de onde veio e 
 
 ### Semente: o que ainda não é gravado
 
-O kit tem estes dados, mas o banco ainda não tem onde guardá-los. Cada lote acrescenta a tradução em `semear.mjs`, sem afrouxar regra do servidor:
+O kit tem estes dados, e a semente base não. Os da Moderação e das Penalidades existem desde o lote 05 num **cenário à parte**, `npm run admin-v1:casos-moderacao -- criar|apagar` (só na pilha descartável), para as telas já aprovadas não mudarem de número. Ele é feito pelas funções de verdade, com o relógio fixo, dá sempre o mesmo resultado, e `apagar` devolve o banco como estava, com a hora real.
 
 | Dado do kit | Quantidade | Falta | Lote do plano |
 |---|---|---|---|
-| Suspensões de exemplo | 4 | tabela de penalidades com prazo e reversão | 05 |
-| Fila "Fraudes e duplicidades" | 33 | estrutura de duplicidade ou fraude no servidor | 05 |
-| Deslocamentos atípicos | 6 | alerta de deslocamento | 05 |
-| Histórico de decisões e "Recusado" | 0 no estado inicial | decisões motivadas | 05 |
+| Suspensões de exemplo | 4 | feito no cenário à parte: suspensas, banidas, vencendo em 24 h, encerradas e revertidas | 05 |
+| Fila "Fraudes e duplicidades" | 33 | fraude com ocorrência: feito no cenário à parte. Duplicidade continua sem estrutura no servidor | 05 |
+| Deslocamentos atípicos | 6 | feito no cenário à parte: dois alertas | 05 |
+| Histórico de decisões e "Recusado" | 0 no estado inicial | feito no cenário à parte | 05 |
 | Notas e "Acompanhar" | 0 no estado inicial | nada: as tabelas existem desde o lote 04 e começam vazias, como no kit | 04 |
 | Equipe e histórico de auditoria do kit | 4 membros e 17 atividades | feito só para as capturas, por `equipe-kit.mjs`; no uso normal valem as 8 contas de teste | 02 |
 | Versões de configuração | as do kit | versionamento de config | 09 |
@@ -81,13 +81,13 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Acesso às contas em observação, antes de redirecionar `#/admin` (parte C2):** a tela nova já dá esse acesso, em "Contas suspeitas", botão "Em observação sem pendência". O redirecionamento espera outra decisão: ver a parte C2B, no fim.
 - **"Sinalizadas" na lista segue o período:** a lista de ocorrências é do recorte. Uma pendência antiga aparece na fila, mas só entra na lista com um período que a alcance.
 - **Marcador da conta:** toda sanção nova sobre uma conta precisa gravar a auditoria com `objeto_tipo` conta e área `penalidades`, com a linha da conta travada. É o que avisa uma tela antiga da Moderação (`app.conta_marcador`). Só contam as ações `decisao`, `suspensao`, `banimento`, `reversao` e `expiracao`. Outra ação precisa entrar nessa lista, na função.
-- **Provas da Moderação no navegador (parte D):** o E1 confere a fila, a contagem e os controles por permissão. Falta o E2E das decisões e os pares 09 a 11.
+- **Provas da Moderação no navegador:** feitas na parte D1: `admin-v1:e1` (todas as funções, cada papel, e a permissão tirada com o formulário aberto), `admin-v1:e2` (as decisões) e a parte `decisao` do `admin-v1:e4` (o que cada papel vê). Faltam os pares 09 a 15 (parte D2).
 - **Recarregar depois de cada decisão:** feito na parte C1. Vale para as telas seguintes: a mesma conta pode aparecer em dois itens da mesma ficha, e ocultar um relato muda o estado esperado da ocorrência dele. Suspender, banir e reverter também chamam `aoDecidir` (parte C2B).
 - **Conta excluída depois da decisão:** a fila e o histórico dela não mostram o número. A linha de auditoria guarda o id interno, porque não se apaga. Vale conferir no lote 10 como o Histórico de atividades mostra essas linhas.
 - **Sinais anteriores a uma liberação:** não entram na fila. A varredura automática também ignora o que veio antes dela.
 - **Prova de concorrência:** `npm run admin-v1:decisao-concorrencia`, com a pilha descartável de pé. Cobre também a varredura do cron e uma contribuição que chega no meio. A varredura é a do sistema inteiro.
 - **Custo da fila (lote 11):** a fila inteira é calculada em cada página da lista e em cada ficha. Com a semente (12.818 ocorrências, 150 pendências): fila, contagem do menu, histórico e detalhe até 0,02 s; ficha 0,05 s; lista de um ano 0,2 s. Com uma carga artificial de 9 mil pendências, numa transação desfeita: fila 2,1 s, contagem 2,1 s, lista 2,3 s, ficha 4,1 s, lista só com as sinalizadas 4,3 s. O limite é 8 s. Quase todo o custo está em ler as contas e as ocorrências de cada sinal.
-- **Semente sem fraude (parte D):** os sinais da semente não citam ocorrência, então o cartão de fraudes vem zerado. O histórico da fila também começa vazio. Os pares visuais da Moderação precisam desses dados.
+- **Semente sem fraude:** continua assim na semente base. O cenário à parte tem os casos (ver "Semente", no lote 01).
 - **Semear logo depois dos testes do banco:** `35_emblemas_calculo` faz `analyze` com linhas que depois desfaz, e as estatísticas ficam erradas. Semear em seguida, sem recriar a pilha, pode levar muitos minutos. Rode antes `vacuum analyze` na pilha descartável ou `admin-v1:ambiente -- recriar`.
 
 ## Lote 05, parte B (penalidades e deslocamentos, só servidor)
@@ -101,12 +101,12 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Alerta desfeito por um evento atrasado:** o sinal sem revisão sai na avaliação seguinte (até 5 minutos). O já revisado fica como registro.
 - **Histórico anterior à migração:** o deslocamento de uma conta só é avaliado quando ela agir de novo, sempre no último ano.
 - **Ação em andamento:** uma ação que já passou pela checagem quando a sanção é gravada ainda termina. É no máximo uma por pedido aberto. No banimento, o cron `revisar-banimentos` refaz, um minuto depois, as ocorrências da conta que foram publicadas, resolvidas ou postas em análise desde então. Até lá, ela pode contar.
-- **E1 (parte D):** o catálogo de funções do E1 ainda não tem as funções das partes A e B. O pgTAP 52, 53 e 54 confere o portão de todas.
+- **E1:** desde a parte D1, o catálogo tem todas as funções do lote 05, com `admin_devolucao_ocorrencia` e `admin_devolver_banimento`.
 - **Prova de concorrência:** `npm run admin-v1:penalidade-concorrencia`, com a pilha descartável de pé.
 - **Medir de novo o banimento grande (lote 11):** no pior caso, a transação leva 5,1 s (até 6,3 s numa medida) dos 8 s permitidos e segura a trava de todas as ocorrências da conta até o fim. Enquanto isso, quem relata ou confirma nelas espera. Medir com 100 mil ocorrências e numa máquina como a de produção: o tempo e a espera dos outros. Se não couber, dividir o recálculo em partes. Na última revisão, o próprio banimento levou de 6,4 a 6,8 s, acima dos 6,3 s registrados.
 - **Reverter com relatos novos (lote 11):** a reversão reabre, uma a uma, as ocorrências que receberam relato enquanto o conserto estava caído, e isso custa cerca de 5,4 ms por ocorrência. Medido com 2.020 consertos caídos: nenhum relato novo, 2,9 s; 200, 3,8 s; 2.020, 13,8 s. Por interpolação, passa dos 8 s perto de 950 reaberturas. Aí a reversão é desfeita inteira e falha em toda nova tentativa. Incluir esse caso na medição e, se preciso, dividir em partes.
 - **Tempos (12.818 ocorrências; conta com 20 ocorrências):** banir 0,04 s, reverter 0,02 s, lista e detalhe de penalidades, atividade e trechos até 0,01 s. Avaliar 500 contas no cron de deslocamentos: 0,4 s. Com uma conta artificial de 2.020 ocorrências, numa transação desfeita: banir 2,3 s, reverter 1,0 s (2,5 s com as estatísticas do banco desatualizadas, logo depois de semear), atividade 0,3 s. No pior caso, em que o banimento derruba as 2.020 ocorrências: banir de 5,0 a 5,2 s, reverter 3,6 s; numa pilha recém-criada, uma medida de banir chegou a 6,3 s. O limite é 8 s. Isso depende dos índices novos por ocorrência em `pontos_lancamentos` e em `eventos`: sem o segundo, banir levava 7,9 s. O lote 11 mede com 100 mil.
-- **Semente (parte D):** as duas contas banidas da semente são gravadas direto no perfil, sem linha em `app.penalidades`: não aparecem na lista e não se revertem. A semente também não gera deslocamento nem suspensão. As capturas de Penalidades precisam desses dados.
+- **Semente:** as duas contas banidas da semente base são gravadas direto no perfil, sem linha em `app.penalidades`: não aparecem na lista e não se revertem. As penalidades de prova estão no cenário à parte.
 - **pgTAP 53 numa pilha semeada:** falha, porque a fila de avaliação já tem as contas da semente. Rode os testes na pilha recém-criada, como `admin-v1:reversao` faz.
 
 ## Lote 05, parte C1 (telas da Moderação)
@@ -121,4 +121,4 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Banimentos sem linha em `app.penalidades`** (os da semente, gravados direto no perfil): a ficha não os vê e ofereceria a sanção, que o servidor recusa. Contas banidas não entram na fila, então o caso é raro.
 - **Suspensão que outra pessoa aplicou no meio:** quem está banindo não é avisado de que ela será substituída. `admin_penalidade_aplicar` não recebe o estado que a pessoa viu; avisar com certeza pede uma mudança no servidor.
 - **Textos da reversão de banimento e do aviso "O banimento não tem prazo…":** esperam a aprovação do proprietário.
-- **E3 (parte D):** falta o E2E de suspender, expirar, banir e reverter. O E1 já confere a lista e os botões por permissão.
+- **E3:** `admin-v1:e3`, da parte D1, cobre suspender, expirar, banir e reverter na tela, os bloqueios do morador no app, dias inválidos e a devolução pela API. **E2 e E3 fixam o relógio da pilha e o soltam no fim:** não rode outra prova ao mesmo tempo.

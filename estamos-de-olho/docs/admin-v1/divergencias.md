@@ -57,13 +57,11 @@ Os números são os da execução de 22/12/2026. O SHA-256 da semente é `0ead8c
 ## O que o kit tem e a semente ainda não grava
 
 Está em `pendencias.md`, com o lote responsável:
-- duplicidades (33) e deslocamentos atípicos (6), que não têm estrutura no servidor;
-- suspensões;
+- duplicidades (33), que não têm estrutura no servidor;
+- deslocamentos atípicos, suspensões, histórico de decisões e "Recusado": fora da semente base, num cenário à parte (`admin-v1:casos-moderacao`);
 - a equipe fictícia, substituída pelas 8 contas de `contas.mjs`;
 - notas e acompanhamento;
-- histórico de decisões;
-- versões de configuração;
-- "Recusado", que o gerador do kit não produz no estado inicial.
+- versões de configuração.
 
 ## Telas: o que muda na imagem (lote 02)
 
