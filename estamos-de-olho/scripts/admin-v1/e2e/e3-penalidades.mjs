@@ -467,7 +467,10 @@ async function devolucao(o) {
   const { page } = g
   const jo = 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`)
   const outra = await g.nova()
-  for (const p of [page, outra]) await abrirDevolucao(p, o.base, jo)
+  const escrita = await g.nova() // o motivo escrito e nunca enviado
+  for (const p of [page, outra, escrita]) await abrirDevolucao(p, o.base, jo)
+  await escrita.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
+  await escrita.locator('#devolucao form textarea').fill('Prova: escrito e não enviado.')
   const texto = await page.locator('#devolucao .signal').innerText()
   igual('a caixa diz o que houve e quanto', texto.split(/\n+/), ['Banimento de uma conta já excluída', 'Uma conta que participou desta ocorrência foi banida e, depois, excluída. A ocorrência deixou de estar publicada e voltou a aguardar validação.', '2 pessoas perderam 20 pontos aqui.'])
   await semDono(page, 'a caixa', caso)
@@ -520,6 +523,11 @@ async function devolucao(o) {
   const dito = await tarde.innerText()
   conferir('segunda aba: diz que não há mais o que devolver, e guarda o motivo à vista', ['Não há mais o que devolver aqui', 'A devolução não foi registrada.', 'Motivo que você escreveu: Prova: a segunda aba.'].every((x) => dito.includes(x)), dito)
   igual('segunda aba: nada mudou', [situacao(), pontos(), await outra.locator('#devolucao .signal, #devolucao form').count()], ['aberto', 20, 0])
+
+  // A terceira, relida pela troca de aba: o que estava escrito não some calado.
+  for (const aba of ['Histórico', 'Resumo']) await escrita.locator('.case-tabs button', { hasText: aba }).click()
+  await escrita.locator('#devolucao .last-review').waitFor()
+  igual('motivo não enviado, e outra pessoa devolveu: ele continua à vista', (await escrita.locator('#devolucao').innerText()).split(/\n+/), ['Não há mais o que devolver aqui', 'Motivo que você escreveu: Prova: escrito e não enviado.'])
 
   const p_operacao = pedidos[0].p_operacao
   const r = await pedir({ p_operacao, p_motivo: pedidos[0].p_motivo })
