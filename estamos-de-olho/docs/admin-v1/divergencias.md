@@ -355,4 +355,5 @@ O desenho é o do kit (capturas 11 e 12). O que muda, e por quê:
 - **"Com margem":** a medida extra aparece só no trecho em alerta. É ela que passa do limite.
 - **Motivo no alto:** alertas sem deslocamento abertos pela fila mostram o motivo e a data, sem a evidência, que só o detalhe traz.
 - **Sem "Dados simulados" e "Confirmações ilustrativas":** os dados são reais. No lugar fica o apelido.
+- **Celular:** no kit, a lista de pontos cobre os rótulos "Atividade A" e "Atividade B". Aqui a grade não encolhe, e os rótulos aparecem.
 - **Limite de 500 atividades** na lista, com o total dito no rodapé. O período é de 365 dias.

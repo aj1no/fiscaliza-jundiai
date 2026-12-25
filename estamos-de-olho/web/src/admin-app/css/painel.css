@@ -80,4 +80,6 @@
 .ficha-aviso.certo{color:var(--ink)}
 /* Atividade da conta: antes de o mapa abrir, o aviso dele fica no lugar; o botão da conta, dentro de um texto. */
 #point-map{position:relative;overflow:hidden}
+/* no celular a grade encolhia e a lista de pontos cobria "Atividade A" e "Atividade B" (também no kit) */
+@media(max-width:680px){.point-grid{flex:1 0 auto}}
 .signal .account-link{font-size:inherit}
