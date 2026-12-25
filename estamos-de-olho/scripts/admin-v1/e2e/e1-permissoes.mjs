@@ -25,7 +25,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
-const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação; a Moderação tem conteúdo, sem exportação
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação; a Moderação e as Penalidades têm conteúdo, sem exportação
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -166,6 +166,16 @@ async function conteudoDaModeracao(s, page) {
   igual('#moderacao: decidir só com Alterar', await page.locator('#review-box .decide').count() > 0, (letrasDe(s).moderacao ?? '').includes('W'))
 }
 
+// As penalidades do banco, com ou sem Reverter conforme a letra W. As sanções e a reversão são do E3 (parte D).
+async function conteudoDasPenalidades(s, page) {
+  await page.locator('.central > div:last-child > :is(.scroll, .empty:not([role=status]))').first().waitFor()
+  const ativas = Number(sqlDescartavel('select count(*) from app.penalidades p join public.perfis pf on pf.id = p.usuario_id and not pf.excluido where p.encerrada_em is null and (p.termina_em is null or p.termina_em > app.agora())'))
+  igual('#penalidades: as ativas do banco na aba', Number((await page.locator('[data-aba=ativas] b').textContent()).replace(/\D/g, '')), ativas)
+  igual('#penalidades: sem período, bairro, categoria nem exportar', await page.locator('#date:visible, #export:visible, .filter:visible').count(), 0)
+  const linhas = await page.locator('.penalties tbody tr').count()
+  igual('#penalidades: reverter só com Alterar', await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), (letrasDe(s).penalidades ?? '').includes('W') ? linhas : 0)
+}
+
 async function conteudoDaArea(s, page, tela) {
   const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
   igual(`#${tela}: o total do banco na tela`, await totalDaTela(page, tela), tela === 'lista' ? totalDaLista() : totalPadrao())
@@ -198,6 +208,7 @@ async function telasDaSessao(s, page, base) {
       if (menu.includes('moderacao')) await page.locator('nav em').waitFor() // chega depois da tela
       igual(`#${alvo}: contagem no menu só com a Moderação`, await page.locator('nav em').count(), menu.includes('moderacao') ? 1 : 0)
       if (tela === 'moderacao') await conteudoDaModeracao(s, page)
+      else if (tela === 'penalidades') await conteudoDasPenalidades(s, page)
       else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
       else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {
