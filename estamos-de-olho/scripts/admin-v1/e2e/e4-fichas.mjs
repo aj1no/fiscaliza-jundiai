@@ -7,7 +7,7 @@
 // 5. Acompanhar é de cada membro e fica depois de recarregar. Análise só lê.
 // 6. Decisões de verdade (admin_decidir_analise) abrem a própria ocorrência pelo histórico, também na outra página.
 // 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior.
-// 8. A parte de decisão da ficha, papel por papel: quem vê a revisão, quem decide, quem pune e quem reverte. Usa o cenário
+// 8. A parte de decisão da ficha, papel por papel: quem vê a revisão, quem decide, quem pune, quem reverte e quem devolve. Usa o cenário
 //    de casos-moderacao.mjs, com o relógio fixo, e o tira no fim. Decidir e punir de verdade são do E2 e do E3.
 // O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta, também se ela for interrompida
 // (guarda.mjs); a auditoria fica (só acrescenta).
@@ -453,6 +453,7 @@ async function decisao({ base, contexto }) {
   try {
     const publicacao = idDoCaso('divididas')
     const jo = 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${publicacao}'`)
+    const joDevolver = 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${idDoCaso('devolver')}'`)
     const conta = idDaConta('carro_rapido')
     const escolhas = (page) => page.locator('#review-box [data-escolha]').evaluateAll((l) => l.map((b) => b.dataset.escolha))
     const fichaLida = (page) => page.locator('#sheet .casebody:not([aria-busy])').waitFor()
@@ -468,6 +469,15 @@ async function decisao({ base, contexto }) {
       await abrirDaLista(page, jo)
       igual(`${quem}: a revisão na ficha da ocorrência`, await page.locator('#review-box .signal').count() > 0, ve)
       igual(`${quem}: as decisões na ficha da ocorrência`, await escolhas(page), decide ? ['aprovar', 'recusar'] : [])
+      await fecharFicha(page)
+      // A devolução aos moradores: a caixa é de quem vê Penalidades; o botão, de quem altera; a leitura, só de quem vê.
+      const leituras = []
+      page.on('request', (r) => { if (r.url().endsWith('/rpc/admin_devolucao_ocorrencia') && r.method() === 'POST') leituras.push(1) })
+      await buscarNaLista(page, joDevolver)
+      await abrirDaLista(page, joDevolver)
+      if (vePenas) await page.locator('#devolucao .signal').waitFor()
+      else await page.waitForLoadState('networkidle')
+      igual(`${quem}: a devolução na ficha: caixa, botão e leitura`, [await page.locator('#devolucao .signal').count(), await page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).count(), leituras.length], [Number(vePenas), Number(pune), Number(vePenas)])
       await fecharFicha(page)
       igual(`${quem}: Moderação e Penalidades no menu`, [await page.locator('nav [href="#moderacao"]').count(), await page.locator('nav [href="#penalidades"]').count()], [Number(ve), Number(vePenas)])
       if (ve) {

@@ -4,7 +4,7 @@
 //    de cada RPC admin_* do catálogo pelo supabase-js da própria página.
 // 2. As negativas levam alvos reais e a impressão digital do banco não pode mudar.
 // 3. Sessão já aberta: perde o acesso quando o dono, em outro contexto, desativa o membro ou tira a área, também com o
-//    formulário da decisão, da sanção e da reversão já preenchido na tela.
+//    formulário da decisão, da sanção, da reversão e da devolução já preenchido na tela.
 // 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
 // 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
 // Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim,
@@ -528,6 +528,12 @@ async function formularioAberto({ contas, contexto, base }) {
   await g.page.locator('.penalties .btn', { hasText: 'Reverter' }).first().click()
   await g.page.locator('#revoke-form textarea').fill('Motivo escrito antes da mudança.')
   await recusada(g.page, 'penalidades', 'admin_penalidade_reverter', () => g.page.locator('#revoke-form [type=submit]:not([aria-disabled])').click())
+  // A devolução aos moradores, pela ficha da ocorrência.
+  await abrir(g.page, base, 'lista?protocolo=' + sqlDescartavel(`select protocolo from public.problemas where id = '${alvosReais().devolver}'`))
+  await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
+  await g.page.locator('#decision textarea').fill('Motivo escrito antes da mudança.')
+  await g.page.locator('#decision [type=submit]:not([aria-disabled])').click()
+  await recusada(g.page, 'penalidades', 'admin_devolver_banimento', () => g.page.locator('#decision [type=submit]:not([aria-disabled])', { hasText: 'Confirmar' }).click())
   await g.ctx.close()
   await dono.ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)

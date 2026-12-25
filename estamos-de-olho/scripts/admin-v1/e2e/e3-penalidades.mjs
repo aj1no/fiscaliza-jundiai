@@ -7,14 +7,15 @@
 // 4. Banir e reverter: as três ações, os textos, a ocorrência que deixa de contar e volta, e a conta que estava em observação
 //    continua em observação, desde a mesma data.
 // 5. Suspensão trocada por banimento, duas abas, resposta perdida; só com o teclado; clique duplo e Enter mantido em "Revisar".
-// 6. A devolução aos moradores, só pela API: a tela dela espera a aprovação do proprietário.
+// 6. A devolução aos moradores, pela API e pela ficha: motivo, revisar, confirmar, teclado, resposta perdida, duas abas; e a
+//    ocorrência que já tinha voltado por outro caminho.
 // O cenário entra em cada parte e sai no fim. Só algumas partes: node e3-penalidades.mjs dias suspender
 import { randomUUID } from 'node:crypto'
 import { CENARIO, idDaConta, idDoCaso, lugarDoCaso, moradorNaFila, resumo } from '../casos-moderacao.mjs'
 import { cliente, ehPrincipal, ErroCurto, rodar, sqlDescartavel, statusDescartavel } from '../comum.mjs'
 import { entrar } from '../previa.mjs'
 import { AGORA_FIXA, fixar } from '../relogio.mjs'
-import { abrir, abrirDaFila, ateOFoco, blocoDaConta, contarNo, criarConferencia, enviarDe, fecharFicha, focoAtual, nomeDoMembro, rodarPartes, rpc } from './apoio.mjs'
+import { abrir, abrirDaFila, ateOFoco, blocoDaConta, contarNo, criarConferencia, enviarDe, esperarFicha, fecharFicha, focoAtual, nomeDoMembro, rodarPartes, rpc } from './apoio.mjs'
 
 const contador = criarConferencia()
 const { conferir, igual } = contador
@@ -419,6 +420,12 @@ async function gestos(o) {
 }
 
 // ----- 6 -----
+// A ficha pelo endereço, com o caso da devolução na tela.
+async function abrirDevolucao(page, base, jo) {
+  await abrir(page, base, 'lista?protocolo=' + Number(jo.slice(3)))
+  await esperarFicha(page, jo)
+  await page.locator('#devolucao .signal').waitFor()
+}
 async function devolucao(o) {
   const id = idDoCaso('devolver')
   const g = await equipe(o)
@@ -444,14 +451,96 @@ async function devolucao(o) {
   igual('nada mudou até aqui', [situacao(), pontos()], ['pendente', 0])
   await m.ctx.close()
 
-  const p_operacao = randomUUID()
-  const r = await pedir({ p_operacao })
-  igual('devolvida: a ocorrência volta ao mapa, e duas pessoas recebem 20 pontos', [r.data?.situacao_antes, r.data?.situacao, r.data?.ocorrencias_mudaram, r.data?.pessoas, r.data?.pontos], ['validacao', 'aberto', 1, 2, 20])
-  igual('no banco', [situacao(), pontos(), daExcluida()], ['aberto', 20, 0])
-  igual('repetir a operação devolve a mesma resposta, sem somar de novo', [await pedir({ p_operacao }), pontos()], [r, 20])
+  // Pela ficha, só com o teclado. Uma segunda aba, com o mesmo caso à vista, fica esperando.
+  const { page } = g
+  const jo = 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`)
+  const outra = await g.nova()
+  for (const p of [page, outra]) await abrirDevolucao(p, o.base, jo)
+  const texto = await page.locator('#devolucao .signal').innerText()
+  igual('a caixa diz o que houve e quanto', texto.split(/\n+/), ['Banimento de uma conta já excluída', 'Uma conta que participou desta ocorrência foi banida e, depois, excluída. A ocorrência deixou de estar publicada e voltou a aguardar validação.', '2 pessoas perderam 20 pontos aqui.'])
+  conferir('a caixa não diz de quem era a conta', !texto.includes('#') && !/sem_rastro/.test(texto) && !texto.includes(idDaConta('sem_rastro').slice(0, 8)), texto)
+  const pedidos = []
+  page.on('request', (r) => { if (r.url().endsWith('/rpc/admin_devolver_banimento') && r.method() === 'POST') pedidos.push(r.postDataJSON()) })
+  await ateOFoco(page, '#devolucao > div > .decide .btn')
+  await page.keyboard.press('Enter')
+  igual('o foco vai para o motivo, e sem ele não segue', [await temFoco(page, '#devolucao textarea'), await page.locator('#decision [type=submit]').isDisabled()], [true, true])
+  await page.keyboard.type('   ')
+  igual('só espaços também não', await page.locator('#decision [type=submit]').isDisabled(), true)
+  await page.keyboard.type('Prova: devolver pela ficha.')
+  await ateOFoco(page, '#decision [type=submit]')
+  for (let i = 0; i < 30; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(40) }
+  await page.keyboard.up('Enter')
+  igual('Enter mantido em Revisar: nenhum pedido, nada gravado', [pedidos.length, situacao(), pontos()], [0, 'pendente', 0])
+  if (await page.locator('#decision .confirm-penalty').isHidden()) { await ateOFoco(page, '#decision [type=submit]'); await enviarDe(page, 'Revisar').waitFor(); await page.keyboard.press('Enter') }
+  await enviarDe(page, 'Confirmar devolução').waitFor()
+  igual('a confirmação traz o motivo e diz que não se desfaz', (await page.locator('#decision .confirm-penalty').innerText()).split(/\n+/), ['Devolver aos moradores?', 'Prova: devolver pela ficha.', 'Vale uma vez só e não pode ser desfeito.'])
+
+  // A resposta se perde depois de gravar; repetir leva a mesma operação.
+  let perder = true
+  await page.route('**/rpc/admin_devolver_banimento', async (r) => { if (!perder) return r.continue(); perder = false; await r.fetch(); await r.abort() })
+  await ateOFoco(page, '#decision [type=submit]')
+  await page.keyboard.press('Enter')
+  const falha = page.locator('#decision .exp-erro:not(:empty)')
+  await falha.waitFor()
+  conferir('resposta perdida: a tela diz que não sabe', (await falha.textContent()).startsWith('Não foi possível confirmar se a devolução foi registrada.'), await falha.textContent())
+  igual('resposta perdida: o banco já devolveu, uma vez', [situacao(), pontos(), daExcluida()], ['aberto', 20, 0])
+  await ateOFoco(page, '#decision [type=submit]')
+  await page.keyboard.press('Enter')
+  const nota = page.locator('#devolucao .last-review')
+  await nota.waitFor()
+  igual('o resultado', (await nota.innerText()).split(/\n+/), ['Devolução registrada', 'Esta ocorrência passou de Em validação para Em aberto. No total, 1 ocorrência mudou de situação e 2 pessoas receberam 20 pontos.', 'Prova: devolver pela ficha.'])
+  await page.waitForFunction(() => document.activeElement?.matches('#devolucao .last-review'))
+  igual('o foco fica no resultado, a ficha mostra a situação nova e a caixa do caso some', [await page.locator('#sheet .pill').first().textContent().then((t) => t.trim()), await page.locator('#devolucao .signal').count()], ['Em aberto', 0])
+  igual('dois pedidos, a mesma operação', [pedidos.length, new Set(pedidos.map((p) => p.p_operacao)).size], [2, 1])
+  igual('no banco: nada a mais', [situacao(), pontos(), daExcluida(), contarNo(`select count(*) from app.admin_auditoria where acao = 'reversao' and objeto_id = '${id}'`)], ['aberto', 20, 0, 1])
+  const de = JSON.parse(sqlDescartavel(`select coalesce(json_object_agg(usuario_id, n), '{}') from (select usuario_id, sum(pontos) as n from public.pontos_lancamentos where problema_id = '${id}' group by 1) x`))
+  igual('duas pessoas receberam', Object.keys(de).length, 2)
+
+  // A segunda aba, com o mouse: o caso já não existe.
+  await outra.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
+  await outra.locator('#decision textarea').fill('Prova: a segunda aba.')
+  await enviarDe(outra, 'Revisar devolução').click()
+  await enviarDe(outra, 'Confirmar devolução').click()
+  const tarde = outra.locator('#devolucao .last-review')
+  await tarde.waitFor()
+  const dito = await tarde.innerText()
+  conferir('segunda aba: diz que não há mais o que devolver, e guarda o motivo à vista', ['Não há mais o que devolver aqui', 'A devolução não foi registrada.', 'Motivo que você escreveu: Prova: a segunda aba.'].every((x) => dito.includes(x)), dito)
+  igual('segunda aba: nada mudou', [situacao(), pontos(), await outra.locator('#devolucao .signal, #decision').count()], ['aberto', 20, 0])
+
+  const p_operacao = pedidos[0].p_operacao
+  const r = await pedir({ p_operacao, p_motivo: pedidos[0].p_motivo })
+  igual('a API, com a mesma operação: a mesma resposta, sem somar de novo', [r.data?.situacao_antes, r.data?.situacao, r.data?.ocorrencias_mudaram, r.data?.pessoas, r.data?.pontos, pontos()], ['validacao', 'aberto', 1, 2, 20, 20])
   conferir('outra devolução do mesmo caso é recusada', ['nao_encontrado', 'estado_mudou', 'penalidade_mudou'].includes((await pedir()).erro))
   igual('não há mais caso nesta ocorrência', (await ver()).data.casos, [])
   igual('a conta excluída continua excluída, sem nome e sem login; só o banimento foi desfeito', sqlDescartavel(`select excluido, apelido is null, banido, exists (select 1 from auth.users u where u.id = pf.id) from public.perfis pf where id = '${idDaConta('sem_rastro')}'`), 't|t|f|f')
+  await g.ctx.close()
+}
+
+// A ocorrência voltou por outro caminho antes da devolução: a tela diz a situação de agora, e não a da queda.
+async function devolucaoTardia(o) {
+  const id = idDoCaso('devolver')
+  // Duas respostas de moradores a publicam de novo, pela regra de sempre.
+  sqlDescartavel(`begin;
+insert into public.sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, expira_em, resposta, respondida_em)
+select u, '${id}', 1, 'publicar', true, app.agora() + interval '10 minutes', 'sim', app.agora() from unnest(array['${idDaConta('mao_dupla')}', '${idDaConta('carro_rapido')}']::uuid[]) u;
+select app.avaliar_pendente('${id}');
+commit;`)
+  const situacao = () => sqlDescartavel(`select status from public.problemas where id = '${id}'`)
+  igual('publicada de novo antes da devolução', situacao(), 'aberto')
+  const g = await equipe(o)
+  await abrirDevolucao(g.page, o.base, 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`))
+  const caixa = await g.page.locator('#devolucao .signal').innerText()
+  conferir('a caixa diz a situação de agora', caixa.includes('A ocorrência deixou de estar publicada na época. A situação atual dela é Em aberto.') && !caixa.includes('aguardar validação'), caixa)
+  await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
+  const form = await g.page.locator('#decision').innerText()
+  conferir('o formulário não promete a publicação, que já voltou', form.includes('voltam os pontos que ainda faltarem às outras pessoas.') && !form.includes('a publicação'), form)
+  await g.page.locator('#decision textarea').fill('Prova: devolver tarde.')
+  await enviarDe(g.page, 'Revisar devolução').click()
+  await enviarDe(g.page, 'Confirmar devolução').click()
+  const nota = g.page.locator('#devolucao .last-review')
+  await nota.waitFor()
+  conferir('o resultado: continua Em aberto', (await nota.innerText()).includes('Esta ocorrência continua Em aberto. No total, nenhuma ocorrência mudou de situação'), await nota.innerText())
+  igual('no banco: continua no app', situacao(), 'aberto')
   await g.ctx.close()
 }
 
@@ -466,7 +555,7 @@ const doZero = (parte) => async (o) => {
   retrato = agora
   await parte(o)
 }
-const PARTES = Object.fromEntries(Object.entries({ dias, devolucao, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
+const PARTES = Object.fromEntries(Object.entries({ dias, devolucao, devolucaoTardia, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
 export const e3 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 
 if (ehPrincipal(import.meta.url)) {
