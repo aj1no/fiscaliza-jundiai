@@ -52,7 +52,7 @@ Os números são os da execução de 22/12/2026. O SHA-256 da semente é `0ead8c
    - O motivo foi encurtado para caber no limite real de 300 caracteres: "Moradores indicaram que a descrição não corresponde ao local." São 34.
 9. **Penalidades de exemplo.**
    - Os 2 banimentos (contas 2042 e 2105) viram `perfis.banido = true`.
-   - As 4 suspensões não têm onde ficar até a tabela de penalidades do lote 05. Veja `pendencias.md`.
+   - As 4 suspensões ficam fora da semente base. As de prova estão no cenário à parte (`admin-v1:casos-moderacao`), com histórico em `app.penalidades`. Veja `pendencias.md`.
 
 ## O que o kit tem e a semente ainda não grava
 
