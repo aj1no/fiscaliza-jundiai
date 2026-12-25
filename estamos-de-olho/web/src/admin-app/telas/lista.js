@@ -8,7 +8,7 @@ import { arte, etiqueta } from '../detalhe.js'
 import { abrirDialogo, dialogosAbertos } from '../dialogo.js'
 import { EXIBICOES } from '../exportar.js'
 import { paraServidor } from '../filtros.js'
-import { SEM_BAIRRO, contagem, data, dataDoDia, duracao, hora, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
+import { SEM_BAIRRO, contagem, data, dataDoDia, diaDe, duracao, hora, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
 import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, linhaInfo, paginaCerta } from '../pecas.js'
 import { registrarCache } from '../sessao.js'
@@ -29,8 +29,15 @@ const preferencias = registrarCache({ ...PADRAO, clear() { Object.assign(this, P
 export const filtrosDaLista = (r, { busca, dias, exibir }) => ({
   ...paraServidor(r), situacao: null, aba: r.situacao ?? 'todas', busca: busca.trim() || null, dias_sem_resolucao: dias, exibir: exibir || null,
 })
-// O que o servidor lê como protocolo exato (app.admin_lista_filtros).
+// O que o servidor lê como protocolo exato (app.admin_lista_filtros): acha a ocorrência de qualquer data.
 export const ehProtocolo = (t) => /^(jo[- ]?)?\d{1,18}$/i.test(t.trim())
+
+// O dia do registro da ocorrência achada pelo protocolo, quando ele está fora do período escolhido.
+const diaForaDoPeriodo = (r, f) => {
+  if (!ehProtocolo(f.busca ?? '') || !r.itens.length) return null
+  const dia = diaDe(r.itens[0].registrado_em)
+  return dia < f.de || dia > f.ate ? dia : null
+}
 
 export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, definirBairros, personalizarFiltros, esquecerParametros, exportarDados, aoDecidir }) {
   const controle = new AbortController()
@@ -255,7 +262,8 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     const ferramentas = no('div', 'tools')
     ferramentas.append(linhas, passo(-1, 'Anterior', 'pagina-anterior', 'chevron-left'), `${numero(pagina)} / ${numero(paginas)}`, passo(1, 'Próxima', 'pagina-proxima', 'chevron-right'))
     const pe = no('div', 'row footcase')
-    pe.append(no('span', null, `${numero(inicio + 1)}–${numero(Math.min(r.total, inicio + tamanho))} de ${contagem(r.total, 'ocorrência', 'ocorrências')}`), ferramentas)
+    const fora = diaForaDoPeriodo(r, contados)
+    pe.append(no('span', null, `${numero(inicio + 1)}–${numero(Math.min(r.total, inicio + tamanho))} de ${contagem(r.total, 'ocorrência', 'ocorrências')}${fora ? ` · registrada em ${dataDoDia(fora)}, fora do período escolhido` : ''}`), ferramentas)
     return pe
   }
 
@@ -272,8 +280,8 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     const jo = protocoloTexto(extra.busca.replace(/\D/g, '').replace(/^0+(?=\d)/, ''))
     const outros = r.bairro != null || r.categoria != null || r.situacao != null || extra.dias || extra.exibir
     v.append(
-      no('p', null, `Nenhuma ocorrência com o protocolo ${jo} de ${dataDoDia(r.de)} a ${dataDoDia(r.ate)}.`),
-      no('p', null, `A busca olha só o período escolhido${outros ? ' e os outros filtros' : ''}. Se a ocorrência for mais antiga, mude o período.`),
+      no('p', null, `Nenhuma ocorrência com o protocolo ${jo}${outros ? ' e os outros filtros escolhidos' : ''}.`),
+      no('p', null, `A busca por protocolo olha todas as datas${outros ? ', mas os outros filtros continuam valendo' : ''}.`),
       limparAqui,
     )
     return v
@@ -381,9 +389,16 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     aoMudarRecorte: recomecar,
     aoDecidir: () => bloco.carregar(),
     // O total só vale para os filtros com que foi contado (a busca pode ter acabado de mudar).
-    exportar() {
-      const f = filtros()
-      exportarDados({ filtros: f, total: resposta && JSON.stringify(f) === JSON.stringify(contados) ? resposta.total : null })
+    async exportar() {
+      const lida = () => (resposta && JSON.stringify(filtros()) === JSON.stringify(contados) ? resposta : null)
+      // A busca por protocolo pode achar uma ocorrência de fora do período: só a resposta diz de que dia.
+      if (ehProtocolo(extra.busca) && !lida()) {
+        await recomecar()
+        if (sinal.aborted) return
+        if (!lida()) { avisar('Espere a lista carregar para exportar.'); return }
+      }
+      const r = lida()
+      exportarDados({ filtros: filtros(), total: r?.total ?? null, dia: r && diaForaDoPeriodo(r, contados) })
     },
     dispose() { clearTimeout(espera); controle.abort(); desfazer() },
   }

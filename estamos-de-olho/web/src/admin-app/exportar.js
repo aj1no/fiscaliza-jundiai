@@ -153,12 +153,14 @@ const opcoes = (id, rotulo, itens, escolhida) => {
 }
 
 // total: ocorrências do recorte na tela (null enquanto não se sabe). tipo: o conteúdo já escolhido. filtros: o que
-// vai ao servidor, quando não é só o recorte (a lista).
-export function abrirExportacao({ area, tipo, dados, can, recorte, filtros, nomeBairro, total, avisar }) {
+// vai ao servidor, quando não é só o recorte (a lista). dia: o do registro da ocorrência achada pelo protocolo fora
+// do período; o diálogo e o arquivo dizem esse dia, que é o que o servidor usa.
+export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, filtros, nomeBairro, total, dia, avisar }) {
   const tipos = tiposPermitidos(area, can)
   if (!tipos.length) return
   const controle = new AbortController()
-  const datas = `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
+  const recorte = dia ? { ...escolhido, de: dia, ate: dia } : escolhido
+  const datas = dia ? `registrada em ${dataDoDia(dia)}, fora do período escolhido` : `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
   const p = no('p', null, `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
   const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipo)
   const [lFormato, sFormato] = opcoes('format', 'Formato', [['csv', 'CSV para Excel e Planilhas Google'], ['json', 'JSON para análise']])

@@ -6,7 +6,7 @@
 // 4. Consulta não exporta nada, e Análise não exporta Ocorrências: nem na tela, nem no serviço, e a negativa não deixa rastro.
 // 5. As fases da auditoria sob uma operação só, também quando a leitura falha no meio.
 // 6. A lista muda entre duas páginas, com o mesmo total: a leitura recomeça e nenhuma linha falta ou se repete.
-// 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela.
+// 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela, e o protocolo de fora do período.
 // As datas são fixas, dentro da semente (o relógio não precisa ser fixado). O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
 import { existsSync } from 'node:fs'
@@ -227,6 +227,14 @@ async function daBusca({ page, base, quem }) {
       if (tipo === 'all') conferir(`${nome}: as mesmas ocorrências das tabelas`, JSON.stringify(dados.map((l) => l[0])) === JSON.stringify(protocolos(f)))
     }
   }
+  // Protocolo exato de fora do período: o arquivo leva a ocorrência e o dia dela. Exportar logo depois de digitar espera a busca.
+  const [velha, dia] = sqlDescartavel("select app.protocolo_texto(protocolo) || '|' || (criado_em at time zone 'America/Sao_Paulo')::date from public.problemas where criado_em < '2026-09-01' order by protocolo limit 1").split('|')
+  await abrir(page, base, hashDe('lista'))
+  await totalDaTela(page, 'lista')
+  await page.fill('#findcase', velha)
+  const antiga = await baixarPelaTela(page, { tipo: 'all', formato: 'json' })
+  const lido = JSON.parse(antiga.bytes.toString('utf8'))
+  igual('protocolo de fora do período: nome, dia e a ocorrência', [antiga.nome, lido.de, lido.ate, lido.dados.map((l) => l.Protocolo)], [`juntos-lista-all-${dia}_${dia}.json`, dia, dia, [velha]])
   // Quase um ano inteiro, pela API: ela corta em 8 s o que demorar mais.
   const p_operacao = randomUUID()
   const p_filtros = { de: '2026-01-02', ate: ATE }

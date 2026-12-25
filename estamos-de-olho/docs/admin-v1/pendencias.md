@@ -60,8 +60,8 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 04 (ocorrências, ficha, notas e fotos)
 
-- **Período:** a lista usa os filtros do recorte, com 30 dias por padrão e no máximo 365. A busca por protocolo também segue o período, como no protótipo. A ficha abre qualquer uma pelo id.
-- **Decisão do proprietário, ocorrência com mais de 365 dias:** a lista não chega até ela, nem buscando pelo protocolo exato, porque o período vai até 365 dias. Falta decidir se a busca por protocolo passa a ignorar o período ou se o limite fica assim.
+- **Período:** a lista usa os filtros do recorte, com 30 dias por padrão e no máximo 365. A ficha abre qualquer uma pelo id.
+- **Ocorrência com mais de 365 dias (decidido em 24/12/2026):** a busca por protocolo exato acha a ocorrência de qualquer data (`0550`); a lista normal continua em até um ano. Na auditoria da exportação, `de` e `ate` são o dia dela, e `periodo_escolhido` guarda o período da tela.
 - **Ordem por categoria:** alfabética, como no protótipo e em "Últimas ocorrências" da Visão geral. A ordem do catálogo fica só para desempatar contagens iguais nos gráficos.
 - **Ordem por duração:** usa os segundos; os minutos servem só para mostrar. Assim, a passagem do tempo não troca de lugar duas ocorrências abertas entre uma página e outra.
 - **Sinalizadas:** a lista, a ficha e "Mais filtros" usam os campos do servidor desde o lote 05, só para quem vê a Moderação.

@@ -13,6 +13,7 @@ vi.mock('./ficha.js', async (original) => ({
   abrirFicha: (item, o) => { ficha.abertas.push({ item, ...o }) },
 }))
 const { duracao } = await import('../formato.js')
+const { abrirExportacao } = await import('../exportar.js')
 const { ehProtocolo, filtrosDaLista, montarLista } = await import('./lista.js')
 
 const HOJE = '2026-12-22'
@@ -123,17 +124,37 @@ describe('abas, busca e filtros', () => {
     expect(listagens()).toHaveLength(2)
     expect(ultima()).toMatchObject({ p_pagina: 1, p_filtros: { busca: 'bur' } })
   })
-  it('protocolo sem resultado: diz que a busca olha só o período', async () => {
+  const buscarJa = async (t) => { digitar(t); campo().disparar('keydown', { key: 'Enter', preventDefault() {} }); await assentar() }
+  it('protocolo sem resultado: diz que olhou todas as datas, sem falar em período', async () => {
     responder = () => resposta([], 0)
     abrir()
     await assentar()
     expect(raiz.textContent).toContain('Nenhuma ocorrência encontrada.')
-    expect(raiz.textContent).not.toContain('só o período')
-    digitar('jo-00123')
-    campo().disparar('keydown', { key: 'Enter', preventDefault() {} })
+    expect(raiz.textContent).not.toContain('todas as datas')
+    await buscarJa('jo-00123')
+    expect(raiz.querySelector('.protocolo').querySelectorAll('p').map((p) => p.textContent)).toEqual(['Nenhuma ocorrência com o protocolo JO-00123.', 'A busca por protocolo olha todas as datas.'])
+  })
+  it.each([[{ inicial: { bairro: 3 } }], [{ inicial: { categoria: 'buraco' } }], [{ inicial: { situacao: 'aberto' } }]])('protocolo sem resultado com outro filtro (%j): a tela diz que ele continua valendo', async (o) => {
+    responder = () => resposta([], 0)
+    abrir(o)
+    await buscarJa('123')
+    expect(raiz.querySelector('.protocolo').querySelectorAll('p').map((p) => p.textContent)).toEqual([
+      'Nenhuma ocorrência com o protocolo JO-00123 e os outros filtros escolhidos.', 'A busca por protocolo olha todas as datas, mas os outros filtros continuam valendo.'])
+  })
+  // 03:30 em UTC do dia 23/11 ainda é 23/11 em Jundiaí; 02:30 é 22/11, um dia antes do período.
+  it.each([['2025-03-05T15:00:00Z', ' · registrada em 05/03/2025, fora do período escolhido'], ['2026-11-23T02:30:00Z', ' · registrada em 22/11/2026, fora do período escolhido'], ['2026-11-23T03:30:00Z', '']])('protocolo achado, registrado em %s: o rodapé diz%s', async (registrado_em, fim) => {
+    abrir()
     await assentar()
-    expect(raiz.textContent).toContain('Nenhuma ocorrência com o protocolo JO-00123 de 23/11/2026 a 22/12/2026.')
-    expect(raiz.textContent).toContain('A busca olha só o período escolhido')
+    responder = () => resposta([linha(123, { registrado_em })], 1)
+    await buscarJa('123')
+    expect(raiz.querySelector('.footcase').children[0].textContent).toBe('1–1 de 1 ocorrência' + fim)
+  })
+  it('sem protocolo na busca, o rodapé nunca fala em fora do período', async () => {
+    abrir()
+    await assentar()
+    responder = () => resposta([linha(123, { registrado_em: '2025-03-05T15:00:00Z' })], 1)
+    await buscarJa('Rua 12')
+    expect(raiz.querySelector('.footcase').children[0].textContent).toBe('1–1 de 1 ocorrência')
   })
   it.each([['JO-123', true], ['jo 123', true], ['00123', true], ['Rua 12', false], ['', false]])('ehProtocolo(%j) = %s', (t, v) => expect(ehProtocolo(t)).toBe(v))
   it('Limpar volta tudo ao padrão', async () => {
@@ -288,6 +309,48 @@ describe('exportar', () => {
   })
 })
 
+describe('exportar a busca por protocolo', () => {
+  const velha = () => resposta([linha(123, { registrado_em: '2025-03-05T15:00:00Z' })], 1)
+  it('fora do período: leva o dia dela, e os filtros vão ao servidor com o período escolhido', async () => {
+    abrir()
+    await assentar()
+    responder = velha
+    digitar('123')
+    await tela.exportar() // a leitura da busca ainda nem saiu
+    expect(exportacoes).toEqual([expect.objectContaining({ total: 1, dia: '2025-03-05' })])
+    expect(exportacoes[0].filtros).toMatchObject({ de: '2026-11-23', ate: HOJE, busca: '123' })
+  })
+  it('dentro do período, sem dia', async () => {
+    abrir()
+    await assentar()
+    digitar('43817')
+    await tela.exportar()
+    expect(exportacoes[0].dia).toBe(null)
+  })
+  it.each([['2025-03-05', '1 ocorrência registrada em 05/03/2025, fora do período escolhido.', '2025-03-05'], [null, '1 ocorrência de 23/11/2026 a 22/12/2026.', '2026-11-23']])('o diálogo e o JSON dizem a data verdadeira (dia %s)', async (dia, frase, de) => {
+    let gerado
+    vi.stubGlobal('Blob', class { constructor([t]) { gerado = JSON.parse(t) } })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL() {} })
+    const rpc = async (nome) => (nome === 'admin_exportar' ? { colunas: [], linhas: [{}], total: 1, paginas: 1, impressao: 'x' } : {})
+    abrirExportacao({ area: 'lista', dados: { rpc }, can: () => true, recorte: criarRecorte({ hoje: HOJE }).atual(), filtros: { busca: '123' }, total: 1, dia, avisar: (t) => avisos.push(t) })
+    const dialogo = document.body.children.at(-1)
+    expect(dialogo.textContent).toContain(frase + ' Todos os filtros ativos')
+    dialogo.querySelector('#format').value = 'json'
+    dialogo.querySelector('#save').click()
+    await assentar(); await assentar()
+    expect(gerado.de).toBe(de)
+  })
+  it('sem a resposta, não abre com datas que podem ser falsas: avisa', async () => {
+    abrir()
+    await assentar()
+    responder = () => { throw new ErroPainel('rede') }
+    digitar('123')
+    await tela.exportar()
+    expect(exportacoes).toEqual([])
+    expect(avisos).toEqual(['Espere a lista carregar para exportar.'])
+  })
+})
+
 describe('acompanhar durante uma troca de página', () => {
   it('não repinta as linhas velhas com o número da página nova', async () => {
     abrir()
@@ -352,13 +415,13 @@ describe('abrir a ficha', () => {
     sequencia.aoMostrar({ id: 'x' }, l)
     expect(ultima().p_pagina).toBe(3)
   })
-  it('#lista?protocolo=N abre a ficha dela dentro do período', async () => {
+  it('#lista?protocolo=N abre a ficha dela', async () => {
     abrir({ params: { protocolo: '43817' } })
     await assentar()
     expect(listagens().some((p) => p.args.p_filtros.busca === 'JO-43817' && p.args.p_filtros.aba === 'todas')).toBe(true)
     expect(ficha.abertas.map((f) => f.item.id)).toEqual(['id-43817'])
   })
-  it('protocolo do endereço fora do período: a busca fica preenchida e a tela explica', async () => {
+  it('protocolo do endereço que não existe: a busca fica preenchida e a tela explica', async () => {
     responder = (_n, a) => (a.p_filtros?.busca ? resposta([], 0) : resposta())
     abrir({ params: { protocolo: '123' } })
     await assentar(); await assentar()

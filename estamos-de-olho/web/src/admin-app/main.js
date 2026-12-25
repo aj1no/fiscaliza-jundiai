@@ -154,9 +154,9 @@ function renderizar() {
       // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
       esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
       avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
-      exportarDados: ({ total, tipo, filtros }) => {
+      exportarDados: ({ total, tipo, filtros, dia }) => {
         const r = recorte.atual()
-        abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro: shell.nomeDoBairro(r.bairro), total, avisar: shell.avisar })
+        abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro: shell.nomeDoBairro(r.bairro), total, dia, avisar: shell.avisar })
       },
     })
     return

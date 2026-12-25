@@ -1,5 +1,5 @@
 // admin-v1:e8 — E8 (Ocorrências): os estados da lista e da ficha, contra a pilha descartável.
-// 1. Vazio: período sem registro, busca sem resultado e protocolo fora do período, que diz o período.
+// 1. Vazio: período sem registro, busca sem resultado protocolo fora do período, que aparece e diz isso, e protocolo que não existe.
 // 2. Erro do servidor e falta de conexão, na lista e na ficha, com a volta pelo "Tentar novamente".
 // 3. Sessão que expira com a ficha aberta.
 // 4. Foto que não abre, conta excluída (a foto não abre para ninguém) e relato oculto.
@@ -45,19 +45,26 @@ async function vazio({ base, contexto }) {
     && document.querySelector(n === '0' ? '#case-data .empty' : 'tr[data-record]'), trinta.toLocaleString('pt-BR'))
   igual('"Limpar filtros" volta aos últimos 30 dias, com a busca vazia', [await totalDaTela(page, 'lista'), await page.inputValue('#findcase')], [trinta, ''])
 
-  const [velha, bairro] = sqlDescartavel("select protocolo || '|' || bairro_id from public.problemas where criado_em between '2026-02-01' and '2026-09-01' and bairro_id is not null order by protocolo limit 1").split('|')
+  const [velha, bairro, dia] = sqlDescartavel("select protocolo || '|' || bairro_id || '|' || to_char(criado_em at time zone 'America/Sao_Paulo', 'DD/MM/YYYY') from public.problemas where criado_em between '2026-02-01' and '2026-09-01' and bairro_id is not null order by protocolo limit 1").split('|')
   await abrirLista(page, base)
   await buscarNaLista(page, velha)
   const textos = () => page.locator('#case-data .empty.protocolo p').allTextContents()
-  igual('protocolo fora do período: a tela diz o período', await textos(), [
-    `Nenhuma ocorrência com o protocolo JO-${velha} de 24/09/2026 a 20/12/2026.`, 'A busca olha só o período escolhido. Se a ocorrência for mais antiga, mude o período.'])
+  const achadas = () => page.locator('tr[data-record]').evaluateAll((l) => l.map((t) => t.dataset.record))
+  const rodape = () => page.locator('.footcase > span').textContent()
+  igual('protocolo fora do período: ela aparece, e a tela diz que está fora dele', [await achadas(), await rodape()], [['JO-' + velha], `1–1 de 1 ocorrência · registrada em ${dia}, fora do período escolhido`])
+  await buscarNaLista(page, '999999999')
+  igual('protocolo que não existe', await textos(), ['Nenhuma ocorrência com o protocolo JO-999999999.', 'A busca por protocolo olha todas as datas.'])
   await abrirLista(page, base, { bairro })
   await buscarNaLista(page, 'jo-' + velha)
-  igual('com outro filtro, ela diz isso também', (await textos())[1], 'A busca olha só o período escolhido e os outros filtros. Se a ocorrência for mais antiga, mude o período.')
+  igual('no bairro dela, fora do período, ela aparece', await achadas(), ['JO-' + velha])
+  const outro = sqlDescartavel(`select bairro_id from public.problemas where bairro_id is not null and bairro_id <> ${Number(bairro)} order by bairro_id limit 1`)
+  await abrirLista(page, base, { bairro: outro })
+  await buscarNaLista(page, velha)
+  igual('em outro bairro, não, e a tela diz que o filtro vale', await textos(), [`Nenhuma ocorrência com o protocolo JO-${velha} e os outros filtros escolhidos.`, 'A busca por protocolo olha todas as datas, mas os outros filtros continuam valendo.'])
   await abrir(page, base, 'lista?de=2026-01-02&ate=2026-12-20')
   await totalDaTela(page, 'lista')
   await buscarNaLista(page, velha)
-  igual('no período certo, ela aparece', await page.locator('tr[data-record]').evaluateAll((l) => l.map((t) => t.dataset.record)), ['JO-' + velha])
+  igual('no período certo, ela aparece sem o aviso', [await achadas(), await rodape()], [['JO-' + velha], '1–1 de 1 ocorrência'])
   await ctx.close()
 }
 
