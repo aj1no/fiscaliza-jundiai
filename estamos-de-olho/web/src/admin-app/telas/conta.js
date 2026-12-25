@@ -2,7 +2,7 @@
 // abas e, no mapa, os trechos de um dia. Só relatos e confirmações de conserto têm ponto; "Eu também vi" fica na lista.
 // Cada leitura registra uma consulta na auditoria: a atividade é lida uma vez por abertura e cada dia, uma vez.
 import { no } from '../../dom.js'
-import { arte } from '../detalhe.js'
+import { arte, etiqueta } from '../detalhe.js'
 import { abrirCamada } from '../dialogo.js'
 import { SEM_BAIRRO, dataDoDia, diaDe, diasEntre, hora, numero, protocoloTexto, rotuloCategoria } from '../formato.js'
 import { icone } from '../icones.js'
@@ -89,10 +89,12 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
   topo.append(nome, ferramentas)
   const cabeca = no('div', 'acct-head')
   cabeca.append(topo)
+  const diaDoAlerta = no('small')
   if (alerta) {
     const linha = no('div')
     linha.append(icone('shield-alert'), no('b', null, alerta.rotulo))
-    if (alerta.dia) linha.append(no('small', null, dataDoDia(alerta.dia)))
+    if (alerta.dia) linha.append(diaDoAlerta)
+    diaDoAlerta.textContent = alerta.dia ? dataDoDia(alerta.dia) : ''
     const caixa = no('div', 'acct-alert')
     caixa.append(linha)
     if (alerta.evidencia) caixa.append(no('p', null, alerta.evidencia + '.'))
@@ -132,6 +134,7 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     atividade = r
     pontas = new Set(r.alertas.flatMap((t) => [t.de_evento, t.ate_evento]))
     if (trecho) alvo = r.alertas.find((t) => t.ate_evento === trecho.ate_evento && t.de_evento === trecho.de_evento) ?? r.alertas.find((t) => t.metros === trecho.metros && t.minutos === trecho.minutos) ?? null
+    if (alvo) diaDoAlerta.textContent = dataDoDia(alvo.dia) // o sinal pode ter sido gravado em outro dia
     ABAS.forEach(([, , contar], i) => { totais[i].textContent = numero(contar(r.contagens, pontas)) })
     if (r.total > r.itens.length) recorte.append(no('br'), `Na lista, as ${numero(r.itens.length)} mais recentes de ${numero(r.total)}`)
     pintar()
@@ -177,9 +180,9 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     }
     resumo.append(no('span', 'act-id', protocoloTexto(e.protocolo)), icone('chevron-down'))
     const onde = no('div', 'name')
-    onde.append(arte(e.categoria), e.bairro ?? SEM_BAIRRO)
+    onde.append(arte(e.categoria), e.bairro ?? SEM_BAIRRO, etiqueta(e.situacao))
     const corpo = no('div', 'act-body')
-    corpo.append(onde, no('p', null, `${protocoloTexto(e.protocolo)} · ${rotuloCategoria(e.categoria)}`), no('small', null, `${t.nome} em ${quando(e.criado_em)}`))
+    corpo.append(onde, no('p', null, e.descricao || 'Sem descrição.'), no('small', null, `${protocoloTexto(e.protocolo)} · Registrado em ${quando(e.registrado_em)}`))
     const linha = no('details', 'activity')
     linha.append(resumo, corpo)
     return linha

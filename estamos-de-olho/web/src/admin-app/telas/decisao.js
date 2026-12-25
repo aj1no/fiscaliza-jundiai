@@ -3,10 +3,12 @@
 // estado como veio. O motivo por enviar fica em memória, por alvo, até a troca de conta: a resposta pode chegar com a
 // ficha fechada, reaberta ou em outra ocorrência.
 import { no } from '../../dom.js'
-import { contagem, data, numero, protocoloTexto, rotuloSituacao } from '../formato.js'
+import { contagem, data, diaDe, numero, protocoloTexto, rotuloSituacao } from '../formato.js'
 import { icone } from '../icones.js'
 import { botao } from '../pecas.js'
 import { registrarCache, sinalGlobal } from '../sessao.js'
+import { textoDoTrecho } from '../trecho.js'
+import { abrirAtividade, botaoDaConta, botaoDoTrecho } from './conta.js'
 import { dizerFalha, fichaAberta } from './ficha-aberta.js'
 import { nomeDoAutor, quando } from './ficha-linha.js'
 
@@ -14,9 +16,9 @@ export const LIMITE_MOTIVO = 500
 // Os cartões da fila, na ordem do kit; a posição é a cor (q0 a q3).
 export const TIPOS_DA_FILA = [['validacao', 'Validações', 'clock-3'], ['conta', 'Contas suspeitas', 'user-round-search'], ['denuncia', 'Denúncias', 'flag'], ['fraude', 'Fraudes e duplicidades', 'copy']]
 export const iconeDaFila = ({ tipo, causa }) => (causa === 'deslocamento' ? 'route' : TIPOS_DA_FILA.find(([t]) => t === tipo)?.[2] ?? 'history')
-// O nome de uma conta na moderação, num lugar só: o lote 05 C2 põe aqui o botão da atividade da conta.
+// O nome de uma conta na moderação, em texto. Onde ele abre a atividade da conta, é contaQueAbre.
 export const nomeDaConta = (c) => (c.excluida ? 'Conta excluída' : nomeDoAutor(c))
-const contaCompleta = (c) => nomeDaConta(c) + (c.apelido ? ' · ' + c.apelido : '')
+const contaQueAbre = (c, abrir) => (c.excluida ? [nomeDaConta(c)] : [botaoDaConta(c, abrir), ...(c.apelido ? [' · ' + c.apelido] : [])])
 
 const ROTULOS_CONTA = { liberada: 'Conta liberada', mantida: 'Observação mantida', sem_restricao: 'Sinal revisado, sem restrição', colocada: 'Conta colocada em observação' }
 export const rotuloDaRevisao = (r) => r.rotulo ?? ROTULOS_CONTA[r.decisao] ?? 'Conta revisada'
@@ -58,6 +60,7 @@ export const temDecisaoPorEnviar = (registro) => doRegistro(registro).some(([, r
 // ===== textos =====
 const metros = (m) => (m >= 1000 ? numero(Math.round(m / 100) / 10) + ' km' : numero(m) + ' m')
 export function textoDaEvidencia({ regra, evidencia: e = {} }) {
+  if (regra === 'deslocamento' && e.metros != null && e.minutos != null) return textoDoTrecho(e)
   const partes = []
   if (e.acoes != null) partes.push(contagem(e.acoes, 'ação', 'ações'))
   if (e.confirmacoes != null) partes.push(contagem(e.confirmacoes, 'confirmação', 'confirmações') + ' no dia')
@@ -171,19 +174,33 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, relatos = []
     ]
   }
 
-  function pintarSinal(s, semTitulo) {
+  // A atividade por cima da ficha: fechar volta para o botão ou, se a ficha foi refeita, para o título dela.
+  // s: o sinal que explica por que a conta está em revisão; sem ele, a atividade abre sem motivo.
+  function verAtividade(c, s = null, direto = false) {
+    const { metros: m, minutos } = s?.regra === 'deslocamento' ? s.evidencia : {}
+    abrirAtividade(c, {
+      dados, direto, trecho: m == null ? null : { metros: m, minutos }, reserva: () => document.querySelector('h2#case-title'),
+      alerta: s && { rotulo: s.rotulo, dia: diaDe(s.criado_em), evidencia: textoDaEvidencia(s) || null },
+    })
+  }
+  function pintarSinal(s, semTitulo, c) {
     const d = no('div', 'evidencia')
     d.append(...(semTitulo ? [] : [no('b', null, s.rotulo)]), no('p', null, [textoDaEvidencia(s), 'Alerta de ' + quando(s.criado_em)].filter(Boolean).join(' · ')))
-    if (s.contas_ligadas.length) d.append(no('p', null, 'Com ' + s.contas_ligadas.map(contaCompleta).join(', ')))
+    if (s.regra === 'deslocamento' && !c.excluida) d.append(botaoDoTrecho(c, () => verAtividade(c, s, true)))
+    if (s.contas_ligadas.length) {
+      const com = no('p', null, 'Com ')
+      s.contas_ligadas.forEach((l, i) => com.append(...(i ? [', '] : []), ...contaQueAbre(l, () => verAtividade(l))))
+      d.append(com)
+    }
     if (s.ocorrencias.length) d.append(no('p', null, 'Em ' + s.ocorrencias.map((o) => protocoloTexto(o.protocolo)).join(', ')))
     return d
   }
   function pintarConta(item, c, daCausa = null) {
     const caixa = daCausa ?? no('div', 'signal')
     const b = no('b', daCausa ? 'conta' : null)
-    b.append(icone('user-round'), contaCompleta(c))
+    b.append(...(c.excluida ? [icone('user-round')] : []), ...contaQueAbre(c, () => verAtividade(c, c.sinais.find((s) => s.regra === item.causa) ?? c.sinais[0])))
     caixa.append(b, no('p', null, [c.em_observacao ? (c.observacao_desde ? 'Em observação desde ' + data(c.observacao_desde) : 'Em observação') : 'Não está em observação', c.da_equipe && 'Pessoa da equipe'].filter(Boolean).join(' · ')))
-    const sinais = c.sinais.map((s) => pintarSinal(s, Boolean(daCausa) && c.sinais.length === 1 && s.rotulo === item.causa_rotulo))
+    const sinais = c.sinais.map((s) => pintarSinal(s, Boolean(daCausa) && c.sinais.length === 1 && s.rotulo === item.causa_rotulo, c))
     if (!sinais.length) caixa.append(no('p', null, 'Nenhum sinal por revisar.'))
     caixa.append(...sinais.slice(0, 3))
     if (sinais.length > 3) {

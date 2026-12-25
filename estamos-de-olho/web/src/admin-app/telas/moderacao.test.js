@@ -6,10 +6,11 @@ import { ErroPainel } from '../erros.js'
 import { desmontarTudo } from '../sessao.js'
 import { fecharTodos } from '../dialogo.js'
 
-const fichas = vi.hoisted(() => ({ ocorrencia: [], conta: [] }))
+const fichas = vi.hoisted(() => ({ ocorrencia: [], conta: [], atividade: [] }))
 vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
 vi.mock('./ficha.js', async (o) => ({ ...(await o()), abrirFicha: (item, op) => fichas.ocorrencia.push({ item, ...op }) }))
 vi.mock('./ficha-conta.js', () => ({ abrirConta: (item, op) => fichas.conta.push({ item, ...op }) }))
+vi.mock('./conta.js', async (o) => ({ ...(await o()), abrirAtividade: (conta, op) => fichas.atividade.push({ conta, ...op }) }))
 const { montarModeracao } = await import('./moderacao.js')
 
 const HOJE = '2026-12-22'
@@ -38,7 +39,7 @@ function abrir({ letras = { lista: 'RW', moderacao: 'RW' }, rota = {} } = {}) {
   return assentar()
 }
 beforeEach(() => {
-  pedidos = []; fichas.ocorrencia = []; fichas.conta = []; mudancas = []
+  pedidos = []; fichas.ocorrencia = []; fichas.conta = []; fichas.atividade = []; mudancas = []
   lista = () => ({ itens: [item(1)], total: 14, contagens })
   observadas = () => ({ itens: [], total: 0 })
   responder = (n, a) => (n === 'admin_fila_listar' ? lista(a) : n === 'admin_contas_em_observacao' ? observadas(a) : [])
@@ -182,6 +183,56 @@ describe('Analisar', () => {
     const d = document.querySelector('dialog')
     for (const x of ['Conta excluída', 'Conta liberada', 'Engano', 'Bia', 'Em observação', 'Sem observação']) expect(d.textContent).toContain(x)
     expect(d.textContent + texto()).not.toMatch(/undefined|null|#/)
+  })
+})
+
+describe('motivo, conta e trecho na linha', () => {
+  const deslocada = (extra = {}) => conta('abcdef12-1', { problema: prob(5), deslocamento: { metros: 5405, minutos: 1, dia: '2026-12-18', de_evento: 'relato:a', ate_evento: 'relato:b', tambem: ['Ações em sequência', 'Confirmações em massa'] }, ...extra })
+  const pares = () => raiz.querySelectorAll('small').map((x) => x.textContent)
+  it('a causa específica, quando o servidor a sabe', async () => {
+    lista = () => ({ itens: [item(1, { causa_rotulo: 'Só contas novas', causa_detalhe: 'contas_novas' }), item(2)], total: 2, contagens })
+    await abrir()
+    expect(raiz.querySelectorAll('.qtag').map((x) => x.textContent)).toEqual(['Só contas novas', 'Publicação em análise'])
+  })
+  it('deslocamento: distância e tempo, os outros sinais e "Ver trecho"', async () => {
+    lista = () => ({ itens: [deslocada(), deslocada({ item: 'conta:x', deslocamento: { metros: 4000, minutos: 0, dia: null, tambem: [] } }), item(3)], total: 3, contagens })
+    await abrir()
+    for (const x of ['5,4 km em 1 min', 'Também · Ações em sequência, Confirmações em massa', '4 km no mesmo minuto']) expect(pares()).toContain(x)
+    expect(pares().filter((x) => x.startsWith('Também'))).toHaveLength(1)
+    expect(raiz.querySelectorAll('.travel-link')).toHaveLength(2)
+  })
+  it('"Ver trecho" abre a atividade no mapa, no trecho da linha; o número da conta, na lista; nenhum abre a ficha', async () => {
+    lista = () => ({ itens: [deslocada()], total: 1, contagens })
+    await abrir()
+    raiz.querySelector('.travel-link').disparar('click', { stopPropagation() {} })
+    raiz.querySelector('.account-link').disparar('click', { stopPropagation() {} })
+    expect(fichas.atividade.map((a) => [a.conta.conta_id, a.direto, a.trecho.ate_evento])).toEqual([['abcdef12-1', true, 'relato:b'], ['abcdef12-1', false, 'relato:b']])
+    expect(fichas.atividade[0].alerta).toEqual({ rotulo: 'Deslocamento atípico', dia: '2026-12-18', evidencia: '5,4 km em 1 min' })
+    expect([fichas.ocorrencia.length, fichas.conta.length]).toEqual([0, 0])
+    expect(fichas.atividade[0].foco().dataset.foco).toBe('trecho-conta:abcdef12-1')
+    expect(fichas.atividade[0].principal.rotulo).toBe('Analisar conta')
+    fichas.atividade[0].principal.agir()
+    expect(fichas.ocorrencia[0].item.id).toBe('id-5')
+  })
+  it('conta sem deslocamento: a data do alerta e nenhuma evidência inventada', async () => {
+    lista = () => ({ itens: [conta('abcdef12-1', { causa: 'rajada', causa_rotulo: 'Ações em sequência' })], total: 1, contagens })
+    await abrir()
+    raiz.querySelector('.account-link').click()
+    expect(fichas.atividade[0].alerta).toEqual({ rotulo: 'Ações em sequência', dia: '2026-12-21', evidencia: null })
+    expect(raiz.querySelector('.travel-link')).toBe(null)
+    expect(raiz.querySelector('.opencase').textContent).toContain('Conta #abcdef12')
+  })
+  it('histórico: o motivo visto ao decidir e "Ver decisão"; conta excluída não vira botão', async () => {
+    await abrir()
+    lista = () => ({ total: 3, contagens, itens: [decisao({ causa_detalhe: 'contas_novas', causa_detalhe_rotulo: 'Só contas novas' }), decisao({ id: 10, tipo: 'conta', objeto_tipo: 'conta', causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico', rotulo: 'Observação mantida', problema: null, conta: { conta_id: 'abcdef12-1', apelido: 'ana' } }),
+      decisao({ id: 11, tipo: 'conta', objeto_tipo: 'conta', problema: null, conta: { excluida: true } })] })
+    comTexto(raiz, 'button', 'Histórico').click(); await assentar()
+    expect(raiz.querySelectorAll('.qtag')[0].textContent).toBe('Só contas novas')
+    expect(raiz.querySelectorAll('.account-link')).toHaveLength(1)
+    raiz.querySelector('.account-link').click()
+    expect(fichas.atividade[0].principal.rotulo).toBe('Ver decisão')
+    fichas.atividade[0].principal.agir()
+    expect(document.querySelector('dialog').textContent).toContain('Observação mantida')
   })
 })
 

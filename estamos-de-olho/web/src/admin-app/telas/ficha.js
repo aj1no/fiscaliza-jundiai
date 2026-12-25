@@ -69,6 +69,7 @@ export function abrirFicha(primeiro, {
   let lugar = null
   let aba = abaInicial
   let velha = null // depois de uma decisão, com outra aba à vista: Resumo espera a releitura. { erro } se ela falhou
+  let porDizer = null // { texto, certo }: a decisão que a releitura do Resumo ainda não mostrou
   let resultado = null // a decisão que acabou de ser registrada aqui
   let fotos = null
   let mapa = null
@@ -147,10 +148,12 @@ export function abrirFicha(primeiro, {
   async function mostrar(novo) {
     if (novo !== primeiro) aoSairDaPrimeira?.()
     if (novo !== item) resultado = null
+    const dela = novo === item ? null : porDizer // foi para outra ficha antes de ver o que aconteceu
     item = novo
     ficha = velha = null
     soltarMidia()
-    avisarAqui('')
+    avisarAqui(dela?.texto ?? '', dela ?? {})
+    if (dela) porDizer = null
     corpo.setAttribute('aria-busy', 'true')
     corpo.inert = true // o que ainda está à vista é da ficha anterior: não recebe clique nem texto
     marca.inert = abas.inert = true
@@ -180,22 +183,23 @@ export function abrirFicha(primeiro, {
   }
 
   // Uma decisão chegou com a pessoa em Histórico ou Notas: a ficha é relida por baixo. O campo da nota, com o texto e
-  // o foco, fica como está; Resumo não mostra o caso antigo enquanto isso.
+  // o foco, fica como está; Resumo não mostra o caso antigo enquanto isso. Se a releitura falha, o Histórico e o
+  // cabeçalho também não.
   async function relerPorBaixo() {
-    const minha = velha = {}
+    // antiga: já se sabe que o que está à vista não vale. Vale até uma releitura dar certo.
+    const minha = velha = { antiga: Boolean(velha?.antiga) }
     procurarLugar()
     let r
     let erro
     try { r = await lerFicha((s) => dados.rpc('admin_ocorrencia_ficha', { p_problema: item.id }, { sinal: s })) } catch (e) { erro = e }
     if (r?.velha || velha !== minha || sinal.aborted) return
-    if (erro) velha = { erro }
-    else {
+    if (erro) { velha = { erro, antiga: true }; resumo.hidden = true } else {
       velha = null
       Object.assign(ficha, r.dados) // o mesmo objeto: a aba Notas à vista escreve nele
       juntarNotas(item.id, ficha)
       pintarCabeca()
     }
-    if (aba === 'Resumo' || (aba === 'Histórico' && !erro)) pintarCorpo()
+    if (aba !== 'Notas') pintarCorpo()
   }
 
   async function procurarLugar() {
@@ -279,7 +283,7 @@ export function abrirFicha(primeiro, {
     if (!ficha) return
     soltarMidia()
     for (const b of abas.children) b.setAttribute('aria-pressed', String(b.dataset.pane === aba))
-    if (velha && aba === 'Resumo') {
+    if (velha && (aba === 'Resumo' || (velha.antiga && aba === 'Histórico'))) {
       corpo.replaceChildren(velha.erro ? estadoDoErro(velha.erro, () => { relerPorBaixo(); pintarCorpo(); titulo.focus({ preventScroll: true }) }) : carregando())
       return
     }
@@ -472,11 +476,16 @@ export function abrirFicha(primeiro, {
       if (r) resultado = r
       if (aba !== 'Resumo' && ficha) { avisarAqui(texto, { certo: Boolean(r) }); return relerPorBaixo() }
       titulo.focus({ preventScroll: true })
-      await mostrar(item)
+      const minha = item
+      const meu = porDizer = { texto, certo: Boolean(r) }
+      await mostrar(minha)
+      if (porDizer !== meu) return // já dito: em outra ficha ou, com esta fechada, fora dela
+      porDizer = null
       if (!sinal.aborted && !corpo.querySelector('div#review-box')) avisarAqui(texto, { certo: Boolean(r) })
       if (document.activeElement === titulo && !sinal.aborted) focoDaRevisao(corpo.querySelector('div#review-box'))?.focus({ preventScroll: true })
     },
     esvaziar() {
+      porDizer = null
       encerrar()
       ficha = lugar = null
       sheet.replaceChildren()
@@ -486,7 +495,12 @@ export function abrirFicha(primeiro, {
   const fechar = abrirCamada(sheet, {
     foco: () => foco?.(item),
     reserva,
-    aoFechar() { encerrar(); aoSairDaPrimeira?.() },
+    aoFechar() {
+      encerrar()
+      aoSairDaPrimeira?.()
+      if (porDizer) avisar(porDizer.texto)
+      porDizer = null
+    },
   })
   dispensar.addEventListener('click', fechar)
   sheet.addEventListener('click', (e) => { if (e.target === sheet && e.clientX < sheet.getBoundingClientRect().left) fechar() })

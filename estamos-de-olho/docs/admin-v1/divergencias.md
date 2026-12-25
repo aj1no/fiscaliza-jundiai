@@ -319,9 +319,9 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 - **Conta sem ocorrência ligada:** no lugar do emblema fica o ícone de conta, que o kit usa na atividade. "Analisar" abre o mesmo painel lateral, com o alerta e a decisão. O servidor não tem fotos para esse caso.
 - **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
 - **Sem "Exportar dados":** o servidor não exporta a Moderação.
-- **Motivo da revisão nas validações:** o kit diz "Só contas novas". Aqui a linha e o título da caixa dizem "Publicação em análise", e a explicação dá as duas causas possíveis: só contas novas, ou respostas divididas no sorteio. O servidor manda a ocorrência para análise pelos dois motivos e não guarda qual foi, então a tela não pode afirmar um deles. Para igualar o kit falta o servidor devolver a causa específica.
-- **Ainda não estão na tela (parte C2):** "Penalidades" ao lado das abas, o atalho da conta para a atividade, "Suspender" e "Banir". O número da conta é texto comum.
-- **Linha de deslocamento, ainda não está na tela (parte C2, com mudança no servidor):** a distância e o tempo ("5,4 km em 1 min"), a segunda linha "Também · …", "Ver trecho" e o destaque vermelho da faixa e do ícone. `admin_fila_listar` não devolve a distância, o tempo nem o outro motivo. A distância e o tempo já aparecem na ficha, vindos do detalhe.
+- **Motivo da revisão nas validações:** o kit diz "Só contas novas". A linha diz isso quando foi essa a causa e "Respostas divididas" quando o sorteio dividiu as respostas. Análise aberta antes de o servidor guardar a causa continua "Publicação em análise", com as duas possibilidades na explicação (parte C2A).
+- **Ainda não estão na tela (parte C2B):** "Penalidades" ao lado das abas, "Suspender" e "Banir".
+- **Linha de deslocamento e atalho da conta:** ver a parte C2A, abaixo.
 
 **Decisão na ficha**
 - **Rótulos e efeitos vêm do servidor.** "Manter relato" do kit é "Dispensar denúncia"; "Recusar", numa denúncia, é "Ocultar relato". Na análise de publicação, o título do formulário é o do kit, "Aprovar relato" e "Recusar relato"; nos outros casos, o rótulo do servidor. "Alterar status" só existe na verificação, com "Resolvido" e "Falso", ao lado do botão "Continua aberto" (D14).
@@ -333,3 +333,26 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 - **Resultado com a pessoa em outra aba da ficha:** aparece na linha de aviso da ficha, sem tirar o foco de quem escreve uma nota.
 - **Depois de cada decisão** a ficha, a fila e a contagem do menu são lidas de novo. Reler a ficha registra outra consulta.
 - **Aba Histórico:** o alerta pendente entra como "Sinalizado para revisão", só para quem vê a Moderação.
+
+## Lote 05, parte C2A (causa da análise, deslocamento e atividade da conta)
+
+O desenho é o do kit (capturas 11 e 12). O que muda, e por quê:
+
+**Fila, histórico e ficha**
+- **Motivo de uma conta:** com um deslocamento por revisar, é ele que a linha mostra, como no kit, e os outros sinais vêm em "Também · …". Sem deslocamento, vale o sinal mais recente. O histórico grava a mesma escolha na hora da decisão.
+- **Histórico:** mostra o motivo que a pessoa viu ao decidir, inclusive "Só contas novas". Decisões anteriores a esta parte continuam com o texto geral. A linha do histórico não traz distância nem "Ver trecho": o servidor não os guarda na decisão.
+- **Conta excluída** é só texto, sem botão.
+- **Número da conta:** "#" e 8 caracteres, porque é o identificador real. O kit usa números de três algarismos.
+- **Só leitura:** quem tem a Moderação só para ler também abre a conta e o trecho. São consultas, e não decisões.
+
+**Atividade da conta**
+- **"Eu também vi" fica fora do mapa,** da legenda e dos trechos: só aparece na lista. A pessoa pode marcar de longe, então o ponto não diz onde ela estava. As perguntas sorteadas também não entram.
+- **O mapa mostra um dia por vez,** sem "Todos os dias": cada dia é uma consulta registrada na auditoria.
+- **Trecho que cruza a meia-noite:** o evento do dia anterior aparece marcado com a data e "Véspera", ou "Atividade anterior" se for mais antigo.
+- **Item aberto da lista:** situação, descrição e data de registro da ocorrência, como no kit. Num relato, a descrição é a que a conta escreveu; nos outros, a do primeiro relato que não está oculto, sem dizer de quem é. Sem descrição, a tela diz "Sem descrição.". Fica o bairro, sem rua, e entra o protocolo, que some da linha no celular.
+- **Critério:** o texto diz a regra do servidor, com o minuto de margem e sem "Eu também vi".
+- **Aviso sob o mapa:** é o texto aprovado pelo proprietário (D3), com a distância calculada pelo servidor.
+- **"Com margem":** a medida extra aparece só no trecho em alerta. É ela que passa do limite.
+- **Motivo no alto:** alertas sem deslocamento abertos pela fila mostram o motivo e a data, sem a evidência, que só o detalhe traz.
+- **Sem "Dados simulados" e "Confirmações ilustrativas":** os dados são reais. No lugar fica o apelido.
+- **Limite de 500 atividades** na lista, com o total dito no rodapé. O período é de 365 dias.

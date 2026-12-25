@@ -6,6 +6,8 @@ import { configurarDesmontagem, desmontarTudo } from '../sessao.js'
 import { fecharTodos } from '../dialogo.js'
 
 vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
+const atividades = vi.hoisted(() => [])
+vi.mock('./conta.js', async (o) => ({ ...(await o()), abrirAtividade: (conta, op) => atividades.push({ conta, ...op }) }))
 const { abrirFicha } = await import('./ficha.js')
 const { abrirConta } = await import('./ficha-conta.js')
 
@@ -34,6 +36,7 @@ const ficha = (moderacao, extra = {}) => ({
   relatos: [{ relato_id: 'r1', autor: { conta_id: CONTA, apelido: 'ana' }, descricao: 'Buraco', foto_path: null, oculto: false, criado_em: '2026-12-20T05:34:00Z' }],
   linha_do_tempo: { eventos: [], ciclos: [], decisoes: [] }, notas: [], acompanhando: false, possiveis_duplicatas: [], moderacao, ...extra,
 })
+const deslocamento = (extra = {}) => sinal('s2', { regra: 'deslocamento', rotulo: 'Deslocamento atípico', evidencia: { metros: 5405, minutos: 1 }, ...extra })
 const com = (...itens) => ({ elegivel: itens.length > 0, pode_decidir: true, itens })
 
 let chamadas, moderacao, decidir, extraDaFicha, aoDecidir, avisar, detalhe
@@ -46,6 +49,13 @@ const area = () => form().querySelector('textarea')
 const escrever = (t) => { area().value = t; form().disparar('input') }
 const enviar = async () => { form().disparar('submit', { preventDefault() {} }); await assentar() }
 
+// Quem só lê consulta, e não decide: nada de formulário, campo ou botão fora dos nomeados.
+const soConsulta = (nomes) => {
+  expect(caixa().querySelector('.decide')).toBe(null)
+  expect(form()).toBe(null)
+  for (const campo of ['input', 'select', 'textarea']) expect(caixa().querySelectorAll(campo)).toHaveLength(0)
+  expect(caixa().querySelectorAll('button').map((x) => x.getAttribute('aria-label') ?? x.textContent)).toEqual(nomes)
+}
 const base = (letras) => {
   const cliente = { rpc: (nome, args) => {
     chamadas.push({ nome, args })
@@ -59,7 +69,7 @@ async function abrir({ letras = { lista: 'RW', moderacao: 'RW' }, item = { id: '
   await assentar()
 }
 beforeEach(() => {
-  chamadas = []; extraDaFicha = {}; aoDecidir = vi.fn(); avisar = vi.fn(); moderacao = com(publicacao())
+  chamadas = []; atividades.length = 0; extraDaFicha = {}; aoDecidir = vi.fn(); avisar = vi.fn(); moderacao = com(publicacao())
   decidir = () => ({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto', publicado: true, resolvido: false })
   instalarDom()
   configurarDesmontagem({ fecharDialogos: fecharTodos, revogar() {} })
@@ -108,6 +118,35 @@ describe('o que aparece', () => {
     await abrir()
     const nota = caixa().querySelector('.last-review')
     for (const x of ['Relato recusado', 'Repetido', 'Bia · 21/12/2026']) expect(nota.textContent).toContain(x)
+  })
+})
+
+describe('a conta e o trecho na ficha', () => {
+  it('o número abre a atividade com o motivo; "Ver trecho", no mapa, no trecho do sinal', async () => {
+    moderacao = com(deConta([umaConta({ sinais: [sinal('s1'), deslocamento({ criado_em: '2026-12-20T12:00:00Z' })] })], { causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico' }))
+    await abrir()
+    expect(caixa().textContent).toContain('5,4 km em 1 min')
+    caixa().querySelector('.account-link').click()
+    caixa().querySelector('.travel-link').click()
+    expect(atividades.map((a) => [a.conta.conta_id, a.direto, a.trecho])).toEqual([[CONTA, false, { metros: 5405, minutos: 1 }], [CONTA, true, { metros: 5405, minutos: 1 }]])
+    expect(atividades[0].alerta).toEqual({ rotulo: 'Deslocamento atípico', dia: '2026-12-20', evidencia: '5,4 km em 1 min' })
+    expect(atividades[0].principal).toBe(undefined)
+    expect(atividades[0].reserva().id).toBe('case-title')
+  })
+  it('as contas ligadas também abrem, sem emprestar o motivo da outra; a excluída é só texto', async () => {
+    moderacao = com(deConta([umaConta({ sinais: [sinal('s1', { contas_ligadas: [{ conta_id: '99999999-0', apelido: 'beto' }, { excluida: true }] })] })]))
+    await abrir()
+    const links = caixa().querySelectorAll('.account-link')
+    expect(links.map((x) => x.textContent)).toEqual(['Conta #abcdef12', 'Conta #99999999'])
+    expect(caixa().textContent).toContain('Com Conta #99999999 · beto, Conta excluída')
+    links[1].click()
+    expect(atividades[0]).toMatchObject({ conta: { conta_id: '99999999-0' }, alerta: null })
+  })
+  it('sem Moderação R, nenhum dos dois, ainda que a resposta os trouxesse', async () => {
+    moderacao = com(deConta([umaConta({ sinais: [deslocamento()] })]))
+    await abrir({ letras: { lista: 'RW' } })
+    const s = document.querySelector('dialog#sheet')
+    expect([s.querySelectorAll('.account-link').length, s.querySelectorAll('.travel-link').length]).toEqual([0, 0])
   })
 })
 
@@ -441,6 +480,38 @@ describe('resposta com a ficha em outra aba', () => {
     comTexto(sheet(), 'button', 'Tentar').click(); await assentar()
     expect(caixa().textContent).toContain('A situação passou de')
   })
+  it('a releitura falhou com o Histórico à vista: nem ele nem o cabeçalho mostram o caso antigo, e dá para tentar de novo', async () => {
+    const lenta = await enviarEIrPara('Histórico')
+    expect(sheet().textContent).toContain('Em validação')
+    moderacao = Promise.reject(new Error('Failed to fetch')); moderacao.catch(() => {})
+    lenta.ok({ situacao_painel_antes: 'validacao', situacao_painel_depois: 'aberto' }); await assentar()
+    expect(sheet().querySelector('.timeline')).toBe(null)
+    expect(sheet().querySelector('.iconsline').hidden).toBe(true)
+    expect(aviso().textContent).toContain('Decisão registrada')
+    moderacao = com(); extraDaFicha = { situacao: 'aberto' }
+    comTexto(sheet(), 'button', 'Tentar').click(); await assentar()
+    expect(sheet().querySelector('.timeline')).not.toBe(null)
+    expect([sheet().querySelector('.iconsline').hidden, sheet().querySelector('.iconsline').textContent.includes('Em aberto')]).toEqual([false, true])
+  })
+  it.each([['Próxima', 'nextrec'], ['Fechar', 'dismiss']])('%s antes de a releitura terminar: a decisão é dita, com o protocolo', async (_n, botaoId) => {
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido')
+    const leitura = adiada(); moderacao = leitura.promessa
+    await enviar()
+    moderacao = com()
+    sheet().querySelector('button#' + botaoId).click(); await assentar()
+    leitura.ok(com()); await assentar()
+    const dito = botaoId === 'nextrec' ? aviso().textContent : avisar.mock.calls.flat().join()
+    expect(dito).toBe('Decisão registrada: JO-00001. A situação passou de Em validação para Em aberto.')
+    if (botaoId === 'nextrec') expect(aviso().className).toContain('certo')
+  })
+  it('a decisão já dita não volta na ficha seguinte', async () => {
+    await abrir()
+    b('Aprovar').click(); escrever('Conferido'); moderacao = com()
+    await enviar()
+    sheet().querySelector('button#nextrec').click(); await assentar()
+    expect(aviso().hidden).toBe(true)
+  })
   it('em Resumo, a releitura falhou: o resultado também é dito', async () => {
     await abrir()
     b('Aprovar').click(); escrever('Conferido')
@@ -477,6 +548,11 @@ describe('ficha da conta sem ocorrência', () => {
     detalhe = () => deConta(undefined, { problema: null })
     await abrirDaConta({ lista: 'R', moderacao: 'R' })
     expect(caixa().textContent).toContain('12 ações em 5 minutos')
-    expect(caixa().querySelectorAll('button')).toHaveLength(0)
+    soConsulta(['Ver histórico da conta #abcdef12'])
+  })
+  it('só leitura, com deslocamento: os dois botões de consulta e nenhum controle', async () => {
+    detalhe = () => deConta([umaConta({ sinais: [deslocamento()] })], { problema: null, causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico' })
+    await abrirDaConta({ lista: 'R', moderacao: 'R' })
+    soConsulta(['Ver histórico da conta #abcdef12', 'Ver trecho no mapa da conta #abcdef12'])
   })
 })

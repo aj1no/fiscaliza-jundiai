@@ -10,7 +10,7 @@ const { abrirAtividade, botaoDaConta, botaoDoTrecho } = await import('./conta.js
 
 const CONTA = { conta_id: 'abcdef12-0000-0000-0000-000000000000', apelido: 'ana' }
 const ponto = (km) => ({ lat: -23.18 + km / 110.7465, lng: -46.88 })
-const ev = (n, tipo, em, km, extra = {}) => ({ evento: `${tipo}:${n}`, tipo, problema_id: 'p' + n, protocolo: n, categoria: 'buraco', bairro: 'Centro', criado_em: em, dia: em.slice(0, 10), alerta: false, ponto: tipo === 'apoio' ? null : ponto(km), ...extra })
+const ev = (n, tipo, em, km, extra = {}) => ({ evento: `${tipo}:${n}`, tipo, problema_id: 'p' + n, protocolo: n, categoria: 'buraco', bairro: 'Centro', criado_em: em, dia: em.slice(0, 10), alerta: false, ponto: tipo === 'apoio' ? null : ponto(km), situacao: 'aberto', registrado_em: '2026-12-01T10:30:00-03:00', descricao: 'Texto ' + n, ...extra })
 // do mais recente ao mais antigo, como o servidor; 5 e 4: 6 km em 1 min; 2 e 1: 9 km em 2 min, cruzando a meia-noite
 const ITENS = [
   ev(6, 'apoio', '2026-12-20T14:30:00-03:00'), ev(5, 'confirmacao', '2026-12-20T14:01:00-03:00', 6, { alerta: true }), ev(4, 'relato', '2026-12-20T14:00:00-03:00', 0, { alerta: true }), ev(3, 'relato', '2026-12-20T09:00:00-03:00', 0),
@@ -84,6 +84,17 @@ describe('lista', () => {
     expect([await linhas(1), await linhas(2), await linhas(3), await linhas(0)]).toEqual([4, 2, 4, 6])
     expect(aba(0).getAttribute('aria-pressed')).toBe('true')
     expect(nomes()).toEqual(['atividade'])
+  })
+  it('o item aberto diz situação, descrição e registro da ocorrência; sem descrição, diz que não há', async () => {
+    responder = () => atividade({ itens: [ev(1, 'apoio', '2026-12-20T14:30:00-03:00', 0, { situacao: 'resolvido', descricao: '<b>Oi</b>' }), ev(2, 'relato', '2026-12-20T14:00:00-03:00', 0, { descricao: null })] })
+    await abrir()
+    const [um, dois] = dlg().querySelectorAll('.act-body').map((x) => x.textContent)
+    for (const x of ['Centro', 'Resolvido', '<b>Oi</b>', 'Registrado em 01/12/2026 · 10:30']) expect(um).toContain(x)
+    expect(dois).toContain('Sem descrição.')
+  })
+  it('a data do alerta é a do trecho que levou à revisão', async () => {
+    await abrir({ alerta: { rotulo: 'Deslocamento atípico', dia: '2026-12-19' }, trecho: { metros: 9000, minutos: 2 } })
+    expect(dlg().querySelector('.acct-alert').textContent).toBe('Deslocamento atípico11/12/2026')
   })
   it('aba vazia e corte de 500 ditos', async () => {
     responder = () => atividade({ itens: ITENS.slice(0, 1), total: 700, alertas: [] })

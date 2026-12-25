@@ -1,6 +1,6 @@
 // A ficha de uma conta sem ocorrência ligada, ou em observação sem nada pendente: não há ficha de ocorrência para
-// abrir, então o mesmo painel lateral mostra o detalhe do item (admin_sinal_detalhe) e a mesma decisão. A atividade da
-// conta entra no lote 05 C2, em nomeDaConta (telas/decisao.js).
+// abrir, então o mesmo painel lateral mostra o detalhe do item (admin_sinal_detalhe) e a mesma decisão.
+// O número da conta abre a atividade dela (telas/conta.js).
 import { no } from '../../dom.js'
 import { criarConsulta } from '../bloco.js'
 import { abrirCamada } from '../dialogo.js'

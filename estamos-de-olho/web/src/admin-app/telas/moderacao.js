@@ -2,7 +2,7 @@
 // Fila, histórico, contagens e páginas são do servidor (admin_fila_listar). A fila mostra todas as pendências, de
 // qualquer data; o período vale só para o histórico (decisão do proprietário, 24/12/2026). O que a pessoa escolheu
 // aqui continua ao voltar para a tela, como no kit, até a troca de conta.
-// Lote 05 C2: o atalho "Penalidades" ao lado das abas (molduraDasAbas) e "Ver trecho" (a última célula, em linhaDe).
+// Lote 05 C2B: o atalho "Penalidades" ao lado das abas (molduraDasAbas).
 import { no } from '../../dom.js'
 import { criarBloco } from '../bloco.js'
 import { arte, etiqueta } from '../detalhe.js'
@@ -12,6 +12,8 @@ import { icone } from '../icones.js'
 import { botao, carregando, estadoDoErro, linhaInfo, paginaCerta } from '../pecas.js'
 import { registrarCache } from '../sessao.js'
 import { paraServidor } from '../filtros.js'
+import { textoDoTrecho } from '../trecho.js'
+import { abrirAtividade, botaoDaConta, botaoDoTrecho } from './conta.js'
 import { TIPOS_DA_FILA, iconeDaFila, nomeDaConta, rotuloDaRevisao } from './decisao.js'
 import { abrirConta } from './ficha-conta.js'
 import { abrirFicha } from './ficha.js'
@@ -27,6 +29,7 @@ const fila = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) }
 const buscaDaConta = (t) => t.trim().replace(/^conta\s+(?=#)/i, '')
 const nomeDoTipo = (tipo) => TIPOS_DA_FILA.find(([t]) => t === tipo)?.[1] ?? 'Outros'
 const rotuloDaDecisao = (x) => x.rotulo ?? ACOES[x.acao] ?? 'Decisão da equipe'
+const causaDe = (x) => x.causa_detalhe_rotulo ?? x.causa_rotulo // no histórico, a causa específica vem ao lado da geral
 const chaveDe = (x) => (x.id != null ? 'decisao:' + x.id : x.item)
 
 export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, aoDecidir, definirBairros, personalizarFiltros }) {
@@ -191,8 +194,8 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
     return rolagem
   }
 
-  // celulas: cada uma é [nó ou texto, …]. A linha toda abre, como na lista.
-  function linhaDe(chave, principal, celulas, acao, abrir) {
+  // celulas: cada uma é [nó ou texto, …]. extras: o que vem antes do botão da ação. A linha toda abre, como na lista.
+  function linhaDe(chave, principal, celulas, acao, abrir, extras = []) {
     const tr = no('tr')
     tr.dataset.review = chave
     const clicar = (e) => { e.stopPropagation?.(); abrir() }
@@ -201,7 +204,7 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
     const b = comFoco(botao('btn', acao, icone('arrow-up-right')), 'acao-' + chave)
     b.setAttribute('aria-label', `${acao}: ${principal.dataset.nome}`)
     b.addEventListener('click', clicar)
-    for (const c of [[principal], ...celulas, [b]]) { const td = no('td'); td.append(...c); tr.append(td) }
+    for (const c of [[principal], ...celulas, [...extras, b]]) { const td = no('td'); td.append(...c); tr.append(td) }
     return tr
   }
   function botaoPrincipal(figura, titulo, detalhe) {
@@ -215,10 +218,24 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
   const principalDe = (x) => (x.problema
     ? botaoPrincipal(arte(x.problema.categoria), rotuloCategoria(x.problema.categoria), `${protocoloTexto(x.problema.protocolo)} · ${x.problema.bairro ?? SEM_BAIRRO}`)
     : botaoPrincipal(figuraDaConta(), x.conta ? nomeDaConta(x.conta) : nomeDoTipo(x.tipo), x.conta?.apelido ?? 'Sem ocorrência ligada'))
-  function motivoDe(x) {
+  function motivoDe(x, rodape) {
     const s = no('span', 'qtag q' + Math.max(0, TIPOS_DA_FILA.findIndex(([t]) => t === x.tipo)))
-    s.append(icone(iconeDaFila(x)), x.causa_rotulo ?? nomeDoTipo(x.tipo))
-    return [s, no('small', null, x.conta ? nomeDaConta(x.conta) : nomeDoTipo(x.tipo))]
+    s.append(icone(iconeDaFila(x)), causaDe(x) ?? nomeDoTipo(x.tipo))
+    const quem = no('small', null, x.conta ? '' : nomeDoTipo(x.tipo))
+    if (x.conta) quem.append(x.conta.excluida ? nomeDaConta(x.conta) : comFoco(botaoDaConta(x.conta, () => verAtividade(x, 'conta-', rodape)), 'conta-' + chaveDe(x)))
+    const { deslocamento: t } = x
+    return [s, quem, ...(t ? [no('small', null, textoDoTrecho(t))] : []), ...(t?.tambem.length ? [no('small', null, 'Também · ' + t.tambem.join(', '))] : [])]
+  }
+  const trechoDe = (x, rodape) => (x.deslocamento ? [comFoco(botaoDoTrecho(x.conta, () => verAtividade(x, 'trecho-', rodape, true)), 'trecho-' + chaveDe(x))] : [])
+  // A atividade da conta, por cima da tela. rodape: { rotulo, agir }, o que o botão da linha faz.
+  function verAtividade(x, foco, rodape, direto = false) {
+    const t = x.deslocamento
+    const dia = t?.dia ?? (x.data_fila ? diaDe(x.data_fila) : null)
+    abrirAtividade(x.conta, {
+      dados, direto, principal: rodape, foco: () => acharFoco(foco + chaveDe(x)), reserva: deVolta('').reserva,
+      alerta: causaDe(x) ? { rotulo: causaDe(x), dia, evidencia: t ? textoDoTrecho(t) : null } : null,
+      trecho: t ? { de_evento: t.de_evento, ate_evento: t.ate_evento } : null,
+    })
   }
   function diaComHa(t) {
     const n = diasEntre(diaDe(t), recorte.hoje())
@@ -226,18 +243,22 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
   }
 
   function linhaDaFila(x, i) {
-    return linhaDe(chaveDe(x), principalDe(x), [motivoDe(x), [x.problema ? etiqueta(x.problema.situacao) : '—'], diaComHa(x.data_fila)], 'Analisar', () => abrir(x, i))
+    const analisar = () => abrir(x, i)
+    const rodape = { rotulo: 'Analisar conta', agir: analisar }
+    return linhaDe(chaveDe(x), principalDe(x), [motivoDe(x, rodape), [x.problema ? etiqueta(x.problema.situacao) : '—'], diaComHa(x.data_fila)], 'Analisar', analisar, trechoDe(x, rodape))
   }
   function linhaDoHistorico(x, i) {
-    return linhaDe(chaveDe(x), principalDe(x), [motivoDe(x), [rotuloDaDecisao(x)], [data(x.criado_em), no('small', null, x.ator_nome ?? 'Sistema')]], 'Ver histórico', () => abrir(x, i))
+    const ver = () => abrir(x, i)
+    return linhaDe(chaveDe(x), principalDe(x), [motivoDe(x, { rotulo: 'Ver decisão', agir: ver }), [rotuloDaDecisao(x)], [data(x.criado_em), no('small', null, x.ator_nome ?? 'Sistema')]], 'Ver histórico', ver)
   }
   function linhaObservada(x) {
     const u = x.ultima_revisao
+    const analisar = () => abrirDaConta(x)
     return linhaDe(x.item, principalDe({ conta: x }), [
-      motivoDe({ tipo: 'conta', causa: x.causa, causa_rotulo: x.causa_rotulo }),
+      motivoDe({ item: x.item, tipo: 'conta', causa: x.causa, causa_rotulo: x.causa_rotulo, conta: { conta_id: x.conta_id, apelido: x.apelido } }, { rotulo: 'Analisar conta', agir: analisar }),
       u ? [rotuloDaRevisao(u), no('small', null, data(u.criado_em))] : ['—'],
       x.observacao_desde ? diaComHa(x.observacao_desde) : ['—'],
-    ], 'Analisar', () => abrirDaConta(x))
+    ], 'Analisar', analisar)
   }
 
   function pintarPe(total, paginas) {
@@ -278,7 +299,7 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
   function abrirDecisao(x) {
     const observacao = (v) => (v?.em_observacao == null ? null : v.em_observacao ? 'Em observação' : 'Sem observação')
     const linhas = [
-      ['Conta', x.conta ? nomeDaConta(x.conta) + (x.conta.apelido ? ' · ' + x.conta.apelido : '') : '—'], ['Motivo da revisão', x.causa_rotulo],
+      ['Conta', x.conta ? nomeDaConta(x.conta) + (x.conta.apelido ? ' · ' + x.conta.apelido : '') : '—'], ['Motivo da revisão', causaDe(x)],
       ['Antes', observacao(x.antes)], ['Depois', observacao(x.depois)],
       ['Problemas que mudaram', x.depois?.problemas_mudaram == null ? null : numero(x.depois.problemas_mudaram)],
       ['Decidido por', x.ator_nome ?? 'Sistema'], ['Quando', quando(x.criado_em)],
