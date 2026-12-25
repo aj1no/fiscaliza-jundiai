@@ -58,6 +58,9 @@ export async function soltar() {
   return papel
 }
 
+// A hora em que o relógio está fixado, ou 'solto'.
+export const relogioFixado = () => sqlDescartavel("select coalesce(nullif(current_setting('app.agora_teste', true), ''), 'solto')")
+
 // Hora vista por uma sessão nova de psql (ISO em UTC).
 export const agoraSql = () => sqlDescartavel("select to_char(app.agora() at time zone 'UTC', 'YYYY-MM-DD\"T\"HH24:MI:SS\"Z\"')")
 

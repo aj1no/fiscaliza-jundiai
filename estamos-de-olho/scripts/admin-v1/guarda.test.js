@@ -18,6 +18,11 @@ describe('o banco voltou ao original?', () => {
     expect(diferencas(com, com)).toEqual([])
     expect(diferencas(com, { ...com, auditoria: { ate: 9, md5: 'b' }, relogio: '2026-12-22 15:30:00-03' })).toEqual(['auditoria anterior', 'relógio'])
   })
+  it('o relógio que já estava fixado de propósito tem de continuar fixado', () => {
+    const fixo = { ...antes, relogio: '2026-12-22 15:30:00-03' }
+    expect(diferencas(fixo, fixo)).toEqual([])
+    expect(diferencas(fixo, { ...fixo, relogio: 'solto' })).toEqual(['relógio'])
+  })
   it('o perfil das contas de teste conta, menos quando elas foram refeitas', () => {
     expect(diferencas(antes, { ...antes, testes: { ids: ['u'], md5: '4' } })).toEqual(['contas de teste'])
     expect(diferencas(antes, { ...antes, testes: { ids: ['v'], md5: '4' } })).toEqual([])

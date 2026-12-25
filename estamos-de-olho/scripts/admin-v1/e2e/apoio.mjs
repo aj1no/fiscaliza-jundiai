@@ -5,6 +5,8 @@ import { CENARIO, cenarioLigado } from '../casos-moderacao.mjs'
 import { comLimpeza, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
 import { contasCertas, criarContas } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
+import { fixar, relogioFixado, soltar } from '../relogio.mjs'
+import { recuperarFalhas } from './falhas.mjs'
 import { guardarFichas, recuperarFichas } from './guarda.mjs'
 
 // O supabase-js da página: o mesmo módulo que o painel importou (o import() da mesma URL devolve a mesma
@@ -244,22 +246,42 @@ async function comPainel(contador, contas, fazer, aoAbrir) {
 // `apagar` aparecer na conferência do fim.
 // cenario: { criar, apagar } (casos-moderacao.mjs). fazer({ contas, guarda, aoAbrir }): aoAbrir(navegador), para o Ctrl+C fechá-lo.
 const PRAZO_DO_FIM = 15000
+// As provas partem da hora real. O relógio que alguém fixou de propósito sai antes e volta no fim.
+async function porRelogio(hora = 'solto') {
+  if (hora !== relogioFixado()) await (hora === 'solto' ? soltar() : fixar(hora))
+}
 export async function comBancoDeVolta(contador, cenario, fazer) {
-  await recuperarFichas(CENARIO.apagar)
+  recuperarFalhas()
+  await recuperarFichas(async (antes) => {
+    if (!antes.cenario) await CENARIO.apagar() // ligado à mão antes da prova, ele fica
+    await porRelogio(antes.relogio)
+    // Morta com um membro desativado ou sem uma letra: a equipe volta à fixture antes de se comparar.
+    await contasDeTeste()
+  })
   if (cenario && cenarioLigado()) throw new ErroCurto('O cenário da Moderação está ligado: rode admin-v1:casos-moderacao -- apagar antes, ou a prova o apagaria.')
   const contas = await contasDeTeste()
+  const hora = relogioFixado()
   const guarda = guardarFichas()
   let navegador
   let interrompida = false
   let falta
-  // guarda.desfazer() roda mesmo se tirar o cenário falhar.
-  const desfazer = () => comLimpeza(() => cenario?.apagar(), async () => { falta = await guarda.desfazer() })
+  let erroAoDesfazer
+  // Cada passo roda mesmo se o anterior falhar.
+  const desfazer = () => comLimpeza(() => cenario?.apagar(), () => porRelogio(hora), async () => { falta = await guarda.desfazer() }).catch((e) => { erroAoDesfazer = e; throw e })
+  // Numa interrupção o processo sai com 130 e ninguém mais diria o que falhou.
+  const dizerOFim = () => {
+    if (interrompida && erroAoDesfazer) console.error(`A limpeza falhou: ${erroAoDesfazer.message}. A próxima execução tenta de novo.`)
+    if (falta?.length) console.log(`Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.`)
+    const certas = contasCertas()
+    if (!certas) console.log('A equipe de teste ficou diferente da fixture: a próxima execução refaz as contas.')
+    if (interrompida && certas && !erroAoDesfazer && falta && !falta.length) console.log('Banco de volta ao original.')
+  }
   // Ctrl+C: sem navegador, a parte em curso falha e passa pela limpeza, que desfaz. Se ela não cair, desfaz daqui.
   const aoInterromper = () => {
     interrompida = true
     console.log('Interrompida: desfazendo o que a prova mudou…')
     navegador?.close().catch(() => {})
-    setTimeout(() => desfazer().catch(() => {}).finally(() => process.exit(130)), PRAZO_DO_FIM)
+    setTimeout(() => desfazer().catch(() => {}).then(dizerOFim).catch((e) => console.error(`A conferência do fim falhou: ${e.message}`)).finally(() => process.exit(130)), PRAZO_DO_FIM)
   }
   process.once('SIGINT', aoInterromper)
   // Uma espera que ninguém mais aguarda (a página fechou no meio) derrubaria o processo antes da limpeza. Ela reprova a
@@ -268,6 +290,8 @@ export async function comBancoDeVolta(contador, cenario, fazer) {
   const aoSoltar = (e) => soltas.push(e instanceof Error ? e : new ErroCurto(String(e)))
   process.on('unhandledRejection', aoSoltar)
   await comLimpeza(async () => {
+    if (hora !== 'solto') console.log(`O relógio estava fixado em ${hora}: fica solto durante a prova, e volta no fim.`)
+    await porRelogio()
     await cenario?.apagar()
     await cenario?.criar()
     if (interrompida) throw new ErroCurto('Interrompida.')
@@ -275,17 +299,12 @@ export async function comBancoDeVolta(contador, cenario, fazer) {
   }, desfazer, () => {
     process.off('SIGINT', aoInterromper)
     process.off('unhandledRejection', aoSoltar)
-    if (falta?.length) console.log(`Não voltou: ${falta.join(', ')}. A próxima execução tenta de novo.`)
-    const certas = contasCertas()
-    if (!certas) console.log('A equipe de teste ficou diferente da fixture: a próxima execução refaz as contas.')
-    if (interrompida) {
-      if (certas && falta && !falta.length) console.log('Banco de volta ao original.')
-      process.exit(130)
-    }
+    dizerOFim()
+    if (interrompida) process.exit(130)
     if (soltas.length) throw soltas[0]
   })
   contador.em('banco')
-  contador.igual('ocorrências, relatos, contas, pontos, sinais, penalidades, configuração, auditoria, protocolo, notas, acompanhamentos, fotos e relógio voltaram ao que eram', falta, [])
+  contador.igual('ocorrências, relatos, contas, pontos, sinais, penalidades, configuração, auditoria, protocolo, notas, acompanhamentos, fotos e relógio estão como antes', falta, [])
   contador.conferir('as contas de teste têm as permissões da fixture', contasCertas())
 }
 
