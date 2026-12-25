@@ -113,6 +113,46 @@ describe('o que aparece', () => {
     const t = caixa().textContent
     for (const x of ['Tem <b>placa</b>', '1 denúncia', 'Conta #abcdef12', '3 ocorrências', 'Conta #99999999', 'JO-00007', 'Em observação desde 21/12/2026']) expect(t).toContain(x)
   })
+  describe('o que a observação faz', () => {
+    const NAO_CONTAM = 'As contribuições desta conta não contam para publicar ou resolver ocorrências.'
+    const vezes = () => caixa().textContent.split(NAO_CONTAM).length - 1
+    const OUTRA = '99999999-0000-0000-0000-000000000000'
+    const livre = (extra = {}) => umaConta({ em_observacao: false, observacao_desde: null, ...extra })
+    it('conta em observação: logo abaixo de "Em observação desde"', async () => {
+      moderacao = com(deConta())
+      await abrir()
+      const ps = caixa().querySelector('.signal').querySelectorAll('p').map((p) => p.textContent)
+      expect(ps[ps.indexOf('Em observação desde 21/12/2026') + 1]).toBe(NAO_CONTAM)
+      expect(vezes()).toBe(1)
+    })
+    it('conta fora de observação: não aparece', async () => {
+      moderacao = com(deConta([livre()]))
+      await abrir()
+      expect(caixa().textContent).toContain('Não está em observação')
+      expect(vezes()).toBe(0)
+    })
+    it('em grupo: na caixa de cada conta em observação, e só nelas', async () => {
+      moderacao = com(deConta([umaConta(), umaConta({ conta_id: OUTRA, apelido: 'beto' }), livre({ conta_id: '88888888-0000-0000-0000-000000000000', apelido: 'caio' })], { tipo: 'fraude' }))
+      await abrir()
+      const caixas = caixa().querySelectorAll('.signal').filter((s) => s.textContent.includes('observação'))
+      expect(caixas.map((s) => s.textContent.includes(NAO_CONTAM))).toEqual([true, true, false])
+    })
+    it('a mesma conta em dois itens: uma vez só', async () => {
+      moderacao = com(deConta(), deConta([umaConta()], { item: 'fraude:x', tipo: 'fraude' }))
+      await abrir()
+      expect(vezes()).toBe(1)
+    })
+    it('liberada na mesma tela: some', async () => {
+      moderacao = com(deConta())
+      await abrir()
+      b('Liberar conta').click()
+      escrever('Relatos conferidos.')
+      decidir = () => { moderacao = com(deConta([livre()])); return { rotulo: 'Conta liberada', efeito: 'As ações voltam a contar.' } }
+      await enviar()
+      expect(caixa().textContent).toContain('Não está em observação')
+      expect(vezes()).toBe(0)
+    })
+  })
   it('a última decisão, do servidor', async () => {
     moderacao = com(); extraDaFicha = { linha_do_tempo: { eventos: [], ciclos: [], decisoes: [{ acao: 'recusa', rotulo: 'Relato recusado', motivo: 'Repetido', ator_nome: 'Bia', criado_em: '2026-12-21T12:00:00Z' }] } }
     await abrir()

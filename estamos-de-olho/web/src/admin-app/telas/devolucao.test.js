@@ -85,6 +85,18 @@ describe('o que a tela diz', () => {
     expect(so.perderam).toBe('Não há pontos de outras pessoas a devolver aqui.')
     expect(textosDoCaso(caso({ conserto: true }), 'validacao').volta[0]).toContain('voltam a publicação, o conserto e os pontos das outras pessoas.')
   })
+  it.each([
+    [{}, 'aberto', true], [{}, 'resolvido', true], [{ conserto: true }, 'aberto', true],
+    [{}, 'validacao', false], [{}, 'expirado', false], [{}, 'recusado', false], [{ publicacao: false, conserto: true }, 'aberto', false], [{ publicacao: false, conserto: true }, 'resolvido', false],
+  ])('os pontos das respostas (%j, %s): só avisa se a publicação caiu e a ocorrência já voltou ao mapa', async (extra, situacao, avisa) => {
+    const texto = 'Se ela foi publicada por relatos e voltou pelas respostas dos moradores, os pontos dessas respostas saem.'
+    expect(textosDoCaso(caso(extra), situacao).naoVolta).toEqual(['A conta excluída, os pontos e as fotos dela.', ...(avisa ? [texto] : [])])
+    ler = () => ({ pode_devolver: true, casos: [caso(extra)] })
+    await abrir({ situacao })
+    expect(caixa.textContent).not.toContain(texto) // só no formulário
+    clicar('Devolver aos moradores')
+    expect(form().querySelectorAll('.evidencia')[1].textContent.includes(texto)).toBe(avisa)
+  })
   it('com outro banimento, diz antes que pode não bastar', async () => {
     const outro = 'Outra conta banida também participou desta ocorrência. Só esta devolução pode não bastar.'
     expect(textosDoCaso(caso(), 'validacao').outro).toBe(null)

@@ -153,6 +153,7 @@ export function notaDaDecisao({ titulo, efeito, motivo, sub, conta_id }) {
 export function pintarRevisao({ registro, nome, itens, podeDecidir, can, relatos = [], dados, avisar, aoDecidir, aoDescartar, atalhoDe = null }) {
   const alvos = []
   const comSancao = new Set() // a conta que está em dois itens tem um bloco de sanção só
+  const explicadas = new Set() // e diz uma vez só o que a observação faz
   const partes = itens.flatMap(pintarItem)
   // Um motivo escrito para um item que saiu da fila não some sem a pessoa saber.
   for (const [chave, r] of doRegistro(registro)) {
@@ -225,6 +226,10 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, can, relatos
     const principal = doItem.find((s) => t && s.evidencia.de_evento === t.de_evento && s.evidencia.ate_evento === t.ate_evento) ?? doItem[0] ?? c.sinais[0]
     b.append(...(c.excluida ? [icone('user-round')] : []), ...contaQueAbre(c, () => verAtividade(c, principal)))
     caixa.append(b, no('p', null, [c.em_observacao ? (c.observacao_desde ? 'Em observação desde ' + data(c.observacao_desde) : 'Em observação') : 'Não está em observação', c.da_equipe && 'Pessoa da equipe'].filter(Boolean).join(' · ')))
+    if (c.em_observacao && !explicadas.has(c.conta_id)) {
+      explicadas.add(c.conta_id)
+      caixa.append(no('p', null, 'As contribuições desta conta não contam para publicar ou resolver ocorrências.'))
+    }
     const sinais = c.sinais.map((s) => pintarSinal(s, Boolean(daCausa) && c.sinais.length === 1 && s.rotulo === item.causa_rotulo, c))
     if (!sinais.length) caixa.append(no('p', null, 'Nenhum sinal por revisar.'))
     caixa.append(...sinais.slice(0, 3))

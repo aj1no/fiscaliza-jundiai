@@ -70,7 +70,9 @@ export function abrirFicha(primeiro, {
   let lugar = null
   let aba = abaInicial
   let velha = null // depois de uma decisão, com outra aba à vista: Resumo espera a releitura. { erro } se ela falhou
-  let porDizer = null // { texto, certo }: a decisão, ou a devolução, que a releitura do Resumo ainda não mostrou
+  // { texto, certo, naCaixa }: a decisão, ou a devolução, que a releitura do Resumo ainda não mostrou. naCaixa: a recusa da
+  // devolução, que só aparece quando a caixa dela também é lida.
+  let porDizer = null
   let resultado = null // a decisão que acabou de ser registrada aqui
   let devolvida = null // a devolução que acabou de ser registrada aqui (telas/devolucao.js)
   let focoNaDevolucao = false // a ficha foi relida por causa dela
@@ -383,7 +385,7 @@ export function abrirFicha(primeiro, {
     return pintarDevolucao({
       problema: item.id, nome: protocoloTexto(ficha.protocolo), situacao: ficha.situacao, dados, avisar, feita: devolvida,
       naTela: () => minha === vez && !sinal.aborted,
-      focar() { const f = focoNaDevolucao && document.activeElement === titulo; focoNaDevolucao = false; return f },
+      focar() { if (porDizer?.naCaixa) porDizer = null; const f = focoNaDevolucao && document.activeElement === titulo; focoNaDevolucao = false; return f },
       aoMudar: () => aoDecidir?.(),
       desdizer: (antes, agora) => { if (aviso.textContent === antes) avisarAqui(agora) },
     })
@@ -483,6 +485,8 @@ export function abrirFicha(primeiro, {
 
   // ===== abrir e fechar =====
   const encerrar = () => { controle.abort(); soltarMidia(); deixarLugar(eu) }
+  // Duas respostas na mesma releitura: a segunda não apaga a primeira.
+  const guardarAviso = (novo) => (porDizer = porDizer ? { texto: `${porDizer.texto} ${novo.texto}`, certo: porDizer.certo && novo.certo, naCaixa: porDizer.naCaixa || novo.naCaixa } : novo)
   const eu = {
     id: () => item.id,
     avisar: avisarAqui,
@@ -493,7 +497,7 @@ export function abrirFicha(primeiro, {
       if (aba !== 'Resumo' && ficha) { avisarAqui(texto, { certo: Boolean(r) }); return relerPorBaixo() }
       titulo.focus({ preventScroll: true })
       const minha = item
-      const meu = porDizer = { texto, certo: Boolean(r) }
+      const meu = guardarAviso({ texto, certo: Boolean(r) })
       await mostrar(minha)
       if (porDizer !== meu) return // já dito: em outra ficha ou, com esta fechada, fora dela
       porDizer = null
@@ -508,11 +512,13 @@ export function abrirFicha(primeiro, {
       titulo.focus({ preventScroll: true })
       focoNaDevolucao = aba === 'Resumo'
       const minha = item
-      const meu = porDizer = { texto: deFora, certo: Boolean(r) }
+      const meu = guardarAviso({ texto: deFora, certo: Boolean(r), naCaixa: !r })
       await mostrar(minha)
       if (porDizer !== meu) return // como em releu
+      const caixa = corpo.querySelector('div#devolucao')
+      if (!r && caixa) return // a caixa ainda está sendo lida: focar() diz quando a recusa apareceu
       porDizer = null
-      if (!sinal.aborted && !corpo.querySelector('div#devolucao')) dizer()
+      if (!sinal.aborted && !caixa) dizer()
     },
     esvaziar() {
       porDizer = null

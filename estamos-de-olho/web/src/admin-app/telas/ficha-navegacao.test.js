@@ -4,6 +4,7 @@ import { adiada, assentar, comDado, comTexto, instalarDom } from '../../teste/do
 import { criarDados } from '../dados.js'
 import { desmontarTudo, configurarDesmontagem } from '../sessao.js'
 import { abrirDialogo, dialogosAbertos, fecharTodos } from '../dialogo.js'
+import { fichaAberta } from './ficha-aberta.js'
 
 vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
 const { abrirFicha } = await import('./ficha.js')
@@ -722,6 +723,50 @@ describe('devolver, sair e voltar durante o envio', () => {
     sheet().querySelector('#dismiss').click()
     await assentar()
     expect(opcoes.avisar).not.toHaveBeenCalled()
+  })
+  // A recusa só aparece com a caixa lida, depois da ficha.
+  const RECUSA = 'JO-00001: A devolução não foi registrada. Este caso mudou enquanto você decidia. Confira a ficha atualizada antes de decidir.'
+  async function recusarEPrenderACaixa() {
+    await enviar()
+    const presa = adiada()
+    const antes = responder
+    responder = (nome, a) => (nome === 'admin_devolucao_ocorrencia' && a.p_problema === 'id-1' ? presa.promessa.then(() => antes(nome, a)) : antes(nome, a))
+    lenta.falha(new Error('estado_mudou'))
+    await assentar()
+    expect(bloco().textContent).toBe('')
+    return presa
+  }
+  it('recusada, e a pessoa fecha antes de a caixa ser lida: o aviso comum diz', async () => {
+    await recusarEPrenderACaixa()
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    expect(opcoes.avisar.mock.calls.map((c) => c[0])).toEqual([RECUSA])
+  })
+  it('recusada, e a pessoa troca de ocorrência antes de a caixa ser lida: a outra ficha diz', async () => {
+    await recusarEPrenderACaixa()
+    sheet().querySelector('#nextrec').click()
+    await assentar()
+    expect(sheet().querySelector('.ficha-aviso').textContent).toBe(RECUSA)
+  })
+  it('recusada, e a pessoa espera a caixa: a recusa fica nela, sem aviso a mais', async () => {
+    const presa = await recusarEPrenderACaixa()
+    presa.ok()
+    await assentar()
+    expect(bloco().querySelector('.exp-erro').textContent).toContain('A devolução não foi registrada.')
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    expect(opcoes.avisar).not.toHaveBeenCalled()
+  })
+  it('decisão e devolução na mesma releitura, e a pessoa fecha: as duas são ditas', async () => {
+    await escrever()
+    const antes = responder
+    const presa = adiada()
+    responder = (nome, a) => (nome === 'admin_ocorrencia_ficha' ? presa.promessa.then(() => antes(nome, a)) : antes(nome, a))
+    fichaAberta().releu({ titulo: 'Relato aprovado', efeito: '' }, 'Decisão registrada: JO-00001.')
+    fichaAberta().devolveu({ titulo: 'Devolução registrada' }, 'Devolução registrada.', 'Devolução registrada: JO-00001.')
+    sheet().querySelector('#dismiss').click()
+    await assentar()
+    expect(opcoes.avisar.mock.calls.map((c) => c[0]).join(' ')).toBe('Decisão registrada: JO-00001. Devolução registrada: JO-00001.')
   })
   it('a falha não tira o foco de quem está em outra parte da ficha', async () => {
     await enviar()

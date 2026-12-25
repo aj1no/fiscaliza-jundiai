@@ -46,7 +46,11 @@ export function textosDoCaso(c, situacao) {
       'A contribuição da conta excluída volta a contar.' + (volta.length ? ` Se com ela houver o mínimo exigido, ${verbo} ${juntar(volta)}.` : ''),
       ...(c.outras ? ['O mesmo vale para outras ocorrências de que essa conta participou.'] : []),
     ],
-    naoVolta: ['A conta excluída, os pontos e as fotos dela.'],
+    // De volta ao mapa: a publicação caiu, e a situação de agora é Em aberto ou Resolvido. O servidor não diz por qual caminho.
+    naoVolta: [
+      'A conta excluída, os pontos e as fotos dela.',
+      ...(c.publicacao && publicada ? ['Se ela foi publicada por relatos e voltou pelas respostas dos moradores, os pontos dessas respostas saem.'] : []),
+    ],
     depois: 'O que a equipe ou os moradores decidiram depois continua valendo.',
   }
 }
