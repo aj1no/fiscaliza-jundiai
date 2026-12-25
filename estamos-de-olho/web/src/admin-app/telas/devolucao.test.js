@@ -62,6 +62,14 @@ describe('o que a tela diz', () => {
     expect(t.explica).toBe(`Uma conta que participou desta ocorrência foi banida e, depois, excluída. ${houve}`)
     expect(t.volta[0]).toBe(`A contribuição da conta excluída volta a contar. ${volta}`)
   })
+  it.each([
+    [{}, 'validacao', ''], [{ conserto: true }, 'validacao', ''], [{ publicacao: false, conserto: true }, 'aberto', ''],
+    [{}, 'aberto', ' na época'], [{}, 'expirado', ' na época'], [{ conserto: true }, 'aberto', ' na época'], [{ publicacao: false, conserto: true }, 'resolvido', ' na época'],
+  ])('pontos perdidos (%j, %s): só diz "na época" quando a situação já é outra', (extra, situacao, epoca) => {
+    expect(textosDoCaso(caso(extra), situacao).perderam).toBe(`2 pessoas perderam 25 pontos aqui${epoca}.`)
+    expect(textosDoCaso(caso({ ...extra, pessoas: 1, pontos: 1 }), situacao).perderam).toBe(`1 pessoa perdeu 1 ponto aqui${epoca}.`)
+    expect(textosDoCaso(caso({ ...extra, pessoas: 0, pontos: 0 }), situacao).perderam).toBe('Não há pontos de outras pessoas a devolver aqui.')
+  })
   it('já voltou e não há pontos: só diz que a contribuição conta', () => {
     expect(textosDoCaso(caso({ pontos: 0, pessoas: 0 }), 'aberto').volta[0]).toBe('A contribuição da conta excluída volta a contar.')
   })

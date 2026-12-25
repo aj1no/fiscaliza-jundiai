@@ -24,18 +24,19 @@ export function textosDoCaso(c, situacao) {
   const publicada = situacao === 'aberto' || situacao === 'resolvido'
   const consertada = situacao === 'resolvido'
   const agora = rotuloSituacao(situacao)
+  const mudou = c.publicacao ? situacao !== 'validacao' : consertada // a situação já é outra: o que caiu é dito "na época"
   const houve = c.publicacao
-    ? situacao === 'validacao'
+    ? !mudou
       ? c.conserto ? 'O conserto deixou de valer, e a ocorrência voltou a aguardar validação.' : 'A ocorrência deixou de estar publicada e voltou a aguardar validação.'
       : `${c.conserto ? 'O conserto deixou de valer, e a' : 'A'} ocorrência deixou de estar publicada na época. A situação atual dela é ${agora}.`
-    : consertada ? `O conserto deixou de valer na época. A situação atual da ocorrência é ${agora}.` : 'O conserto deixou de valer.'
+    : mudou ? `O conserto deixou de valer na época. A situação atual da ocorrência é ${agora}.` : 'O conserto deixou de valer.'
   const jaVoltou = (c.publicacao && publicada) || (c.conserto && consertada)
   const volta = [c.publicacao && !publicada && 'a publicação', c.conserto && !consertada && 'o conserto',
     c.pontos && (jaVoltou ? 'os pontos que ainda faltarem às outras pessoas' : 'os pontos das outras pessoas')].filter(Boolean)
   const verbo = volta.length > 1 || c.pontos ? 'voltam' : 'volta'
   return {
     explica: `Uma conta que participou desta ocorrência foi banida e, depois, excluída. ${houve}`,
-    perderam: c.pontos ? `${contagem(c.pessoas, 'pessoa perdeu', 'pessoas perderam')} ${contagem(c.pontos, 'ponto', 'pontos')} aqui.` : 'Não há pontos de outras pessoas a devolver aqui.',
+    perderam: c.pontos ? `${contagem(c.pessoas, 'pessoa perdeu', 'pessoas perderam')} ${contagem(c.pontos, 'ponto', 'pontos')} aqui${mudou ? ' na época' : ''}.` : 'Não há pontos de outras pessoas a devolver aqui.',
     outro: c.outro_banimento ? 'Outra conta banida também participou desta ocorrência. Só esta devolução pode não bastar.' : null,
     volta: [
       'A contribuição da conta excluída volta a contar.' + (volta.length ? ` Se com ela houver o mínimo exigido, ${verbo} ${juntar(volta)}.` : ''),

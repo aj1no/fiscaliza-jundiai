@@ -688,6 +688,19 @@ describe('suspender e banir', () => {
     expect([aplicadas().length, aoDecidir.mock.calls.length, leituras()]).toEqual([1, 1, 2])
     expect(caixa().querySelector('.last-review').textContent).toContain('Conta #abcdef12 · Suspensa por 7 dias · Término em 29/12/2026, 15:31')
   })
+  it('fraude com duas contas: a confirmação de suspender e a de banir dizem de quem é, com o apelido, no mesmo lugar', async () => {
+    const duas = [[CONTA, 'Conta #abcdef12 · ana'], ['99999999-0000-0000-0000-000000000000', 'Conta #99999999 · beto']]
+    moderacao = com(deConta(duas.map(([id], i) => umaConta({ conta_id: id, apelido: ['ana', 'beto'][i], sinais: [sinal('s' + i)] })), { item: 'fraude:id-1', tipo: 'fraude', causa: 'grupinho', causa_rotulo: 'Atuação em grupo' }))
+    await abrir({ letras: PEN })
+    for (const [i, [id, quem]] of duas.entries()) for (const escolha of ['Suspender conta', 'Banir conta']) {
+      caixa().querySelectorAll('button').filter((x) => x.textContent === escolha)[i].click()
+      escrever('Motivo ' + id); await enviar()
+      const [topo, linha] = form().children
+      expect([linha.tagName, linha.textContent, linha.hidden, form().querySelector('.confirm-penalty').hidden]).toEqual(['P', quem, false, false])
+      expect(topo.textContent).toBe(escolha === 'Banir conta' ? 'Banir definitivamente' : 'Suspender conta')
+      passar(1000); comTexto(form(), 'button', 'Editar').click(); passar(2000); comTexto(form(), 'button', 'Cancelar').click()
+    }
+  })
   it('banir: texto aprovado, sem dias no pedido, quantas ocorrências mudaram e o atalho para Penalidades', async () => {
     vi.stubGlobal('location', { hash: '#moderacao' })
     await abrir({ letras: PEN })

@@ -368,8 +368,9 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 **Suspender e banir, na ficha**
 - **Só aparecem depois de conferir a penalidade em vigor.** Conta suspensa mostra até quando e só oferece "Banir conta"; banida não oferece nada. Se a conferência falha, a tela diz isso e oferece nova tentativa. Pessoa da equipe não recebe os botões, e a tela explica por quê. O kit não tem esses casos.
 - **Quem só tem Penalidades com Alterar** vê os dois botões, mesmo sem poder decidir na Moderação. Quem só lê Penalidades vê a situação da conta.
-- **Texto do banimento:** o kit diz "A conta perde o acesso". Não é verdade: ela continua entrando e vendo o mapa. A tela diz "O banimento não tem prazo. A conta não pode mais relatar, confirmar nem responder perguntas, e não será reativada automaticamente.". Com uma suspensão em vigor, diz também que ela termina e não volta se o banimento for revertido.
+- **Texto do banimento:** o kit diz "A conta perde o acesso". Não é verdade: ela continua entrando e vendo o mapa. A tela diz "O banimento não tem prazo. A conta não pode mais relatar, confirmar nem responder perguntas, e não será reativada automaticamente." (texto aprovado pelo proprietário em 25/12/2026). Com uma suspensão em vigor, diz também "A suspensão atual termina e não volta se o banimento for revertido."; esta frase não estava no texto que ele aprovou.
 - **Confirmação do banimento:** o texto aprovado pelo proprietário (D6), no lugar de "Os relatos existentes permanecem inalterados.", que na suspensão é verdade e ficou.
+- **De quem é a conta:** as duas confirmações, de suspender e de banir, mostram o número e o apelido na mesma linha, abaixo do título (proprietário, 25/12/2026). A pergunta dentro da caixa repete o número só no banimento. Com duas contas na mesma ficha, cada uma mostra a sua.
 - **Término:** antes de confirmar, é "previsto" ("Suspender por 7 dias, com término previsto em …?"). Depois, é o que o servidor gravou.
 - **Depois do banimento,** a ficha diz quantas ocorrências mudaram de situação.
 - **Motivo:** até 500 caracteres, com contador, como nas outras decisões. "Simulação local" deu lugar ao apelido.
@@ -386,11 +387,16 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **Autor da decisão:** o nome guardado na auditoria. Sem ele, "Autor não identificado".
 
 **Reversão**
-- **O que a tela promete:** a conta volta a agir na hora, e o histórico é preservado. No banimento, diz também que as ocorrências são reavaliadas, mas nem tudo volta ao que era. Só quando o banimento substituiu uma suspensão, diz que ela não retorna. O texto espera a aprovação do proprietário e está num lugar só, em `EFEITO` (`telas/penalidades.js`). A lista completa está em "O que ainda não volta com a reversão", acima.
+- **O que a tela promete:** a conta volta a agir na hora, e o histórico é preservado. No banimento, diz também que as ocorrências são reavaliadas, mas nem tudo volta ao que era. Só quando o banimento substituiu uma suspensão, diz que ela não retorna. O texto foi aprovado pelo proprietário em 25/12/2026 e está num lugar só, em `EFEITO` (`telas/penalidades.js`). A lista completa está em "O que ainda não volta com a reversão", acima.
 - **Própria penalidade:** a tela diz que outra pessoa da equipe precisa reverter.
 - **"Confirmar reversão" legível:** no kit, o texto do botão sai verde sobre verde, ligado ou desligado, por uma regra geral de `.row>button`. Aqui, nos dois estados, é branco, ou verde-escuro no tema escuro, como nos outros botões principais.
 - **Resultado com outra penalidade aberta:** aparece dentro do diálogo que está à vista. O aviso comum ficaria atrás dele. A falha também fica na penalidade, com o motivo, até a pessoa escrever, repetir ou cancelar.
 - **Aviso no fim:** se a conta ficou em observação, o aviso diz isso no lugar de "Veja em Encerradas".
+
+**Endereço antigo do painel (aprovado pelo proprietário em 25/12/2026)**
+- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, abre a tela anterior.
+- **`#/admin?antigo` mantém a tela anterior até o lote 09,** porque as métricas das perguntas só existem nela (D21).
+- **"Métricas das perguntas (tela anterior)", em Configurações:** link temporário, que não existe no kit e sai no lote 09. Só aparece para quem lê Configurações, a mesma permissão que o servidor exige para as métricas.
 
 **Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
 
@@ -407,4 +413,4 @@ O kit não tem este caso: a conta foi banida por engano e a pessoa a excluiu. A 
 - **Auditoria:** uma linha, na ocorrência em que a pessoa da equipe estava, com o motivo, quantas ocorrências mudaram, quantas pessoas receberam e quantos pontos. As outras ocorrências não ganham linha: isso as ligaria à mesma conta.
 - **Nada novo é guardado de quem se excluiu:** o que caiu já ficava guardado, sem os pontos da própria conta.
 - **Se outra conta banida também contava,** a ocorrência pode continuar aguardando validação, ou sem o conserto, até o outro banimento ser desfeito. Os pontos que dependem dele continuam guardados.
-- **Tela, na ficha (não existe no kit; aprovada pelo proprietário em 25/12/2026):** abaixo da revisão, no Resumo, uma caixa `.signal` e o botão "Devolver aos moradores", só quando há algo a devolver e para quem lê Penalidades. O formulário e o resultado são os da sanção: motivo, revisão, confirmação. Diz o que houve com a ocorrência, e a situação atual, se ela mudou depois da queda; o que volta, se houver o mínimo exigido, e o que não volta. Se outra conta banida também participou, diz que só esta devolução pode não bastar. Para quem lê Penalidades, abrir a ficha faz uma leitura a mais, que não registra consulta.
+- **Tela, na ficha (não existe no kit; aprovada pelo proprietário em 25/12/2026):** abaixo da revisão, no Resumo, uma caixa `.signal` e o botão "Devolver aos moradores", só quando há algo a devolver e para quem lê Penalidades. O formulário e o resultado são os da sanção: motivo, revisão, confirmação. Diz o que houve com a ocorrência, e a situação atual, se ela mudou depois da queda (e aí os pontos perdidos também são ditos "na época"); o que volta, se houver o mínimo exigido, e o que não volta. Se outra conta banida também participou, diz que só esta devolução pode não bastar. Para quem lê Penalidades, abrir a ficha faz uma leitura a mais, que não registra consulta.

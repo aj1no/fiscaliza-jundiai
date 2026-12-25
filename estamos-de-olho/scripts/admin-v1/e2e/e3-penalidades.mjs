@@ -62,7 +62,9 @@ async function punir(page, conta, { banir = false, dias = null, motivo }) {
   await enviarDe(page, 'Confirmar').waitFor()
   igual(`${motivo} ao revisar, o botão de confirmar espera à vista antes de ligar`, await page.evaluate(() => window.__esperou), true)
   const texto = await page.locator('.confirm-penalty').innerText()
-  if (banir) conferir(`${motivo} a confirmação diz qual conta`, texto.includes('#' + conta.slice(0, 8)), texto) // a de suspender, aprovada, não diz
+  // Na caixa, só a pergunta de banir diz a conta; a linha sob o título diz a conta e o apelido nas duas.
+  if (banir) conferir(`${motivo} a confirmação diz qual conta`, texto.includes('#' + conta.slice(0, 8)), texto)
+  igual(`${motivo} a confirmação diz o número e o apelido sob o título`, await page.locator('#decision > p').first().innerText(), `Conta #${conta.slice(0, 8)} · ` + sqlDescartavel(`select apelido from public.perfis where id = '${conta}'`))
   await enviarDe(page, banir ? 'Confirmar banimento' : 'Confirmar suspensão').click()
   await page.locator('.last-review', { hasText: motivo }).first().waitFor()
   const nota = await page.locator('.last-review', { hasText: motivo }).first().innerText()
@@ -533,6 +535,7 @@ commit;`)
   conferir('a caixa diz a situação de agora', caixa.includes('A ocorrência deixou de estar publicada na época. A situação atual dela é Em aberto.') && !caixa.includes('aguardar validação'), caixa)
   await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
   const form = await g.page.locator('#decision').innerText()
+  conferir('os pontos perdidos são ditos "na época"', caixa.includes('pontos aqui na época.'), caixa)
   conferir('o formulário não promete a publicação, que já voltou', form.includes('voltam os pontos que ainda faltarem às outras pessoas.') && !form.includes('a publicação'), form)
   await g.page.locator('#decision textarea').fill('Prova: devolver tarde.')
   await enviarDe(g.page, 'Revisar devolução').click()
