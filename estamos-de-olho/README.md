@@ -60,11 +60,13 @@ npm run teste:limpar   # apaga só os dados de teste
 
 ### Bairros
 
-Os bairros vêm do OpenStreetMap, que tem só 1 polígono e cerca de 446 pontos de vizinhança para Jundiaí. Por isso a atribuição de bairro é **aproximada** (centro mais próximo, até 3 km). Se você tiver um GeoJSON oficial, o importador o aceita, com a fonte dos dados (`osm` ou `geojundiai`), que o painel credita no mapa. Ele grava bairros novos, por isso a saída vai para uma migração nova, com data depois de `20261222000555_bairros_fonte.sql`:
+Os bairros vêm do OpenStreetMap, que tem só 1 polígono e cerca de 446 pontos de vizinhança para Jundiaí. Por isso a atribuição de bairro é **aproximada** (centro mais próximo, até 3 km). Se você tiver um GeoJSON oficial, o importador o aceita, com a fonte dos dados (`osm` ou `geojundiai`), que o painel credita no mapa. A saída vai para uma migração nova, com data depois de `20261222000555_bairros_fonte.sql`:
 
 ```bash
 node supabase/scripts/importar_bairros.mjs <arquivo.geojson> <fonte> > supabase/migrations/<data>_bairros_oficiais.sql
 ```
+
+**A importação soma, não substitui.** O importador só gera `insert`: não altera nem apaga os bairros que já estão no banco, e só tira nomes repetidos dentro do próprio arquivo. Como o nome não é único na tabela, um bairro que já existe fica duplicado, com outro id, e as ocorrências antigas continuam ligadas ao antigo. Ainda não há um procedimento pronto para juntar ou retirar os antigos: resolva isso antes de aplicar a migração.
 
 Um contorno trocado à mão, sem dizer a fonte, fica com "fonte não informada". Confirme antes a permissão de usar e redistribuir os dados.
 
