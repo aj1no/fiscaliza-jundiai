@@ -132,6 +132,16 @@ describe('comparar', () => {
     expect(comparar(produto, kit, [r]).ok).toBe(true)
     expect(comparar(produto, kit, [{ ...r, tinta_do_kit: [20, 20, 20] }]).erros.join()).toContain('a tinta do kit ali é')
   })
+  it('o mesmo texto em outra cor: confere a cor do kit que sai e a que entra', () => {
+    const letras = (cor) => imagem(Object.fromEntries([11, 12, 13, 14].map((x) => [`${x},12`, cor])))
+    const r = { id: 'botao', motivo: 'ilegível no kit', x: 10, y: 10, w: 10, h: 5, texto: 'Confirmar', tinta: [255, 255, 255], tinta_do_kit: [190, 190, 190] }
+    const de = (produto, kit, mais = {}, texto = 'Confirmar') => comparar(letras(produto), letras(kit), [{ ...r, ...mais }], { botao: texto }).erros.join()
+    expect(de(255, 190)).toBe('')
+    expect(de(240, 190)).toContain('cores do texto')
+    expect(de(255, 150)).toContain('a tinta do kit ali é')
+    expect(de(255, 190, {}, 'Outro')).toContain('texto "Outro"')
+    expect(de(255, 190, { tinta_do_kit: undefined })).toContain('mas o kit tem desenho ali')
+  })
   it('cor: o mesmo desenho do kit com outra tinta', () => {
     const kit = imagem({ '11,11': 0, '12,11': 100 })
     const base = { id: 'seta', motivo: 'outra tinta', x: 10, y: 10, w: 5, h: 5 }

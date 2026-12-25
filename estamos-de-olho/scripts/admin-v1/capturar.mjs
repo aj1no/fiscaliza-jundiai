@@ -46,6 +46,8 @@ export const pendentesDe = ({ pendentes = {} }, id, inverso = false) => (inverso
 // Na página: as palavras visíveis (e os valores de campos) com o centro dentro de cada região.
 function lerTextos(regioes) {
   const palavras = []
+  // Com um diálogo aberto a captura é só da janela: a rolagem da página de trás não conta.
+  const [rolX, rolY] = document.querySelector('dialog[open]') ? [0, 0] : [scrollX, scrollY]
   // Rolada para fora de uma lista com barra própria, ou embaixo de outro elemento: está na página, mas não
   // aparece. Fora da janela (captura da página inteira) só dá para ver a primeira.
   const cortada = (el, x, y) => {
@@ -68,7 +70,7 @@ function lerTextos(regioes) {
       const c = faixa.getBoundingClientRect()
       const x = c.x + c.width / 2
       const y = c.y + c.height / 2
-      if (c.width && !cortada(no.parentElement, x, y)) palavras.push({ texto: m[0], x: x + scrollX, y: y + scrollY })
+      if (c.width && !cortada(no.parentElement, x, y)) palavras.push({ texto: m[0], x: x + rolX, y: y + rolY })
     }
   }
   const campos = [...document.querySelectorAll('input:not([type=checkbox])')].filter((i) => i.value).map((i) => ({ texto: i.value, c: i.getBoundingClientRect() }))

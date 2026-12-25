@@ -5,7 +5,8 @@
 // - `texto: '…'`: o texto é outro. O texto que a página mostra ali (lido na captura) tem de ser esse, com o
 //   fundo e a tinta iguais aos do kit no mesmo retângulo, sem cor fora dos dois e com tinta de texto (nem
 //   vazio, nem bloco). Com `opacidade: 0.45` (botão desabilitado), a tinta esperada é a do kit com essa
-//   opacidade. Onde o kit não tem nada (um botão só do produto), `tinta: [r, g, b]` diz a cor. Não dá para
+//   opacidade. Onde o kit não tem nada (um botão só do produto), `tinta: [r, g, b]` diz a cor. Se o kit
+//   tem o mesmo texto em outra cor, `tinta_do_kit` diz a dele, que também é conferida. Não dá para
 //   recalcular pixel a pixel: sob opacidade o Edge troca a suavização das letras;
 // - `cor: [r, g, b]`: o mesmo desenho do kit, no mesmo lugar, com outra tinta. Num traço fino, `tinta_do_kit: [r, g, b]`
 //   diz a cor cheia do kit, que nenhum pixel chega a ter;
@@ -57,12 +58,12 @@ export function conferirRegiao(r, produto, kit, texto) {
     return null
   }
   const k = fundoETinta(kit, r)
-  if (r.tinta && k.tinta.join() !== k.fundo.join()) return 'tem tinta declarada, mas o kit tem desenho ali: a cor é a do kit'
-  if (r.tinta) k.tinta = r.tinta
+  if (r.tinta && !r.tinta_do_kit && k.tinta.join() !== k.fundo.join()) return 'tem tinta declarada, mas o kit tem desenho ali: a cor é a do kit'
   if (r.tinta_do_kit) {
     if (r.tinta_do_kit.some((v, i) => Math.abs(v - k.tinta[i]) > PERTO_DA_TINTA)) return `a tinta do kit ali é ${k.tinta.join()}, e não ${r.tinta_do_kit.join()}`
     k.tinta = r.tinta_do_kit
   }
+  if (r.tinta) k.tinta = r.tinta
   if (tipo === 'texto') {
     if (texto !== r.texto) return `texto "${texto ?? ''}", esperado "${r.texto}"`
     const p = fundoETinta(produto, r)

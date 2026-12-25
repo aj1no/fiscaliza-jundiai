@@ -83,16 +83,25 @@ it('o que espera o proprietário: por tela, com motivo e retângulo, e fora das 
     const ids = lista.map((p) => p.id)
     expect((e.telas[chave] ?? []).filter((r) => ids.includes(r.id))).toEqual([])
   }
-  expect(pendentesDe(e, '15-reverter').map((p) => p.id)).toEqual(['sem-exportar', 'confirmar-legivel'])
-  expect(pendentesDe(e, '15-reverter', true).map((p) => p.id)).toEqual(['sem-exportar'])
-  expect(pendentesDe(e, '13-suspender', true)).toBe(pendentesDe(e, '13-suspender'))
-  expect(pendentesDe({ pendentes: { a: [{ id: 'x' }], 'a-inverso': [] } }, 'a', true)).toHaveLength(1) // vazia no inverso não encerra
-  expect(pendentesDe(e, '10-moderacao').map((p) => p.id)).toEqual(['sem-exportar', 'rotulo-da-analise'])
-  // Sem a decisão, o lado do kit diz o rótulo dele; os outros motivos são os do servidor.
-  const { para } = ajustesDe(e, '10-moderacao').find((a) => a.id === 'motivo-do-servidor')
-  const rotulo = new Function('reasons', `${para}; return cause`)([['Validações', 'clock-3', 'Só contas novas']])
-  expect(['Publicação em análise', 'Validação em atraso', 'Ações em sequência'].map((causa) => rotulo({ kind: 0, accountKey: 'k', causa }))).toEqual(['Só contas novas', 'Validação em atraso', 'Ações em sequência'])
-  expect(pendentesDe(e, '01-geral')).toEqual([])
+  const p = { pendentes: { a: [{ id: 'x' }], 'a-inverso': [], b: [{ id: 'y' }], 'b-inverso': [{ id: 'z' }] } }
+  expect(pendentesDe(p, 'a', true)).toBe(p.pendentes.a) // vazia no inverso não encerra
+  expect([pendentesDe(p, 'b')[0].id, pendentesDe(p, 'b', true)[0].id, pendentesDe(p, 'c')]).toEqual(['y', 'z', []])
+})
+it('09 a 15: nada espera o proprietário, e o que ele aprovou em 25/12/2026 está nas telas certas', () => {
+  const e = lerExplicacoes()
+  const telas = ['09-revisao', ...COM_CENARIO]
+  expect(telas.flatMap((id) => [...pendentesDe(e, id), ...pendentesDe(e, id, true)])).toEqual([])
+  const aprovados = (id, inverso) => [...ajustesDe(e, id), ...regioesDe(e, id, inverso)].filter((x) => /aprovad[oa] pelo proprietário em 25\/12\/2026/i.test(x.motivo)).map((x) => x.id).filter((x) => x !== 'efeito-da-reversao')
+  expect(Object.fromEntries(telas.map((id) => [id, aprovados(id)]))).toEqual({
+    '09-revisao': ['analise-sem-causa', 'contador'],
+    '10-moderacao': ['sem-exportar', 'motivo-do-servidor'],
+    '11-contas': ['sem-exportar', 'motivo-do-servidor'],
+    '12-trecho': ['sem-exportar', 'motivo-do-servidor'],
+    '13-suspender': ['motivo-do-servidor', 'alertas-acima-da-vista', 'contador'],
+    '14-penalidades': ['sem-exportar'],
+    '15-reverter': ['sem-exportar', 'confirmar-legivel'],
+  })
+  expect(aprovados('15-reverter', true)).toEqual(['sem-exportar']) // no inverso, o texto já é legível no kit
   expect(COM_CENARIO).toHaveLength(6)
 })
 

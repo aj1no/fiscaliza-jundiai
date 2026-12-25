@@ -43,6 +43,31 @@ async function ficha(page, base, conta, busca) {
   await abrirDaFila(page, 'conta:' + conta, busca)
   await page.waitForFunction(() => !document.querySelector('.penalidade')?.textContent.includes('Conferindo'))
 }
+// A caixa do alerta, aprovada pelo proprietário em 25/12/2026. Na captura 13 ela fica rolada para fora: é aqui que o texto é conferido
+// inteiro, linha a linha, com e sem observação e em grupo. A frase da observação só aparece para quem está em observação.
+async function alerta(o) {
+  const g = await equipe(o)
+  const FRASE = 'As contribuições desta conta não contam para publicar ou resolver ocorrências.'
+  const numero = (nome) => 'Conta #' + idDaConta(nome).slice(0, 8)
+  const caixas = async (nome) => {
+    await ficha(g.page, o.base, idDaConta(nome), nome)
+    return g.page.locator('#review-box > .signal').evaluateAll((l) => l.map((c) => c.innerText.split('\n').map((t) => t.replace(/\s+/g, ' ').trim()).filter(Boolean)
+      .join(' ').replace(/ JO-\d+(?=,|$)/g, ' JO')))
+  }
+  const observa = (nome) => perfil(idDaConta(nome)).split(' ')[1]
+  igual('no banco: mao_dupla e a dupla em observação; carro_rapido, não', ['mao_dupla', 'dupla_a', 'dupla_b', 'carro_rapido'].map(observa), ['true', 'true', 'true', 'false'])
+  igual('alerta de conta em observação: o texto inteiro, com a frase', await caixas('mao_dupla'), [
+    `Ações em sequência Várias ações em poucos minutos. ${numero('mao_dupla')} · mao_dupla Em observação desde 21/12/2026 ${FRASE} 5 ações em 3 minutos · Alerta de 21/12/2026 · 16:02`,
+  ])
+  igual('alerta de conta que não está em observação: sem a frase', await caixas('carro_rapido'), [
+    `Deslocamento atípico O intervalo entre dois locais é curto para a distância. É um sinal para conferir, não uma prova. ${numero('carro_rapido')} · carro_rapido Não está em observação 5,4 km em 1 min · Alerta de 21/12/2026 · 10:45 Ver trecho`,
+  ])
+  const doGrupo = (uma, outra) => `${numero(uma)} · ${uma} Em observação desde 20/12/2026 ${FRASE} Atuação em grupo 3 ocorrências em comum · Alerta de 20/12/2026 · 15:30 Com ${numero(outra)} · ${outra} Em JO, JO, JO`
+  igual('alerta em grupo: uma caixa por conta, cada uma com a frase uma vez', (await caixas('dupla_b')).slice(0, 3), [
+    'Atuação em grupo As mesmas contas agiram juntas em várias ocorrências.', doGrupo('dupla_b', 'dupla_a'), doGrupo('dupla_a', 'dupla_b'),
+  ])
+  await g.ctx.close()
+}
 // Preenche, revisa e confirma. Devolve o texto da confirmação.
 async function punir(page, conta, { banir = false, dias = null, motivo }) {
   await blocoDaConta(page, conta).locator(banir ? '.refuse[data-escolha=banir]' : '.pause-user').click()
@@ -720,7 +745,7 @@ const doZero = (parte) => async (o) => {
   retrato = agora
   await parte(o)
 }
-const PARTES = Object.fromEntries(Object.entries({ dias, devolucao, devolucaoTardia, devolucaoPorRelatos, devolucaoDoisCasos, devolucaoIncerta, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
+const PARTES = Object.fromEntries(Object.entries({ alerta, dias, devolucao, devolucaoTardia, devolucaoPorRelatos, devolucaoDoisCasos, devolucaoIncerta, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
 export const e3 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 
 if (ehPrincipal(import.meta.url)) {

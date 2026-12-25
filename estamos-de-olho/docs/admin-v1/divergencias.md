@@ -317,7 +317,7 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 - **Contas em observação sem pendência:** o kit não tem esse caso. Ficam em "Contas suspeitas", num segundo botão de texto ao lado da ordem, com o desenho dele. O botão troca a tabela e só aparece quando há alguma. Nada novo no menu, nos cartões ou nas abas.
 - **Conta sem ocorrência ligada:** no lugar do emblema fica o ícone de conta, que o kit usa na atividade. "Analisar" abre o mesmo painel lateral, com o alerta e a decisão. O servidor não tem fotos para esse caso.
 - **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
-- **Sem "Exportar dados":** o servidor não exporta a Moderação.
+- **Sem "Exportar dados" (aprovado pelo proprietário em 25/12/2026, para o lote 05):** o servidor ainda não exporta a Moderação. A exportação é do lote 08.
 - **O que a observação faz:** na ficha, a caixa de cada conta em observação diz, abaixo de "Em observação desde", "As contribuições desta conta não contam para publicar ou resolver ocorrências." (texto aprovado pelo proprietário em 25/12/2026). Vale para toda conta em observação (`app.conta_valida`). Conta fora de observação não traz a frase.
 - **Motivo da revisão nas validações:** o kit diz "Só contas novas". A linha diz isso quando foi essa a causa e "Respostas divididas" quando o sorteio dividiu as respostas. Análise aberta antes de o servidor guardar a causa continua "Publicação em análise", com as duas possibilidades na explicação (parte C2A).
 - **"Penalidades" ao lado das abas, "Suspender" e "Banir":** ver a parte C2B, abaixo.
@@ -382,7 +382,7 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **As contagens seguem a busca,** nos cartões e nas abas: é assim que o servidor conta. No kit, a busca muda só a tabela. Trocar de aba ou de cartão limpa a busca, como no kit.
 - **"Substituída por banimento":** encerramento que o kit não tem.
 - **Atualização a cada 60 segundos que falha:** a lista continua, o tempo anda, e a linha do rodapé diz o dia e a hora dela.
-- **Sem "Exportar dados":** o servidor não exporta Penalidades.
+- **Sem "Exportar dados" (aprovado pelo proprietário em 25/12/2026, para o lote 05):** o servidor ainda não exporta Penalidades. A exportação é do lote 08.
 - **Sem período:** como no kit. Bairro e categoria também não valem aqui.
 - **Só leitura:** o botão da linha é "Histórico". No kit, "Reverter" aparece e recusa depois.
 - **Autor da decisão:** o nome guardado na auditoria. Sem ele, "Autor não identificado".
@@ -423,21 +423,31 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 - **Dados do servidor (10 a 15):** o cenário da Moderação não existe no kit. O código do kit desenha a fila, as contas e as penalidades que o servidor entrega (`scripts/admin-v1/moderacao-kit.mjs`). Estes pares provam o desenho, e não os dados: um dado errado no servidor sairia igual dos dois lados. Os dados são provados pelo pgTAP e pelas provas `admin-v1:e2` e `admin-v1:e3`.
 - **Período:** a fila mostra todas as pendências, de qualquer data (decisão do proprietário, 24/12/2026). O kit ajustado também, e a contagem do menu é a do cenário.
 - **Caminho da 09:** o painel não tem `?revisar=1`. Os dois lados vão pela lista, com 25 por página, abrem a JO-43799 e escolhem "Recusar".
-- **O que a 13 não mostra:** a caixa do alerta fica rolada para fora da imagem. No painel ela é mais alta, com a evidência do servidor. No kit ajustado entra um espaço vazio com essa altura, para o formulário cair na mesma fração de pixel. Essa caixa não é provada pela 13, e a diferença espera o proprietário (tabela abaixo).
+- **O que a 13 não mostra:** a caixa do alerta fica rolada para fora da imagem. A do painel, aprovada, é mais alta. No kit ajustado entra um espaço vazio que completa a altura (medido: 105,734375 px, e a caixa fica com 228,703125 px dos dois lados), para o formulário cair na mesma fração de pixel. O texto da caixa é provado à parte, pela parte `alerta` do `admin-v1:e3`: inteiro, em observação, sem observação e em grupo.
 - **Pintura:** nas telas com kit ajustado, o Edge roda sem repinte parcial (`--disable-partial-raster`), dos dois lados. Com ele, a borda de uma curva mudava até 4/255 conforme o pedaço repintado antes da foto, com as mesmas medidas.
 - **Ordem:** primeiro as telas com o cenário, com a equipe de teste; depois as outras, com a equipe do kit. No fim o banco volta ao que era, também com erro, e a execução reprova se não voltou.
 
-**Regiões:** só uma, o botão "Em observação sem pendência", na 11 ("Contas em observação", aprovado). O resto são ajustes no kit, cada um com motivo em `divergencias.json`.
+**Regiões:** só três, cada uma com o texto e as cores conferidos. O resto são ajustes no kit, cada um com motivo em `divergencias.json`.
+
+- "Em observação sem pendência", na 11 ("Contas em observação", aprovado).
+- O contador "0/500", na 09 e na 13, nos dois temas.
+- "Confirmar reversão", na 15, só no tema claro. No inverso não há região: ali o texto do kit já é legível, e a diferença é de 0 px.
+
+### Aprovado pelo proprietário em 25/12/2026
+
+| Diferença | Telas | O que ainda é comparado |
+|---|---|---|
+| Sem "Exportar dados" no lote 05. A exportação da Moderação e de Penalidades é do lote 08 | 10, 11, 12, 14 e 15 | Tudo, a 0 px: o kit ajustado fica sem o botão, e na 10 e na 11 o período vai para o lugar dele |
+| Contador "0/500" no motivo | 09 e 13 | O texto, a cor e o fundo. Em volta, 0 px |
+| Rótulo "Publicação em análise", no lugar de "Só contas novas", quando o servidor não guardou a causa | 09 e 10 | Tudo, a 0 px, com o texto novo |
+| A explicação embaixo desse rótulo | 09 | Tudo, a 0 px, com o texto novo |
+| Caixa do alerta, mais alta, com "As contribuições desta conta não contam para publicar ou resolver ocorrências." só para conta em observação | 13, fora da imagem | O texto inteiro e a condição, no `admin-v1:e3`. Na imagem, o resto a 0 px |
+| "Confirmar reversão" com letras brancas | 15, no tema claro | O texto, a cor que sai, a cor que entra e o fundo. Em volta, 0 px |
 
 ### Diferenças sem decisão do proprietário
 
-Estão em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Fora delas, a diferença é de 0 px. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
+Nenhuma.
 
-| Diferença | Telas |
-|---|---|
-| Sem "Exportar dados": o servidor não exporta a Moderação nem Penalidades | 10, 11, 12, 14 e 15 (na 12 e na 15, atrás do diálogo). Na 10, na 11 e na 14, o retângulo é conferido, pixel a pixel, com o kit sem o botão: na 10 e na 11, o período vai para o lugar dele |
-| Contador "0/500" no motivo | 09 e 13 |
-| Rótulo "Publicação em análise", no lugar de "Só contas novas" | 09 e 10 |
-| A explicação embaixo desse rótulo | 09 |
-| Caixa do alerta, mais alta e com outro texto | 13, rolada para fora da imagem |
-| "Confirmar reversão" legível | 15, no tema claro |
+Quando houver, ficam em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
+
+Uma pendência pode pedir a captura do kit sem um elemento (pasta `sem/`, na área temporária). Essa captura é auxiliar: serve só para conferir o que foi para o lugar do elemento, e não é referência aprovada.
