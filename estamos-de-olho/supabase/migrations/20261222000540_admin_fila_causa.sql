@@ -207,6 +207,30 @@ as $$
     from contas k
 $$;
 
+-- Igual à de 20261222000500, com a mesma regra da fila também para quem está em observação sem nada pendente.
+create or replace function app.contas_observacao_sem_sinal() returns table (usuario_id uuid, desde timestamptz, causa text)
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select pf.id, pf.observacao_desde,
+         (select app.causa_da_conta(array_agg(s.regra order by s.criado_em desc, s.id)) from public.sinais_suspeita s where s.usuario_id = pf.id)
+    from public.perfis pf
+   where pf.em_observacao and not pf.excluido and not pf.banido
+     and not exists (select 1 from app.sinais_pendentes() p where p.usuario_id = pf.id)
+$$;
+
+-- Igual à de 20261222000500, e o deslocamento diz os dois eventos dele, para a ficha abrir exatamente esse trecho.
+create or replace function app.sinal_evidencia(p_regra text, p_detalhe jsonb) returns jsonb
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'acoes', p_detalhe->'acoes', 'minutos', p_detalhe->'minutos', 'confirmacoes', p_detalhe->'confirmacoes', 'metros', p_detalhe->'metros',
+    'contas', case when p_detalhe ? 'contas' then cardinality(app.contas_visiveis(p_detalhe->'contas')) end,
+    'ocorrencias', case when p_regra = 'grupinho' then nullif(cardinality(app.sinal_problemas(p_regra, p_detalhe)), 0) end,
+    'de_evento', case when p_regra = 'deslocamento' then p_detalhe->'de_evento' end, 'ate_evento', case when p_regra = 'deslocamento' then p_detalhe->'ate_evento' end))
+$$;
+
 -- O trecho mais recente em alerta de cada conta e os outros motivos pendentes dela, para a página toda de uma vez.
 -- dia: o do fim do trecho, para abrir no lugar certo; nulo se o evento não existe mais.
 create function app.fila_deslocamentos(p_contas uuid[]) returns table (usuario_id uuid, deslocamento jsonb)
@@ -260,7 +284,8 @@ as $$
                   and strpos(app.sem_acento(normalize(d.motivo)), p->>'busca') > 0)))
 $$;
 
--- Igual à de 20261222000500, com a causa específica no rótulo, na explicação e em causa_detalhe. motivo_fila e
+-- Igual à de 20261222000500, com a causa específica no rótulo, na explicação e em causa_detalhe, e com o trecho da linha
+-- (deslocamento). motivo_fila e
 -- estado_esperado, que voltam na decisão, não mudam.
 create or replace function app.fila_item_json(p_item text, p_tipo text, p_objeto_tipo text, p_objeto_id text, p_problema uuid, p_usuario uuid,
                                    p_causa text, p_data timestamptz, p_prioridade int) returns jsonb
@@ -300,6 +325,8 @@ as $$
                where r.problema_id = p_problema and r.foto_path is not null and not pf.excluido and app.membro_tem('lista', 'r')
                  and (p_tipo <> 'denuncia' or r.id::text = p_objeto_id) and (p_tipo <> 'conta' or r.usuario_id = p_usuario)))
     || case when ac.causa is not null then jsonb_build_object('causa_detalhe', ac.causa) else '{}'::jsonb end
+    || case when p_tipo = 'conta' and p_causa = 'deslocamento'
+            then coalesce((select jsonb_build_object('deslocamento', d.deslocamento) from app.fila_deslocamentos(array[p_usuario]) d), '{}'::jsonb) else '{}'::jsonb end
     from (select 1) u left join app.analise_causa ac on p_causa = 'publicacao' and ac.problema_id = p_problema
 $$;
 
@@ -636,7 +663,16 @@ as $$
 $$;
 
 -- ===== a atividade da conta =====
--- Igual à de 20261222000530, com o que o item aberto do kit mostra: situação, descrição e registro da ocorrência.
+-- Uma casa, como no kit. O que passa do limite de app.deslocamento_atipico e seria arredondado para ele sai inteiro.
+create function app.velocidade_exibida(p_kmh numeric) returns numeric
+language sql immutable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select case when p_kmh > 120 and round(p_kmh, 1) <= 120 then p_kmh else round(p_kmh, 1) end
+$$;
+
+-- Igual à de 20261222000530, com o que o item aberto do kit mostra: situação, descrição e registro da ocorrência. Num relato, a
+-- descrição é a que a conta escreveu, com oculto; nos outros tipos, a do primeiro relato à vista, que pode ser de outra pessoa.
 create or replace function public.admin_conta_atividade(p_usuario uuid, p_grupo text, p_dias int default 365) returns jsonb
 language plpgsql security definer
 set search_path = public, app, extensions, pg_temp
@@ -686,10 +722,11 @@ begin
                                                            'ponto', case when g.ponto is not null then jsonb_build_object('lat', ST_Y(g.ponto::geometry), 'lng', ST_X(g.ponto::geometry)) end,
                                                            'situacao', app.situacao_painel(g.problema), 'registrado_em', g.registrado_em,
                                                            'descricao', case when g.tipo = 'relato' then r.descricao else p.descricao end)
+                                                        || case when g.tipo = 'relato' then jsonb_build_object('oculto', r.oculto) else '{}'::jsonb end
                                         order by g.pos), '[]'::jsonb) from pg g left join public.relatos r on g.tipo = 'relato' and r.id = app.uuid_ou_nulo(split_part(g.evento, ':', 2))
                       left join primeiro p on p.problema_id = g.problema_id),
     'alertas', (select coalesce(jsonb_agg(jsonb_build_object('dia', app.dia_local(e.criado_em), 'de_evento', t.de_evento, 'ate_evento', t.ate_evento,
-                                                             'metros', round(t.metros), 'minutos', t.minutos, 'kmh_margem', round(t.kmh_margem, 1))
+                                                             'metros', round(t.metros), 'minutos', t.minutos, 'kmh_margem', app.velocidade_exibida(t.kmh_margem))
                                           order by e.criado_em desc, e.evento desc), '[]'::jsonb)
                   from t join e on e.evento = t.ate_evento where t.alerta))
     into v;
@@ -699,4 +736,44 @@ begin
 end;
 $$;
 
-revoke all on function app.causa_da_conta(text[]), app.gravar_analise_causa(uuid, text), app.esquecer_analise_causa(), app.fila_deslocamentos(uuid[]) from public, anon, authenticated;
+-- Igual à de 20261222000530, com as velocidades de velocidade_exibida.
+create or replace function public.admin_conta_trechos(p_usuario uuid, p_dia date) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_conta jsonb;
+  v_ate timestamptz := (p_dia + 1)::timestamp at time zone 'America/Sao_Paulo';
+  v jsonb;
+begin
+  perform app.exigir_permissao('moderacao', 'r');
+  if p_dia is null or not isfinite(p_dia) then
+    raise exception 'parametros_invalidos';
+  end if;
+  v_conta := app.conta_do_painel(p_usuario);
+  if v_conta is null then
+    raise exception 'nao_encontrado';
+  end if;
+  with e as materialized (
+    select x.*, app.dia_local(x.criado_em) = p_dia as do_dia from app.eventos_da_conta(p_usuario, v_ate - interval '365 days', v_ate) x
+  ),
+  t as materialized (
+    select t.*, e.criado_em from app.trechos(p_usuario, v_ate - interval '365 days', v_ate) t join e on e.evento = t.ate_evento and e.do_dia
+  )
+  select jsonb_build_object(
+    'conta', v_conta, 'dia', p_dia,
+    'pontos', (select coalesce(jsonb_agg(jsonb_build_object('evento', e.evento, 'tipo', e.tipo, 'problema_id', e.problema_id, 'protocolo', e.protocolo, 'categoria', e.categoria,
+                                                            'bairro', e.bairro, 'criado_em', e.criado_em, 'do_dia', e.do_dia, 'lat', ST_Y(e.ponto::geometry), 'lng', ST_X(e.ponto::geometry))
+                                         order by e.criado_em, e.evento), '[]'::jsonb) from e where e.do_dia or e.evento in (select t.de_evento from t)),
+    'trechos', (select coalesce(jsonb_agg(jsonb_build_object('de_evento', t.de_evento, 'ate_evento', t.ate_evento, 'metros', round(t.metros), 'minutos', t.minutos,
+                                                             'kmh', app.velocidade_exibida(t.metros * 0.06 / nullif(t.minutos, 0)), 'kmh_margem', app.velocidade_exibida(t.kmh_margem), 'alerta', t.alerta)
+                                          order by t.criado_em, t.ate_evento), '[]'::jsonb) from t),
+    'incerteza_m', (2 * (app.cfg('raio_presenca_m') + app.cfg('precisao_max_m')))::int)
+    into v;
+  perform app.auditar(null, 'consulta', 'moderacao', 'trecho', p_usuario::text, null, null, null, null,
+                      jsonb_build_object('origem', 'painel', 'rotulo', 'Abriu o trecho da conta', 'dia', p_dia));
+  return v;
+end;
+$$;
+
+revoke all on function app.causa_da_conta(text[]), app.velocidade_exibida(numeric), app.gravar_analise_causa(uuid, text), app.esquecer_analise_causa(), app.fila_deslocamentos(uuid[]) from public, anon, authenticated;

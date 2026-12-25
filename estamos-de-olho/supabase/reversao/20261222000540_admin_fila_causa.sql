@@ -167,6 +167,27 @@ as $$
                   and strpos(app.sem_acento(normalize(d.motivo)), p->>'busca') > 0)))
 $$;
 
+create or replace function app.sinal_evidencia(p_regra text, p_detalhe jsonb) returns jsonb
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select jsonb_strip_nulls(jsonb_build_object(
+    'acoes', p_detalhe->'acoes', 'minutos', p_detalhe->'minutos', 'confirmacoes', p_detalhe->'confirmacoes', 'metros', p_detalhe->'metros',
+    'contas', case when p_detalhe ? 'contas' then cardinality(app.contas_visiveis(p_detalhe->'contas')) end,
+    'ocorrencias', case when p_regra = 'grupinho' then nullif(cardinality(app.sinal_problemas(p_regra, p_detalhe)), 0) end))
+$$;
+
+create or replace function app.contas_observacao_sem_sinal() returns table (usuario_id uuid, desde timestamptz, causa text)
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select pf.id, pf.observacao_desde,
+         (select s.regra from public.sinais_suspeita s where s.usuario_id = pf.id order by s.criado_em desc, s.id limit 1)
+    from public.perfis pf
+   where pf.em_observacao and not pf.excluido and not pf.banido
+     and not exists (select 1 from app.sinais_pendentes() p where p.usuario_id = pf.id)
+$$;
+
 create or replace function app.fila_item_json(p_item text, p_tipo text, p_objeto_tipo text, p_objeto_id text, p_problema uuid, p_usuario uuid,
                                    p_causa text, p_data timestamptz, p_prioridade int) returns jsonb
 language sql stable
@@ -570,6 +591,45 @@ begin
 end;
 $$;
 
+create or replace function public.admin_conta_trechos(p_usuario uuid, p_dia date) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_conta jsonb;
+  v_ate timestamptz := (p_dia + 1)::timestamp at time zone 'America/Sao_Paulo';
+  v jsonb;
+begin
+  perform app.exigir_permissao('moderacao', 'r');
+  if p_dia is null or not isfinite(p_dia) then
+    raise exception 'parametros_invalidos';
+  end if;
+  v_conta := app.conta_do_painel(p_usuario);
+  if v_conta is null then
+    raise exception 'nao_encontrado';
+  end if;
+  with e as materialized (
+    select x.*, app.dia_local(x.criado_em) = p_dia as do_dia from app.eventos_da_conta(p_usuario, v_ate - interval '365 days', v_ate) x
+  ),
+  t as materialized (
+    select t.*, e.criado_em from app.trechos(p_usuario, v_ate - interval '365 days', v_ate) t join e on e.evento = t.ate_evento and e.do_dia
+  )
+  select jsonb_build_object(
+    'conta', v_conta, 'dia', p_dia,
+    'pontos', (select coalesce(jsonb_agg(jsonb_build_object('evento', e.evento, 'tipo', e.tipo, 'problema_id', e.problema_id, 'protocolo', e.protocolo, 'categoria', e.categoria,
+                                                            'bairro', e.bairro, 'criado_em', e.criado_em, 'do_dia', e.do_dia, 'lat', ST_Y(e.ponto::geometry), 'lng', ST_X(e.ponto::geometry))
+                                         order by e.criado_em, e.evento), '[]'::jsonb) from e where e.do_dia or e.evento in (select t.de_evento from t)),
+    'trechos', (select coalesce(jsonb_agg(jsonb_build_object('de_evento', t.de_evento, 'ate_evento', t.ate_evento, 'metros', round(t.metros), 'minutos', t.minutos,
+                                                             'kmh', round(t.metros * 0.06 / nullif(t.minutos, 0), 1), 'kmh_margem', round(t.kmh_margem, 1), 'alerta', t.alerta)
+                                          order by t.criado_em, t.ate_evento), '[]'::jsonb) from t),
+    'incerteza_m', (2 * (app.cfg('raio_presenca_m') + app.cfg('precisao_max_m')))::int)
+    into v;
+  perform app.auditar(null, 'consulta', 'moderacao', 'trecho', p_usuario::text, null, null, null, null,
+                      jsonb_build_object('origem', 'painel', 'rotulo', 'Abriu o trecho da conta', 'dia', p_dia));
+  return v;
+end;
+$$;
+
 drop trigger esquecer_analise_causa on public.problemas;
-drop function app.fila_deslocamentos(uuid[]), app.gravar_analise_causa(uuid, text), app.esquecer_analise_causa(), app.causa_da_conta(text[]);
+drop function app.fila_deslocamentos(uuid[]), app.gravar_analise_causa(uuid, text), app.esquecer_analise_causa(), app.causa_da_conta(text[]), app.velocidade_exibida(numeric);
 drop table app.analise_causa;

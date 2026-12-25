@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(70);
+select plan(77);
 
 -- Lote 05, parte C2A: por que a publicação foi para análise (gravado na entrada, esquecido no fim, invisível para o
 -- cidadão) e o deslocamento na linha da fila. As análises nascem das funções do aplicativo, nunca de um insert.
@@ -172,7 +172,7 @@ select is((select string_agg(n.nspname || '.' || p.proname, ' ' order by p.prona
 select ok(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate') and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate'), 'tabela fechada')
   from pg_class c where c.oid = 'app.analise_causa'::regclass;
 select is(has_schema_privilege('anon', 'app', 'usage')::int + has_schema_privilege('authenticated', 'app', 'usage')::int + (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
-            where n.nspname = 'app' and p.proname in ('gravar_analise_causa', 'esquecer_analise_causa', 'fila_deslocamentos', 'causa_da_conta', 'fila_itens', 'fila_filtrada', 'fila_item_json')
+            where n.nspname = 'app' and p.proname in ('gravar_analise_causa', 'esquecer_analise_causa', 'fila_deslocamentos', 'causa_da_conta', 'velocidade_exibida', 'fila_itens', 'fila_filtrada', 'fila_item_json')
               and (has_function_privilege('authenticated', p.oid, 'execute') or has_function_privilege('anon', p.oid, 'execute'))), 0, 'funções internas: nenhum cliente executa');
 select is((select count(*)::int from information_schema.columns where table_schema = 'public' and column_name ~ 'causa'), 0, 'nenhuma coluna nova em public');
 select tests.como(tests.id('nova1'));
@@ -223,6 +223,11 @@ select is((select (x->>'data_fila')::timestamptz from tests.item(tests.conta('ve
 select is(tests.item(tests.conta('velha21'))->'deslocamento'->'tambem', '[]'::jsonb, 'sinal já revisado não entra em Também');
 select ok(tests.item(tests.conta('velha20'), '{"busca":"acoes em sequencia"}') is not null and tests.item(tests.conta('velha21'), '{"busca":"acoes em sequencia"}') is null, 'busca acha pelo outro sinal pendente');
 select is(admin_sinal_detalhe(tests.conta('velha20'))->>'causa', 'deslocamento', 'detalhe: o mesmo motivo da linha');
+select is(admin_sinal_detalhe(tests.conta('velha20'))->'deslocamento', tests.item(tests.conta('velha20'))->'deslocamento', 'e o mesmo trecho da linha');
+select is((select jsonb_agg((s->'evidencia') - 'metros'::text order by s->>'criado_em') from jsonb_array_elements(admin_sinal_detalhe(tests.conta('velha20'))->'contas'->0->'sinais') s where s->>'regra' = 'deslocamento'),
+  (select jsonb_agg(jsonb_build_object('minutos', s.detalhe->'minutos', 'de_evento', s.detalhe->'de_evento', 'ate_evento', s.detalhe->'ate_evento') order by s.criado_em) from sinais_suspeita s where s.usuario_id = tests.id('velha20') and s.regra = 'deslocamento'),
+  'cada sinal de deslocamento diz os dois eventos dele');
+select ok(not exists (select 1 from jsonb_array_elements(admin_sinal_detalhe(tests.conta('velha20'))->'contas'->0->'sinais') s where s->>'regra' <> 'deslocamento' and (s->'evidencia') ?| array['de_evento', 'ate_evento']), 'os outros sinais, não');
 -- o histórico diz o mesmo motivo da fila, qualquer que seja o sinal mais novo; a sanção também
 savepoint sancao;
 select admin_penalidade_aplicar(tests.id('velha20'), 'suspensao', 7, 'Teste', gen_random_uuid()) \g /dev/null
@@ -242,6 +247,14 @@ select is(tests.erro(format('select admin_decidir_conta(%L, %L, %L, %L, %L, %L)'
   from (select admin_sinal_detalhe(tests.conta('velha20'))->'contas'->0 as c) x;
 select ok(tests.item(tests.conta('velha20')) is null, 'e ela sai da fila');
 select is((select concat_ws('|', x->>'causa', x->>'causa_rotulo', x->>'rotulo') from tests.no_historico(tests.id('velha20')) x), 'deslocamento|Deslocamento atípico|Observação mantida', 'histórico: o motivo que estava na linha');
+select is((select x->>'causa_rotulo' from jsonb_array_elements(admin_contas_em_observacao(1)->'itens') x where x->>'conta_id' = tests.id('velha20')::text), 'Deslocamento atípico', 'em observação sem pendência: o mesmo motivo do histórico');
+-- ===== acima do limite nunca aparece igual a ele =====
+select is(array[app.velocidade_exibida(162.24), app.velocidade_exibida(120), app.velocidade_exibida(120.04), app.velocidade_exibida(120.06), app.velocidade_exibida(null)], array[162.2, 120, 120.04, 120.1, null], 'uma casa, menos quando ela esconderia o limite');
+savepoint limite;
+select tests.evento('velha25', '2026-12-11 10:00-03', 0), tests.evento('velha25', '2026-12-11 10:00:30-03', 2.0004 * 111320 / 110746.5) \g /dev/null
+select ok(bool_and(v > 120 and v < 120.05), 'atividade e trechos: 120,0x não vira 120') from (
+  select (admin_conta_atividade(tests.id('velha25'), 'tudo')->'alertas'->0->>'kmh_margem')::numeric union all select (admin_conta_trechos(tests.id('velha25'), '2026-12-11')->'trechos'->0->>'kmh_margem')::numeric) x(v);
+rollback to limite;
 -- ===== o item aberto da atividade: situação, descrição e registro da ocorrência =====
 savepoint ativ;
 create function tests.ativ(p_quem text, p_evento text) returns jsonb language sql as $$
@@ -255,6 +268,9 @@ select pr.id, 1, tests.id(q), 'arvore', pr.ponto, h::timestamptz, d, o from prob
  where pr.id in (:'pr_e1', :'pr_e2');
 insert into vistos (problema_id, usuario_id, dia, criado_em) values (:'pr_e1', tests.id('velha23'), '2026-12-11', '2026-12-11 09:00-03') returning id as visto \gset
 select is((select x->>'descricao' from tests.ativ('velha20', 'relato:' || :'e1') x), 'Do próprio relato', 'relato: a descrição que a conta escreveu, e não a de outro morador');
+update relatos set oculto = true where id = :'e1';
+select is((select (x->>'descricao') || ' ' || (x->>'oculto') from tests.ativ('velha20', 'relato:' || :'e1') x), 'Do próprio relato true', 'relato que a moderação ocultou: vem dito');
+update relatos set oculto = false where id = :'e1';
 select is((select x->>'descricao' from tests.ativ('velha20', 'confirmacao:' || :'e2') x), 'Primeiro à vista', 'conserto: a do primeiro relato que não foi ocultado');
 select is((select x - array['criado_em', 'dia', 'protocolo'] from tests.ativ('velha23', 'apoio:' || :'visto') x),
   jsonb_build_object('evento', 'apoio:' || :'visto', 'tipo', 'apoio', 'problema_id', :'pr_e1', 'categoria', 'arvore', 'bairro', (select b.nome from bairros b join problemas pr on pr.bairro_id = b.id where pr.id = :'pr_e1'), 'alerta', false, 'ponto', null,
