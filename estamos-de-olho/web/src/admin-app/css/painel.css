@@ -88,5 +88,7 @@
 .penalidade .btn{margin-top:9px}
 .ban-info svg{flex:none}
 .in-penalidades .central .estado{padding:22px 23px}
+/* O botão que espera a troca de etapa: o desligado do kit (dash.css e central.css), sem o atributo disabled, que perderia o foco. */
+#revoke-form [aria-disabled=true]{opacity:.45;cursor:default}#decision [aria-disabled=true]{opacity:.5;cursor:not-allowed}
 /* No kit, .row>button dá a cor dos links ao texto: verde sobre verde, ilegível com o botão ligado. */
 #revoke-form .row .primary{color:#fff}.dark #revoke-form .row .primary{color:#063e36}

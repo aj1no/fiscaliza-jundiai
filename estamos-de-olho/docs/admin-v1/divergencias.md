@@ -376,7 +376,7 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **Depois do banimento,** a ficha diz quantas ocorrências mudaram de situação.
 - **Motivo:** até 500 caracteres, com contador, como nas outras decisões. "Simulação local" deu lugar ao apelido.
 - **Resposta que não chegou, caso que mudou, troca de conta:** como na parte C1. Sem resposta certa, a ficha confere de novo a penalidade em vigor, porque a sanção pode ter valido.
-- **Um gesto não atravessa as duas etapas:** "Revisar decisão" e "Confirmar" são o mesmo botão. O segundo clique de um clique duplo, um toque nos primeiros 0,7 segundo da etapa e o Enter segurado não confirmam. Vale também para "Editar" e "Cancelar", para as decisões da parte C1 e para a reversão, quando o motivo já estava escrito. Nada muda na aparência. No kit, o clique duplo confirma.
+- **Um gesto não atravessa as duas etapas:** "Revisar decisão" e "Confirmar" são o mesmo botão. Por 0,7 segundo depois da troca, ele aparece desligado, com a aparência que o kit já tem, e religa sozinho. Depois disso, todo clique ou tecla vale. O gesto que começou antes e o Enter segurado não confirmam. Ao voltar da revisão, "Cancelar" espera do mesmo jeito, porque apaga o que foi escrito. Vale também para as decisões da parte C1 e para a reversão, que abrem assim quando o motivo já estava escrito. No kit, o clique duplo confirma.
 
 **Tela Penalidades**
 - **As contagens seguem a busca,** nos cartões e nas abas: é assim que o servidor conta. No kit, a busca muda só a tabela. Trocar de aba ou de cartão limpa a busca, como no kit.

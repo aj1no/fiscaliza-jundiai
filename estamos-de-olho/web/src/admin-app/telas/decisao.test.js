@@ -742,25 +742,28 @@ describe('suspender e banir', () => {
   it('o mesmo gesto não revisa e confirma, nem volta e cancela', async () => {
     for (const escolha of ['Banir conta', 'Suspender conta']) {
       await abrir({ letras: PEN })
-      b(escolha).click(); escrever('Motivo'); await clicar(); await clicar(); await clicar(submeter(), { detail: 2, timeStamp: performance.now() + 5000 })
-      expect([aplicadas().length, submeter().className]).toEqual([0, 'primary danger'])
-      passar(1000)
+      b(escolha).click(); escrever('Motivo'); await clicar(); await clicar(submeter(), { detail: 2 }); await clicar(submeter(), { detail: 3 })
+      expect([aplicadas().length, submeter().className, submeter().disabled, submeter().getAttribute('aria-disabled')]).toEqual([0, 'primary danger', false, 'true'])
       const voltar = comTexto(form(), 'button', 'Editar')
+      expect(voltar.getAttribute('aria-disabled')).toBe(null) // Editar não grava nem apaga: vale já
       await clicar(voltar); await clicar(voltar)
-      expect([area().value, submeter().textContent]).toEqual(['Motivo', 'Revisar decisão'])
+      expect([area().value, submeter().textContent, voltar.getAttribute('aria-disabled')]).toEqual(['Motivo', 'Revisar decisão', 'true'])
       passar(1000); await clicar(); passar(1000)
       fecharTodos(); await assentar()
     }
-    await abrir({ letras: PEN }); passar(1000)
-    await clicar()
+    await abrir({ letras: PEN })
+    expect(submeter().getAttribute('aria-disabled')).toBe('true')
+    passar(1000)
+    await clicar(submeter(), { detail: 4 }) // quem insistiu: o navegador ainda soma os cliques
     expect(aplicadas()).toHaveLength(1)
   })
   it('decisão com motivo guardado: o clique que a abre não a confirma', async () => {
     await abrir({ letras: PEN })
     b('Liberar conta').click(); escrever('Guardado')
     fecharTodos(); await assentar(); await abrir({ letras: PEN })
+    expect([submeter().disabled, submeter().getAttribute('aria-disabled')]).toEqual([false, 'true'])
     await clicar(); expect(decisoes()).toHaveLength(0)
-    passar(1000); await clicar()
+    passar(1000); await clicar(submeter(), { detail: 2 })
     expect(decisoes()).toHaveLength(1)
   })
   it('depois de suspender, um atalho só para as penalidades', async () => {

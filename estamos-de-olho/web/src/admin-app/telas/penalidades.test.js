@@ -225,9 +225,10 @@ describe('detalhe e reversão', () => {
     botaoDe('Reverter').click(); await assentar()
     const preventDefault = vi.fn()
     const clique = (ev) => comTexto(dialogo(), 'button', 'Confirmar reversão').disparar('click', { detail: 1, timeStamp: performance.now(), preventDefault, ...ev })
-    clique(); clique({ detail: 2, timeStamp: performance.now() + 5000 })
+    expect(comTexto(dialogo(), 'button', 'Confirmar reversão').getAttribute('aria-disabled')).toBe('true')
+    clique(); clique({ detail: 2 })
     expect(preventDefault).toHaveBeenCalledTimes(2)
-    clique({ timeStamp: performance.now() + 5000 })
+    clique({ detail: 3, timeStamp: performance.now() + 5000 })
     expect(preventDefault).toHaveBeenCalledTimes(2)
   })
   it('resultado com outra penalidade aberta: dito dentro do diálogo dela, e a falha espera na primeira', async () => {

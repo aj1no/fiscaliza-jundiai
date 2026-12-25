@@ -96,8 +96,8 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
   seguir.type = 'submit'
   const pe = no('div', 'decide')
   pe.append(voltar, seguir)
-  const gesto = criarGesto(form)
   form.append(topo, no('p', null, [nome, apelido].filter(Boolean).join(' · ')), campos, confirma, falha, pe)
+  const gesto = criarGesto(form)
 
   const previsto = () => momento(agora() + diasDe(r) * DIA)
   const vale = () => Boolean(r.motivo.trim()) && (banir || diasDe(r) != null)
@@ -126,14 +126,12 @@ export function formularioDaSancao(r, { nome, apelido, ativa, agora, limite, aoC
     if (r.enviando) form.setAttribute('aria-busy', 'true')
     else form.removeAttribute('aria-busy')
   }
-  // Os dois botões trocam de papel sem sair do lugar.
+  // Os dois botões trocam de papel sem sair do lugar. Cancelar apaga o que foi escrito: também espera, à vista. Editar não.
   let trocou = false
-  const trocarEtapa = (revisando) => { Object.assign(r, { revisando, falha: '' }); trocou = true; pintar(); gesto.nova() }
+  const trocarEtapa = (revisando) => { Object.assign(r, { revisando, falha: '' }); trocou = true; pintar(); gesto.nova(revisando ? [] : [voltar]) }
   voltar.addEventListener('click', (e) => {
-    if (trocou && !gesto.vale(e)) return
-    if (!r.revisando) return aoCancelar()
-    trocarEtapa(false)
-    campo.focus()
+    if (r.revisando) { trocarEtapa(false); return campo.focus() }
+    if (!trocou || gesto.vale(e)) aoCancelar()
   })
   form.addEventListener('input', () => {
     if (r.enviando) return

@@ -1,15 +1,34 @@
-// Duas etapas no mesmo lugar da tela (revisar e confirmar, abrir e confirmar): o gesto que abriu uma não aciona a
-// outra. Vale para clique duplo, toque duplo e Enter repetido ou segurado. Não muda nada na aparência.
-const ESPERA = 700 // o clique duplo do Windows vai até 500 ms por padrão
+// O gesto que abriu uma etapa não aciona a outra: "Revisar" e "Confirmar" são o mesmo botão, no mesmo lugar.
+// Por ESPERA ms o botão de enviar aparece desligado e recusa; depois, todo clique ou tecla vale.
+export const ESPERA = 700 // mais que o clique duplo do sistema (500 ms)
 
-// nova(): a etapa acabou de aparecer. vale(clique): é um gesto novo? Conta a hora do clique, e não a de quando a
-// página conseguiu tratá-lo.
+// form: o formulário, já com o botão .primary. nova(outros): a etapa mudou; outros botões que também esperam.
+// vale(e): o clique vale. Conta quando o gesto começou, e não quando soltou nem quando a página o tratou.
 export function criarGesto(form, relogio = () => performance.now()) {
-  let desde = relogio()
-  form.addEventListener('input', () => { desde = -Infinity }) // quem escreveu já fez outro gesto
-  form.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.repeat && e.target.tagName !== 'TEXTAREA') e.preventDefault() })
-  return {
-    nova() { desde = relogio() },
-    vale: (e) => !(e.detail > 1) && (e.timeStamp ?? relogio()) - desde >= ESPERA,
+  let livre, comecou, religa
+  let botoes = []
+  const parar = () => {
+    clearTimeout(religa)
+    for (const b of botoes) b.removeAttribute('aria-disabled')
+    botoes = []
   }
+  const nova = (outros = []) => {
+    parar()
+    livre = relogio() + ESPERA
+    botoes = [form.querySelector('.primary'), ...outros]
+    for (const b of botoes) b.setAttribute('aria-disabled', 'true') // e não disabled, que perderia o foco
+    religa = setTimeout(parar, ESPERA)
+  }
+  form.addEventListener('pointerdown', (e) => { comecou = e.timeStamp })
+  form.addEventListener('keydown', (e) => {
+    if (e.key !== 'Enter' && e.key !== ' ') return
+    if (!e.repeat) comecou = e.timeStamp
+    else if (e.key === 'Enter' && e.target.tagName !== 'TEXTAREA') e.preventDefault() // mantida apertada
+  })
+  form.addEventListener('click', () => { comecou = undefined }) // depois do botão: o gesto acabou
+  form.addEventListener('input', () => { parar(); livre = comecou = undefined }) // quem escreveu já fez outro gesto
+  nova()
+  // O formulário só entra no diálogo depois de montado.
+  queueMicrotask(() => form.closest('dialog')?.addEventListener('close', parar, { once: true }))
+  return { nova, vale: (e) => livre === undefined || (comecou ?? e.timeStamp ?? relogio()) >= livre }
 }

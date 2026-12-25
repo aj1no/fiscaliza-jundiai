@@ -15,6 +15,7 @@ export function instalarDom() {
       toggle(c, liga = !this.contains(c)) { this[liga ? 'add' : 'remove'](c); return liga },
     }
     e.removeAttribute = (k) => { e.attributes.delete(k); if (k === 'src') e.src = '' }
+    e.closest = (s) => { for (let n = e; n; n = n.parent) if (n.casa(s)) return n; return null }
     e.scrollIntoView = () => {}
     e.getBoundingClientRect = () => ({ left: 900, top: 0 })
     return e
