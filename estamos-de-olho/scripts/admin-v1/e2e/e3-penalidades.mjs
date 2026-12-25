@@ -430,6 +430,7 @@ async function abrirDevolucao(page, base, jo) {
   await page.locator('#devolucao .signal').first().waitFor()
 }
 const DEVOLVER = '#devolucao form'
+const PONTOS_DAS_RESPOSTAS = 'Se ela foi publicada por relatos e voltou pelas respostas dos moradores, os pontos dessas respostas saem.'
 // Nem no texto nem nos atributos: a conta excluída, o número dela ou o código do caso.
 async function semDono(page, onde, caso) {
   const html = await page.locator('#devolucao').evaluate((e) => e.outerHTML)
@@ -482,6 +483,7 @@ async function devolucao(o) {
   await page.keyboard.type('   ')
   igual('só espaços também não', await page.locator('#devolucao form [type=submit]').isDisabled(), true)
   await semDono(page, 'o formulário', caso)
+  conferir('ainda fora do mapa: o formulário não fala dos pontos das respostas', !(await page.locator(DEVOLVER).innerText()).includes(PONTOS_DAS_RESPOSTAS))
   await page.keyboard.type('Prova: devolver pela ficha.')
   await ateOFoco(page, '#devolucao form [type=submit]')
   for (let i = 0; i < 30; i++) { await page.keyboard.down('Enter'); await page.waitForTimeout(40) }
@@ -613,6 +615,7 @@ commit;`)
   const g = await equipe(o)
   await abrirDevolucao(g.page, o.base, 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`))
   await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
+  conferir('de volta ao mapa: o formulário avisa dos pontos das respostas', (await g.page.locator(DEVOLVER).innerText()).includes(PONTOS_DAS_RESPOSTAS))
   await g.page.locator('#devolucao form textarea').fill('Prova: publicada por relatos.')
   await enviarDe(g.page, 'Revisar devolução', DEVOLVER).click()
   await enviarDe(g.page, 'Confirmar devolução', DEVOLVER).click()
