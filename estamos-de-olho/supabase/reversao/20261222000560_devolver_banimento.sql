@@ -2,7 +2,7 @@
 -- scripts/admin-v1/reversao.mjs, só na pilha descartável). As devoluções já feitas ficam como estão; o que ainda não foi
 -- devolvido continua guardado. A reversão de penalidades volta ao corpo da 0520.
 
-drop function public.admin_devolver_banimento(uuid, uuid, text, text, uuid), public.admin_devolucoes_listar(int), public.admin_devolucao_ocorrencia(uuid);
+drop function public.admin_devolver_banimento(uuid, uuid, text, text, uuid), public.admin_devolucao_ocorrencia(uuid);
 drop function app.devolucao_estado(uuid, bigint), app.devolucao_caso(uuid, uuid), app.devolucao_quedas(uuid, bigint);
 
 create or replace function public.admin_penalidade_reverter(p_penalidade bigint, p_motivo text, p_versao int, p_operacao uuid) returns jsonb

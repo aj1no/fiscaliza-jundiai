@@ -2,7 +2,8 @@
 -- algo: a ação devolve às outras pessoas os pontos e as ocorrências que caíram com aquele banimento (aprovado em 24/12/2026).
 -- O que caiu já ficava guardado depois da exclusão (0520), sem os pontos da própria conta. Nada novo passa a ser guardado dela.
 -- A lógica é a da reversão, separada em travar e desfazer, que as duas ações usam.
--- D9: nenhuma resposta diz de quem era a conta, qual é a penalidade, nem que outras ocorrências são do mesmo banimento.
+-- D9: nenhuma resposta diz de quem era a conta, qual é a penalidade, quando ela foi aplicada, nem que outras ocorrências são do
+-- mesmo banimento. Por isso não há lista das ocorrências à espera, e o código e o estado de cada caso são outros em cada ocorrência.
 -- Reversão: supabase/reversao/20261222000560_devolver_banimento.sql.
 
 -- Só para o código que a tela recebe, diferente em cada ocorrência. Nunca sai em resposta nenhuma.
@@ -119,22 +120,23 @@ $$;
 
 -- ===== o que há a devolver =====
 -- As quedas guardadas em que uma conta banida e já excluída contava, e que ninguém decidiu depois. p_problema nulo: todas.
+-- Quem já estava em observação antes do banimento não contava, nem a resposta de quem foi perguntado sobre uma publicação feita só por relatos.
 create function app.devolucao_quedas(p_problema uuid default null, p_penalidade bigint default null)
 returns table (penalidade_id bigint, queda_id bigint, problema_id uuid, parte text)
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select p.id, q.id, q.problema_id, q.parte
+  select distinct p.id, q.id, q.problema_id, q.parte
     from app.penalidades p
     join public.perfis pf on pf.id = p.usuario_id and pf.excluido
-   cross join lateral (select r.problema_id, 'publicacao' as parte, 1 as ciclo from public.relatos r where r.usuario_id = p.usuario_id and r.ciclo = 1
+   cross join lateral (select r.problema_id, 'publicacao' as parte, 1 as ciclo, false as por_resposta from public.relatos r where r.usuario_id = p.usuario_id and r.ciclo = 1
                        union
-                       select s.problema_id, 'publicacao', 1 from public.sorteios s
+                       select s.problema_id, 'publicacao', 1, true from public.sorteios s
                         where s.usuario_id = p.usuario_id and s.ciclo = 1 and s.tipo = 'publicar' and s.sorteada and s.resposta in ('sim', 'nao')
                        union
-                       select c.problema_id, 'resolucao', c.ciclo from public.confirmacoes_resolucao c where c.usuario_id = p.usuario_id and c.zerada_em is null) v
-    join app.penalidade_quedas q on q.problema_id = v.problema_id and q.parte = v.parte and q.ciclo = v.ciclo
-   where p.tipo = 'banimento' and p.encerrada_em is null and app.queda_outra_causa(q) is not true
+                       select c.problema_id, 'resolucao', c.ciclo, false from public.confirmacoes_resolucao c where c.usuario_id = p.usuario_id and c.zerada_em is null) v
+    join app.penalidade_quedas q on q.problema_id = v.problema_id and q.parte = v.parte and q.ciclo = v.ciclo and (not v.por_resposta or q.sorteio_limiar is not null)
+   where p.tipo = 'banimento' and p.encerrada_em is null and not p.observacao_antes and app.queda_outra_causa(q) is not true
      and (p_problema is null or q.problema_id = p_problema) and (p_penalidade is null or p.id = p_penalidade)
 $$;
 
@@ -145,22 +147,26 @@ as $$
   select md5(p_problema::text || p_caso::text)::uuid
 $$;
 
--- Muda quando muda alguma coisa do que seria devolvido, em qualquer ocorrência do banimento, ou nesta. Nulo sem nada a devolver aqui.
+-- Muda quando muda, em qualquer ocorrência que caiu com o banimento, a situação dela, quem contribuiu, o que foi ocultado ou quem
+-- está banido ou em observação. Nulo sem nada a devolver aqui. É outro em cada ocorrência: igual, ligaria as do mesmo banimento.
 create function app.devolucao_estado(p_problema uuid, p_penalidade bigint) returns text
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
   select case when bool_or(d.problema_id = p_problema) then
-           md5((select p.caso::text || p.versao from app.penalidades p where p.id = p_penalidade)
+           md5(p_problema::text || (select p.caso::text || p.versao from app.penalidades p where p.id = p_penalidade)
                || string_agg(concat_ws(' ', d.queda_id, pr.status, pr.ciclo_atual, pr.em_analise, app.instante_texto(pr.analise_recusada_em),
-                                       app.instante_texto(pr.verificacao_zerada_em), c.n, b.n), ',' order by d.queda_id)) end
+                                       app.instante_texto(pr.verificacao_zerada_em), c.n, r.n, r.ocultos, k.n, s.n, f.n), ',' order by d.queda_id)) end
     from app.devolucao_quedas(null, p_penalidade) d
     join public.problemas pr on pr.id = d.problema_id
    cross join lateral (select count(*) as n from app.penalidade_pontos x join public.perfis pf on pf.id = x.usuario_id and not pf.excluido where x.queda_id = d.queda_id) c
-   cross join lateral (select count(*) as n from public.perfis pf where pf.banido and pf.id in
-                         (select r.usuario_id from public.relatos r where r.problema_id = pr.id
-                          union all select k.usuario_id from public.confirmacoes_resolucao k where k.problema_id = pr.id
-                          union all select s.usuario_id from public.sorteios s where s.problema_id = pr.id and s.sorteada and s.resposta is not null)) b
+   cross join lateral (select count(*) as n, count(*) filter (where x.oculto) as ocultos from public.relatos x where x.problema_id = pr.id) r
+   cross join lateral (select count(*) as n from public.confirmacoes_resolucao x where x.problema_id = pr.id and x.zerada_em is null) k
+   cross join lateral (select count(*) as n from public.sorteios x where x.problema_id = pr.id and x.sorteada and x.resposta is not null) s
+   cross join lateral (select count(*) as n from public.perfis pf where (pf.banido or pf.em_observacao) and pf.id in
+                         (select x.usuario_id from public.relatos x where x.problema_id = pr.id
+                          union all select x.usuario_id from public.confirmacoes_resolucao x where x.problema_id = pr.id
+                          union all select x.usuario_id from public.sorteios x where x.problema_id = pr.id and x.sorteada and x.resposta is not null)) f
 $$;
 
 -- A ficha da ocorrência: os casos dela, sem dizer de quem era a conta. pessoas e pontos são das outras pessoas e só daqui;
@@ -182,43 +188,17 @@ begin
               from d group by d.penalidade_id)
       select coalesce(jsonb_agg(jsonb_build_object(
                'caso', app.devolucao_caso(p_problema, p.caso), 'estado', app.devolucao_estado(p_problema, p.id),
-               'banida_em', (p.inicio at time zone 'America/Sao_Paulo')::date, 'publicacao', c.publicacao, 'conserto', c.conserto,
+               'publicacao', c.publicacao, 'conserto', c.conserto,
                'pessoas', x.pessoas, 'pontos', x.pontos,
                'outras', exists (select 1 from app.devolucao_quedas(null, p.id) o where o.problema_id <> p_problema),
                'outro_banimento', exists (select 1 from public.perfis pf where pf.banido and pf.id <> p.usuario_id and pf.id in
                                             (select r.usuario_id from public.relatos r where r.problema_id = p_problema
                                              union all select k.usuario_id from public.confirmacoes_resolucao k where k.problema_id = p_problema
                                              union all select s.usuario_id from public.sorteios s where s.problema_id = p_problema and s.sorteada and s.resposta is not null)))
-             order by p.inicio, p.id), '[]'::jsonb)
+             order by app.devolucao_caso(p_problema, p.caso)), '[]'::jsonb) -- e não pela ordem dos banimentos
         from c join app.penalidades p on p.id = c.penalidade_id
        cross join lateral (select count(distinct l.usuario_id) as pessoas, coalesce(sum(l.pontos), 0) as pontos
                              from app.penalidade_pontos l join public.perfis pf on pf.id = l.usuario_id and not pf.excluido where l.queda_id = any (c.quedas)) x));
-end;
-$$;
-
--- Onde há algo a devolver, uma linha por ocorrência, da mais nova para a mais antiga. Página de 10. Não diz quais são do mesmo banimento.
-create function public.admin_devolucoes_listar(p_pagina int) returns jsonb
-language plpgsql stable security definer
-set search_path = public, app, extensions, pg_temp
-as $$
-begin
-  perform app.exigir_permissao('penalidades', 'r');
-  if p_pagina is null or p_pagina < 1 then
-    raise exception 'parametros_invalidos';
-  end if;
-  return (
-    with d as (
-      select x.problema_id, bool_or(x.parte = 'publicacao') as publicacao, bool_or(x.parte = 'resolucao') as conserto from app.devolucao_quedas() x group by 1
-    ),
-    l as (
-      select pr.protocolo, row_number() over (order by pr.protocolo desc) as pos,
-             jsonb_build_object('problema_id', pr.id, 'protocolo', pr.protocolo, 'categoria', pr.categoria, 'bairro', ba.nome,
-                                'situacao', app.situacao_painel(pr), 'publicacao', d.publicacao, 'conserto', d.conserto) as linha
-        from d join public.problemas pr on pr.id = d.problema_id left join public.bairros ba on ba.id = pr.bairro_id
-    )
-    select jsonb_build_object('total', count(*),
-                              'itens', coalesce(jsonb_agg(l.linha order by l.pos) filter (where l.pos > (p_pagina - 1)::bigint * 10 and l.pos <= p_pagina::bigint * 10), '[]'::jsonb))
-      from l);
 end;
 $$;
 
@@ -236,7 +216,7 @@ declare
   v_p app.penalidades;
   v_problemas uuid[];
   v_antes jsonb;
-  v_da_conta uuid[];
+  v_de_excluidas uuid[];
   v_situacao text;
   v_protocolo bigint;
   v_mudaram int;
@@ -271,10 +251,12 @@ begin
   select pr.protocolo, app.situacao_painel(pr) into v_protocolo, v_situacao from public.problemas pr where pr.id = p_problema;
   select coalesce(jsonb_object_agg(x.usuario_id, x.n), '{}'::jsonb) into v_antes
     from (select l.usuario_id, sum(l.pontos) as n from public.pontos_lancamentos l where l.problema_id = any (v_problemas) group by 1) x;
-  select coalesce(array_agg(l.id), '{}') into v_da_conta from public.pontos_lancamentos l where l.usuario_id = v_p.usuario_id;
+  select coalesce(array_agg(l.id), '{}') into v_de_excluidas
+    from public.pontos_lancamentos l join public.perfis pf on pf.id = l.usuario_id and pf.excluido where l.problema_id = any (v_problemas);
   v_mudaram := app.desfazer_penalidade(v_p.id, v_motivo, v_problemas);
-  -- a regra de sempre dá pontos a quem contribuiu, também a uma conta excluída: a ela, nada
-  delete from public.pontos_lancamentos l where l.usuario_id = v_p.usuario_id and l.id <> all (v_da_conta);
+  -- a regra de sempre dá pontos a quem contribuiu, também a uma conta excluída: aqui, a nenhuma
+  delete from public.pontos_lancamentos l using public.perfis pf
+   where pf.id = l.usuario_id and pf.excluido and l.problema_id = any (v_problemas) and l.id <> all (v_de_excluidas);
   select count(*), coalesce(sum(x.n), 0) into v_pessoas, v_pontos
     from (select l.usuario_id, sum(l.pontos) - coalesce((v_antes->>l.usuario_id::text)::int, 0) as n
             from public.pontos_lancamentos l join public.perfis pf on pf.id = l.usuario_id and not pf.excluido
@@ -292,7 +274,5 @@ $$;
 
 revoke all on function app.travar_penalidade(bigint, int, boolean), app.desfazer_penalidade(bigint, text, uuid[]), app.devolucao_quedas(uuid, bigint),
   app.devolucao_caso(uuid, uuid), app.devolucao_estado(uuid, bigint) from public, anon, authenticated;
-revoke all on function public.admin_devolucao_ocorrencia(uuid), public.admin_devolucoes_listar(int),
-  public.admin_devolver_banimento(uuid, uuid, text, text, uuid) from public, anon;
-grant execute on function public.admin_devolucao_ocorrencia(uuid), public.admin_devolucoes_listar(int),
-  public.admin_devolver_banimento(uuid, uuid, text, text, uuid) to authenticated;
+revoke all on function public.admin_devolucao_ocorrencia(uuid), public.admin_devolver_banimento(uuid, uuid, text, text, uuid) from public, anon;
+grant execute on function public.admin_devolucao_ocorrencia(uuid), public.admin_devolver_banimento(uuid, uuid, text, text, uuid) to authenticated;

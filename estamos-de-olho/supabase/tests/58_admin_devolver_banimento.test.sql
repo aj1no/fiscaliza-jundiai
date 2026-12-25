@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(80);
+select plan(82);
 
 -- A conta banida por engano que se excluiu (lote 05, parte C3): devolver às outras pessoas o que caiu com o banimento, sem
 -- recriar a conta nem dizer de quem era (D9).
@@ -93,11 +93,7 @@ declare c jsonb := tests.casos(p)->'casos'->n;
 begin
   return admin_devolver_banimento(p, (c->>'caso')::uuid, p_motivo, c->>'estado', p_op);
 end; $$;
-create function tests.lista() returns text language plpgsql as $$
-begin
-  perform tests.ator(tests.id('adm58'));
-  return (select coalesce(string_agg(x->>'problema_id', ',' order by x->>'problema_id'), '') from jsonb_array_elements(admin_devolucoes_listar(1)->'itens') x);
-end; $$;
+create function tests.lista() returns text language sql as $$ select coalesce(string_agg(distinct d.problema_id::text, ',' order by d.problema_id::text), '') from app.devolucao_quedas() d $$;
 create function tests.excluir(p_apelido text) returns void language plpgsql as $$
 begin
   perform tests.como(tests.id(p_apelido));
@@ -119,7 +115,7 @@ savepoint base;
 -- ===== antes da exclusão: o caminho é a reversão de sempre =====
 select tests.punir('caio') as pen \gset
 select is(tests.situacao(:'p3') || tests.situacao(:'p4') || tests.situacao(:'pr'), 'pendenteabertoaberto', 'pré: o banimento derrubou a publicação de uma e o conserto de outra');
-select is(tests.lista(), '', 'conta que ainda existe não entra: quem quer desfazer usa Penalidades');
+select is(tests.lista(), '', 'conta que ainda existe não tem o que devolver: quem quer desfazer usa Penalidades');
 select is(tests.casos(:'p3')->'casos', '[]', 'nem na ocorrência');
 
 -- ===== o que resta depois da exclusão =====
@@ -131,19 +127,18 @@ select tests.ator(:'adm');
 select is(tests.erro(format('select admin_penalidade_reverter(%s, ''Teste'', 1, gen_random_uuid())', :'pen')), 'nao_encontrado', 'a reversão de sempre continua sem achar a conta excluída');
 
 -- ===== leitura =====
-select is(tests.lista(), (select string_agg(x::text, ',' order by x::text) from unnest(array[:'p3', :'pr']::uuid[]) x), 'a lista traz as duas ocorrências, e não a que continuou publicada');
-select is(admin_devolucoes_listar(1)->'total', '2', 'com o total');
-select is(array(select jsonb_object_keys(admin_devolucoes_listar(1)->'itens'->0) order by 1), '{bairro,categoria,conserto,problema_id,protocolo,publicacao,situacao}', 'o que cada linha da lista diz');
+select is(tests.lista(), (select string_agg(x::text, ',' order by x::text) from unnest(array[:'p3', :'pr']::uuid[]) x), 'há o que devolver nas duas ocorrências que caíram, e não na que continuou publicada');
 select tests.casos(:'p3') as c3 \gset
 select tests.casos(:'pr') as cr \gset
-select is(array(select jsonb_object_keys(:'c3'::jsonb->'casos'->0) order by 1), '{banida_em,caso,conserto,estado,outras,outro_banimento,pessoas,pontos,publicacao}', 'o que cada caso diz');
-select is((:'c3'::jsonb->'casos'->0) - array['caso', 'estado'], '{"banida_em":"2026-12-22","publicacao":true,"conserto":false,"pessoas":2,"pontos":25,"outras":true,"outro_banimento":false}', 'a publicação, os pontos das duas outras (com o pioneiro) e que há outras ocorrências');
-select is((:'cr'::jsonb->'casos'->0) - array['caso', 'estado'], '{"banida_em":"2026-12-22","publicacao":false,"conserto":true,"pessoas":2,"pontos":10,"outras":true,"outro_banimento":false}', 'o conserto e os pontos de quem confirmou');
+select is(array(select jsonb_object_keys(:'c3'::jsonb->'casos'->0) order by 1), '{caso,conserto,estado,outras,outro_banimento,pessoas,pontos,publicacao}', 'o que cada caso diz');
+select is((:'c3'::jsonb->'casos'->0) - array['caso', 'estado'], '{"publicacao":true,"conserto":false,"pessoas":2,"pontos":25,"outras":true,"outro_banimento":false}', 'a publicação, os pontos das duas outras (com o pioneiro) e que há outras ocorrências');
+select is((:'cr'::jsonb->'casos'->0) - array['caso', 'estado'], '{"publicacao":false,"conserto":true,"pessoas":2,"pontos":10,"outras":true,"outro_banimento":false}', 'o conserto e os pontos de quem confirmou');
 select is(:'c3'::jsonb->'pode_devolver', 'true', 'quem tem Penalidades com Alterar pode devolver');
 select isnt(:'c3'::jsonb->'casos'->0->>'caso', :'cr'::jsonb->'casos'->0->>'caso', 'o mesmo banimento tem um código em cada ocorrência: elas não se ligam');
+select isnt(:'c3'::jsonb->'casos'->0->>'estado', :'cr'::jsonb->'casos'->0->>'estado', 'e um estado em cada uma: ele também não as liga');
+select ok(to_regprocedure('public.admin_devolucoes_listar(integer)') is null, 'nenhuma leitura lista as ocorrências à espera (D9)');
 select is(tests.casos(:'p4')->'casos', '[]', 'ocorrência que não caiu não tem caso');
 select is(tests.erro('select admin_devolucao_ocorrencia(gen_random_uuid())'), 'nao_encontrado', 'ocorrência que não existe');
-select is(tests.erro('select admin_devolucoes_listar(0)'), 'parametros_invalidos', 'página inválida');
 
 -- ===== portões =====
 select :'c3'::jsonb->'casos'->0->>'caso' as caso, :'c3'::jsonb->'casos'->0->>'estado' as estado \gset
@@ -157,9 +152,9 @@ select tests.ator(tests.id('hugo'));
 select is(admin_devolucao_ocorrencia(:'p3')->'pode_devolver', 'false', 'quem só lê Penalidades vê o caso, mas não devolve');
 select is(tests.erro(tests.pedido(:'p3', :'caso', :'estado')), 'sem_permissao', 'e o servidor recusa');
 update app.admin_permissoes set ler = false, alterar = false where membro_id = :'leitora' and area = 'penalidades';
-select is(tests.erro(x), 'sem_permissao', 'sem Penalidades: ' || x) from unnest(array[format('select admin_devolucao_ocorrencia(%L)', :'p3'), 'select admin_devolucoes_listar(1)']) x;
+select is(tests.erro(x), 'sem_permissao', 'sem Penalidades: ' || x) from unnest(array[format('select admin_devolucao_ocorrencia(%L)', :'p3')]) x;
 select is(tests.erro_como(tests.id('ana'), x), 'sem_permissao', 'cidadã: ' || left(x, 40))
-  from unnest(array[format('select admin_devolucao_ocorrencia(%L)', :'p3'), 'select admin_devolucoes_listar(1)', tests.pedido(:'p3', :'caso', :'estado')]) x;
+  from unnest(array[format('select admin_devolucao_ocorrencia(%L)', :'p3'), tests.pedido(:'p3', :'caso', :'estado')]) x;
 select ok(not has_function_privilege('anon', p.oid, 'execute'), 'sem conta, nada: ' || p.proname) from pg_proc p where p.proname ~ '^admin_devol';
 select ok(not has_function_privilege('authenticated', p.oid, 'execute'), 'interna: ' || p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace and n.nspname = 'app'
  where p.proname in ('travar_penalidade', 'desfazer_penalidade', 'devolucao_quedas', 'devolucao_caso', 'devolucao_estado');
@@ -239,6 +234,46 @@ select is(jsonb_array_length(tests.casos(:'p3')->'casos'), 1, 'e o outro continu
 select is((tests.devolver(:'p3')->>'situacao'), 'aberto', 'com os dois, ela volta');
 select is(tests.linhas(:'p3'), 'ana:pioneiro,ana:relato', 'e só quem ainda tem conta recebe');
 select is((select count(*)::int from pontos_lancamentos where problema_id = :'p3' and usuario_id in (:'bia', :'caio')), 0, 'nenhuma linha das excluídas');
+rollback to base;
+
+-- a conta excluída não contava: nada caiu por ela, e devolver não mudaria nada
+update perfis set em_observacao = true, observacao_desde = app.agora() where apelido = 'davi';
+select tests.punir('davi') \g /dev/null
+select tests.punir('caio') \g /dev/null
+select is(tests.situacao(:'p4'), 'pendente', 'pré: sem a em observação e sem o outro banido, a de quatro cai');
+select tests.excluir('davi');
+select is(tests.casos(:'p4')->'casos', '[]', 'quem já estava em observação antes do banimento não contava: não há caso');
+rollback to base;
+insert into sorteios (problema_id, ciclo, usuario_id, tipo, sorteada, resposta, respondida_em, criado_em) values (:'p3', 1, tests.id('hugo'), 'publicar', true, 'sim', app.agora(), app.agora());
+select tests.punir('caio') \g /dev/null
+select tests.punir('hugo') \g /dev/null
+select tests.excluir('hugo');
+select is(tests.casos(:'p3')->'casos', '[]', 'nem quem só respondeu à pergunta de uma ocorrência publicada pelos relatos');
+rollback to base;
+
+-- ===== o estado acompanha o que mudaria o resultado =====
+select tests.punir('caio') \g /dev/null
+select tests.excluir('caio');
+select tests.casos(:'p3')->'casos'->0->>'estado' as e3 \gset
+select tests.casos(:'pr')->'casos'->0->>'estado' as er \gset
+savepoint estado;
+update relatos set oculto = true where problema_id = :'p3' and usuario_id = tests.id('ana');
+select isnt(tests.casos(:'p3')->'casos'->0->>'estado', :'e3', 'relato ocultado depois da queda');
+rollback to estado;
+select tests.em('2026-12-23 10:00-03');
+select tests.relatar_em(tests.id('iris'), 'buraco', 4000) \g /dev/null
+select isnt(tests.casos(:'pr')->'casos'->0->>'estado', :'er', 'relato novo depois da queda do conserto');
+rollback to base;
+
+-- ===== outra pessoa que também excluiu a conta, sem ser banida =====
+select tests.publicado(array['caio', 'ana'], 8000) as pe \gset
+select tests.punir('caio') \g /dev/null
+select tests.excluir('caio');
+select tests.excluir('ana');
+select tests.relatar_em(tests.id('davi'), 'iluminacao', 8000) \g /dev/null
+select tests.id('ana') as ana \gset
+select tests.devolver(:'pr')->>'pessoas' as n \gset
+select is(tests.situacao(:'pe') || ' ' || (select string_agg(coalesce(pf.apelido, '?'), ',') from pontos_lancamentos l join perfis pf on pf.id = l.usuario_id where l.problema_id = :'pe'), 'aberto davi', 'publicada agora: nenhuma conta excluída recebe ponto');
 rollback to base;
 
 -- ===== o que só agora completa o mínimo =====

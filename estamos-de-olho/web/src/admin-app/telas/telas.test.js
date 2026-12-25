@@ -25,6 +25,9 @@ describe('fase da atividade', () => {
 describe('mudanças do histórico', () => {
   it('a situação do problema sai com os rótulos do app, não com o código do banco', () => {
     expect(mudancasDe({ status: 'pendente' }, { status: 'aberto' })).toEqual([['Situação', 'Em validação', 'Em aberto']])
+    // a devolução aos moradores (0560)
+    expect(mudancasDe({ situacao: 'validacao' }, { situacao: 'aberto', ocorrencias_mudaram: 2, pessoas: 3, pontos: 1035 })).toEqual([
+      ['Situação', 'Em validação', 'Em aberto'], ['Ocorrências que mudaram de situação', '—', '2'], ['Pessoas que receberam pontos', '—', '3'], ['Pontos recebidos', '—', '1.035']])
   })
 })
 

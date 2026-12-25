@@ -8,7 +8,7 @@ import { icone } from '../icones.js'
 import { modelo } from '../shell.js'
 import { montarEstado } from '../estados.js'
 import { mensagemDe } from '../erros.js'
-import { dataHora, diaDe, hora, iniciais, numero, rotuloDia, somarDias } from '../formato.js'
+import { dataHora, diaDe, hora, iniciais, numero, rotuloDia, rotuloSituacao, somarDias } from '../formato.js'
 import { paginaCerta } from '../pecas.js'
 import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
 import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
@@ -83,14 +83,18 @@ export function alvoDe(e) {
   return e.objeto_id || '—'
 }
 
-const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso', acompanhando: 'Acompanhando' }
+const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso', acompanhando: 'Acompanhando',
+  // a devolução aos moradores (admin_devolver_banimento)
+  situacao: 'Situação', ocorrencias_mudaram: 'Ocorrências que mudaram de situação', pessoas: 'Pessoas que receberam pontos', pontos: 'Pontos recebidos' }
 const valor = (k, v) => {
   if (v == null) return '—'
   if (k === 'status') return ESTADOS[v] ?? String(v)
+  if (k === 'situacao') return rotuloSituacao(v)
   if (k === 'perfil') return NOMES_PERFIS[v] ?? String(v)
   if (k === 'ativo') return v ? 'Ativo' : 'Desativado'
   if (k === 'convite') return v === 'vinculado' ? 'Feito' : v === 'pendente' ? 'Aguardando' : String(v)
   if (k === 'acompanhando') return v ? 'Sim' : 'Não'
+  if (typeof v === 'number') return numero(v)
   return typeof v === 'object' ? JSON.stringify(v) : String(v)
 }
 // Antes → Depois, só com os campos gravados (antes/depois do servidor). A matriz vira uma linha por área.
