@@ -16,4 +16,6 @@ begin
 end;
 $$;
 
+drop trigger if exists bairro_sem_fonte on public.bairros;
+drop function if exists app.bairro_sem_fonte();
 alter table public.bairros drop column if exists fonte;

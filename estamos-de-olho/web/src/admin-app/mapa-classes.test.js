@@ -12,6 +12,9 @@ describe('crédito dos contornos', () => {
     expect(texto(['geojundiai'])).toBe('GeoJundiaí')
     expect(texto(['geojundiai', 'osm'])).toBe('GeoJundiaí e © OpenStreetMap (ODbL)')
   })
+  it('contorno sem fonte informada: a tela diz isso, sem dar o crédito a ninguém', () => {
+    expect(texto(['nao_informada'])).toBe('fonte não informada')
+  })
   it('nada desenhado ou ainda não lido: sem crédito', () => {
     expect(creditoDosBairros([])).toEqual([])
     expect(creditoDosBairros(undefined)).toEqual([])
