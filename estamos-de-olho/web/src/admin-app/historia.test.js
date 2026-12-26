@@ -19,6 +19,14 @@ function navegadorFalso(hash = '#geral', search = '') {
   h.voltar = (n = 1) => { h.i -= n }
   // Um link <a href="#…"> ou location.hash = …: entrada nova, sem estado.
   h.link = (hash) => { h.historia.pushState(null, '', hash) }
+  // O que o navegador avisa: popstate em toda volta ou link; hashchange, depois, só quando nada muda antes do #.
+  h.alvo = new EventTarget()
+  h.avisar = (antes) => {
+    h.alvo.dispatchEvent(new Event('popstate'))
+    const [a, b] = [antes, h.itens[h.i].url].map((u) => u.split('#'))
+    return Promise.resolve().then(() => { if (a[0] === b[0] && a[1] !== b[1]) h.alvo.dispatchEvent(new Event('hashchange')) })
+  }
+  h.ir = (n) => { const antes = h.itens[h.i].url; h.i += n; return h.avisar(antes) }
   return h
 }
 
@@ -77,5 +85,42 @@ describe('troca de conta: os parâmetros saem do endereço', () => {
   })
   it('não havia conta: o endereço que a pessoa abriu continua', () => {
     for (const estado of ['carregando', 'visitante']) expect(depois({ comTela: false, estado }), estado).toBe('?camada=calor#lista?bairro=3&protocolo=12')
+  })
+})
+
+describe('Voltar e Avançar pintam a tela do endereço, uma vez', () => {
+  let pintadas
+  beforeEach(() => {
+    pintadas = []
+    historia.ouvir(nav.alvo, () => { historia.conferir(); pintadas.push(nav.local.search + nav.local.hash) })
+  })
+  it('também quando muda o que vem antes do # (?camada=), em que o navegador não avisa hashchange', async () => {
+    historia.abrir('/admin.html?camada=calor#mapa?bairro=3')
+    await nav.ir(-1)
+    await nav.ir(1)
+    expect(pintadas).toEqual(['#geral', '?camada=calor#mapa?bairro=3'])
+  })
+  it('só o # muda: os dois avisos chegam, e a tela é pintada uma vez', async () => {
+    historia.abrir('#lista?bairro=3')
+    await nav.ir(-1)
+    expect(pintadas).toEqual(['#geral'])
+  })
+  it('um link do menu', async () => {
+    nav.link('#moderacao')
+    await nav.avisar('/admin.html#geral')
+    expect(pintadas).toEqual(['#moderacao'])
+  })
+  it('abrir e trocar não pintam: quem os chama já pinta', async () => {
+    historia.abrir('#lista')
+    historia.trocar('#lista?bairro=3')
+    await nav.avisar('/admin.html#lista?bairro=3')
+    expect(pintadas).toEqual([])
+  })
+  it('a tela só é trocada depois de quem mudou o endereço terminar', async () => {
+    nav.link('#penalidades')
+    const fim = nav.avisar('/admin.html#geral')
+    expect(pintadas).toEqual([])
+    await fim
+    expect(pintadas).toEqual(['#penalidades'])
   })
 })

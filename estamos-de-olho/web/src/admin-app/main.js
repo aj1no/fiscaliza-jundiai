@@ -52,7 +52,7 @@ function fecharTela() {
 }
 
 configurarDesmontagem({
-  // O estado deixa de ser "pronto": o hashchange não repinta nada do membro anterior durante a releitura.
+  // O estado deixa de ser "pronto": Voltar ou um link não repinta nada do membro anterior durante a releitura.
   esvaziar: () => {
     historia.sairDaConta({ comTela: Boolean(tela), estado: estado.tipo })
     fecharTela(); ultimaArea = null; telaAtual = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
@@ -222,5 +222,5 @@ function aoMudar(e) {
 
 shell.aoSair(() => sessao?.sair())
 
-window.addEventListener('hashchange', renderizar)
+historia.ouvir(window, renderizar)
 iniciarSessao({ cliente: supabase, aoMudar }).then((s) => { sessao = s })

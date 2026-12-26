@@ -6,6 +6,7 @@
 // 4. O arquivo leva o par automático, também com outro conserto na tela, e a tela diz isso.
 // 5. Resposta atrasada, tempo esgotado e clique durante a leitura.
 // 6. Sem o Mapa as Estatísticas não trazem ponto nenhum; sem Ocorrências as fichas não abrem; sem Estatísticas, no meio, a tela sai.
+// 7. Voltar e Avançar do navegador, por todas as áreas: cada endereço mostra a tela dele, com os filtros, e é pintado uma vez só.
 // O que a prova cria tem protocolo acima da semente: CENARIO.apagar tira, também depois de uma execução interrompida.
 // Para rodar só algumas partes: node e5-recorrencias.mjs numeros par
 import { CENARIO, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
@@ -311,7 +312,87 @@ async function permissoes({ base, contexto }) {
   }
 }
 
-const PARTES = { numeros, comparar, par, atrasos, permissoes }
+// Cada volta é um endereço, a tela dele e um desenho só. O endereço muda antes do # (?camada=) ao abrir o Mapa: aí o navegador não avisa hashchange.
+async function voltar({ base, contexto }) {
+  const { ctx, page } = await contexto('dono_teste')
+  // O que está à vista: a área do menu, o título, o modo do mapa e o bairro do filtro.
+  const vista = () => page.evaluate(() => [
+    document.querySelector('nav a.active')?.getAttribute('href') ?? null, document.querySelector('header h1').textContent,
+    document.querySelector('[data-layer][aria-pressed=true]')?.dataset.layer ?? null, document.querySelector('[data-filter="b"]')?.closest('[hidden]') ? null : document.querySelector('[data-filter="b"]')?.value || null,
+  ])
+  const quieta = () => page.waitForFunction(() => document.querySelector('nav a.active') && !document.querySelector('#work [aria-busy=true], #work .estado-carregando'))
+  // Cada desenho troca o conteúdo de #work uma vez.
+  const contar = () => page.evaluate(() => { window.__desenhos = 0; window.__olho ??= new MutationObserver((l) => { window.__desenhos += l.length }); window.__olho.observe(document.querySelector('#work'), { childList: true }) })
+  const mover = async (n) => {
+    const antes = page.url()
+    await contar()
+    await page.evaluate((x) => { history.go(x) }, n)
+    await page.waitForFunction((u) => location.href !== u, antes)
+    await page.waitForTimeout(250) // um segundo desenho chegaria aqui
+    await quieta()
+    return [new URL(page.url()).search + new URL(page.url()).hash, await vista(), await page.evaluate(() => [window.__desenhos, scrollY, document.querySelectorAll('dialog').length])]
+  }
+  const visto = async () => [new URL(page.url()).search + new URL(page.url()).hash, await vista(), [1, 0, 0]]
+  const passos = [
+    () => abrir(page, base, 'geral'),
+    () => page.getByRole('button', { name: /Mapa de calor/ }).click(),
+    () => page.locator('nav [href="#lista"]').click(),
+    () => page.locator('[data-filter="b"]').selectOption({ index: 2 }),
+    () => page.locator('nav [href="#estatisticas"]').click(),
+    () => page.locator('#stats-map').click(),
+    ...['moderacao', 'penalidades', 'comunidade', 'relatorios', 'configuracoes', 'administradores'].map((t) => () => page.locator(`nav [href="#${t}"]`).click()),
+    () => page.locator('#tm-history').click(),
+    () => page.locator('nav [href="#geral"]').click(),
+  ]
+  const telas = []
+  for (const p of passos) {
+    await p()
+    await page.waitForTimeout(250)
+    await quieta()
+    const v = await visto()
+    if (telas.at(-1)?.[0] === v[0]) telas.pop() // um filtro não abre endereço
+    telas.push(v)
+  }
+  conferir('o caminho passa por todas as áreas e pelos dois modos do Mapa', new Set(telas.map(([, [href, h1]]) => href + h1)).size === 11 && ['heat', 'areas'].every((m) => telas.some(([, v]) => v[2] === m)), JSON.stringify(telas.map(([u, v]) => [u, v[2]])))
+  for (const sentido of [-1, 1]) {
+    const nome = sentido < 0 ? 'Voltar' : 'Avançar'
+    let i = sentido < 0 ? telas.length - 1 : 0
+    while (telas[i + sentido]) {
+      i += sentido
+      // Sem filtro no endereço, vale o que está na memória: ele é o de quem está à vista, e não o de quando a tela foi aberta.
+      const [endereco, [area, titulo, modo], uma] = telas[i]
+      const [u, v, d] = await mover(sentido)
+      igual(`${nome}: ${endereco}`, [u, v.slice(0, 3), d], [endereco, [area, titulo, modo], uma])
+      const bairroDoEndereco = new URLSearchParams(endereco.split('#')[1].split('?')[1]).get('bairro')
+      if (bairroDoEndereco) igual(`${nome}: o bairro do endereço está no filtro`, v[3], bairroDoEndereco)
+    }
+  }
+
+  // Com a ficha e com um diálogo abertos: eles fecham, e a tela é a do endereço.
+  await irPara(page, base)
+  await page.locator('[data-slice="resolvido"]').click()
+  await page.locator('tr[data-record] .opencase').first().click()
+  await page.locator('#sheet .casebody:not([aria-busy])').waitFor()
+  igual('Voltar com a ficha aberta', (await mover(-1)).slice(1), [['#estatisticas', 'Inteligência e Estatísticas', null, null], [1, 0, 0]])
+  await pronta(page)
+  await page.locator('#stats-map').click()
+  await quieta()
+  await page.locator('#date').click()
+  await page.locator('dialog[open]').waitFor()
+  igual('Voltar com um diálogo aberto', (await mover(-1)).slice(1), [['#estatisticas', 'Inteligência e Estatísticas', null, null], [1, 0, 0]])
+  await page.locator('#compare-dates').click()
+  await page.locator('dialog[open]').waitFor()
+  igual('Avançar com um diálogo aberto', (await mover(1)).slice(1), [['#mapa', 'Mapa de ocorrências', 'areas', null], [1, 0, 0]])
+  // Três toques sem esperar um pelo outro: a tela que fica é a do endereço que ficou.
+  for (const t of ['lista', 'penalidades']) { await page.locator(`nav [href="#${t}"]`).click(); await quieta() }
+  await page.evaluate(() => { history.back(); setTimeout(() => history.back(), 5); setTimeout(() => history.forward(), 10) })
+  await page.waitForTimeout(800)
+  await quieta()
+  igual('toques seguidos: a tela é a do endereço', (await vista())[0], new URL(page.url()).hash.split('?')[0])
+  await ctx.close()
+}
+
+const PARTES = { numeros, comparar, par, atrasos, permissoes, voltar }
 export const e5 = (so) => rodarPartes(contador, PARTES, so, { criar, apagar: CENARIO.apagar })
 
 if (ehPrincipal(import.meta.url)) {

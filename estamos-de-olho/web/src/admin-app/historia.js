@@ -10,11 +10,24 @@ const SEM_CONTA = ['carregando', 'visitante']
 export function criarHistoria({ historia = history, local = location, membro }) {
   const donoDaEntrada = () => historia.state?.membro ?? null
   const carimbo = () => ({ membro: membro() ?? donoDaEntrada() })
-  const trocar = (url) => historia.replaceState(carimbo(), '', url)
+  const endereco = () => local.pathname + local.search + local.hash
+  let visto = endereco() // o da tela à vista: quem troca ou abre um endereço daqui já cuida do desenho
+  const trocar = (url) => { historia.replaceState(carimbo(), '', url); visto = endereco() }
   const limpar = () => trocar(local.pathname + local.search + semParametros(local.hash))
   return {
     trocar,
-    abrir: (url) => historia.pushState(carimbo(), '', url),
+    abrir(url) { historia.pushState(carimbo(), '', url); visto = endereco() },
+    // Voltar, Avançar e links: pinta a tela do endereço, uma vez. O navegador só avisa hashchange quando nada muda antes do #, e o
+    // Mapa muda (?camada=): popstate avisa sempre. Quando chegam os dois, o segundo encontra o endereço já visto. O desenho espera
+    // terminar quem mudou o endereço (location.hash = … num clique).
+    ouvir(alvo, pintar) {
+      const aoMudar = () => {
+        if (endereco() === visto) return
+        visto = endereco()
+        queueMicrotask(pintar)
+      }
+      for (const aviso of ['popstate', 'hashchange']) alvo.addEventListener(aviso, aoMudar)
+    },
     // Antes de ler a rota. Sem carimbo (link, endereço digitado): vale como está e passa a ser deste membro.
     conferir() {
       const dono = donoDaEntrada()
