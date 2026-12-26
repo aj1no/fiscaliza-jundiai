@@ -111,6 +111,10 @@ class TelaAusente extends Error {}
 // Telas que o painel já abre, mas cujo par com o kit é de um lote seguinte: sem ids, contam como ausentes, com o
 // motivo. Pedidas pelo id, são capturadas e comparadas.
 export const PAR_DEPOIS = {
+  '16-comunidade': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
+  '17-perfil': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
+  '18-emblemas': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
+  '19-ficha-perfil': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
   '33-aprovacao': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
   '34-recusa': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
 }

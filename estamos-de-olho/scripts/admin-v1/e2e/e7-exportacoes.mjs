@@ -1,4 +1,4 @@
-// admin-v1:e7 — E7 (partes Visão geral, Mapa e Ocorrências): o arquivo que o navegador entrega, contra a pilha descartável.
+// admin-v1:e7 — E7 (partes Visão geral, Mapa, Ocorrências e Comunidade): o arquivo que o navegador entrega, contra a pilha descartável.
 // 1. CSV e JSON de cada tipo, nas três áreas, com todas as páginas (mais de mil ocorrências).
 // 2. Os mesmos filtros dão o mesmo total no indicador, no mapa, na matriz e nos arquivos. O total esperado é
 //    contado direto em public.problemas, sem passar pelas funções do painel.
@@ -7,6 +7,7 @@
 // 5. As fases da auditoria sob uma operação só, também quando a leitura falha no meio.
 // 6. A lista muda entre duas páginas, com o mesmo total: a leitura recomeça e nenhuma linha falta ou se repete.
 // 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela, e o protocolo de fora do período.
+// 8. Comunidade: o diretório inteiro e o filtrado, sem e-mail nem bairro; quem não tem a letra não exporta.
 // As datas são fixas, dentro da semente (o relógio não precisa ser fixado). O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
@@ -133,8 +134,10 @@ async function exportacoes() {
     const g = { page: gestao.page, base: previa.base, total, quem: nomeDe('gestao_teste') }
     await todosOsTipos(g, ['lista'])
     await daBusca(g)
+    await diretorio(g)
     await gestao.ctx.close()
     await negada(await contexto('consulta_teste'), previa.base, 'Consulta', [...AREAS, 'lista'])
+    for (const [conta, perfil] of [['moderacao_teste', 'Moderação'], ['consulta_teste', 'Consulta'], ['analise_teste', 'Análise']]) await diretorioNegado(await contexto(conta), previa.base, perfil)
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
   } finally {
@@ -240,6 +243,60 @@ async function daBusca({ page, base, quem }) {
   const ano = await rpc(page, 'admin_exportar', { p_operacao, p_area: 'lista', p_tipo: 'all', p_pagina: 1, p_tamanho: PAGINA })
   igual('um ano: a API responde a tempo, com o total das tabelas', [pedido.erro ?? 'ok', ano.erro ?? ano.data.total],
     ['ok', Number(sqlDescartavel(`select count(*) from public.problemas where criado_em >= '2026-01-02 00:00-03' and criado_em < (date '${ATE}' + 1)::timestamp at time zone 'America/Sao_Paulo'`))])
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// O arquivo do diretório é o que os filtros dizem, com todas as páginas, da conta mais antiga para a mais nova.
+const HOJE = "(now() at time zone 'America/Sao_Paulo')::date"
+async function diretorio({ page, base, quem }) {
+  em('comunidade')
+  const colunas = ['Conta', 'Apelido', 'Cadastro', 'Última atividade', 'Relatos', 'Apoios', 'Consertos confirmados', 'Emblemas', 'Situação', 'Penalidades']
+  const [de, ate] = sqlDescartavel(`select (${HOJE} - 364) || '|' || ${HOJE}`).split('|')
+  const desde = `(${HOJE} - 364)::timestamp at time zone 'America/Sao_Paulo'`
+  const bairro = sqlDescartavel(`select p.bairro_id || '|' || b.nome from public.relatos r join public.problemas p on p.id = r.problema_id join public.bairros b on b.id = p.bairro_id where r.criado_em >= ${desde} group by p.bairro_id, b.nome order by count(*), 1 limit 1`).split('|')
+  const contas = (onde = 'true') => sqlDescartavel(`select f.id from public.perfis f where not f.excluido and ${onde} order by f.criado_em, f.id`).split(/\r?\n/).filter(Boolean)
+  const casos = [
+    [{}, contas()],
+    [{ bairro: bairro[0] }, contas(`exists (select 1 from public.relatos r join public.problemas p on p.id = r.problema_id where r.usuario_id = f.id and p.bairro_id = ${Number(bairro[0])} and r.criado_em >= ${desde})`)],
+    [{ situacao: 'banida' }, contas('f.banido')],
+  ]
+  await abrir(page, base, 'comunidade')
+  const pronto = () => page.locator('#directory:not([aria-busy]) tr[data-member]').first().waitFor()
+  await pronto()
+  await page.waitForFunction(() => document.querySelector('#member-place').options.length > 1)
+  for (const [f, esperadas] of casos) {
+    const nome = `diretório ${JSON.stringify(f)}`
+    await page.locator('#member-clear').click()
+    if (f.bairro) await page.locator('#member-place').selectOption(f.bairro)
+    if (f.situacao) await page.locator('#member-state').selectOption(f.situacao)
+    await page.waitForFunction((n) => Number(document.querySelector('#directory .footcase > span')?.textContent.split(' de ')[1].replace(/\D/g, '')) === n, esperadas.length)
+    const csv = await baixarPelaTela(page, { formato: 'csv' })
+    const [cabecalho, ...dados] = lerCSV(csv.bytes)
+    igual(`${nome}: nome e colunas`, [csv.nome, cabecalho], [`juntos-comunidade-diretorio-${de}_${ate}.csv`, colunas])
+    igual(`${nome}: as contas das tabelas, uma vez cada`, [dados.length, dados.map((l) => l[0]).sort().join() === [...esperadas].sort().join()], [esperadas.length, true])
+    conferir(`${nome}: nenhum e-mail`, !csv.bytes.toString('utf8').includes('@'))
+    conferir(`${nome}: a situação com o rótulo da tela`, dados.every((l) => ['Regular', 'Em análise', 'Em observação', 'Suspensa', 'Banida'].includes(l[8])))
+    conferir(`${nome}: banida sem número de emblemas, as outras com`, dados.every((l) => (l[8] === 'Banida') === (l[7] === '')))
+    const o = ultimaExportacao()
+    igual(`${nome}: auditoria`, [o.fases, o.atores, o.linhas, o.area, o.tipo], [['solicitada', 'concluida'], [quem], esperadas.length, 'comunidade', 'diretorio'])
+    const j = JSON.parse((await baixarPelaTela(page, { formato: 'json' })).bytes.toString('utf8'))
+    igual(`${nome}: no JSON, os filtros da tela e as mesmas linhas`, [j.tela, j.bairro, j.situacao, j.busca, j.dados.length], ['comunidade', f.bairro ? bairro[1] : null, f.situacao ? 'Banida' : null, null, esperadas.length])
+    igual(`${nome}: CSV e JSON iguais`, j.dados.map((l) => Object.values(l).map((v) => String(comoCelula(v)))), dados)
+  }
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+async function diretorioNegado({ ctx, page }, base, perfil) {
+  em(`comunidade, ${perfil}`)
+  const antes = rastro()
+  await abrir(page, base, 'comunidade')
+  await page.waitForFunction(() => document.querySelector('nav a.active'))
+  igual('sem botão de exportar na Comunidade', new URL(page.url()).hash === '#comunidade' && await page.locator('#export').isVisible(), false)
+  const p_operacao = randomUUID()
+  const pedido = await rpc(page, 'admin_exportacao_registrar', { p_operacao, p_area: 'comunidade', p_tipo: 'diretorio', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })
+  const lido = await rpc(page, 'admin_exportar', { p_operacao, p_area: 'comunidade', p_tipo: 'diretorio', p_pagina: 1, p_tamanho: PAGINA })
+  igual('registrar e ler negados, sem rastro', [pedido.erro, lido.erro, rastro()], ['sem_permissao', 'sem_permissao', antes])
+  await ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
@@ -357,7 +414,7 @@ async function negada({ ctx, page }, base, perfil, areas) {
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const r = await e7()
-    console.log(`E7 (Visão geral, Mapa e Ocorrências): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E7 (Visão geral, Mapa, Ocorrências e Comunidade): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E7 reprovou.')
   })
 }

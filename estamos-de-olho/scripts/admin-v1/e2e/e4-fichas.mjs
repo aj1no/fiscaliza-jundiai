@@ -9,6 +9,8 @@
 // 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior. Sair vale mesmo se o servidor não responde ou falha.
 // 8. A parte de decisão da ficha, papel por papel: quem vê a revisão, quem decide, quem pune, quem reverte e quem devolve. Usa o cenário
 //    de casos-moderacao.mjs, com o relógio fixo, e o tira no fim. Decidir e punir de verdade são do E2 e do E3.
+// 9. O perfil da Comunidade: a ficha aberta a partir dele, a volta ao mesmo lugar, a pessoa seguinte, uma consulta por abertura, a
+//    resposta atrasada, a permissão perdida no meio e os caminhos para a Moderação e as Penalidades.
 // O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta, também se ela for interrompida
 // (guarda.mjs); a auditoria fica (só acrescenta).
 // Para rodar só algumas partes: node e4-fichas.mjs navegacao nota
@@ -475,6 +477,132 @@ async function saida({ base, contas, contexto, guarda }) {
   }
 }
 
+// ----- o perfil da Comunidade -----
+async function perfil({ base, contexto }) {
+  const doPerfil = (conta) => contarNo(`select count(*) from app.admin_auditoria where acao = 'consulta' and objeto_tipo = 'perfil' and ${eDe(conta)}`)
+  const diretorio = (page) => page.locator('#directory:not([aria-busy]) tr[data-member]').first().waitFor()
+  const pronto = (page) => page.locator('#member .member-content:not([aria-busy])').waitFor()
+  const aba = async (page, nome) => { await page.locator('#member .case-tabs button', { hasText: nome }).click(); await pronto(page) }
+  const nomeNoPerfil = (page) => page.locator('#member-title').textContent()
+  const evento = (page) => page.evaluate(() => document.activeElement?.dataset.event ?? '')
+  const daConta = (sql) => contarNo(sql)
+  const desde = "((now() at time zone 'America/Sao_Paulo')::date - 364)::timestamp at time zone 'America/Sao_Paulo'"
+  const { ctx, page } = await contexto('gestao_teste')
+  await abrir(page, base, 'comunidade')
+  await diretorio(page)
+  const listar = async (p) => (await rpc(page, 'admin_comunidade_listar', { p_filtros: {}, p_ordem: 'participativos', p_pagina: p })).data
+  const [um, dois] = [await listar(1), await listar(2)]
+  await page.locator('#directory .case-tabs button', { hasText: 'Mais participativos' }).click()
+  await page.locator(`tr[data-member="${um.itens[9].conta_id}"]`).waitFor()
+  igual('o diretório, na ordem do servidor', await page.locator('tr[data-member]').evaluateAll((l) => l.map((t) => t.dataset.member)), um.itens.map((c) => c.conta_id))
+
+  // Abrir pelo teclado, andar para a outra página do diretório e voltar com o foco na linha certa.
+  let antes = doPerfil('gestao_teste')
+  await page.locator(`tr[data-member="${um.itens[9].conta_id}"] .member-name`).focus()
+  await page.keyboard.press('Enter')
+  await pronto(page)
+  const conta = um.itens[9]
+  igual('os relatos do perfil são os da tabela', numeroDe(await page.locator('#member [data-stat=relatos] strong').textContent()), daConta(`select count(*) from public.relatos where usuario_id = '${conta.conta_id}' and criado_em >= ${desde}`))
+  for (const t of ['Atividades', 'Emblemas', 'Moderação', 'Resumo']) await aba(page, t)
+  igual('uma consulta por perfil aberto, em qualquer aba', doPerfil('gestao_teste') - antes, 1)
+  await aba(page, 'Atividades')
+  await page.locator('#member [data-which=apoios]').click()
+  await pronto(page)
+  await page.locator('#member .member-footer button', { hasText: 'Próximo' }).click()
+  await page.waitForFunction((n) => document.querySelector('#member-title').textContent === n, dois.itens[0].apelido)
+  await pronto(page)
+  igual('a próxima pessoa: posição, mesma aba, mesmo filtro e foco no nome', [await page.locator('#member .member-footer small').textContent(), await page.locator('#member .case-tabs [aria-pressed=true]').textContent(), await page.locator('#member [data-which=apoios]').getAttribute('aria-pressed'), await page.evaluate(() => document.activeElement.id)],
+    [`11 de ${pt(um.total)} perfis`, 'Atividades', 'true', 'member-title'])
+  igual('andar grava uma consulta', doPerfil('gestao_teste') - antes, 2)
+  await page.keyboard.press('Escape')
+  await page.locator('#member').waitFor({ state: 'detached' })
+  igual('fechar: o diretório na página dela, e o foco na linha', [await focoAtual(page), (await paginaDaLista(page))[0]], ['abrir-' + dois.itens[0].conta_id, 2])
+
+  // A ficha, a partir do 20º apoio: atravessa a página das atividades e volta ao mesmo lugar.
+  await page.locator('#directory [data-foco=anterior]').click()
+  await page.locator(`tr[data-member="${um.itens[0].conta_id}"]`).click()
+  await pronto(page)
+  await page.locator('#member [data-stat=apoios]').click()
+  await pronto(page)
+  const apoios = [1, 2].map((p) => rpc(page, 'admin_perfil_atividades', { p_usuario: um.itens[0].conta_id, p_tipo: 'apoios', p_pagina: p }))
+  const [p1, p2] = (await Promise.all(apoios)).map((r) => r.data)
+  if (!p2.itens.length) throw new ErroCurto('A conta mais participativa não tem duas páginas de apoios.')
+  antes = consultas('gestao_teste')
+  const perfisAntes = doPerfil('gestao_teste')
+  const jo = (a) => 'JO-' + String(a.protocolo).padStart(5, '0')
+  await page.locator(`#member [data-event="${p1.itens[19].evento}"]`).click()
+  await esperarFicha(page, jo(p1.itens[19]))
+  igual('a ficha diz de quem e o quê, a posição, e não traz decisão', [await page.locator('#sheet .activity-source b').textContent(), await lugarNaFicha(page), await page.locator('#sheet #review-box, #sheet #devolucao').count()],
+    [`${um.itens[0].apelido} · apoiou o relato`, `20 de ${pt(p1.total)}`, 0])
+  await page.locator('#nextrec').click()
+  await esperarFicha(page, jo(p2.itens[0]))
+  igual('Próxima atravessa a página das atividades', await lugarNaFicha(page), `21 de ${pt(p1.total)}`)
+  await page.locator('#back-member').click()
+  await page.locator('#sheet').waitFor({ state: 'detached' })
+  igual('Voltar ao perfil: mesma pessoa, aba, filtro, página e foco', [await nomeNoPerfil(page), await page.locator('#member .case-tabs [aria-pressed=true]').textContent(), await page.locator('#member [data-which=apoios]').getAttribute('aria-pressed'), (await page.locator('#member .footcase > span').textContent()).split('–')[0], await evento(page)],
+    [um.itens[0].apelido, 'Atividades', 'true', '21', p2.itens[0].evento])
+  igual('duas fichas, duas consultas, e nenhuma nova do perfil', [consultas('gestao_teste') - antes, doPerfil('gestao_teste') - perfisAntes], [2, 0])
+
+  // A resposta de uma pessoa chega quando outra já está à vista.
+  let soltar
+  const presa = new Promise((ok) => { soltar = ok })
+  await page.locator('#member .close').click()
+  await page.route('**/rpc/admin_perfil', async (rota) => { if (rota.request().postDataJSON().p_usuario === um.itens[1].conta_id) await presa; await rota.continue().catch(() => {}) })
+  await page.locator(`tr[data-member="${um.itens[1].conta_id}"]`).click()
+  await page.locator('#member .member-footer button', { hasText: 'Próximo' }).click()
+  await pronto(page)
+  soltar()
+  await page.waitForTimeout(500)
+  igual('a resposta atrasada não pinta outra pessoa', [await nomeNoPerfil(page), numeroDe(await page.locator('#member [data-stat=relatos] strong').textContent())], [um.itens[2].apelido, um.itens[2].relatos])
+  await page.unroute('**/rpc/admin_perfil')
+  await ctx.close()
+
+  // A permissão sai com o perfil aberto.
+  const m = await contexto('moderacao_teste')
+  await abrir(m.page, base, 'comunidade')
+  await diretorio(m.page)
+  await m.page.locator('#directory .member-name').first().click()
+  await pronto(m.page)
+  const quem = await nomeNoPerfil(m.page)
+  const letra = (v) => sqlDescartavel(`update app.admin_permissoes set ler = ${v} where area = 'comunidade' and membro_id = '${idDoMembro('moderacao_teste')}'`)
+  letra(false)
+  try {
+    await m.page.locator('#member .case-tabs button', { hasText: 'Emblemas' }).click()
+    await m.page.locator('#member').waitFor({ state: 'detached' })
+    await m.page.waitForFunction(() => location.hash !== '#comunidade' && document.querySelector('aside nav a.active'))
+    igual('sem a Comunidade: o perfil fecha, a tela sai e o nome não fica', [await m.page.locator('nav [href="#comunidade"]').count(), (await m.page.locator('body').textContent()).includes(quem)], [0, false])
+  } finally { letra(true) }
+  await m.ctx.close()
+
+  // Os caminhos para a Moderação e as Penalidades, com o caso de cada uma.
+  await CENARIO.criar()
+  try {
+    const g = await contexto('gestao_teste')
+    await g.page.clock.setFixedTime(new Date(AGORA_FIXA_ISO))
+    const abrirConta = async (apelido) => {
+      await abrir(g.page, base, 'comunidade')
+      await g.page.locator('#member-query').fill(apelido)
+      await g.page.waitForFunction((id) => { const l = document.querySelectorAll('tr[data-member]'); return l.length === 1 && l[0].dataset.member === id }, idDaConta(apelido))
+      await g.page.locator('#directory .member-name').click()
+      await pronto(g.page)
+      await aba(g.page, 'Moderação')
+    }
+    await abrirConta('carro_rapido')
+    await g.page.locator('#go-trip').click()
+    await g.page.locator('#point-map canvas').first().waitFor()
+    igual('Ver trecho: a aba Mapa, no dia do alerta', [await g.page.locator('#member .case-tabs [aria-pressed=true]').textContent(), await g.page.locator('#point-day option:checked').textContent()], ['Mapa', '21/12/2026 · Dia do alerta'])
+    await aba(g.page, 'Moderação')
+    await g.page.locator('#go-queue').click()
+    await g.page.locator(`.qtable tr[data-review="conta:${idDaConta('carro_rapido')}"]`).waitFor()
+    igual('Analisar na moderação: a fila, só com a conta', [new URL(g.page.url()).hash.split('?')[0], await g.page.locator('.qtable tbody tr').count()], ['#moderacao', 1])
+    await abrirConta('segunda_vez')
+    await g.page.locator('#member .manage-pen').click()
+    await g.page.locator('.penalties tbody tr').first().waitFor()
+    igual('Consultar penalidades: só as da conta', [new URL(g.page.url()).hash, await g.page.locator('.penalties tbody tr').count()], ['#penalidades', 1])
+    await g.ctx.close()
+  } finally { await CENARIO.apagar() }
+}
+
 // ----- a decisão, por papel -----
 async function decisao({ base, contexto }) {
   await CENARIO.criar()
@@ -528,8 +656,8 @@ async function decisao({ base, contexto }) {
   } finally { await CENARIO.apagar() }
 }
 
-// Por último: só ela mexe no relógio.
-const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida, decisao }
+// Por último: só as duas mexem no relógio.
+const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida, perfil, decisao }
 
 export const e4 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 
@@ -538,7 +666,7 @@ if (ehPrincipal(import.meta.url)) {
     const so = process.argv.slice(2)
     if (so.some((p) => !PARTES[p])) throw new ErroCurto(`Partes: ${Object.keys(PARTES).join(', ')}`)
     const r = await e4(so.length ? so : undefined)
-    console.log(`E4 (lista e ficha): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E4 (lista, ficha e perfil): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E4 reprovou.')
   })
 }

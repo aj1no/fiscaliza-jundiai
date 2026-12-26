@@ -28,7 +28,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
-const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação; a Moderação e as Penalidades têm conteúdo, sem exportação
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação por conteúdo; a Moderação e as Penalidades têm conteúdo, sem exportação; a Comunidade exporta só o diretório
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -47,6 +47,12 @@ const RPCS = {
   admin_definir_limiar: { portao: ['configuracoes', 'W'], anon: true, a: () => ({ p_chave: 'relatos_para_publicar', p_valor: 7 }), inofensivo: { p_chave: 'inexistente', p_valor: 7 }, responde: 'config_invalida' },
   admin_metricas_perguntas: { portao: ['configuracoes', 'R'], a: () => ({ p_dias: 30 }), responde: 'ok' },
   admin_distribuicao_emblemas: { portao: ['comunidade', 'R'], responde: 'ok' },
+  admin_comunidade_resumo: { portao: ['comunidade', 'R'], responde: 'ok' },
+  admin_comunidade_listar: { portao: ['comunidade', 'R'], a: () => ({ p_filtros: {}, p_ordem: 'recente', p_pagina: 1 }), responde: 'ok' },
+  admin_comunidade_bairros: { portao: ['comunidade', 'R'], responde: 'ok' },
+  admin_perfil: { portao: ['comunidade', 'R'], a: (r) => ({ p_usuario: r.suspeita }), inofensivo: { p_usuario: NADA }, responde: 'nao_encontrado' },
+  admin_perfil_atividades: { portao: ['comunidade', 'R'], a: (r) => ({ p_usuario: r.suspeita, p_tipo: 'tudo', p_pagina: 1 }), inofensivo: { p_usuario: NADA, p_tipo: 'tudo', p_pagina: 1 }, responde: 'nao_encontrado' },
+  admin_perfil_emblemas: { portao: ['comunidade', 'R'], a: (r) => ({ p_usuario: r.suspeita }), inofensivo: { p_usuario: NADA }, responde: 'nao_encontrado' },
   admin_equipe_listar: { portao: 'dono', responde: 'ok' },
   admin_equipe_salvar: {
     portao: 'dono', a: (r) => ({ p_membro: null, p_nome: 'Intrusa', p_email: `intrusa-${randomUUID()}@teste.local`, p_perfil: 'gestao', p_permissoes: null, p_versao: null, p_operacao: randomUUID() }),
@@ -114,16 +120,14 @@ const RPCS = {
 }
 
 // As RPCs que recebem a área: um portão por combinação. A linha por ocorrência ('all') exige também lista R.
-const POR_AREA = PRONTAS.flatMap((area) => [
+const daExportacao = (area, tipo, portoes) => [
+  { nome: 'admin_exportacao_registrar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: randomUUID(), p_area: area, p_tipo: tipo, p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null }), responde: 'ok' },
+  { nome: 'admin_exportar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: NADA, p_area: area, p_tipo: tipo, p_pagina: 1, p_tamanho: 10 }), responde: 'exportacao_nao_registrada' },
+]
+const POR_AREA = [...PRONTAS.flatMap((area) => [
   { nome: 'admin_mapa_bairros', rotulo: area, portoes: [[area, 'R']], args: () => ({ p_filtros: {}, p_area: area }), responde: 'ok' },
-  ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => {
-    const portoes = [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])]
-    return [
-      { nome: 'admin_exportacao_registrar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: randomUUID(), p_area: area, p_tipo: tipo, p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null }), responde: 'ok' },
-      { nome: 'admin_exportar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: NADA, p_area: area, p_tipo: tipo, p_pagina: 1, p_tamanho: 10 }), responde: 'exportacao_nao_registrada' },
-    ]
-  }),
-])
+  ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => daExportacao(area, tipo, [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])])),
+]), ...daExportacao('comunidade', 'diretorio', [['comunidade', 'X']])]
 
 // Quem é quem: a conta, o nível da sessão e o código que o portão devolve a quem não passa.
 const SESSOES = [
@@ -228,6 +232,24 @@ async function conteudoDasPenalidades(s, page) {
   igual('#penalidades: reverter só com Alterar', await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), (letrasDe(s).penalidades ?? '').includes('W') ? linhas : 0)
 }
 
+// O diretório do banco; no perfil, só as abas e os caminhos que a pessoa pode seguir. O resto do perfil é do E4.
+async function conteudoDaComunidade(s, page) {
+  const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
+  await page.locator('#directory:not([aria-busy]) tr[data-member]').first().waitFor()
+  await page.waitForFunction(() => /\d/.test(document.querySelector('.member-stats strong').textContent))
+  const contas = Number(sqlDescartavel('select count(*) from public.perfis where not excluido'))
+  const n = (t) => Number(t.replace(/\D/g, ''))
+  igual('#comunidade: as contas do banco, no indicador e no diretório', [n(await page.locator('.member-stats strong').first().textContent()), n((await page.locator('#directory .footcase > span').textContent()).split(' de ')[1])], [contas, contas])
+  igual('#comunidade: exportar só com a letra; sem período nem categoria', [await page.locator('#export').isVisible(), await page.locator('#date:visible, .filter:visible').count()], [tem('comunidade', 'X'), 0])
+  await page.locator('#directory .member-name').first().click()
+  await page.locator('#member .member-content:not([aria-busy]) .member-metrics').waitFor()
+  igual('#comunidade: as abas do perfil pelas letras', await page.locator('#member .case-tabs button').allTextContents(),
+    ['Resumo', 'Atividades', ...(tem('moderacao', 'R') ? ['Mapa'] : []), 'Emblemas', ...(tem('moderacao', 'R') || tem('penalidades', 'R') ? ['Moderação'] : [])])
+  igual('#comunidade: a atividade abre a ficha só com Ocorrências', await page.locator('#member button.member-event').count(), tem('lista', 'R') ? await page.locator('#member .member-event').count() : 0)
+  igual('#comunidade: moderação e penalidades no resumo só para quem as vê', await page.locator('#member .member-pen').count(), Number(tem('moderacao', 'R') || tem('penalidades', 'R')))
+  await page.locator('#member .close').click()
+}
+
 async function conteudoDaArea(s, page, tela) {
   const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
   igual(`#${tela}: o total do banco na tela`, await totalDaTela(page, tela), tela === 'lista' ? totalDaLista() : totalPadrao())
@@ -261,6 +283,7 @@ async function telasDaSessao(s, page, base) {
       igual(`#${alvo}: contagem no menu só com a Moderação`, await page.locator('nav em').count(), menu.includes('moderacao') ? 1 : 0)
       if (tela === 'moderacao') await conteudoDaModeracao(s, page)
       else if (tela === 'penalidades') await conteudoDasPenalidades(s, page)
+      else if (tela === 'comunidade') await conteudoDaComunidade(s, page)
       else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
       else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {
