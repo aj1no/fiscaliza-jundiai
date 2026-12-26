@@ -49,7 +49,7 @@ export function textosDoCaso(c, situacao) {
     // De volta ao mapa: a publicação caiu, e a situação de agora é Em aberto ou Resolvido. O servidor não diz por qual caminho.
     naoVolta: [
       'A conta excluída, os pontos e as fotos dela.',
-      ...(c.publicacao && publicada ? ['Se ela foi publicada por relatos e voltou pelas respostas dos moradores, os pontos dessas respostas saem.'] : []),
+      ...(c.publicacao && publicada ? ['Se a ocorrência voltou pelas respostas dos moradores e agora passar a valer pelos relatos, os pontos dessas respostas saem.'] : []),
     ],
     depois: 'O que a equipe ou os moradores decidiram depois continua valendo.',
   }

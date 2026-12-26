@@ -455,7 +455,7 @@ async function abrirDevolucao(page, base, jo) {
   await page.locator('#devolucao .signal').first().waitFor()
 }
 const DEVOLVER = '#devolucao form'
-const PONTOS_DAS_RESPOSTAS = 'Se ela foi publicada por relatos e voltou pelas respostas dos moradores, os pontos dessas respostas saem.'
+const PONTOS_DAS_RESPOSTAS = 'Se a ocorrência voltou pelas respostas dos moradores e agora passar a valer pelos relatos, os pontos dessas respostas saem.'
 // Nem no texto nem nos atributos: a conta excluída, o número dela ou o código do caso.
 async function semDono(page, onde, caso) {
   const html = await page.locator('#devolucao').evaluate((e) => e.outerHTML)
@@ -621,6 +621,15 @@ ${as(excluida)} ${comoConta(conta)} select public.excluir_minha_conta();
 commit;`)
 }
 
+function voltarPelasRespostas(id, t) {
+  sqlDescartavel(`begin;
+${as(t)}
+insert into public.sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, expira_em, resposta, respondida_em)
+select u, '${id}', 1, 'publicar', true, app.agora() + interval '10 minutes', 'sim', app.agora() from unnest(array['${idDaConta('vira_noite')}', '${idDaConta('carro_rapido')}']::uuid[]) u;
+select app.avaliar_pendente('${id}');
+commit;`)
+}
+
 // Publicada por relatos, caiu com o banimento, voltou pelas respostas dos moradores e só então foi devolvida. A regra é a da
 // reversão (app.restaurar_problema): volta a publicação por relatos, e os pontos das respostas saem; as respostas ficam.
 async function devolucaoPorRelatos(o) {
@@ -630,12 +639,7 @@ async function devolucaoPorRelatos(o) {
   igual('publicada por três relatos', [estado(), pontosDe(id)], ['aberto por relatos', { duas_rodas: 'relato 10', ponto_final: 'relato 10', rua_de_cima: 'pioneiro 5, relato 10' }])
   banirEExcluir('ponto_final', '11:00', '11:30')
   igual('com o banimento: volta a aguardar validação, sem pontos', [estado(), pontosDe(id)], ['pendente por relatos', {}])
-  sqlDescartavel(`begin;
-${as('12:00')}
-insert into public.sorteios (usuario_id, problema_id, ciclo, tipo, sorteada, expira_em, resposta, respondida_em)
-select u, '${id}', 1, 'publicar', true, app.agora() + interval '10 minutes', 'sim', app.agora() from unnest(array['${idDaConta('vira_noite')}', '${idDaConta('carro_rapido')}']::uuid[]) u;
-select app.avaliar_pendente('${id}');
-commit;`)
+  voltarPelasRespostas(id, '12:00')
   igual('de volta pelas respostas, que pontuaram', [estado(), pontosDe(id)], ['aberto 2', { carro_rapido: 'confirmacao_sorteada 5', ...osDosRelatos, vira_noite: 'confirmacao_sorteada 5' }])
   const g = await equipe(o)
   await abrirDevolucao(g.page, o.base, 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`))
@@ -647,6 +651,29 @@ commit;`)
   await g.page.locator('#devolucao .last-review').waitFor()
   igual('devolvida: vale por relatos de novo, e só os pontos das respostas saem', [estado(), pontosDe(id)], ['aberto por relatos', osDosRelatos])
   igual('as respostas continuam registradas', contarNo(`select count(*) from public.sorteios where problema_id = '${id}' and resposta = 'sim'`), 2)
+  await g.ctx.close()
+}
+
+// O mesmo aviso quando a devolução não basta: outra conta banida também relatou. A ocorrência continua valendo pelas respostas, e os
+// pontos delas ficam. Como ela está de pé e os pontos dos relatos já voltaram, o servidor não deixa outro caso à espera.
+async function devolucaoPorRelatosNaoBasta(o) {
+  const id = publicarPorRelatos()
+  const estado = () => sqlDescartavel(`select status || ' ' || coalesce(publicado_sorteio_limiar::text, 'por relatos') from public.problemas where id = '${id}'`)
+  banirEExcluir('ponto_final', '11:00', '11:30')
+  banirEExcluir('duas_rodas', '12:00', '12:30')
+  voltarPelasRespostas(id, '13:00')
+  const comRespostas = { carro_rapido: 'confirmacao_sorteada 5', rua_de_cima: 'pioneiro 5, relato 10', vira_noite: 'confirmacao_sorteada 5' }
+  igual('dois banidos, de volta pelas respostas', [estado(), pontosDe(id)], ['aberto 2', comRespostas])
+  const g = await equipe(o)
+  await abrirDevolucao(g.page, o.base, 'JO-' + sqlDescartavel(`select protocolo from public.problemas where id = '${id}'`))
+  await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).first().click()
+  const form = await g.page.locator(DEVOLVER).innerText()
+  conferir('não basta: o formulário diz que pode não bastar e traz o aviso dos pontos das respostas', form.includes('Só esta devolução pode não bastar.') && form.includes(PONTOS_DAS_RESPOSTAS), form)
+  await g.page.locator('#devolucao form textarea').fill('Prova: não basta.')
+  await enviarDe(g.page, 'Revisar devolução', DEVOLVER).click()
+  await enviarDe(g.page, 'Confirmar devolução', DEVOLVER).click()
+  await g.page.locator('#devolucao .last-review').waitFor()
+  igual('não basta: continua valendo pelas respostas, e os pontos delas ficam', [estado(), pontosDe(id)], ['aberto 2', comRespostas])
   await g.ctx.close()
 }
 
@@ -745,7 +772,7 @@ const doZero = (parte) => async (o) => {
   retrato = agora
   await parte(o)
 }
-const PARTES = Object.fromEntries(Object.entries({ alerta, dias, devolucao, devolucaoTardia, devolucaoPorRelatos, devolucaoDoisCasos, devolucaoIncerta, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
+const PARTES = Object.fromEntries(Object.entries({ alerta, dias, devolucao, devolucaoTardia, devolucaoPorRelatos, devolucaoPorRelatosNaoBasta, devolucaoDoisCasos, devolucaoIncerta, gestos, suspender, banir }).map(([nome, parte]) => [nome, doZero(parte)]))
 export const e3 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 
 if (ehPrincipal(import.meta.url)) {
