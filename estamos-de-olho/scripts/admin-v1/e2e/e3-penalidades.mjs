@@ -674,6 +674,15 @@ async function devolucaoPorRelatosNaoBasta(o) {
   await enviarDe(g.page, 'Confirmar devolução', DEVOLVER).click()
   await g.page.locator('#devolucao .last-review').waitFor()
   igual('não basta: continua valendo pelas respostas, e os pontos delas ficam', [estado(), pontosDe(id)], ['aberto 2', comRespostas])
+  const nota = await g.page.locator('#devolucao .last-review').innerText()
+  conferir('não basta: o resultado diz que continua Em aberto e não aponta o outro banimento', nota.includes('Esta ocorrência continua Em aberto. No total,') && !nota.includes('Outra conta banida'), nota)
+  igual('não basta: nenhuma queda guardada', contarNo(`select count(*) from app.penalidade_quedas where problema_id = '${id}'`), 0)
+  // Pela ficha aberta de novo, com a leitura da caixa já respondida.
+  const lida = g.page.waitForResponse((r) => r.url().includes('/rpc/admin_devolucao_ocorrencia') && r.request().method() === 'POST')
+  await g.page.reload()
+  igual('não basta: o servidor não entrega outro caso', (await (await lida).json()).casos, [])
+  await g.page.locator('#sheet .casebody:not([aria-busy]) #review-box').waitFor()
+  igual('não basta: nenhum caso à vista', await g.page.locator('#devolucao .signal').count(), 0)
   await g.ctx.close()
 }
 
