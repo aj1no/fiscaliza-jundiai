@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(176);
+select plan(178);
 
 -- Exportação da Moderação e de Penalidades (lote 08, aprovada em 25/12/2026): as mesmas linhas da tela, em todas as páginas, só com a letra X, sem
 -- e-mail, nome do Google ou conta excluída, e sem guardar o texto da busca.
@@ -194,6 +194,9 @@ select is(tests.exp('penalidades', '{"aba":"banidas"}')->'linhas'->0, jsonb_buil
 select is((select (l->>'situacao', l->>'motivo_reversao', (l->>'revertida_em')::timestamptz = '2026-12-21 10:00-03')::text from jsonb_array_elements(tests.exp('penalidades', '{"aba":"revertidas"}')->'linhas') l), '(Revertida,Motivo-reversão,t)', 'penalidades: a reversão e o motivo dela');
 select is((select string_agg(l->>'motivo', ',' order by o) from jsonb_array_elements(tests.exp('penalidades', '{"aba":"encerradas"}')->'linhas') with ordinality t(l, o) where l->>'motivo' <> 'Antiga'), 'Motivo-engano,Motivo-antes,Motivo-vencida', 'penalidades: encerrada junta a vencida, a substituída e a revertida');
 
+select is((select array_agg(l->'termina_em' order by o) from jsonb_array_elements(tests.exp('penalidades', '{"ordem":"vencimento"}')->'linhas') with ordinality t(l, o)),
+  (select array_agg(l->'termina_em' order by (l->>'termina_em')::timestamptz nulls last) from jsonb_array_elements(tests.exp('penalidades')->'linhas') l), 'penalidades por vencimento: a que termina antes primeiro, e o banimento no fim');
+
 -- ===== a conta que se exclui =====
 select tests.id('Some_69') as u_some \gset
 select tests.id('Sumiu_69') as u_sumiu \gset
@@ -220,6 +223,9 @@ select tests.reg(:'o1', 'moderacao', '{"aba":"historico","busca":"Caio_69"}') fr
 select tests.reg(:'o2', 'penalidades', '{"busca":"Bia_69"}');
 select is((select jsonb_agg(contexto->'filtros') from app.admin_auditoria where operacao_id = :'o1'),
   '[{"de":"2026-11-23","ate":"2026-12-22","bairro":null,"categoria":null,"protocolo":null,"conta":null,"aba":"historico","tipo":null,"ordem":"recentes","com_busca":true}]'::jsonb, 'auditoria: uma linha, com os filtros e sem o texto da busca');
+select gen_random_uuid() as o4 \gset
+select tests.reg(:'o4', 'moderacao', '{"de":"2026-12-20","ate":"2026-12-21"}');
+select is((select count(*)::int from app.admin_auditoria where operacao_id = :'o4' and coalesce(contexto->'filtros'->>'de', contexto->'filtros'->>'ate') is null), 1, 'auditoria: nas pendências, que o período não corta, ele não é registrado');
 select is((select jsonb_agg(contexto->'filtros') from app.admin_auditoria where operacao_id = :'o2'), '[{"aba":"ativas","ordem":"recentes","conta":null,"com_busca":true}]'::jsonb, 'auditoria: penalidades, sem o texto da busca');
 select is((admin_exportar(:'o1', 'moderacao', 'fila', 1)->>'total')::int, 1, 'a busca vale enquanto o pedido está aberto');
 select is(tests.erro(format('select tests.reg(%L, %L, %L)', :'o1', 'moderacao', '{"aba":"historico"}')), 'operacao_reutilizada', 'operação: outros filtros não reaproveitam');
