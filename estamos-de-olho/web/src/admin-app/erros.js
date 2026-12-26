@@ -32,6 +32,7 @@ const MENSAGENS = {
   exportacao_nao_registrada: 'Esta exportação não está mais aberta. Comece de novo.',
   recorte_mudou: 'Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo.',
   conclusao_incerta: 'A conexão caiu na hora de concluir. O arquivo não foi baixado, mas a exportação pode aparecer como concluída no histórico. Tente de novo.',
+  tempo_esgotado: 'A consulta demorou demais. Tente de novo ou escolha um período menor.',
   rede: 'Sem conexão. Confira sua internet e tente de novo.',
   sessao_expirada: 'Sua sessão expirou. Entre de novo para continuar.',
   desconhecido: 'Algo deu errado. Tente novamente.',
@@ -60,6 +61,7 @@ export function codigoDoErro(error) {
   if (error.name === 'AbortError') return 'abortado'
   const msg = String(error.message ?? '')
   if (Object.hasOwn(MENSAGENS, msg)) return msg
+  if (error.code === '57014') return 'tempo_esgotado' // o limite de tempo do banco
   if (/Failed to fetch|NetworkError|Load failed|fetch failed/i.test(msg)) return 'rede'
   if (/JWT expired|invalid JWT|PGRST301|PGRST303/i.test(msg + ' ' + (error.code ?? ''))) return 'sessao_expirada'
   return 'desconhecido'

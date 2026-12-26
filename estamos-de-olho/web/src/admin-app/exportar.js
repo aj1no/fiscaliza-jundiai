@@ -3,6 +3,7 @@
 // arquivo; qualquer erro registra 'falhou' e não entrega nada. Cada página traz `impressao` e `colunas`: se
 // uma delas mudar em relação à página 1, tudo é descartado e a leitura recomeça, até o limite de tentativas.
 import { no } from '../dom.js'
+import { frasePeriodos, indicador, textoDaVariacao } from './comparacao.js'
 import { ErroPainel, PERDA_DE_ACESSO } from './erros.js'
 import { SEM_BAIRRO, contagem, dataDoDia, dataHoraCurta, numero, rotuloCategoria, rotuloSituacao, rotuloSituacaoConta } from './formato.js'
 import { paraServidor } from './filtros.js'
@@ -14,19 +15,23 @@ const TAMANHO = 1000
 const TENTATIVAS = 4
 const VIDA_DA_URL_MS = 30000
 
-// Os tipos dos lotes 03 e 04 (app.exportacoes_permitidas). `all` é uma linha por ocorrência: exige também lista R.
+// Os tipos de app.exportacoes_permitidas. `all` e `insight-points` são uma linha por ocorrência: exigem também lista R.
 const TIPOS = [['all', 'Ocorrências detalhadas'], ['matrix', 'Bairros por categoria'], ['d', 'Evolução diária'], ['c', 'Resumo por categoria'], ['b', 'Resumo por bairro']]
-const TIPOS_DA_AREA = { geral: TIPOS, mapa: TIPOS, lista: TIPOS, comunidade: [['diretorio', 'Diretório de participantes']] }
+const DAS_ESTATISTICAS = [['insight-points', 'Pontos e prazos · filtro atual'], ['insight', 'Comparação de indicadores'], ['insight-groups', 'Bairros e categorias'], ['insight-days', 'Evolução do indicador'], ['insight-hours', 'Dias e horários'], ['all', 'Ocorrências detalhadas']]
+const TIPOS_DA_AREA = { geral: TIPOS, mapa: TIPOS, lista: TIPOS, comunidade: [['diretorio', 'Diretório de participantes']], estatisticas: DAS_ESTATISTICAS }
+const DETALHADOS = ['all', 'insight-points']
 export const tiposPermitidos = (area, can) =>
-  (TIPOS_DA_AREA[area] && can(area, 'x') ? TIPOS_DA_AREA[area].filter(([t]) => t !== 'all' || can('lista', 'r')) : [])
+  (TIPOS_DA_AREA[area] && can(area, 'x') ? TIPOS_DA_AREA[area].filter(([t]) => !DETALHADOS.includes(t) || can('lista', 'r')) : [])
 
 // ===== arquivo =====
 // Texto que uma planilha leria como fórmula ganha um apóstrofo. Número (typeof number) não é texto: sai com
-// vírgula decimal, também o negativo das coordenadas.
+// vírgula decimal, também o negativo das coordenadas. A variação das Estatísticas ("+30,9%", "-1 d") começa por sinal e não é
+// fórmula: só ela, inteira, fica sem o apóstrofo.
+const VARIACAO = /^[+-][\d.]+(,\d+)?(%| p\.p\.| d)$/
 const celula = (v) => {
   if (typeof v === 'number') return String(v).replace('.', ',')
   const t = v == null ? '' : String(v)
-  return /^[=+\-@\t\r]/.test(t) ? "'" + t : t
+  return /^[=+\-@\t\r]/.test(t) && !VARIACAO.test(t) ? "'" + t : t
 }
 export const textoCSV = (linhas) =>
   '\ufeff' + linhas.map((l) => l.map((v) => '"' + celula(v).replaceAll('"', '""') + '"').join(';')).join('\r\n')
@@ -44,9 +49,11 @@ export const baixarCSV = (linhas, nome) => baixar(textoCSV(linhas), nome, MIME.c
 
 export const nomeDoArquivo = (tela, tipo, { de, ate }, formato) => `juntos-${tela}-${tipo}-${de}_${ate}.${formato}`
 
+const BAIRROS = ['bairro', 'bairro_anterior', 'bairro_novo']
 function valorDe(coluna, linha) {
   const v = linha[coluna.chave]
-  if (coluna.chave === 'bairro' && v == null) return SEM_BAIRRO
+  if (coluna.tipo === 'variacao') return textoDaVariacao(linha.indicador, v)
+  if (v == null && (BAIRROS.includes(coluna.chave) || coluna.tipo === 'nome_do_grupo')) return SEM_BAIRRO
   if (v == null) return null
   switch (coluna.tipo) {
     case 'categoria': return rotuloCategoria(v)
@@ -54,6 +61,8 @@ function valorDe(coluna, linha) {
     case 'situacao_conta': return rotuloSituacaoConta(v)
     case 'booleano': return v ? 'Sim' : 'Não'
     case 'datahora': return dataHoraCurta(v)
+    case 'indicador': return indicador(v)?.nome ?? v
+    case 'nome_do_grupo': return linha.grupo === 'Categoria' ? rotuloCategoria(v) : v
     default: return v
   }
 }
@@ -64,7 +73,7 @@ const soDaLista = ({ busca, dias_sem_resolucao, exibir }) => ({ busca, dias_sem_
 
 // O diretório tem filtros próprios e nenhum período escolhido: a nota diz de quando é cada contagem, no diálogo e no JSON.
 const NOTA_DO_DIRETORIO = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas.'
-const doRecorte = (area, recorte, filtros, bairro, nomeBairro) => (area === 'comunidade'
+const doRecorte = (area, recorte, filtros, bairro, nomeBairro, referencia) => (area === 'comunidade'
   // Sem o nome do bairro, o número dele, num campo que diz que é número.
   ? { ...(filtros.bairro != null && nomeBairro == null ? { bairro_id: filtros.bairro } : { bairro }), situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
   : {
@@ -74,9 +83,11 @@ const doRecorte = (area, recorte, filtros, bairro, nomeBairro) => (area === 'com
     categoria: recorte.categoria == null ? null : rotuloCategoria(recorte.categoria),
     situacao: recorte.situacao == null ? null : rotuloSituacao(recorte.situacao),
     ...(area === 'lista' ? soDaLista(filtros) : {}),
+    ...(area === 'estatisticas' ? { referencia: referencia ?? null } : {}),
   })
 
-export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, colunas, linhas }) {
+// referencia: { de, ate } ou nulo, só nas Estatísticas.
+export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, referencia, colunas, linhas }) {
   const cabecalho = colunas.map((c) => (c.catalogo === 'categoria' ? rotuloCategoria(c.rotulo) : c.rotulo))
   const corpo = linhas.map((l) => colunas.map((c) => valorDe(c, l)))
   // A tabela da tela tem a linha de totais; o servidor manda só os bairros.
@@ -84,7 +95,7 @@ export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairr
   const id = area === 'comunidade' ? filtros.bairro : recorte.bairro
   const bairro = id == null ? null : nomeBairro ?? String(id)
   const texto = formato === 'csv' ? textoCSV([cabecalho, ...corpo]) : JSON.stringify({
-    ...doRecorte(area, recorte, filtros, bairro, nomeBairro),
+    ...doRecorte(area, recorte, filtros, bairro, nomeBairro, referencia),
     tela: area,
     dados: corpo.map((l) => Object.fromEntries(cabecalho.map((h, i) => [h, l[i]]))),
   }, null, 2)
@@ -117,7 +128,7 @@ export async function juntarPaginas({ dados, operacao, area, tipo, sinal, aoAvan
   throw new ErroPainel('recorte_mudou')
 }
 
-export async function exportar({ dados, area, tipo, formato, recorte, filtros = paraServidor(recorte), nomeBairro, sinal, aoAvancar, entregar = (a) => baixar(a.texto, a.nome, a.mime) }) {
+export async function exportar({ dados, area, tipo, formato, recorte, filtros = paraServidor(recorte), nomeBairro, referencia, sinal, aoAvancar, entregar = (a) => baixar(a.texto, a.nome, a.mime) }) {
   const operacao = crypto.randomUUID()
   // A sessão de quem pediu. Se ela acabar no meio (troca de conta), nem 'falhou' é registrado: a chamada já
   // sairia em nome de outra pessoa.
@@ -131,7 +142,7 @@ export async function exportar({ dados, area, tipo, formato, recorte, filtros = 
     await registrar('solicitada', null, todos)
     conferirSinal(todos)
     const { colunas, linhas } = await juntarPaginas({ dados, operacao, area, tipo, sinal: todos, aoAvancar })
-    const arquivo = montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, colunas, linhas })
+    const arquivo = montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, referencia, colunas, linhas })
     conferirSinal(todos)
     // Daqui em diante o servidor pode já ter gravado a conclusão: fechar o diálogo não cancela mais, só a troca
     // de conta. Repetir a mesma fase com a mesma operação não duplica: uma queda de rede ganha outra chance.
@@ -166,19 +177,21 @@ const opcoes = (id, rotulo, itens, escolhida) => {
 
 // total: ocorrências do recorte na tela (null enquanto não se sabe). tipo: o conteúdo já escolhido. filtros: o que
 // vai ao servidor, quando não é só o recorte (a lista). dia: o do registro da ocorrência achada pelo protocolo fora
-// do período; o diálogo e o arquivo dizem esse dia, que é o que o servidor usa.
-export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, filtros, nomeBairro, total, dia, avisar }) {
-  const tipos = tiposPermitidos(area, can)
+// do período; o diálogo e o arquivo dizem esse dia, que é o que o servidor usa. Das Estatísticas: referencia, o período com que
+// ela compara; semTipos, os conteúdos que não são da aba à vista; aviso, o que o arquivo tem de diferente da tela.
+export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, filtros, nomeBairro, total, dia, referencia, semTipos = [], aviso, avisar }) {
+  const tipos = tiposPermitidos(area, can).filter(([t]) => !semTipos.includes(t))
   if (!tipos.length) return
   const controle = new AbortController()
   const recorte = dia ? { ...escolhido, de: dia, ate: dia } : escolhido
   const datas = dia ? `registrada em ${dataDoDia(dia)}, fora do período escolhido` : `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
   const oQue = dia && !total ? `Nenhuma ocorrência nesta aba. A do protocolo foi ${datas}` : `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}`
   const pessoas = area === 'comunidade'
-  const p = no('p', null, pessoas
-    ? `${total == null ? 'Perfis' : contagem(total, 'perfil', 'perfis')} de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta.`
+  const p = no('p', null, area === 'estatisticas'
+    ? `${frasePeriodos(recorte.de, recorte.ate)}${referencia ? ` · Referência de ${frasePeriodos(referencia.de, referencia.ate)}` : ''}. Os filtros de bairro e categoria serão mantidos.${aviso ? ' ' + aviso : ''}`
+    : pessoas ? `${total == null ? 'Perfis' : contagem(total, 'perfil', 'perfis')} de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta.`
     : `${oQue}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
-  const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipo)
+  const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipos.some(([t]) => t === tipo) ? tipo : null)
   const [lFormato, sFormato] = opcoes('format', 'Formato', [['csv', 'CSV para Excel e Planilhas Google'], ['json', 'JSON para análise']])
   const nota = no('div', 'info')
   nota.append(icone('info'), no('span', null, `${pessoas ? 'Inclui apelido e número da conta, sem e-mail nem telefone.' : `Sem dados de conta dos moradores. ${area === 'lista' ? 'Recusadas e expiradas entram conforme a aba.' : 'Recusadas não entram.'}`} CSV em UTF-8 separado por ponto e vírgula.`))
@@ -202,7 +215,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
     texto.textContent = 'Preparando…'
     try {
       const r = await exportar({
-        dados, area, tipo: sTipo.value, formato: sFormato.value, recorte, filtros, nomeBairro, sinal: controle.signal,
+        dados, area, tipo: sTipo.value, formato: sFormato.value, recorte, filtros, nomeBairro, referencia, sinal: controle.signal,
         aoAvancar: (n, de) => { texto.textContent = `Preparando… ${numero(n)} de ${numero(de)}` },
       })
       fechar()

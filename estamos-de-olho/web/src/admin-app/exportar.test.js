@@ -288,3 +288,46 @@ describe('o que a pessoa pode exportar', () => {
     }
   })
 })
+
+describe('Estatísticas', () => {
+  const can = (letras) => (area, l) => (letras[area] ?? '').includes(l)
+  const COMUNS = [
+    { chave: 'indicador', rotulo: 'Indicador', tipo: 'indicador' }, { chave: 'de', rotulo: 'De', tipo: 'data' }, { chave: 'valor', rotulo: 'Valor', tipo: 'decimal' },
+    { chave: 'referencia_de', rotulo: 'Referência de', tipo: 'data' }, { chave: 'valor_referencia', rotulo: 'Valor de referência', tipo: 'decimal' }, { chave: 'variacao', rotulo: 'Variação', tipo: 'variacao' },
+  ]
+  const GRUPO = [{ chave: 'grupo', rotulo: 'Grupo', tipo: 'texto' }, { chave: 'nome', rotulo: 'Nome', tipo: 'nome_do_grupo' }]
+  const base = { area: 'estatisticas', tipo: 'insight', recorte: { ...RECORTE, situacao: null }, nomeBairro: 'Centro', filtros: {}, referencia: { de: '2026-10-24', ate: '2026-11-22' } }
+  const dado = (indicador, valor, valor_referencia, variacao, extra = {}) => ({ indicador, de: '2026-11-23', valor, referencia_de: '2026-10-24', valor_referencia, variacao, ...extra })
+  const linhasDe = (o) => montarArquivo({ ...base, formato: 'csv', ...o }).texto.split('\r\n').slice(1)
+
+  it('pontos e o detalhado pedem também a lista; os outros, só a letra Exportar', () => {
+    expect(tiposPermitidos('estatisticas', can({ estatisticas: 'rx' })).map(([t]) => t)).toEqual(['insight', 'insight-groups', 'insight-days', 'insight-hours'])
+    expect(tiposPermitidos('estatisticas', can({ estatisticas: 'rx', lista: 'r' })).map(([t]) => t)).toEqual(['insight-points', 'insight', 'insight-groups', 'insight-days', 'insight-hours', 'all'])
+    expect(tiposPermitidos('estatisticas', can({ estatisticas: 'r', lista: 'rx' }))).toEqual([])
+  })
+  it('a variação sai com a unidade e sem o apóstrofo; sem comparação é dita', () => {
+    expect(linhasDe({ colunas: COMUNS, linhas: [dado('recebidos', 1205, 921, 30.8), dado('taxa', 40.1, 51.3, -11.2), dado('mediana_dias', 4, 5, -1), dado('expirados', 0, 0, null)] })).toEqual([
+      '"Ocorrências recebidas";"2026-11-23";"1205";"2026-10-24";"921";"+30,8%"',
+      '"Taxa de resolução";"2026-11-23";"40,1";"2026-10-24";"51,3";"-11,2 p.p."',
+      '"Tempo mediano";"2026-11-23";"4";"2026-10-24";"5";"-1 d"',
+      '"Expiradas";"2026-11-23";"0";"2026-10-24";"0";"Sem comparação"',
+    ])
+  })
+  it('só a variação inteira escapa do apóstrofo', () => {
+    for (const t of ['+30,8%+1', '-1 d+cmd', '+1', '-A1%', '+30%\n=1']) expect(textoCSV([[t]]), t).toContain(`"'`)
+  })
+  it('bairro nulo é "Sem bairro", categoria leva o rótulo, e um bairro com nome de código continua sendo bairro', () => {
+    const linhas = [['Bairro', null], ['Bairro', 'buraco'], ['Categoria', 'buraco']].map(([grupo, nome]) => dado('recebidos', 1, 1, 0, { grupo, nome }))
+    expect(linhasDe({ tipo: 'insight-groups', colunas: [...GRUPO, ...COMUNS], linhas }).map((l) => l.split(';').slice(0, 2).join(';'))).toEqual(['"Bairro";"Sem bairro"', '"Bairro";"buraco"', '"Categoria";"Buraco na via"'])
+  })
+  it('pares: os dois bairros podem faltar', () => {
+    const colunas = [{ chave: 'bairro_anterior', rotulo: 'Bairro anterior', tipo: 'texto' }, { chave: 'bairro_novo', rotulo: 'Novo bairro', tipo: 'texto' }, { chave: 'dentro', rotulo: 'Dentro do raio', tipo: 'booleano' }]
+    expect(linhasDe({ tipo: 'insight-points', colunas, linhas: [{ bairro_anterior: null, bairro_novo: null, dentro: false }] })).toEqual(['"Sem bairro";"Sem bairro";"Não"'])
+  })
+  it('o JSON diz a referência, também quando não há', () => {
+    const j = (referencia) => JSON.parse(montarArquivo({ ...base, referencia, formato: 'json', colunas: COMUNS, linhas: [dado('recebidos', 1, 1, 0)] }).texto)
+    expect(j(base.referencia)).toMatchObject({ tela: 'estatisticas', referencia: { de: '2026-10-24', ate: '2026-11-22' } })
+    expect(j(null).referencia).toBe(null)
+    expect(JSON.parse(montarArquivo({ ...base, area: 'geral', formato: 'json', colunas: COLUNAS, linhas: [] }).texto)).not.toHaveProperty('referencia')
+  })
+})
