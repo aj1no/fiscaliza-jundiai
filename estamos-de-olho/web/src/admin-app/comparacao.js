@@ -45,6 +45,8 @@ export function motivoDaVariacao(chave, motivos, r, varios = false) {
   if (varios) return motivos[chave] === 'base_zero' ? 'Estes indicadores são zero na referência.' : 'Estes indicadores não têm valor em pelo menos um dos períodos.'
   return motivos[chave] === 'base_zero' ? 'Este indicador é zero na referência.' : 'Este indicador não tem valor em pelo menos um dos períodos.'
 }
+// Sob uma lista de grupos, em que só alguns podem estar sem comparação: a frase diz onde, e não a lista inteira. motivo: o de um grupo.
+export const motivoOndeFalta = (motivo) => `“${SEM_COMPARACAO}” aparece onde este indicador ${motivo === 'base_zero' ? 'é zero na referência' : 'não tem valor em pelo menos um dos períodos'}.`
 export const TAXA_COM_SITUACAO = 'A taxa inclui todas as situações.'
 
 export const frasePeriodos = (de, ate) => dataDoDia(de) + (de === ate ? '' : ' – ' + dataDoDia(ate))

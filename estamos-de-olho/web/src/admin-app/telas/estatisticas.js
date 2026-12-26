@@ -4,7 +4,7 @@
 // ela em zero, o texto é "Sem comparação", com o motivo dele.
 import { no } from '../../dom.js'
 import { criarBloco } from '../bloco.js'
-import { INDICADORES, SEM_COMPARACAO, TAXA_COM_SITUACAO, conferirPeriodos, frasePeriodos, indicador, motivoDaReferencia, motivoDaVariacao, ordenarGrupos, paraReferencia, textoDaVariacao, textoDoValor } from '../comparacao.js'
+import { INDICADORES, SEM_COMPARACAO, TAXA_COM_SITUACAO, conferirPeriodos, frasePeriodos, indicador, motivoDaReferencia, motivoDaVariacao, motivoOndeFalta, ordenarGrupos, paraReferencia, textoDaVariacao, textoDoValor } from '../comparacao.js'
 import { arte } from '../detalhe.js'
 import { abrirDialogo } from '../dialogo.js'
 import { LIMITE_DIAS, diasDoPeriodo, paraServidor } from '../filtros.js'
@@ -177,7 +177,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     return e
   }
   // O motivo por extenso, sob a tabela ou a lista, só quando falta alguma variação: a dica do title não chega ao toque nem ao teclado.
-  const linhaDoMotivo = (id, texto) => { const p = no('p', 'sem-comparacao', `${SEM_COMPARACAO} · ${texto}`); p.id = id; return p }
+  const linhaDoMotivo = (id, texto) => { const p = no('p', 'sem-comparacao', texto); p.id = id; return p }
   // Dos indicadores da tabela: uma linha por motivo, com os nomes. → [{ id, chaves, texto }]
   function motivosDosIndicadores() {
     if (!analise.referencia.valida) return []
@@ -189,10 +189,11 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     }
     return [...porMotivo.values()].map((chaves, i) => ({ id: `motivo-${i}`, chaves, texto: `${chaves.map((k) => indicador(k).nome).join(', ')}. ${motivoDaVariacao(chaves[0], analise.motivos, analise, chaves.length > 1)}` }))
   }
-  // Dos grupos, num indicador só, o motivo é o mesmo em todos. → a linha, ou nada
-  function motivoDosGrupos(id, grupos, chave) {
-    const g = analise.referencia.valida && grupos.find((x) => x.variacao[chave] == null)
-    return g ? [linhaDoMotivo(id, motivoDaVariacao(chave, g.motivos, analise))] : []
+  // Dos grupos, num indicador só: uma linha por motivo que aparece entre eles. → { linhas, idDe(grupo) }
+  function motivosDosGrupos(id, grupos, chave) {
+    const idDe = (g) => (analise.referencia.valida && g.variacao[chave] == null ? `${id}-${g.motivos[chave] === 'base_zero' ? 'base_zero' : 'sem_valor'}` : null)
+    const ids = new Set(grupos.map(idDe))
+    return { idDe, linhas: ['base_zero', 'sem_valor'].filter((m) => ids.has(`${id}-${m}`)).map((m) => linhaDoMotivo(`${id}-${m}`, motivoOndeFalta(m))) }
   }
   function cartoes() {
     const motivos = motivosDosIndicadores()
@@ -290,7 +291,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     const itens = dosGrupos(dimensao).slice(0, 5)
     if (!itens.length) { c.append(vazio('Sem dados para este indicador.')); return c }
     const maior = chave === 'taxa' ? 100 : Math.max(...itens.map((g) => g.atual[chave]), 1)
-    const motivo = motivoDosGrupos(`motivo-${dimensao}`, itens, chave)
+    const motivos = motivosDosGrupos(`motivo-${dimensao}`, itens, chave)
     c.append(...itens.map((g, i) => {
       const linha = no('div', 'row')
       linha.append(no('span', null, nomeDoGrupo(g, dimensao)), no('b', null, textoDoValor(chave, g.atual[chave])))
@@ -298,9 +299,9 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       corpo.append(linha, trilho((100 * g.atual[chave]) / maior))
       const b = botao('stat-line', dimensao === 'bairro' ? no('b', null, String(i + 1).padStart(2, '0')) : arte(g.categoria), corpo)
       if (analise.referencia.valida) b.append(variacao('small', chave, g))
-      if (motivo.length && g.variacao[chave] == null) b.setAttribute('aria-describedby', motivo[0].id)
+      if (motivos.idDe(g)) b.setAttribute('aria-describedby', motivos.idDe(g))
       return botaoDoGrupo(b, g, dimensao, 'rank')
-    }), ...motivo)
+    }), ...motivos.linhas)
     return c
   }
 
@@ -316,7 +317,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       const b = link(i.nome + ' ↗', () => escolherIndicador(i.chave, GERAL, true))
       b.dataset.foco = 'ind-' + i.chave
       return [b, textoDoValor(i.chave, analise.atual[i.chave]), ...comparadas(i.chave, analise)]
-    })), ...motivosDosIndicadores().map((m) => linhaDoMotivo(m.id, m.texto)))
+    })), ...motivosDosIndicadores().map((m) => linhaDoMotivo(m.id, `${SEM_COMPARACAO} · ${m.texto}`)))
     return c
   }
   function tabelaDosGrupos() {
@@ -334,7 +335,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
         botaoDoGrupo(botao('', nomeDoGrupo(g, dimensao) + ' ↗'), g, dimensao, 'grupo'),
         no('b', null, textoDoValor(chave, g.atual[chave])), ...comparadas(chave, g), ...outras.map((k) => textoDoValor(k, g.atual[k])),
       ]),
-    ) : vazio(), ...motivoDosGrupos('motivo-grupos', grupos, chave))
+    ) : vazio(), ...motivosDosGrupos('motivo-grupos', grupos, chave).linhas)
     return c
   }
 
@@ -353,11 +354,13 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     if (!focado) return
     // Quem usa o teclado continua no mesmo controle; se ele não existe mais, na aba aberta.
     const mesmo = ['button', 'select', 'input'].flatMap((t) => [...areaGeral.querySelectorAll(t)]).find((e) => e.dataset.foco && e.dataset.foco === focado.dataset.foco && !e.disabled)
-    ;(mesmo ?? abas.querySelectorAll('button')[estado.aba]).focus({ preventScroll: true })
+    if (mesmo) mesmo.focus({ preventScroll: true })
+    else focarNaAba()
   }
 
   // "Tentar novamente" some com a resposta: o foco passa antes para a aba.
-  const erroDaAba = (e, tentar) => estadoDoErro(e, () => { abas.querySelectorAll('button')[estado.aba].focus({ preventScroll: true }); tentar() })
+  const focarNaAba = () => abas.querySelectorAll('button')[estado.aba].focus({ preventScroll: true })
+  const erroDaAba = (e, tentar) => estadoDoErro(e, () => { focarNaAba(); tentar() })
   const blocoGeral = criarBloco({
     alvos: [areaGeral, nota, comparar],
     sinal,
@@ -381,6 +384,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       pintarBarra()
       redesenhar = null
       observador.disconnect()
+      if (areaGeral.contains(document.activeElement)) focarNaAba() // o intervalo do gráfico some com o que a caixa de erro substitui
       areaGeral.replaceChildren(erroDaAba(e, tentar))
     },
   })

@@ -567,7 +567,7 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | Rodapé das quatro abas | "A taxa usa a situação atual das ocorrências recebidas. As mais recentes tiveram menos tempo para resolução." | o kit diz "dos relatos recebidos. Os mais recentes" (D24) |
 | Rodapé das quatro abas | "Participantes são as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número. Recusadas não entram." | o kit diz só "Participantes são autores distintos." |
 | Sob o gráfico, sempre à vista quando o primeiro intervalo é menor que os outros (em 7 e 30 dias) | "23 nov – 24 nov · Intervalo parcial: 2 de 7 dias" (datas e números variam) | o kit não diz; é a frase que a Visão geral já usa |
-| Sob "Por bairro", "Por categoria" e a tabela dos grupos, só quando falta uma variação | "Sem comparação · Este indicador é zero na referência." ou "Sem comparação · Este indicador não tem valor em pelo menos um dos períodos." | o kit não explica |
+| Sob "Por bairro", "Por categoria" e a tabela dos grupos, só quando falta a variação de algum grupo | "“Sem comparação” aparece onde este indicador é zero na referência." e "“Sem comparação” aparece onde este indicador não tem valor em pelo menos um dos períodos." (uma, ou as duas quando a lista tem os dois casos) | o kit não explica |
 | Sob "Comparação de períodos", só quando falta uma variação | "Sem comparação · Tempo mediano. Este indicador não tem valor em pelo menos um dos períodos." ou "Sem comparação · Participantes. Este indicador é zero na referência." (o nome varia) | o kit não explica |
 | O mesmo lugar, com mais de um indicador | "Sem comparação · Tempo mediano, Tempo médio. Estes indicadores não têm valor em pelo menos um dos períodos." ou "Sem comparação · Em aberto, Resolvidos. Estes indicadores são zero na referência." (os nomes variam) | o kit não explica |
 | Dica do mouse sobre "Sem comparação" | "Este indicador é zero na referência." e "Este indicador não tem valor em pelo menos um dos períodos." | o kit não explica |
@@ -575,7 +575,8 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | Diálogo "Comparar períodos", o mesmo caso | "O período anterior começa antes do primeiro registro (data). A análise fica sem comparação." | o kit impede "Aplicar" |
 | Rodapé, quando a data escolhida não vale | "A referência começa antes do primeiro registro (data)." | o motivo é do servidor |
 | Diálogo "Comparar períodos", o mesmo caso | "A referência começa antes do primeiro registro (data). Escolha outra data ou selecione “Sem comparação”." | o motivo é do servidor |
-| Rodapé, quando o servidor recusa a referência | "A referência precisa terminar antes do período principal." e "A referência precisa ter a mesma duração do período principal." | versão curta da frase do kit; a tela evita pedir esses casos |
+| Rodapé, quando o servidor recusa a referência | "A referência precisa terminar antes do período principal." | versão curta da frase do kit; a tela evita pedir esse caso |
+| O mesmo lugar | "A referência precisa ter a mesma duração do período principal." | texto novo: o kit não fala em duração; a tela evita pedir esse caso |
 | Recorrências, troca automática | "Nenhum par até R m; mostrando todos até 100 m." | o kit troca sem dizer |
 | Recorrências, sem par nenhum até 100 m | "Nenhum par neste recorte. Tente outro período." | o kit sugere "outro raio ou período", e outro raio não ajudaria |
 | Recorrências, sem par nenhum até 100 m | "Isso não quer dizer que nenhum problema voltou: um relato perto de um conserto recente costuma reabrir a mesma ocorrência, e aí não há par." | sem ela, o vazio pareceria prova |
@@ -583,7 +584,6 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | "Como os pontos são comparados?" | "Para cada ocorrência nova do período e dos filtros atuais, buscamos o conserto mais recente da mesma categoria dentro do raio. Em caso de empate, usamos o mais próximo. A busca inclui consertos de qualquer data e pode atravessar limites de bairros. Sem conserto no raio, mostramos o mais próximo até 100 m, para conferência. O intervalo usa dias de calendário e exclui registros no dia do conserto. Cada ocorrência nova conta uma vez. Uma ocorrência reaberta não forma par com ela mesma. Recusadas não entram. Escolher outro conserto muda a comparação mostrada. A lista, os totais e a exportação usam o par automático. A posição aproximada e a categoria não comprovam que o defeito voltou." | o do kit fala em "365 dias simulados", em ruas e em "relato"; as frases sobre reaberta e recusadas são novas |
 | Recorrências, sem acesso a Mapa (também se o acesso cair com a tela aberta) | "O mapa das recorrências só aparece para quem tem acesso a Mapa." | permissão, que o kit não tem |
 | Recorrências, falha ao buscar os outros consertos | "Os outros consertos não carregaram." e a mensagem do erro | o kit não falha |
-| Faixa da ficha aberta pelo par | "A · Conserto em (data)" e "B · Novo relato em (data)" | a ficha do kit não diz de que lado do par ela é |
 | Ficha de uma possível duplicata, aberta de dentro da ficha do par | "Fora do par" | caso que o kit não tem |
 | Botão de voltar da ficha, sem acesso a Mapa | "Voltar às recorrências" | "Voltar ao mapa" seria falso |
 | Exportar, na lista de conteúdos | "Pares e prazos" | o kit diz "Pontos e prazos · filtro atual"; o arquivo não leva coordenadas e inclui os pares da referência |
@@ -591,7 +591,9 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | Aviso ao tocar em "Exportar dados" antes da hora | "Espere a análise carregar para exportar." | o kit não espera resposta |
 | Aviso ao tocar em "Exportar dados" depois de uma falha | "A análise não carregou. Tente de novo antes de exportar." | o kit não falha |
 | Erro de tempo esgotado, em todo o painel | "O servidor demorou demais para responder. Tente de novo." | antes caía no erro genérico |
-
-Já aprovados em outras telas e reaproveitados: "Sem bairro", "Ocorrências fora dos bairros cadastrados", "Ainda não há registros.", "A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências."
+| Já usado em outras telas. Nome do grupo e lado do par sem bairro | "Sem bairro" | no kit toda ocorrência tem bairro |
+| Já usado em outras telas. Dica do mouse no grupo "Sem bairro" | "Ocorrências fora dos bairros cadastrados" | idem |
+| Já usado em outras telas. Rodapé, com o banco vazio | "Ainda não há registros." | o kit sempre tem dados |
+| Já usado em outras telas. Recorrências, sem acesso a Ocorrências | "A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências." | permissão, que o kit não tem |
 
 **Provas no navegador:** `admin-v1:e5` (os números contra as tabelas, a comparação, o par, os atrasos e as permissões), e as partes novas do `admin-v1:e1` e do `admin-v1:e7`.

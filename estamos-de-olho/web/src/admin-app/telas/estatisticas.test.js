@@ -196,13 +196,22 @@ describe('sem comparação', () => {
     const zerado = (g, i) => (i ? g : { ...g, variacao: { ...VAR, recebidos: null }, motivos: { recebidos: 'base_zero' } })
     responder = (n, a) => resposta(a, { por_bairro: resposta(a).por_bairro.map(zerado) })
     await abrir()
-    const MOTIVO = 'Sem comparação · Este indicador é zero na referência.'
-    expect(faltas()).toEqual([MOTIVO])
+    const ZERO = '“Sem comparação” aparece onde este indicador é zero na referência.'
+    const SEM_VALOR = '“Sem comparação” aparece onde este indicador não tem valor em pelo menos um dos períodos.'
+    expect(faltas()).toEqual([ZERO])
     const [primeira, segunda] = raiz.querySelectorAll('.stat-line')
-    expect(id(primeira.getAttribute('aria-describedby')).textContent).toBe(MOTIVO)
+    expect(id(primeira.getAttribute('aria-describedby')).textContent).toBe(ZERO)
     expect(segunda.getAttribute('aria-describedby')).toBe(null)
     await clicar(aba(1))
-    expect(faltas()).toEqual([MOTIVO])
+    expect(faltas()).toEqual([ZERO])
+    // Os dois casos na mesma lista: as duas frases, e cada linha aponta para a dela.
+    const semValor = (g, i) => (i === 1 ? { ...g, variacao: { ...VAR, recebidos: null }, motivos: { recebidos: 'sem_valor' } } : zerado(g, i))
+    responder = (n, a) => resposta(a, { por_bairro: resposta(a).por_bairro.map(semValor) })
+    mudar({ bairro: null }); await assentar()
+    expect(faltas()).toEqual([ZERO, SEM_VALOR])
+    await clicar(aba(0))
+    expect(faltas()).toEqual([ZERO, SEM_VALOR])
+    expect(raiz.querySelectorAll('.stat-line').slice(0, 3).map((l) => id(l.getAttribute('aria-describedby') ?? 'nada')?.textContent ?? null)).toEqual([ZERO, SEM_VALOR, null])
   })
   it('sem referência, o cartão "Sem comparação" aponta para o motivo no rodapé', async () => {
     responder = (n, a) => resposta(a, semReferencia)
@@ -442,6 +451,21 @@ describe('erros e respostas fora de ordem', () => {
     responder = antes
     await clicar(comTexto(raiz, 'button', 'Tentar novamente'))
     expect(texto()).toContain('1.205')
+  })
+  it('a troca do intervalo do gráfico que falha leva o foco para a aba, e não para o corpo da página', async () => {
+    await abrir()
+    responder = () => { throw new ErroPainel('rede') }
+    const passo = id('bin-size')
+    passo.focus(); passo.value = '7'; passo.disparar('change'); await assentar()
+    expect(texto()).toContain('Sem conexão')
+    expect(document.activeElement).toBe(aba(0))
+  })
+  it('a falha de um filtro não tira o foco de quem está fora da análise', async () => {
+    await abrir()
+    responder = () => { throw new ErroPainel('rede') }
+    barra.depois[1].focus()
+    mudar({ bairro: 2 }); await assentar()
+    expect(document.activeElement).toBe(barra.depois[1])
   })
   it('a resposta do filtro antigo não pinta por cima da nova', async () => {
     await abrir()

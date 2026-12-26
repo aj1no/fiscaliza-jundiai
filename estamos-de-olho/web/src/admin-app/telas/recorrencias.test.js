@@ -324,6 +324,15 @@ describe('falha no meio dos blocos', () => {
     expect(listas().at(-1)).toMatchObject({ p_escopo: 'todos', p_pagina: 1 })
     expect(document.activeElement).toBe(id('repeat-radius'))
   })
+  it('"Próximos pares" que falha leva o foco para o raio, e não para o corpo da página', async () => {
+    responder = (n, a) => resposta(a, { dentro: 60 })
+    await abrir()
+    responder = () => { throw new ErroPainel('rede') }
+    const b = comTexto(raiz, 'button', 'Próximos pares ↓')
+    b.focus(); b.click(); await assentar()
+    expect(comTexto(raiz, 'button', 'Tentar novamente')).not.toBe(null)
+    expect(document.activeElement).toBe(id('repeat-radius'))
+  })
   it('"Tentar novamente" da lista some no clique, e o foco vai para o raio', async () => {
     responder = () => { throw new ErroPainel('rede') }
     await abrir()

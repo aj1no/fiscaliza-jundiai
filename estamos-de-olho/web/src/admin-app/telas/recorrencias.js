@@ -152,6 +152,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
       escopo = doBloco ?? preferencias.escopo
       troca.textContent = quantos.textContent = ''
       pintarResumo()
+      if (itens.contains(document.activeElement) || fatos.contains(document.activeElement)) raio.focus({ preventScroll: true }) // o que tinha o foco sai
       itens.replaceChildren(estadoDoErro(e, () => { raio.focus({ preventScroll: true }); itens.replaceChildren(carregando()); tentar() }))
       escolher(null)
       fatos.replaceChildren()
