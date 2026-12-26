@@ -290,8 +290,14 @@ async function diretorioNegado({ ctx, page }, base, perfil) {
   em(`comunidade, ${perfil}`)
   const antes = rastro()
   await abrir(page, base, 'comunidade')
-  await page.waitForFunction(() => document.querySelector('nav a.active'))
-  igual('sem botão de exportar na Comunidade', new URL(page.url()).hash === '#comunidade' && await page.locator('#export').isVisible(), false)
+  // Quem lê a Comunidade vê a tela inteira, sem o botão. Quem não lê nem chega a ela: vai para a primeira área permitida.
+  if (perfil === 'Moderação') {
+    await page.locator('#directory:not([aria-busy]) tr[data-member]').first().waitFor()
+    igual('a Comunidade abre, sem botão de exportar', [new URL(page.url()).hash, await page.locator('#export').isVisible()], ['#comunidade', false])
+  } else {
+    await page.waitForFunction(() => location.hash !== '#comunidade' && document.querySelector('nav a.active'))
+    igual('a Comunidade não abre nem está no menu', await page.locator('nav [href="#comunidade"], #directory').count(), 0)
+  }
   const p_operacao = randomUUID()
   const pedido = await rpc(page, 'admin_exportacao_registrar', { p_operacao, p_area: 'comunidade', p_tipo: 'diretorio', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })
   const lido = await rpc(page, 'admin_exportar', { p_operacao, p_area: 'comunidade', p_tipo: 'diretorio', p_pagina: 1, p_tamanho: PAGINA })
