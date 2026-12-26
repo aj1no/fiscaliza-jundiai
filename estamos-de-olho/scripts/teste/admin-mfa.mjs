@@ -38,11 +38,18 @@ export function totp(segredo, agoraMs = Date.now(), passo = 30) {
   return String(n % 1_000_000).padStart(6, '0')
 }
 
-// Apaga as contas sintéticas (e o que elas deixaram), em uma transação.
-export function apagar(emails = [EMAIL_ADMIN_MFA, EMAIL_SEM_APELIDO]) {
-  sql(`
+// O que apaga as contas sintéticas (e o que elas deixaram), em uma transação. O membro da equipe do painel, que nasce quando a
+// conta vira admin, sai antes da conta: a chave dele só anula o vínculo. A trava do proprietário continua valendo.
+export function sqlDeApagar(emails) {
+  const lista = emails.map((e) => lit(e.toLowerCase())).join(', ')
+  return `
 begin;
-create temp table _c on commit drop as select id from auth.users where lower(email) in (${emails.map((e) => lit(e.toLowerCase())).join(', ')});
+create temp table _c on commit drop as select id from auth.users where lower(email) in (${lista});
+do $equipe$ begin
+  if to_regclass('app.admin_equipe') is not null then
+    delete from app.admin_equipe where usuario_id in (select id from _c) or lower(email::text) in (${lista});
+  end if;
+end $equipe$;
 delete from public.pontos_lancamentos where usuario_id in (select id from _c);
 delete from public.relatos where usuario_id in (select id from _c);
 delete from public.sinais_suspeita where usuario_id in (select id from _c);
@@ -50,8 +57,9 @@ delete from public.vistos where usuario_id in (select id from _c);
 delete from public.sorteios where usuario_id in (select id from _c);
 delete from public.perfis where id in (select id from _c);
 delete from auth.users where id in (select id from _c);
-commit;`)
+commit;`
 }
+export const apagar = (emails = [EMAIL_ADMIN_MFA, EMAIL_SEM_APELIDO]) => { sql(sqlDeApagar(emails)) }
 
 async function criarEEntrar(env, email) {
   const senha = randomBytes(18).toString('base64url') + 'aA1!'
