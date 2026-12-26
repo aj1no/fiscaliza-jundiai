@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(319);
+select plan(356);
 
 -- Estatísticas do painel (lote 07): referência, medidas, série, grupos, horários e exportação, sempre iguais à Visão geral e ao Mapa.
 select tests.em('2026-12-22 15:30-03');
@@ -133,7 +133,7 @@ select is((select jsonb_agg(jsonb_build_array(x->'categoria', x->'atual'->'receb
   '[["buraco",5,3,66.7],["iluminacao",2,0,null],["mato_alto",1,0,null],["arvore",0,1,-100.0]]'::jsonb, 'categorias: a que só existe na referência entra, com zero');
 select is(admin_estatisticas_grupos(:'f', null, 'bairro')->'grupos', :'v'::jsonb->'por_bairro', 'tabela de bairros: as mesmas linhas');
 select is(admin_estatisticas_grupos(:'f', null, 'categoria')->'grupos', :'v'::jsonb->'por_categoria', 'tabela de categorias: as mesmas linhas');
-select is((admin_estatisticas(:'f', '{"modo":"auto"}', 7)->'por_bairro')::text ~ 'a66_|teste\.local', false, 'nenhum apelido nem e-mail');
+select is(admin_estatisticas(:'f', '{"modo":"auto"}', 7)::text ~ 'a66_|teste\.local', false, 'nenhum apelido nem e-mail, em campo nenhum');
 select is((select array_agg(k order by k) from jsonb_object_keys(:'v'::jsonb) k),
   array['anterior','atual','comparavel','filtros','inicio_dados','motivo_sem_comparacao','motivos','passo','por_bairro','por_categoria','referencia','serie','situacoes','variacao'], 'só estes campos');
 select ok(not :'v' ~ concat_ws('|', :'c1', :'c2', :'c3', :'c_exc', :'c_ban'), 'nenhum número de conta');
@@ -321,6 +321,11 @@ select is(tests.exp('insight-groups', '{"de":"2026-12-01"}', 2, 100)->'linhas', 
 select is(tests.exp('insight', '{}', 9)->'linhas', '[]'::jsonb, 'páginas: além do fim, vazia');
 select is((tests.exp('insight', '{}', 9)->'total', tests.exp('insight', '{}', 9)->'paginas')::text, '(9,1)', 'páginas: além do fim, o total certo');
 select is(tests.exp('insight', '{}')->'impressao', tests.exp('insight', '{}')->'impressao', 'impressão: igual se nada muda');
+savepoint impressao;
+create temp table imp as select t, tests.exp(t, '{}')->>'impressao' as antes from unnest(array['insight', 'insight-groups', 'insight-days', 'insight-hours', 'all']) t;
+select tests.prob('2026-12-21 10:00-03', 'buraco', 'aberto', null);
+select isnt(tests.exp(t, '{}')->>'impressao', antes, 'impressão: outra quando os dados mudam, em ' || t) from imp;
+rollback to savepoint impressao;
 select throws_ok($$ select tests.exp('insight-streets', '{}') $$, 'P0001', 'tipo_invalido', 'sem exportação por rua');
 select throws_ok($$ select tests.exp('insight', '{}', 1, 10, 'geral') $$, 'P0001', 'tipo_invalido', 'tipo só das Estatísticas');
 select throws_ok($$ select tests.exp('insight', '{"passo":5}') $$, 'P0001', 'parametros_invalidos', 'exportação: passo');
@@ -343,6 +348,8 @@ insert into tests.rpc values ($$ select admin_estatisticas('{}', null, 1) $$), (
 create table tests.rpc_x (cmd text);
 insert into tests.rpc_x select format('select admin_exportacao_registrar(gen_random_uuid(), %L, %L, %L, %L, %L, null)', 'estatisticas', t, 'csv', '{}', 'solicitada')
   from unnest(array['insight', 'insight-groups', 'insight-days', 'insight-hours', 'all']) t;
+-- a página também é negada, não só o registro
+insert into tests.rpc_x select format('select admin_exportar(gen_random_uuid(), %L, %L, 1, 10)', 'estatisticas', t) from unnest(array['insight', 'insight-groups', 'insight-days', 'insight-hours', 'all']) t;
 grant select on tests.rpc, tests.rpc_x to anon, authenticated;
 select tests.como(:'u_ler');
 select lives_ok(cmd, 'portão: só estatisticas R ' || cmd) from tests.rpc;
@@ -359,6 +366,15 @@ select tests.como_aal1(:'u_tudo');
 select throws_ok(cmd, 'P0001', 'mfa_necessario', 'portão: aal1 ' || cmd) from (select * from tests.rpc union all select * from tests.rpc_x) r;
 select tests.como_anon();
 select throws_ok(cmd, '42501', null, 'portão: visitante ' || cmd) from (select * from tests.rpc union all select * from tests.rpc_x) r;
+-- a lista R sai com a exportação já aberta: nem a primeira página sai mais
+select gen_random_uuid() as op_x \gset
+select tests.como(:'u_tudo');
+select admin_exportacao_registrar(:'op_x', 'estatisticas', 'all', 'csv', '{}', 'solicitada', null);
+select lives_ok(format('select admin_exportar(%L, %L, %L, 1, 10)', :'op_x', 'estatisticas', 'all'), 'portão: com lista R a página sai');
+select tests.como_admin_db();
+update app.admin_permissoes set ler = false where membro_id = :'m_tudo' and area = 'lista';
+select tests.como(:'u_tudo');
+select throws_ok(format('select admin_exportar(%L, %L, %L, 1, 10)', :'op_x', 'estatisticas', 'all'), 'P0001', 'sem_permissao', 'portão: sem lista R, a exportação aberta para');
 select tests.como_admin_db();
 update app.admin_equipe set ativo = false where id = :'m_tudo';
 select tests.como(:'u_tudo');

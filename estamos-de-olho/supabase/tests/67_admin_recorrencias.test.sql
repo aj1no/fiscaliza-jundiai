@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(126);
+select plan(146);
 
 -- Recorrências do painel (lote 07): pares por distância real, sem rua e sem dizer que o defeito é o mesmo.
 select tests.em('2026-12-22 15:30-03');
@@ -249,6 +249,26 @@ select results_eq(
        order by c.metros <= %1$s desc, case when c.metros <= %1$s then app.dia_local(c.conserto_em) end desc, c.metros, c.conserto_em desc, c.conserto_problema, c.conserto_ciclo desc limit 1) k order by 1 $$, r),
   format('pares iguais à regra, com raio de %s m', r)) from unnest(array[10, 25, 50, 100]) r;
 select ok((select count(*) filter (where dentro) > 100 and count(*) filter (where not dentro) > 100 from app.recorrencia_pares('{"de":"2026-08-01","ate":"2026-12-22"}', 25)), 'a massa tem pares dos dois lados');
+
+-- O pior caso da grade: pares a exatamente o raio, para leste e para o norte, com o começo em cem posições ao longo de uma casa. Uma casa só
+-- um pouco menor que o raio perderia alguns; o azimute 37° dos casos de cima e a massa não acusariam.
+delete from problemas;
+create temp table grade as
+  select r, eixo, gen_random_uuid() as nova, gen_random_uuid() as velha,
+         ST_SetSRID(case eixo when 'leste' then ST_MakePoint(-47 + 0.003 * i + i * r / 1e7, -23.4 + r / 1000.0)
+                              else ST_MakePoint(-46.5 + r / 1000.0, -23.4 + 0.003 * i + i * r / 1e7) end, 4326)::geography as base
+    from unnest(array[10, 25, 50, 100]) r cross join unnest(array['leste', 'norte']) eixo cross join generate_series(0, 99) i;
+insert into problemas (id, categoria, ponto, status, criado_em, publicado_em, resolvido_em)
+  select nova, 'buraco'::categoria, base, 'aberto'::status_problema, timestamptz '2026-12-10 12:00-03', timestamptz '2026-12-10 12:00-03', null::timestamptz from grade
+  union all
+  select velha, 'buraco', ST_Project(base, r, case eixo when 'leste' then pi() / 2 else 0 end), 'resolvido', '2026-10-01 12:00-03', '2026-10-01 12:00-03', '2026-10-05 12:00-03' from grade;
+insert into ciclos (problema_id, numero, inicio, fim, limiar_resolucao) select id, 1, criado_em, resolvido_em, case when resolvido_em is not null then 3 end from problemas;
+analyze problemas; analyze ciclos;
+select results_eq(
+  format($$ select q.problema_id, q.conserto_problema, q.metros, q.dentro from app.recorrencia_pares('{"de":"2026-08-01","ate":"2026-12-22"}', %s) q join grade g on g.nova = q.problema_id where g.r = %1$s and g.eixo = %L order by 1 $$, r, eixo),
+  format($$ select g.nova, k.conserto_problema, k.metros, k.metros <= %1$s from grade g cross join lateral app.recorrencia_candidatos(g.nova) k where g.r = %1$s and g.eixo = %L order by 1 $$, r, eixo),
+  format('no limite de %s m para o %s: a grade diz o mesmo que a regra', r, eixo)) from unnest(array[10, 25, 50, 100]) r cross join unnest(array['leste', 'norte']) eixo;
+select is((select count(*)::int from grade g join app.recorrencia_candidatos(g.nova) k on k.conserto_problema = g.velha and k.metros = g.r), 800, 'no limite: os 800 pares estão exatamente a um raio');
 rollback to savepoint massa;
 
 -- ===== exportação =====
@@ -271,6 +291,11 @@ select is(:'x'::jsonb->'linhas'->0, jsonb_build_object('periodo', 'Atual', 'cate
 select is(tests.exp('{"categoria":"buraco"}')->'total', '4'::jsonb, 'exportação: sem escopo, dentro de 25 m');
 select is(tests.exp('{"categoria":"buraco","escopo":"todos","ordem":"perto","raio":100,"referencia":{"modo":"nenhum"}}')->'linhas'->4->'metros', '80.00'::jsonb, 'exportação: ordem, raio e referência do pedido');
 select is(tests.exp('{"categoria":"buraco","escopo":"todos"}', 2, 5)->'linhas', (select jsonb_agg(l order by n) from jsonb_array_elements(:'x'::jsonb->'linhas') with ordinality t(l, n) where n > 5), 'exportação: páginas');
+savepoint impressao;
+select is(tests.exp('{"categoria":"buraco","escopo":"todos"}')->'impressao', :'x'::jsonb->'impressao', 'impressão: igual se nada muda');
+update ciclos set fim = fim - interval '1 day' where problema_id = tests.id('c2');
+select isnt(tests.exp('{"categoria":"buraco","escopo":"todos"}')->'impressao', :'x'::jsonb->'impressao', 'impressão: outra quando um conserto muda');
+rollback to savepoint impressao;
 select is((tests.exp('{}', 9)->'linhas', (tests.exp('{}', 9)->>'total')::int > 0)::text, '([],t)', 'exportação: além do fim');
 select throws_ok(format('select tests.exp(%L)', f), 'P0001', 'parametros_invalidos', 'exportação: ' || f) from unnest(array['{"raio":30}', '{"escopo":"x"}', '{"ordem":"x"}']) f;
 select is((select contexto->'filtros'->'raio' from app.admin_auditoria where acao = 'exportacao' and objeto_id = 'insight-points' order by id desc limit 1), '25'::jsonb, 'auditoria: o raio do pedido');
@@ -280,6 +305,7 @@ create table tests.rpc (cmd text);
 insert into tests.rpc values ($$ select admin_recorrencias('{}', 25, 'todos', 'recentes', 1) $$), (format('select admin_recorrencia_candidatos(%L)', tests.id('n1')));
 create table tests.rpc_x (cmd text);
 insert into tests.rpc_x values (format('select admin_exportacao_registrar(gen_random_uuid(), %L, %L, %L, %L, %L, null)', 'estatisticas', 'insight-points', 'csv', '{}', 'solicitada'));
+insert into tests.rpc_x values (format('select admin_exportar(gen_random_uuid(), %L, %L, 1, 10)', 'estatisticas', 'insight-points')); -- a página também é negada, não só o registro
 grant select on tests.rpc, tests.rpc_x to anon, authenticated;
 select tests.como(:'u_ler');
 select lives_ok(cmd, 'portão: só estatisticas R ' || cmd) from tests.rpc;
@@ -299,6 +325,15 @@ select tests.como_aal1(:'u_tudo');
 select throws_ok(cmd, 'P0001', 'mfa_necessario', 'portão: aal1 ' || cmd) from (select * from tests.rpc union all select * from tests.rpc_x) r;
 select tests.como_anon();
 select throws_ok(cmd, '42501', null, 'portão: visitante ' || cmd) from (select * from tests.rpc union all select * from tests.rpc_x) r;
+-- a lista R sai com a exportação já aberta: nem a primeira página sai mais
+select gen_random_uuid() as op_x \gset
+select tests.como(:'u_tudo');
+select admin_exportacao_registrar(:'op_x', 'estatisticas', 'insight-points', 'csv', '{}', 'solicitada', null);
+select lives_ok(format('select admin_exportar(%L, %L, %L, 1, 10)', :'op_x', 'estatisticas', 'insight-points'), 'portão: com lista R a página sai');
+select tests.como_admin_db();
+update app.admin_permissoes set ler = false where membro_id = :'m_tudo' and area = 'lista';
+select tests.como(:'u_tudo');
+select throws_ok(format('select admin_exportar(%L, %L, %L, 1, 10)', :'op_x', 'estatisticas', 'insight-points'), 'P0001', 'sem_permissao', 'portão: sem lista R, a exportação aberta para');
 select tests.como_admin_db();
 update app.admin_equipe set ativo = false where id = :'m_tudo';
 select tests.como(:'u_tudo');
