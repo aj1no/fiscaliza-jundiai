@@ -74,6 +74,9 @@ import {
   TriangleAlert,
   List,
   ShieldAlert,
+  Activity,
+  BadgeCheck,
+  Award,
 } from 'lucide'
 
 const MAPA = {
@@ -149,6 +152,9 @@ const MAPA = {
   'triangle-alert': TriangleAlert,
   'list': List,
   'shield-alert': ShieldAlert,
+  'activity': Activity,
+  'badge-check': BadgeCheck,
+  'award': Award,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

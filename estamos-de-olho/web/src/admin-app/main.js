@@ -6,6 +6,7 @@ import './css/central.css'
 import './css/administradores.css'
 import './css/historico.css'
 import './css/segunda-etapa.css'
+import './css/comunidade.css'
 import './css/painel.css'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
@@ -29,10 +30,11 @@ import { montarMapa } from './telas/mapa.js'
 import { montarLista } from './telas/lista.js'
 import { montarModeracao } from './telas/moderacao.js'
 import { montarPenalidades } from './telas/penalidades.js'
+import { montarComunidade } from './telas/comunidade.js'
 import { criarContagem } from './contagem.js'
 
 // Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
-const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades }
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades, comunidade: montarComunidade }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
@@ -154,9 +156,9 @@ function renderizar() {
       // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
       esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
       avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
-      exportarDados: ({ total, tipo, filtros, dia }) => {
-        const r = recorte.atual()
-        abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro: shell.nomeDoBairro(r.bairro), total, dia, avisar: shell.avisar })
+      // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns.
+      exportarDados: ({ total, tipo, filtros, dia, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro(r.bairro) }) => {
+        abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro, total, dia, avisar: shell.avisar })
       },
     })
     return

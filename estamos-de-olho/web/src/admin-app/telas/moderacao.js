@@ -23,6 +23,8 @@ const ESPERA_BUSCA = 300
 const ACOES = { aprovacao: 'Aprovado', recusa: 'Recusado', decisao: 'Decisão da equipe', suspensao: 'Conta suspensa', banimento: 'Conta banida' }
 const PADRAO = { tipo: null, historico: false, antigas: false, busca: '', observadas: false, doEndereco: false }
 const fila = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) } })
+// O perfil abre a tela já no caso dele.
+export const prepararFila = (escolha) => Object.assign(fila, PADRAO, { doEndereco: true }, escolha)
 
 // A tela escreve "Conta #abcdef12"; o servidor procura a conta por "#abcdef12".
 const buscaDaConta = (t) => t.trim().replace(/^conta\s+(?=#)/i, '')

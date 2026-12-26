@@ -26,8 +26,8 @@ export function proporcao({ inicio, termina_em }, agora) {
 // O que está escolhido na tela Penalidades. Continua ao voltar para ela, até a troca de conta.
 const PADRAO = { aba: 'ativas', ordem: 'recentes', busca: '' }
 export const escolhaDasPenalidades = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) } })
-export function verPenalidades(conta_id) {
-  Object.assign(escolhaDasPenalidades, { aba: 'ativas', busca: '#' + conta_id.slice(0, 8) })
+export function verPenalidades(conta_id, aba = 'ativas') {
+  Object.assign(escolhaDasPenalidades, { aba, busca: '#' + conta_id.slice(0, 8) })
   location.hash = '#penalidades'
 }
 
