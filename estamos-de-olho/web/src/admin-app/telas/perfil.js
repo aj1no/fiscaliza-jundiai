@@ -267,11 +267,10 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     if (a.foto_path) {
       // O ícone fica até a foto abrir, e continua se ela não abrir.
       const img = no('img')
-      img.alt = ''
       fotos.por(img, a.foto_path).then((abriu) => {
         if (!abriu || !figura.isConnected) return
         const quadro = no('span', 'activity-thumb')
-        quadro.append(img)
+        quadro.style.backgroundImage = `url(${JSON.stringify(img.src)})`
         figura.replaceWith(quadro)
       }, () => {})
     }

@@ -85,6 +85,19 @@ describe('resumo', () => {
     for (const t of ['Atividades', 'Emblemas', 'Moderação', 'Resumo', 'Atividades', 'Resumo']) await aba(t)
     expect([lidas('admin_perfil').length, lidas('admin_perfil_atividades').length, lidas('admin_perfil_emblemas').length]).toEqual([1, 1, 1])
   })
+  it('a miniatura é a foto como fundo do quadro, como no kit: um recorte ali muda a suavização das letras da lista', async () => {
+    const criar = document.createElement.bind(document); const imagens = []
+    vi.spyOn(document, 'createElement').mockImplementation((t) => { const e = criar(t); if (t === 'img') imagens.push(e); return e })
+    await abrir()
+    expect(dlg().querySelectorAll('.activity-thumb')).toHaveLength(0)
+    imagens.find((i) => i.src === 'https://assinada/f1.jpg').disparar('load'); await assentar()
+    const quadros = dlg().querySelectorAll('.activity-thumb')
+    expect(quadros).toHaveLength(1)
+    expect(quadros[0].style.backgroundImage).toBe('url("https://assinada/f1.jpg")')
+    expect(quadros[0].querySelectorAll('img')).toHaveLength(0)
+    // Sem foto, ou enquanto ela não abre, fica o ícone.
+    expect(dlg().querySelectorAll('.act-icon')).toHaveLength(4)
+  })
   it('sem apelido, só o número; sem atividade e sem conquista, os textos do kit', async () => {
     responder = () => perfil(1, { apelido: null, recentes: [], conquistas: [] })
     await abrir({ item: conta(1, { apelido: null }) })

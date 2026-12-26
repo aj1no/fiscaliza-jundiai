@@ -57,8 +57,8 @@
 .profile-grid .member-event small,.profile-grid .member-event time{font-size:11px}
 @media(max-width:540px){.member-event{flex-wrap:wrap}.member-event time{font-size:10px}}
 .member-pen,.manage-pen{margin-top:14px}
-.activity-thumb{overflow:hidden;background:var(--soft);box-shadow:inset 0 0 0 1px #0001}
-.activity-thumb img{display:block;width:100%;height:100%;object-fit:cover}
+/* A foto é o fundo do quadro, como no kit: um <img> por dentro tapa o anel, e o recorte dele muda a suavização das letras da lista. */
+.activity-thumb{background:var(--soft) center/cover no-repeat;box-shadow:inset 0 0 0 1px #0001}
 /* ===== o que o kit não tem ===== */
 .member-stats .metric small{min-height:0}
 /* A nota sobre as contagens, a nota da lista sem ficha e as páginas das atividades. */

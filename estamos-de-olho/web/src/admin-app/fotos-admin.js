@@ -1,5 +1,5 @@
 // Fotos da ficha: o bucket é privado, e o navegador só as vê por endereços assinados de curta duração. Os
-// endereços vivem aqui e no src das imagens abertas: nunca em log, armazenamento, histórico ou barra de endereço.
+// endereços vivem aqui, no src das imagens abertas e no fundo das miniaturas do perfil: nunca em log, armazenamento, histórico ou barra de endereço.
 // limpar() apaga tudo ao trocar de ficha, fechar ou sair da conta.
 import { urlsAssinadas } from '../fotos.js'
 
