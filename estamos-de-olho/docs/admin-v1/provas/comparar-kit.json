@@ -94,31 +94,83 @@
   },
   {
     "arquivo": "09-revisao.png",
-    "erro": "ausente"
+    "pixels_alterados": 372140,
+    "percentual": 25.843056,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
   },
   {
     "arquivo": "10-moderacao.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1373
+    ],
+    "atual": [
+      1440,
+      1408
+    ]
   },
   {
     "arquivo": "11-contas.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1513
+    ],
+    "atual": [
+      1440,
+      1423
+    ]
   },
   {
     "arquivo": "12-trecho.png",
-    "erro": "ausente"
+    "pixels_alterados": 522442,
+    "percentual": 36.280694,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
   },
   {
     "arquivo": "13-suspender.png",
-    "erro": "ausente"
+    "pixels_alterados": 194572,
+    "percentual": 13.511944,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
   },
   {
     "arquivo": "14-penalidades.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1000
+    ],
+    "atual": [
+      1440,
+      1050
+    ]
   },
   {
     "arquivo": "15-reverter.png",
-    "erro": "ausente"
+    "pixels_alterados": 321932,
+    "percentual": 22.356389,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
   },
   {
     "arquivo": "16-comunidade.png",

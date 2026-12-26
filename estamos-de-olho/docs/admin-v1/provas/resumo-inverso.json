@@ -81,6 +81,292 @@
     "falta": null
   },
   {
+    "id": "09-revisao-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 18,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "contador",
+      "pct": 0.024305555555555556
+    },
+    "ok": true,
+    "erros": [],
+    "total": 253,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.017569444444444443,
+    "pct_fora": 0,
+    "pct_livre": 0.024305555555555556,
+    "regioes": [
+      {
+        "id": "contador",
+        "tipo": "texto",
+        "pixels": 253
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "10-moderacao-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1408,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "11-contas-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1423,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "em-observacao",
+      "pct": 0.23131881002576715
+    },
+    "ok": true,
+    "erros": [],
+    "total": 1504,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.07339736081830249,
+    "pct_fora": 0,
+    "pct_livre": 0.23131881002576715,
+    "regioes": [
+      {
+        "id": "em-observacao",
+        "tipo": "texto",
+        "pixels": 1504
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "12-trecho-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 19,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "13-suspender-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 20,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "contador",
+      "pct": 0.024305555555555556
+    },
+    "ok": true,
+    "erros": [],
+    "total": 253,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.017569444444444443,
+    "pct_fora": 0,
+    "pct_livre": 0.024305555555555556,
+    "regioes": [
+      {
+        "id": "contador",
+        "tipo": "texto",
+        "pixels": 253
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "14-penalidades-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 11,
+    "altura": 1050,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "15-reverter-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
     "id": "29-equipe-inverso",
     "referencia": "kit",
     "navegador": "159.0.4402.78",
