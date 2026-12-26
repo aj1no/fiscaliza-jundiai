@@ -143,6 +143,20 @@ describe('devolver', () => {
     expect(resultadoDaDevolucao(nada, caso({ outro_banimento: true })).efeito)
       .toBe('Esta ocorrência continua Em validação. Outra conta banida também participou dela: se esse banimento for desfeito, a ocorrência será reavaliada. No total, nenhuma ocorrência mudou de situação e nenhum ponto voltou agora.')
   })
+  it.each([
+    ['de pé', {}, 'aberto', false],
+    ['de pé, resolvida', {}, 'resolvido', false],
+    ['ainda em validação', {}, 'validacao', true],
+    ['publicada, com o conserto por refazer', { conserto: true }, 'aberto', true],
+    ['só o conserto, por refazer', { publicacao: false, conserto: true }, 'aberto', true],
+    ['só o conserto, de pé', { publicacao: false, conserto: true }, 'resolvido', false],
+    ['publicação e conserto, de pé', { conserto: true }, 'resolvido', false],
+    ['publicação e conserto, ainda em validação', { conserto: true }, 'validacao', true],
+  ])('o outro banimento, no resultado (%s): só com algo por voltar', (_, extra, situacao, diz) => {
+    const { efeito } = resultadoDaDevolucao({ ...FEITO, situacao_antes: situacao, situacao }, caso({ outro_banimento: true, ...extra }))
+    expect(efeito.includes('Outra conta banida também participou dela: se esse banimento for desfeito, a ocorrência será reavaliada.')).toBe(diz)
+    expect(efeito).toContain('Esta ocorrência continua ')
+  })
   it('logo depois de revisar, Confirmar aparece desligado; Editar vale já; Cancelar, na volta, espera', async () => {
     const espera = (t) => comTexto(caixa, 'button', t).getAttribute('aria-disabled')
     await abrir()

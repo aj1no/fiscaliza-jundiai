@@ -58,11 +58,13 @@ export function resultadoDaDevolucao(r, c) {
   const [de, para] = [r.situacao_antes, r.situacao].map(rotuloSituacao)
   const mudaram = r.ocorrencias_mudaram ? contagem(r.ocorrencias_mudaram, 'ocorrência mudou', 'ocorrências mudaram') : 'nenhuma ocorrência mudou'
   const pontos = r.pontos ? `${contagem(r.pessoas, 'pessoa recebeu', 'pessoas receberam')} ${contagem(r.pontos, 'ponto', 'pontos')}` : 'nenhum ponto voltou agora'
+  // De pé tudo o que caiu, o servidor apaga a queda guardada: desfazer o outro banimento já não tem o que trazer de volta aqui.
+  const falta = (c.publicacao && !['aberto', 'resolvido'].includes(r.situacao)) || (c.conserto && r.situacao !== 'resolvido')
   return {
     titulo: 'Devolução registrada',
     efeito: [
       de === para ? `Esta ocorrência continua ${para}.` : `Esta ocorrência passou de ${de} para ${para}.`,
-      de === para && c.outro_banimento && 'Outra conta banida também participou dela: se esse banimento for desfeito, a ocorrência será reavaliada.',
+      de === para && falta && c.outro_banimento && 'Outra conta banida também participou dela: se esse banimento for desfeito, a ocorrência será reavaliada.',
       `No total, ${mudaram} de situação e ${pontos}.`,
     ].filter(Boolean).join(' '),
   }
