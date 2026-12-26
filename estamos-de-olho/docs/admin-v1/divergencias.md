@@ -465,19 +465,36 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é d
 - **Ficha aberta pelo perfil:** sem a caixa de revisão, com "Voltar ao perfil". Anterior e Próxima seguem as atividades filtradas, também de uma página para a outra.
 - **Exportar:** um conteúdo só, o diretório com os filtros da tela. Vai o número da conta; não vão bairro, e-mail nem telefone.
 - **Sem os textos de demonstração do kit.**
+- **Atividades do perfil em páginas de 20,** com rodapé e setas. O kit mostra todas de uma vez.
+- **"Sem atividade", no diretório, numa linha só.** O kit escreve "Sem bairro" embaixo.
+- **Alerta, na aba Moderação:** linhas separadas, com a data do alerta, a explicação e a última decisão com o motivo. No kit é uma linha só.
+- **Penalidade encerrada** ganha a linha que diz quando e como acabou.
+- **Sem o atalho "Mapa" no Resumo:** saiu com "Participação por bairro". A aba Mapa continua.
+- **O filtro de bairro é só por relato.** No kit, vale qualquer atividade.
+- **O JSON leva o bairro, a situação e a busca** usados. O do kit não leva filtros.
+- **Enquanto uma lista nova é lida,** as linhas da anterior não abrem o perfil, porque a posição delas já não vale.
+- **Celular:** o botão de fechar o perfil fica ao lado do nome. No kit ele cai para outra linha.
 
 ### Textos novos
 
 | Onde | Texto |
 |---|---|
 | Busca | "Buscar apelido ou número da conta" |
-| Embaixo do diretório | "Relatos, consertos e apoios dos últimos 365 dias, incluindo os de ocorrências recusadas ou ocultas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data." |
-| "Por bairro" | "Autores de relatos nos últimos 365 dias. Selecione um bairro para ver essas contas."; vazio: "Nenhum relato nos últimos 365 dias." |
-| Perfil, Resumo | "Contagens dos últimos 365 dias, incluindo ações em ocorrências recusadas ou ocultas e confirmações anuladas. Emblemas têm regras próprias." |
+| Embaixo do diretório | "Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data. “Com emblemas” não conta as contas banidas." |
+| "Por bairro" | "Autores de relatos nos últimos 365 dias, incluindo relatos ocultos e em ocorrências recusadas. Selecione um bairro para ver essas contas."; vazio: "Nenhum relato das contas cadastradas nos últimos 365 dias." |
+| Perfil, Resumo | "Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias." |
 | Perfil, sem acesso a Ocorrências | "A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências." |
 | Perfil, Emblemas | "Progresso desde o cadastro da conta, com as mesmas regras do aplicativo." |
-| Perfil de conta banida | "Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam." |
+| Perfil de conta banida | "Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam a ser calculados." |
 | Perfil, Resumo, sem acesso a Penalidades | "Sem revisão pendente" |
-| Perfil, Moderação | "Alerta ainda sem revisão."; "Nenhuma revisão registrada."; "Nenhuma penalidade registrada." |
-| Perfil, Mapa, com a lista cortada | "No mapa, as N atividades mais recentes de M." |
+| Perfil, Resumo, com alerta sem revisão e sem item na fila | "Alerta ainda sem revisão" |
+| Perfil, Moderação | "Alerta ainda sem revisão."; "Nenhuma penalidade registrada."; sem acesso a Penalidades, "Penalidades só aparecem para quem tem acesso a Penalidades." |
+| Perfil, Mapa, tipo com atividade só fora das N mais recentes | "Nenhuma atividade deste tipo entre as N mais recentes." |
+| Exportar | "N perfis de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta." (o do kit, sem "simulados"); sem o total, "Perfis de todas as páginas do filtro atual. …" |
 | Exportar | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8 separado por ponto e vírgula." |
+| Filtro de bairro, quando o nome do escolhido não está na lista; também no JSON | "Bairro selecionado" |
+
+**Duas notas ainda sem texto,** porque a proposta não era verdadeira em todos os casos:
+
+- **Mapa com a lista cortada (mais de 500 atividades).** O servidor manda as 500 mais recentes, mas a lista de datas inclui os dias de alerta mais velhos, e cada dia mostra todas as atividades com local daquele dia. Dizer que o mapa usa só as 500 seria falso. Por ora a tela não diz que a lista foi cortada.
+- **Exportação.** Relatos, Apoios e Consertos são dos últimos 365 dias. Emblemas contam desde o cadastro, e Penalidades são de qualquer data. Dizer que "as contagens são dos últimos 365 dias" seria falso. Por ora nem o diálogo nem o arquivo dizem o período.
