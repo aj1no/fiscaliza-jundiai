@@ -140,7 +140,8 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
       aoMudarRecorte()
     })
   }
-  botaoData.addEventListener('click', escolherPeriodo)
+  // As Estatísticas têm o diálogo delas, que escolhe também a referência (aoEscolherPeriodo da barra).
+  botaoData.addEventListener('click', () => (propria?.aoEscolherPeriodo ?? escolherPeriodo)())
 
   const opcao = (v, t) => { const o = no('option', null, t); o.value = v; return o }
 

@@ -55,8 +55,8 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
   const controle = new AbortController()
   const sinal = controle.signal
   let modo = modoDaCamada(rota.consulta.camada)
-  let taxa = false
   const inicial = recorte.atual()
+  let taxa = modo === 'areas' && rota.params?.medida === 'taxa' && inicial.situacao == null // "Ver mapa" das Estatísticas na taxa
   let dimensao = inicial.bairro != null && inicial.categoria == null ? 'c' : 'b'
   let d = null // {pontos, bairros, matriz, resumo}, sempre do mesmo recorte
 

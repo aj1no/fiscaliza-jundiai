@@ -92,6 +92,17 @@ describe('Visão geral', () => {
 })
 
 describe('Mapa', () => {
+  it('aberto pelas Estatísticas na taxa, já mostra a taxa; com situação escolhida, não', async () => {
+    const legenda = async (situacao) => {
+      const recorte = criarRecorte({ hoje: HOJE })
+      recorte.mudar({ situacao })
+      abrir(montarMapa, { recorte, rota: { consulta: { camada: 'bairros' }, params: { medida: 'taxa' } } })
+      await assentar()
+      return raiz.textContent
+    }
+    expect(await legenda(null)).toContain('Taxa = resolvidos ÷ total registrado')
+    expect(await legenda('aberto')).toContain('A escala acompanha o maior total filtrado.')
+  })
   it('em Bairros, o texto sob o mapa some quando a recarga falha e volta com a resposta seguinte', async () => {
     const tela = abrir(montarMapa, { rota: { consulta: { camada: 'bairros' } } })
     await assentar()

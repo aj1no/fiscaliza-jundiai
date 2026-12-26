@@ -27,7 +27,7 @@ const TIPO = {
 }
 const GRUPOS = [['tudo', 'Tudo', () => true], ['relatos', 'Relatos', (e) => e.tipo === 'relato'], ['apoios', 'Apoios', (e) => e.tipo === 'apoio'], ['consertos', 'Consertos', (e) => e.tipo === 'confirmacao']]
 const NOTA = 'Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.'
-const SEM_LISTA = 'A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências.'
+export const SEM_LISTA = 'A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências.'
 const LIVRO = 'Progresso desde o cadastro da conta, com as mesmas regras do aplicativo.'
 const LIVRO_BANIDA = 'Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam a ser calculados.'
 const SEM_PENALIDADES = 'Penalidades só aparecem para quem tem acesso a Penalidades.'

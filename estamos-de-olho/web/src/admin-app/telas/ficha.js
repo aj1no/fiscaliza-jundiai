@@ -18,7 +18,7 @@ import { autorCompleto, nomeDoAutor, pintarLinhaDoTempo, quando, rotuloDaDecisao
 import { falhaDaNota, juntarNotas, pintarNotas, temRascunho } from './ficha-notas.js'
 
 const ABAS = ['Resumo', 'Histórico', 'Notas']
-const VOLTAR = { historico: 'Voltar ao histórico', perfil: 'Voltar ao perfil' }
+const VOLTAR = { historico: 'Voltar ao histórico', perfil: 'Voltar ao perfil', par: 'Voltar ao mapa' }
 
 // ===== acompanhar =====
 // Uma intenção por ocorrência: repetir o que falhou leva a mesma operação. Some na troca de conta.
@@ -51,7 +51,8 @@ const falhaAoAcompanhar = (protocolo, e) => ({ minha: e.message, outra: `O acomp
 // item: { id, … }. sequencia:
 //   lugar(item, sinal) → { anterior, proxima: item|null, fora, rotulo }, a posição na lista de onde a ficha veio;
 //   aoMostrar(item, lugar) e aoMarcar(id, ligado), opcionais; aoMarcar devolve true se o lugar pode ter mudado.
-// modo: 'lista' | 'moderacao' | 'perfil' | 'historico'. contexto(item): o que abre o corpo nos dois últimos.
+// modo: 'lista' | 'moderacao' | 'perfil' | 'historico' | 'par' (as duas de uma recorrência). contexto(item): o que abre o corpo nos três
+// últimos.
 // foco(item): para onde o foco volta ao fechar; reserva(): para onde, se quem abriu também sumiu.
 // abaInicial: a aba aberta primeiro. aoDecidir(): uma decisão mudou o que está atrás da ficha.
 // aoSairDaPrimeira(): a ficha do endereço deixou de ser a aberta.
@@ -63,7 +64,7 @@ export function abrirFicha(primeiro, {
   const daConta = sinalGlobal()
   const lerFicha = criarConsulta(sinal)
   const lerLugar = criarConsulta(sinal)
-  const deFora = modo === 'perfil' || modo === 'historico'
+  const deFora = Object.hasOwn(VOLTAR, modo)
   const altera = can('lista', 'w')
   let item = primeiro
   let ficha = null
@@ -94,7 +95,7 @@ export function abrirFicha(primeiro, {
   ferramentas.append(marca, dispensar)
   const topo = no('div', 'row')
   if (deFora) {
-    const voltar = botao('', icone('arrow-left'), VOLTAR[modo])
+    const voltar = botao('', icone('arrow-left'), modo === 'par' && !can('mapa', 'r') ? 'Voltar às recorrências' : VOLTAR[modo])
     voltar.id = 'back-member'
     voltar.addEventListener('click', () => fechar())
     topo.append(voltar)

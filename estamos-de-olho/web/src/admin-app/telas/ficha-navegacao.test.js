@@ -845,6 +845,16 @@ describe('fotos e saída', () => {
 })
 
 describe('a partir do histórico', () => {
+  it('as duas de uma recorrência: a volta diz para onde, com e sem o mapa, e não há caixa de moderação', async () => {
+    abrir({ modo: 'par' })
+    await assentar()
+    expect([sheet().querySelector('#back-member').textContent, sheet().querySelector('#review-box')]).toEqual(['Voltar ao mapa', null])
+    sheet().querySelector('#back-member').click()
+    await assentar()
+    abrir({ modo: 'par', can: (a) => a === 'lista' })
+    await assentar()
+    expect(sheet().querySelector('#back-member').textContent).toBe('Voltar às recorrências')
+  })
   it('"Voltar ao histórico", a decisão no topo e o autor do relato original', async () => {
     const contexto = document.createElement('div')
     contexto.textContent = 'Relato aprovado'

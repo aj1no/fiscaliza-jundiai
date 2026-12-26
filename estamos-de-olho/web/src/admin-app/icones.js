@@ -77,6 +77,11 @@ import {
   Activity,
   BadgeCheck,
   Award,
+  CalendarRange,
+  Timer,
+  Clock,
+  Hourglass,
+  ArrowLeftRight,
 } from 'lucide'
 
 const MAPA = {
@@ -155,6 +160,11 @@ const MAPA = {
   'activity': Activity,
   'badge-check': BadgeCheck,
   'award': Award,
+  'calendar-range': CalendarRange,
+  'timer': Timer,
+  'clock': Clock,
+  'hourglass': Hourglass,
+  'arrow-left-right': ArrowLeftRight,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

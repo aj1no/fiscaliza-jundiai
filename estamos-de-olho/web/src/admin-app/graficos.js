@@ -69,7 +69,7 @@ export function linhasDaTabela(caixas, mostrar, passo) {
 }
 
 // ===== DOM =====
-const svg = (tag, atributos = {}, texto) => {
+export const svg = (tag, atributos = {}, texto) => {
   const e = document.createElementNS('http://www.w3.org/2000/svg', tag)
   for (const [k, v] of Object.entries(atributos)) e.setAttribute(k, v)
   if (texto !== undefined) e.textContent = texto
