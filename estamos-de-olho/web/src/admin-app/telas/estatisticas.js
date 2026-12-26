@@ -191,9 +191,13 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
   }
   // Dos grupos, num indicador só: uma linha por motivo que aparece entre eles. → { linhas, idDe(grupo) }
   function motivosDosGrupos(id, grupos, chave) {
-    const idDe = (g) => (analise.referencia.valida && g.variacao[chave] == null ? `${id}-${g.motivos[chave] === 'base_zero' ? 'base_zero' : 'sem_valor'}` : null)
-    const ids = new Set(grupos.map(idDe))
-    return { idDe, linhas: ['base_zero', 'sem_valor'].filter((m) => ids.has(`${id}-${m}`)).map((m) => linhaDoMotivo(`${id}-${m}`, motivoOndeFalta(m))) }
+    const falta = grupos.filter((g) => analise.referencia.valida && g.variacao[chave] == null)
+    // Com filtro de situação a taxa falta em todos, e não por causa do grupo: vale o motivo da análise.
+    const taxaInteira = chave === 'taxa' && analise.filtros.situacao != null
+    const motivoDe = (g) => (g.motivos[chave] === 'base_zero' ? 'base_zero' : 'sem_valor')
+    const idDe = (g) => (falta.includes(g) ? (taxaInteira ? id : `${id}-${motivoDe(g)}`) : null)
+    if (taxaInteira) return { idDe, linhas: falta.length ? [linhaDoMotivo(id, `${SEM_COMPARACAO} · ${TAXA_COM_SITUACAO}`)] : [] }
+    return { idDe, linhas: ['base_zero', 'sem_valor'].filter((m) => falta.some((g) => motivoDe(g) === m)).map((m) => linhaDoMotivo(`${id}-${m}`, motivoOndeFalta(m))) }
   }
   function cartoes() {
     const motivos = motivosDosIndicadores()

@@ -222,6 +222,13 @@ describe('sem comparação', () => {
     responder = (n, a) => resposta(a, { filtros: { ...a.p_filtros, situacao: 'aberto' }, atual: medidas(9, { taxa: null }), anterior: medidas(9, { taxa: null }), variacao: { ...VAR, taxa: null }, motivos: { taxa: 'sem_valor' } })
     await abrir()
     expect(raiz.querySelector('.stat-note').textContent).toContain('A taxa inclui todas as situações.')
+    // Nos grupos a taxa falta em todos, e pelo mesmo motivo: a linha não pode dizer que eles não têm valor.
+    const semTaxa = (g) => ({ ...g, variacao: { ...VAR, taxa: null }, motivos: { taxa: 'sem_valor' } })
+    responder = (n, a) => resposta(a, { filtros: { ...a.p_filtros, situacao: 'aberto' }, por_bairro: resposta(a).por_bairro.map(semTaxa) })
+    mudar({ bairro: 2 }); await assentar()
+    await clicar(comDado(raiz, 'indicator', 'taxa'))
+    expect(faltas()).toEqual(['Sem comparação · A taxa inclui todas as situações.'])
+    expect(id(raiz.querySelector('.stat-line').getAttribute('aria-describedby')).textContent).toBe(faltas()[0])
   })
 })
 
