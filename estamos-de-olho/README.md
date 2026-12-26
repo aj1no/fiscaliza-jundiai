@@ -34,6 +34,10 @@ npm run build    # gera web/dist
 
 O service worker só é registrado no build de produção (`npm run build` + `npm run preview`), nunca no `npm run dev`. Para regenerar os ícones do PWA: `node scripts/gerar-icones.mjs`.
 
+### Mapa-base
+
+O mapa de fundo não vem no repositório. Os arquivos `jundiai.pmtiles`, `busca.json`, `linhas.json` e `locais.json`, de `web/public/juntos/`, foram feitos com dados do GeoJundiaí e só entram aqui com permissão por escrito da Prefeitura para redistribuir. Sem eles, o build funciona, mas o mapa abre em branco. As imagens de prova em que esse mapa aparece também ficam de fora: os documentos citam algumas que não estão no repositório.
+
 ### Dados de teste (só no computador)
 
 Com o Supabase local rodando, a partir de `estamos-de-olho/web/`:
