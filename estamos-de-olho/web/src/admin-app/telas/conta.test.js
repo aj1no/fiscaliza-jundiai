@@ -118,6 +118,17 @@ describe('lista', () => {
     responder = () => atividade({ itens: ITENS.slice(0, 1), total: 700, alertas: [] })
     await abrir()
     expect(texto()).toContain('as 1 mais recentes de 700')
+    // Há 4 relatos, todos mais velhos que os que vieram.
+    aba(1).click(); await assentar()
+    expect(texto()).toContain('Nenhuma atividade deste tipo entre as 1 mais recentes.')
+    expect(texto()).not.toContain('neste grupo')
+    // Ligadas ao alerta: a contagem é zero, e a frase de sempre é verdadeira.
+    aba(3).click(); await assentar()
+    expect(texto()).toContain('Nenhuma atividade neste grupo.')
+  })
+  it('sem corte, a aba vazia diz só que não há nada no grupo', async () => {
+    responder = () => atividade({ itens: ITENS.slice(0, 1), total: 1, alertas: [], contagens: { relatos: 0, confirmacoes: 0, apoios: 1, alertas: 0 } })
+    await abrir()
     aba(1).click(); await assentar()
     expect(texto()).toContain('Nenhuma atividade neste grupo.')
   })

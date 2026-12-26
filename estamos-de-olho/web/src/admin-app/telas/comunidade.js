@@ -302,9 +302,9 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
   return {
     aoDecidir: lerTudo,
     async exportar() {
+      if (exportando) return
       // O arquivo diz o nome do bairro: sem os nomes, eles são lidos agora.
       if (escolhas.bairro != null && !bairros) {
-        if (exportando) return
         exportando = true
         try { await lerBairros() } catch (e) { if (!sinal.aborted) avisar(e.message); return } finally { exportando = false }
         if (sinal.aborted) return

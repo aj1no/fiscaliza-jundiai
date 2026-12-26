@@ -136,7 +136,12 @@ export function abrirAtividade(conta, { dados, alerta = null, trecho = null, dir
     if (!atividade) { lista.setAttribute('aria-busy', 'true'); return lista.replaceChildren(carregando()) }
     lista.removeAttribute('aria-busy')
     const itens = atividade.itens.filter(ABAS[aba][1])
-    if (!itens.length) return lista.replaceChildren(vazio('Nenhuma atividade neste grupo.'))
+    if (!itens.length) {
+      // As deste tipo podem ser mais velhas que as que o servidor mandou.
+      const { itens: vieram, total, contagens } = atividade
+      const fora = total > vieram.length && ABAS[aba][2](contagens, mapa.pontas()) > 0
+      return lista.replaceChildren(vazio(fora ? `Nenhuma atividade deste tipo entre as ${numero(vieram.length)} mais recentes.` : 'Nenhuma atividade neste grupo.'))
+    }
     lista.replaceChildren(...(noMapa ? mapa.pintar(itens, ABAS[aba][1], aba === 0 || aba === 3) : pintarLista(itens)))
     lista.scrollTop = 0
   }

@@ -241,5 +241,5 @@ export function criarMapaDaAtividade({ conta_id, dados, sinal, direto = false, a
     return [barra, regra, grade, par, no('small', 'geo-caution', avisoDoTraco(r.incerteza_m))]
   }
 
-  return { receber, mirar, pintar, soltar }
+  return { receber, mirar, pintar, soltar, pontas: () => pontas }
 }

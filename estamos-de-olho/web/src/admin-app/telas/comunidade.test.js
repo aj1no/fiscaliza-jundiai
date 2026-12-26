@@ -287,6 +287,18 @@ describe('falhas, perfil e exportação', () => {
     await tela.exportar()
     expect(vezes).toBe(2)
   })
+  it('os bairros da abertura da tela chegam entre os dois cliques: ainda um diálogo só', async () => {
+    await abrir(); await mudar(bairro(), '7'); tela.dispose()
+    const certo = responder; const [daTela, doClique] = [adiada(), adiada()]; const filas = [daTela, doClique]
+    responder = (n, a) => (n === 'admin_comunidade_bairros' ? filas.shift().promessa : certo(n, a))
+    await abrir()
+    vezes = 0
+    const a = tela.exportar()
+    daTela.ok(BAIRROS); await assentar()
+    const b = tela.exportar()
+    doClique.ok(BAIRROS); await a; await b
+    expect(vezes).toBe(1)
+  })
   it('o nível do emblema está no nome da imagem, e não só na dica', async () => {
     await abrir()
     expect(linhas()[0].querySelectorAll('img').map((i) => i.alt)).toEqual(['Confirmador · Nível 2', 'Pioneiro · Nível 1', 'Primeiro relato'])
