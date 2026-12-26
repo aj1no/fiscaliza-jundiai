@@ -124,6 +124,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
   const areas = [GERAL, HORARIOS, RECORRENCIAS].map(() => no('div', 'corpo'))
   const [areaGeral, areaHorarios, areaPares] = areas
   const nota = no('p', 'stat-note')
+  nota.id = 'stat-note'
   areaGeral.append(carregando())
   moldura.append(abas, ...areas, nota)
   raiz.replaceChildren(moldura)
@@ -175,7 +176,26 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     if (g.variacao[chave] == null) e.title = motivoDaVariacao(chave, g.motivos, analise)
     return e
   }
+  // O motivo por extenso, sob a tabela ou a lista, só quando falta alguma variação: a dica do title não chega ao toque nem ao teclado.
+  const linhaDoMotivo = (id, texto) => { const p = no('p', 'sem-comparacao', `${SEM_COMPARACAO} · ${texto}`); p.id = id; return p }
+  // Dos indicadores da tabela: uma linha por motivo, com os nomes. → [{ id, chaves, texto }]
+  function motivosDosIndicadores() {
+    if (!analise.referencia.valida) return []
+    const porMotivo = new Map()
+    for (const { chave } of indicadores()) {
+      if (analise.variacao[chave] != null) continue
+      const m = motivoDaVariacao(chave, analise.motivos, analise)
+      porMotivo.set(m, [...(porMotivo.get(m) ?? []), chave])
+    }
+    return [...porMotivo.values()].map((chaves, i) => ({ id: `motivo-${i}`, chaves, texto: `${chaves.map((k) => indicador(k).nome).join(', ')}. ${motivoDaVariacao(chaves[0], analise.motivos, analise, chaves.length > 1)}` }))
+  }
+  // Dos grupos, num indicador só, o motivo é o mesmo em todos. → a linha, ou nada
+  function motivoDosGrupos(id, grupos, chave) {
+    const g = analise.referencia.valida && grupos.find((x) => x.variacao[chave] == null)
+    return g ? [linhaDoMotivo(id, motivoDaVariacao(chave, g.motivos, analise))] : []
+  }
   function cartoes() {
+    const motivos = motivosDosIndicadores()
     const m = no('div', 'metrics stat-kpi')
     m.append(...INDICADORES.slice(0, 4).map((i) => {
       const topo = no('span')
@@ -186,6 +206,8 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       const b = botao('metric', topo, no('strong', null, textoDoValor(i.chave, analise.atual[i.chave])), pe)
       b.dataset.indicator = i.chave
       b.dataset.foco = 'kpi-' + i.chave
+      const motivo = analise.referencia.valida ? motivos.find((x) => x.chaves.includes(i.chave))?.id : analise.referencia.modo !== 'nenhum' && nota.id
+      if (motivo) b.setAttribute('aria-describedby', motivo)
       b.setAttribute('aria-pressed', String(i.chave === estado.indicador))
       b.addEventListener('click', livre(() => escolherIndicador(i.chave, GERAL)))
       return b
@@ -207,10 +229,13 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     area.id = 'series-area'
     const detalhes = no('div', 'point-info')
     detalhes.id = 'bin-details'
-    c.append(legenda, area, detalhes)
+    const parcial = no('p', 'info')
+    parcial.id = 'trend-partial'
+    parcial.hidden = true
+    c.append(legenda, area, detalhes, parcial)
     const { serie: caixas, passo: p } = analise
     const chave = estado.indicador
-    redesenhar = () => desenharSerie(area, detalhes, { caixas, chave, passo: p, aoAbrir: veLista ? livre((x) => abrirLista({ de: x.de, ate: x.ate })) : null })
+    redesenhar = () => desenharSerie(area, detalhes, { caixas, chave, passo: p, nota: parcial, aoAbrir: veLista ? livre((x) => abrirLista({ de: x.de, ate: x.ate })) : null })
     return c
   }
 
@@ -265,6 +290,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     const itens = dosGrupos(dimensao).slice(0, 5)
     if (!itens.length) { c.append(vazio('Sem dados para este indicador.')); return c }
     const maior = chave === 'taxa' ? 100 : Math.max(...itens.map((g) => g.atual[chave]), 1)
+    const motivo = motivoDosGrupos(`motivo-${dimensao}`, itens, chave)
     c.append(...itens.map((g, i) => {
       const linha = no('div', 'row')
       linha.append(no('span', null, nomeDoGrupo(g, dimensao)), no('b', null, textoDoValor(chave, g.atual[chave])))
@@ -272,8 +298,9 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       corpo.append(linha, trilho((100 * g.atual[chave]) / maior))
       const b = botao('stat-line', dimensao === 'bairro' ? no('b', null, String(i + 1).padStart(2, '0')) : arte(g.categoria), corpo)
       if (analise.referencia.valida) b.append(variacao('small', chave, g))
+      if (motivo.length && g.variacao[chave] == null) b.setAttribute('aria-describedby', motivo[0].id)
       return botaoDoGrupo(b, g, dimensao, 'rank')
-    }))
+    }), ...motivo)
     return c
   }
 
@@ -289,7 +316,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       const b = link(i.nome + ' ↗', () => escolherIndicador(i.chave, GERAL, true))
       b.dataset.foco = 'ind-' + i.chave
       return [b, textoDoValor(i.chave, analise.atual[i.chave]), ...comparadas(i.chave, analise)]
-    })))
+    })), ...motivosDosIndicadores().map((m) => linhaDoMotivo(m.id, m.texto)))
     return c
   }
   function tabelaDosGrupos() {
@@ -307,7 +334,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
         botaoDoGrupo(botao('', nomeDoGrupo(g, dimensao) + ' ↗'), g, dimensao, 'grupo'),
         no('b', null, textoDoValor(chave, g.atual[chave])), ...comparadas(chave, g), ...outras.map((k) => textoDoValor(k, g.atual[k])),
       ]),
-    ) : vazio())
+    ) : vazio(), ...motivoDosGrupos('motivo-grupos', grupos, chave))
     return c
   }
 
@@ -329,6 +356,8 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
     ;(mesmo ?? abas.querySelectorAll('button')[estado.aba]).focus({ preventScroll: true })
   }
 
+  // "Tentar novamente" some com a resposta: o foco passa antes para a aba.
+  const erroDaAba = (e, tentar) => estadoDoErro(e, () => { abas.querySelectorAll('button')[estado.aba].focus({ preventScroll: true }); tentar() })
   const blocoGeral = criarBloco({
     alvos: [areaGeral, nota, comparar],
     sinal,
@@ -352,7 +381,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       pintarBarra()
       redesenhar = null
       observador.disconnect()
-      areaGeral.replaceChildren(estadoDoErro(e, tentar))
+      areaGeral.replaceChildren(erroDaAba(e, tentar))
     },
   })
 
@@ -377,12 +406,17 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
         const passo = SETAS[e.key]
         if (!passo) return
         e.preventDefault()
-        botoes[Math.max(0, Math.min(6, x.dia + passo[0])) * 8 + Math.max(0, Math.min(7, x.faixa + passo[1]))].focus()
+        const i = Math.max(0, Math.min(6, x.dia + passo[0])) * 8 + Math.max(0, Math.min(7, x.faixa + passo[1]))
+        pararEm(i)
+        botoes[i].focus()
       })
       return b
     })
     botoes.forEach((b, i) => { if (i % 8 === 0) grade.append(no('b', null, DIAS_DA_SEMANA[i / 8])); grade.append(b) })
+    // Uma parada só do Tab: a casa escolhida, ou a que as setas alcançaram.
+    const pararEm = (i) => botoes.forEach((b, j) => { b.tabIndex = i === j ? 0 : -1 })
     function escolher(x) {
+      pararEm(r.celulas.indexOf(x))
       r.celulas.forEach((y, i) => botoes[i].setAttribute('aria-pressed', String(y === x)))
       dizer.textContent = [
         DIAS_DA_SEMANA[x.dia], `${3 * x.faixa}h até ${3 * (x.faixa + 1)}h`, contagem(x.atual, 'ocorrência', 'ocorrências'),
@@ -404,7 +438,7 @@ export function montarEstatisticas({ raiz, dados, cliente, can, recorte, rota, n
       return { p, r: await dados.rpc('admin_estatisticas_horarios', p, { sinal: s }) }
     },
     pintar({ p, r }) { horariosDe = JSON.stringify(p); pintarHorarios(r) },
-    aoFalhar: (e, tentar) => areaHorarios.replaceChildren(estadoDoErro(e, tentar)),
+    aoFalhar: (e, tentar) => areaHorarios.replaceChildren(erroDaAba(e, tentar)),
   })
 
   // ===== comparar períodos =====

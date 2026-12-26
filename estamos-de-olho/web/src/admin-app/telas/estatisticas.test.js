@@ -13,6 +13,7 @@ vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElemen
 vi.mock('./recorrencias.js', () => ({ montarRecorrencias: (op) => { const r = { ...op, carregar: vi.fn(), dispose: vi.fn(), aoMudarTema: vi.fn(), falhou: () => false, exportacao: () => ({ raio: 50, escopo: 'todos', ordem: 'perto', outroConserto: true }) }; pares.push(r); op.raiz.textContent = 'RECORRENCIAS'; return r } }))
 vi.mock('../shell.js', () => ({ modelo: () => modeloDoDialogo() }))
 const { montarEstatisticas } = await import('./estatisticas.js')
+const { abrirExportacao } = await import('../exportar.js')
 
 // O template de admin.html, montado nó a nó.
 function modeloDoDialogo() {
@@ -117,6 +118,21 @@ describe('Visão geral das Estatísticas', () => {
     expect(de('admin_estatisticas').at(-1).p_passo).toBe(7)
     expect(id('bin-details').textContent).toContain('Intervalo parcial: 2 de 7 dias')
   })
+  it('o primeiro intervalo parcial é dito sob o gráfico, com o cursor no último ponto; sem parcial, nada', async () => {
+    const parcial = () => id('trend-partial')
+    await abrir()
+    expect([parcial().hidden, parcial().textContent]).toEqual([true, ''])
+    const [, , fim] = resposta({ p_passo: 1 }).serie
+    responder = (n, a) => resposta(a, { serie: [{ de: '2026-11-23', ate: '2026-11-24', parcial: true, anterior_de: '2026-10-24', anterior_ate: '2026-10-25', atual: medidas(3, { taxa: null }), anterior: medidas(2, { taxa: null }) }, { ...fim, de: '2026-12-16', atual: medidas(50, { taxa: null }), anterior: medidas(40, { taxa: null }) }] })
+    id('bin-size').value = '7'; id('bin-size').disparar('change'); await assentar()
+    expect(id('bin-details').textContent).toContain('16 dez – 22 dez · 50')
+    expect(id('bin-details').textContent).not.toContain('parcial')
+    expect([parcial().hidden, parcial().textContent]).toEqual([false, '23 nov – 24 nov · Intervalo parcial: 2 de 7 dias'])
+    // sem linha nenhuma no gráfico, não há intervalo para explicar
+    await clicar(comDado(raiz, 'indicator', 'taxa'))
+    expect(id('series-area').textContent).toBe('Sem dados para este indicador.')
+    expect(parcial().hidden).toBe(true)
+  })
 })
 
 describe('a série com teclado', () => {
@@ -163,6 +179,36 @@ describe('sem comparação', () => {
     const b = raiz.querySelectorAll('.metric')[0].querySelector('b')
     expect([b.textContent, b.title]).toEqual(['Sem comparação', 'Este indicador é zero na referência.'])
   })
+  const faltas = () => raiz.querySelectorAll('.sem-comparacao').map((p) => p.textContent)
+  it('o motivo é texto à vista sob a tabela, e o cartão aponta para ele; com comparação, nada muda', async () => {
+    await abrir()
+    expect(faltas()).toEqual([])
+    expect(raiz.querySelectorAll('.metric').map((m) => m.getAttribute('aria-describedby'))).toEqual([null, null, null, null])
+    responder = (n, a) => resposta(a, { anterior: medidas(0), variacao: { ...VAR, recebidos: null, participantes: null, mediana_dias: null }, motivos: { recebidos: 'base_zero', participantes: 'base_zero', mediana_dias: 'sem_valor' } })
+    mudar({ bairro: 2 }); await assentar()
+    expect(faltas()).toEqual(['Sem comparação · Ocorrências recebidas, Participantes. Estes indicadores são zero na referência.', 'Sem comparação · Tempo mediano. Este indicador não tem valor em pelo menos um dos períodos.'])
+    const dito = (k) => id(comDado(raiz, 'indicator', k).getAttribute('aria-describedby'))?.textContent
+    expect(dito('recebidos')).toContain('são zero na referência')
+    expect(dito('mediana_dias')).toContain('não tem valor')
+    expect(comDado(raiz, 'indicator', 'taxa').getAttribute('aria-describedby')).toBe(null)
+  })
+  it('nos grupos, o motivo sob a lista e sob a tabela', async () => {
+    const zerado = (g, i) => (i ? g : { ...g, variacao: { ...VAR, recebidos: null }, motivos: { recebidos: 'base_zero' } })
+    responder = (n, a) => resposta(a, { por_bairro: resposta(a).por_bairro.map(zerado) })
+    await abrir()
+    const MOTIVO = 'Sem comparação · Este indicador é zero na referência.'
+    expect(faltas()).toEqual([MOTIVO])
+    const [primeira, segunda] = raiz.querySelectorAll('.stat-line')
+    expect(id(primeira.getAttribute('aria-describedby')).textContent).toBe(MOTIVO)
+    expect(segunda.getAttribute('aria-describedby')).toBe(null)
+    await clicar(aba(1))
+    expect(faltas()).toEqual([MOTIVO])
+  })
+  it('sem referência, o cartão "Sem comparação" aponta para o motivo no rodapé', async () => {
+    responder = (n, a) => resposta(a, semReferencia)
+    await abrir()
+    expect(id(raiz.querySelector('.metric').getAttribute('aria-describedby'))).toBe(raiz.querySelector('.stat-note'))
+  })
   it('taxa nula por causa do filtro de situação: a tela explica', async () => {
     responder = (n, a) => resposta(a, { filtros: { ...a.p_filtros, situacao: 'aberto' }, atual: medidas(9, { taxa: null }), anterior: medidas(9, { taxa: null }), variacao: { ...VAR, taxa: null }, motivos: { taxa: 'sem_valor' } })
     await abrir()
@@ -191,7 +237,7 @@ describe('diálogo de comparação', () => {
     await abrir()
     await clicar(barra.depois[1])
     comDado(d(), 'window', 90).click()
-    expect(d().querySelector('p').textContent).not.toBe(undefined)
+    expect(campo('stats-dates').querySelector('p').textContent).toBe('Dois períodos de 90 dias, alinhados pelo primeiro dia.')
     await aplicar()
     expect(de('admin_estatisticas').at(-1)).toMatchObject({ p_passo: 7, p_filtros: { de: '2026-09-24', ate: HOJE } })
     expect(barra.depois[0].hidden).toBe(false)
@@ -246,6 +292,17 @@ describe('Dias e horários', () => {
     mudar({ bairro: 2 }); await assentar()
     expect(de('admin_estatisticas_horarios').at(-1).p_filtros.bairro).toBe(2)
   })
+  it('a grade é uma parada só do Tab: a casa escolhida, e depois a que as setas alcançam', async () => {
+    await abrir()
+    await clicar(aba(2))
+    const parada = () => raiz.querySelectorAll('button').filter((b) => b.dataset.cell && b.tabIndex === 0).map((b) => b.dataset.cell)
+    expect(raiz.querySelectorAll('button').filter((b) => b.dataset.cell && b.tabIndex === -1)).toHaveLength(55)
+    expect(parada()).toEqual(['0,7'])
+    comDado(raiz, 'cell', '0,7').disparar('keydown', { key: 'ArrowDown', preventDefault() {} })
+    expect(parada()).toEqual(['1,7'])
+    comDado(raiz, 'cell', '3,3').click()
+    expect(parada()).toEqual(['3,3'])
+  })
   it('erro da grade fica nela, com nova tentativa', async () => {
     await abrir()
     const antes = responder
@@ -253,8 +310,10 @@ describe('Dias e horários', () => {
     await clicar(aba(2))
     expect(texto()).toContain('O servidor demorou demais para responder.')
     responder = antes
+    comTexto(raiz, 'button', 'Tentar novamente').focus()
     await clicar(comTexto(raiz, 'button', 'Tentar novamente'))
     expect(id('cell-info').textContent).toContain('44 ocorrências')
+    expect(document.activeElement).toBe(aba(2)) // o botão sumiu: o foco fica na aba, e não no corpo da página
   })
 })
 
@@ -297,6 +356,45 @@ describe('exportação', () => {
     await clicar(aba(3))
     tela.exportar()
     expect(exportado).toMatchObject({ tipo: 'insight-points', semTipos: [], filtros: { raio: 50, escopo: 'todos', ordem: 'perto' }, aviso: 'O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela.' })
+  })
+  const AVISO = 'O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela.'
+  const REFERENCIA = ' · Referência de 24/10/2026 – 22/11/2026.'
+  async function dialogo(letras, dados = {}) {
+    await abrir(letras)
+    await clicar(aba(3))
+    tela.exportar()
+    abrirExportacao({ area: 'estatisticas', dados, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), recorte: recorte.atual(), avisar() {}, ...exportado })
+    const d = document.querySelector('dialog')
+    const tipo = d.querySelector('#kind')
+    return { d, tipo, frase: () => d.querySelectorAll('p')[1].textContent, escolher(v) { tipo.value = v; tipo.disparar('change') } }
+  }
+  it('o diálogo só fala do par no arquivo de pares, e só fala da referência no arquivo que a leva', async () => {
+    const { tipo, frase, escolher } = await dialogo(TUDO)
+    expect(tipo.children.map((o) => [o.value, o.textContent])[0]).toEqual(['insight-points', 'Pares e prazos'])
+    expect([frase().includes(AVISO), frase().includes(REFERENCIA)]).toEqual([true, true])
+    for (const [v, ref] of [['insight', true], ['insight-groups', true], ['insight-days', true], ['insight-hours', true], ['all', false]]) {
+      escolher(v)
+      expect([v, frase().includes(AVISO), frase().includes('Referência')]).toEqual([v, false, ref])
+    }
+    expect(frase()).toBe('23/11/2026 – 22/12/2026. Os filtros de bairro e categoria serão mantidos.')
+    escolher('insight-points')
+    expect(frase()).toContain(AVISO)
+  })
+  it('sem lista R não há arquivo de pares, e o aviso dele não aparece', async () => {
+    const { tipo, frase } = await dialogo({ estatisticas: 'RX', mapa: 'R' })
+    expect(tipo.children.map((o) => o.value)).not.toContain('insight-points')
+    expect(frase()).not.toContain('par automático')
+  })
+  it('o JSON das ocorrências detalhadas não diz ter referência', async () => {
+    let gerado
+    vi.stubGlobal('Blob', class { constructor([t]) { gerado = JSON.parse(t) } })
+    vi.stubGlobal('URL', { createObjectURL: () => 'blob:x', revokeObjectURL() {} })
+    const { d, escolher } = await dialogo(TUDO, { rpc: async (nome) => (nome === 'admin_exportar' ? { colunas: [], linhas: [{}], total: 1, paginas: 1, impressao: 'x' } : {}) })
+    escolher('all')
+    d.querySelector('#format').value = 'json'
+    d.querySelector('#save').click()
+    await assentar(); await assentar()
+    expect([gerado.de, gerado.referencia]).toEqual(['2026-11-23', null])
   })
   it('sem a resposta do filtro à vista, não exporta o total de outro', async () => {
     await abrir()

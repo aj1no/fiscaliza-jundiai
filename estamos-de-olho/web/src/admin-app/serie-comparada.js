@@ -1,6 +1,7 @@
 // O gráfico das Estatísticas (kit: chart, inteligencia.js): um indicador no período e, tracejado, na referência. Uma régua
 // invisível por cima dele leva o cursor com o mouse e com o teclado; a linha embaixo diz os valores do intervalo escolhido.
-// Intervalo sem valor (taxa sem ocorrência, tempo sem conserto) é um buraco na linha, não um zero.
+// O primeiro intervalo, quando é menor que os outros, é dito numa linha sempre à vista (como na Visão geral): sem ela, a curva
+// parece começar baixa. Intervalo sem valor (taxa sem ocorrência, tempo sem conserto) é um buraco na linha, não um zero.
 import { no } from '../dom.js'
 import { textoDoValor } from './comparacao.js'
 import { diaCurto, numero } from './formato.js'
@@ -11,11 +12,14 @@ const ESQUERDA = 43
 const ALTURA = 202
 export const curtas = (de, ate) => diaCurto(de) + (de === ate ? '' : ' – ' + diaCurto(ate))
 
-// alvo: #series-area; detalhes: #bin-details. aoAbrir(caixa) ou nulo: quem não vê a lista não abre nada.
-export function desenharSerie(alvo, detalhes, { caixas, chave, passo, aoAbrir }) {
+// alvo: #series-area; detalhes: #bin-details; nota: a linha do intervalo parcial. aoAbrir(caixa) ou nulo: quem não vê a lista não abre nada.
+export function desenharSerie(alvo, detalhes, { caixas, chave, passo, aoAbrir, nota }) {
   const taxa = chave === 'taxa'
   const n = caixas.length
   const valores = caixas.flatMap((c) => [c.atual[chave], c.anterior?.[chave]]).filter((v) => v != null)
+  const primeira = rotuloDaCaixa(caixas[0], passo)
+  nota.hidden = !primeira.parcial || !valores.length
+  nota.textContent = nota.hidden ? '' : `${primeira.datas} · ${primeira.parcial}`
   if (!valores.length) {
     alvo.replaceChildren(vazio('Sem dados para este indicador.'))
     detalhes.replaceChildren()

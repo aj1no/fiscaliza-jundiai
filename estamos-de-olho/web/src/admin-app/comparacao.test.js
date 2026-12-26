@@ -72,7 +72,7 @@ describe('valores e variações', () => {
   it('o motivo de cada variação que falta', () => {
     const r = { referencia: { valida: true }, filtros: { situacao: null }, inicio_dados: '2026-03-10' }
     expect(motivoDaVariacao('recebidos', { recebidos: 'base_zero' }, r)).toBe('Este indicador é zero na referência.')
-    expect(motivoDaVariacao('taxa', { taxa: 'sem_valor' }, r)).toBe('Este indicador não tem valor em um dos períodos.')
+    expect(motivoDaVariacao('taxa', { taxa: 'sem_valor' }, r)).toBe('Este indicador não tem valor em pelo menos um dos períodos.')
     expect(motivoDaVariacao('taxa', { taxa: 'sem_valor' }, { ...r, filtros: { situacao: 'aberto' } })).toBe('A taxa inclui todas as situações.')
     expect(motivoDaVariacao('recebidos', {}, { ...r, referencia: { valida: false, modo: 'auto', motivo: 'antes_do_inicio' } })).toBe('O período anterior começa antes do primeiro registro (10/03/2026).')
   })

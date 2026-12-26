@@ -17,7 +17,7 @@ const VIDA_DA_URL_MS = 30000
 
 // Os tipos de app.exportacoes_permitidas. `all` e `insight-points` são uma linha por ocorrência: exigem também lista R.
 const TIPOS = [['all', 'Ocorrências detalhadas'], ['matrix', 'Bairros por categoria'], ['d', 'Evolução diária'], ['c', 'Resumo por categoria'], ['b', 'Resumo por bairro']]
-const DAS_ESTATISTICAS = [['insight-points', 'Pontos e prazos · filtro atual'], ['insight', 'Comparação de indicadores'], ['insight-groups', 'Bairros e categorias'], ['insight-days', 'Evolução do indicador'], ['insight-hours', 'Dias e horários'], ['all', 'Ocorrências detalhadas']]
+const DAS_ESTATISTICAS = [['insight-points', 'Pares e prazos'], ['insight', 'Comparação de indicadores'], ['insight-groups', 'Bairros e categorias'], ['insight-days', 'Evolução do indicador'], ['insight-hours', 'Dias e horários'], ['all', 'Ocorrências detalhadas']]
 const TIPOS_DA_AREA = { geral: TIPOS, mapa: TIPOS, lista: TIPOS, comunidade: [['diretorio', 'Diretório de participantes']], estatisticas: DAS_ESTATISTICAS }
 const DETALHADOS = ['all', 'insight-points']
 export const tiposPermitidos = (area, can) =>
@@ -178,7 +178,7 @@ const opcoes = (id, rotulo, itens, escolhida) => {
 // total: ocorrências do recorte na tela (null enquanto não se sabe). tipo: o conteúdo já escolhido. filtros: o que
 // vai ao servidor, quando não é só o recorte (a lista). dia: o do registro da ocorrência achada pelo protocolo fora
 // do período; o diálogo e o arquivo dizem esse dia, que é o que o servidor usa. Das Estatísticas: referencia, o período com que
-// ela compara; semTipos, os conteúdos que não são da aba à vista; aviso, o que o arquivo tem de diferente da tela.
+// ela compara; semTipos, os conteúdos que não são da aba à vista; aviso, o que o arquivo de pares tem de diferente da tela.
 export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, filtros, nomeBairro, total, dia, referencia, semTipos = [], aviso, avisar }) {
   const tipos = tiposPermitidos(area, can).filter(([t]) => !semTipos.includes(t))
   if (!tipos.length) return
@@ -187,11 +187,21 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
   const datas = dia ? `registrada em ${dataDoDia(dia)}, fora do período escolhido` : `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
   const oQue = dia && !total ? `Nenhuma ocorrência nesta aba. A do protocolo foi ${datas}` : `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}`
   const pessoas = area === 'comunidade'
-  const p = no('p', null, area === 'estatisticas'
-    ? `${frasePeriodos(recorte.de, recorte.ate)}${referencia ? ` · Referência de ${frasePeriodos(referencia.de, referencia.ate)}` : ''}. Os filtros de bairro e categoria serão mantidos.${aviso ? ' ' + aviso : ''}`
+  // As ocorrências detalhadas são só as do período principal; os outros arquivos das Estatísticas levam a referência.
+  const referenciaDo = (t) => (t === 'all' ? null : referencia)
+  const daAnalise = (t) => {
+    const ref = referenciaDo(t)
+    return `${frasePeriodos(recorte.de, recorte.ate)}${ref ? ` · Referência de ${frasePeriodos(ref.de, ref.ate)}` : ''}. Os filtros de bairro e categoria serão mantidos.${aviso && t === 'insight-points' ? ' ' + aviso : ''}`
+  }
+  const p = no('p', null, area === 'estatisticas' ? ''
     : pessoas ? `${total == null ? 'Perfis' : contagem(total, 'perfil', 'perfis')} de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta.`
     : `${oQue}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
   const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipos.some(([t]) => t === tipo) ? tipo : null)
+  if (area === 'estatisticas') {
+    const dizer = () => { p.textContent = daAnalise(sTipo.value) }
+    sTipo.addEventListener('change', dizer)
+    dizer()
+  }
   const [lFormato, sFormato] = opcoes('format', 'Formato', [['csv', 'CSV para Excel e Planilhas Google'], ['json', 'JSON para análise']])
   const nota = no('div', 'info')
   nota.append(icone('info'), no('span', null, `${pessoas ? 'Inclui apelido e número da conta, sem e-mail nem telefone.' : `Sem dados de conta dos moradores. ${area === 'lista' ? 'Recusadas e expiradas entram conforme a aba.' : 'Recusadas não entram.'}`} CSV em UTF-8 separado por ponto e vírgula.`))
@@ -215,7 +225,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
     texto.textContent = 'Preparando…'
     try {
       const r = await exportar({
-        dados, area, tipo: sTipo.value, formato: sFormato.value, recorte, filtros, nomeBairro, referencia, sinal: controle.signal,
+        dados, area, tipo: sTipo.value, formato: sFormato.value, recorte, filtros, nomeBairro, referencia: referenciaDo(sTipo.value), sinal: controle.signal,
         aoAvancar: (n, de) => { texto.textContent = `Preparando… ${numero(n)} de ${numero(de)}` },
       })
       fechar()

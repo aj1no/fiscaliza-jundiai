@@ -38,10 +38,12 @@ export function motivoDaReferencia({ modo, valida, motivo }, inicioDados) {
   }[motivo] ?? 'Referência indisponível no histórico de 365 dias.'
 }
 // Por que falta a variação de um indicador. motivos: os do servidor; r: a resposta de admin_estatisticas.
-export function motivoDaVariacao(chave, motivos, r) {
+// varios: a frase fala de mais de um indicador.
+export function motivoDaVariacao(chave, motivos, r, varios = false) {
   if (!r.referencia.valida) return motivoDaReferencia(r.referencia, r.inicio_dados)
   if (chave === 'taxa' && r.filtros.situacao != null) return TAXA_COM_SITUACAO
-  return motivos[chave] === 'base_zero' ? 'Este indicador é zero na referência.' : 'Este indicador não tem valor em um dos períodos.'
+  if (varios) return motivos[chave] === 'base_zero' ? 'Estes indicadores são zero na referência.' : 'Estes indicadores não têm valor em pelo menos um dos períodos.'
+  return motivos[chave] === 'base_zero' ? 'Este indicador é zero na referência.' : 'Este indicador não tem valor em pelo menos um dos períodos.'
 }
 export const TAXA_COM_SITUACAO = 'A taxa inclui todas as situações.'
 
