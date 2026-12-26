@@ -130,6 +130,34 @@
       "ficha-do-perfil": [
         {"id": "autor-do-relato", "tipo": "dado", "motivo": "Dado: o número da conta que fez o relato é o do servidor.", "arquivo": "dash.js", "de": "'Relato original · Conta #'+x.user", "para": "'Relato original · Conta #'+doServidor.autores[x.id]"},
         {"id": "ponto-do-relato", "tipo": "texto", "motivo": "Sai \"Ponto simulado\": rótulo de simulação. O ponto é o do relato.", "arquivo": "dash.js", "de": "'</p><div id=\"smallmap\"></div><small>GeoJundiaí · © OpenStreetMap · Ponto simulado</small>'", "para": "'</p><div id=\"smallmap\"></div><small>GeoJundiaí · © OpenStreetMap</small>'"}
+      ],
+      "estatisticas": [
+        {"id": "nota-d24", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos. Só a parte da nota que troca a palavra; a frase sobre participantes continua a do kit e é a pendência \"nota-da-analise\".", "arquivo": "inteligencia.js", "de": "'. Agrupamento pela data de registro. A taxa usa a situação atual dos relatos recebidos. Os mais recentes tiveram menos tempo para resolução. Média e mediana incluem apenas consertos concluídos. Participantes são autores distintos.</p>'", "para": "'. Agrupamento pela data de registro. A taxa usa a situação atual das ocorrências recebidas. As mais recentes tiveram menos tempo para resolução. Média e mediana incluem apenas consertos concluídos. Participantes são autores distintos.</p>'"}
+      ],
+      "indicadores": [
+        {"id": "ocorrencias-recebidas-na-analise", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "inteligencia.js", "de": "const names=['Relatos recebidos'", "para": "const names=['Ocorrências recebidas'"}
+      ],
+      "graficos": [
+        {"id": "evolucao-na-analise", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "inteligencia.js", "de": "const metricName=['Evolução dos relatos'", "para": "const metricName=['Evolução das ocorrências'"},
+        {"id": "ver-ocorrencias-do-ponto", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "inteligencia.js", "de": "'>Ver relatos ↗</button>'\r\n  }", "para": "'>Ver ocorrências ↗</button>'\r\n  }"},
+        {"id": "ver-ocorrencias-da-situacao", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "inteligencia.js", "de": "'<section class=\"box distribution\"><div class=\"row\"><h2>Situação atual</h2><button data-all>Ver relatos ↗</button></div><div class=\"ring\" style=\"background:'", "para": "'<section class=\"box distribution\"><div class=\"row\"><h2>Situação atual</h2><button data-all>Ver ocorrências ↗</button></div><div class=\"ring\" style=\"background:'"},
+        {"id": "ocorrencias-do-anel", "tipo": "dado", "motivo": "D24: o painel conta ocorrências, não relatos. É só texto; está como dado porque a conferência toma uma palavra solta por código.", "arquivo": "inteligencia.js", "de": "'</strong><small>relatos</small></div></div>'", "para": "'</strong><small>ocorrências</small></div></div>'"}
+      ],
+      "horarios": [
+        {"id": "quando-chegam", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "inteligencia.js", "de": "'<section class=\"box\"><h2>Quando chegam os relatos?</h2><p>Registros por dia da semana e faixas de três horas. Selecione uma célula para ver a comparação.</p><div class=\"scroll\"><div class=\"stat-calendar\"><span></span>'", "para": "'<section class=\"box\"><h2>Quando chegam as ocorrências?</h2><p>Registros por dia da semana e faixas de três horas. Selecione uma célula para ver a comparação.</p><div class=\"scroll\"><div class=\"stat-calendar\"><span></span>'"},
+        {"id": "ocorrencias-da-celula", "tipo": "dado", "motivo": "D24: o painel conta ocorrências, não relatos. É só texto; está como dado porque a conferência toma uma palavra solta por código.", "arquivo": "inteligencia.js", "de": "n(v)+' relatos'+(valid", "para": "n(v)+' ocorrências'+(valid"}
+      ],
+      "recorrencias": [
+        {"id": "sem-rua-nas-recorrencias", "tipo": "dado", "motivo": "D15: só a distância forma par. O kit também junta por nome de rua, e por isso conta outros pares.", "arquivo": "recorrencias.js", "de": "const candidates=new Set(roads.get(roadKey(y)))", "para": "const candidates=new Set()"},
+        {"id": "so-ate-100-m", "tipo": "dado", "motivo": "D15: idem, no limite. Só até 100 m, sem a exceção da mesma via.", "arquivo": "recorrencias.js", "de": "if(dist<=100||roadKey(x)===roadKey(y))links.push", "para": "if(dist<=100)links.push"},
+        {"id": "distancia-geodesica", "tipo": "dado", "motivo": "Dado: a distância é a do servidor, no elipsoide WGS84 e com duas casas; a do kit é numa esfera. Quem forma, conta e ordena os pares continua sendo o código do kit, sem ler nada do servidor.", "arquivo": "recorrencias.js", "de": "const dist=pt.distanceTo(maplibregl.LngLat.convert(x.pt))", "para": "const xyz=([lng,lat])=>{const f=lat*Math.PI/180,g=lng*Math.PI/180,k=6378137/Math.sqrt(1-.0066943799901413165*Math.sin(f)**2);return [k*Math.cos(f)*Math.cos(g),k*Math.cos(f)*Math.sin(g),k*(1-.0066943799901413165)*Math.sin(f)]},dist=Math.round(100*Math.hypot(...xyz(x.pt).map((v,j)=>v-xyz(y.pt)[j])))/100"},
+        {"id": "circulo-geodesico", "tipo": "dado", "motivo": "Dado: o círculo do raio com o comprimento do grau no elipsoide WGS84, como a distância. O kit usa uma esfera (até 0,3% de diferença).", "arquivo": "recorrencias.js", "de": "r=opts.radius/111195\r\n    return [x.pt[0]+r*Math.cos(angle)/Math.cos(x.pt[1]*Math.PI/180),x.pt[1]+r*Math.sin(angle)]", "para": "r=opts.radius,f=x.pt[1]*Math.PI/180\r\n    return [x.pt[0]+r*Math.cos(angle)/(111412.84*Math.cos(f)-93.5*Math.cos(3*f)),x.pt[1]+r*Math.sin(angle)/(111132.92-559.82*Math.cos(2*f))]"},
+        {"id": "lados-sem-rua", "tipo": "dado", "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "recorrencias.js", "de": "<small>'+street(v)+' · '+bairros[v.b]+'</small>", "para": "<small>'+bairros[v.b]+'</small>"},
+        {"id": "sem-pontos-simulados", "tipo": "texto", "motivo": "Sai \"Pontos simulados\": rótulo de simulação. Os pontos são os reais.", "arquivo": "recorrencias.js", "de": "'</div><small class=\"recur-hint\">Pontos simulados · A proximidade não confirma que o problema voltou.</small>'", "para": "'</div><small class=\"recur-hint\">A proximidade não confirma que o problema voltou.</small>'"},
+        {"id": "sem-repeticoes-por-rua", "tipo": ["dado", "layout"], "motivo": "D15: sai o quadro inteiro \"Repetições por rua\", e o que vem embaixo sobe.", "arquivo": "inteligencia.js", "de": "return repeat.html+'<details class=\"box street-list\"><summary>Repetições por rua · '+n(places.length)+' grupos</summary><p>Contagem por via aproximada, bairro e categoria no período, sem filtrar por distância.</p>'+(places.length?table(['Via aproximada','Bairro','Categoria','Relatos','Após conserto'],places.map((d,i)=>'<tr><td><button data-road=\"'+i+'\">'+d.road+' ↗</button></td><td>'+bairros[d.b]+'</td><td>'+cats[d.c]+'</td><td>'+d.list.length+'</td><td>'+d.repeated+'</td></tr>').join('')):missing)+'</details>'", "para": "return repeat.html+''"}
+      ],
+      "lugar-do-rodape": [
+        {"id": "lugar-do-rodape", "tipo": "layout", "motivo": "A nota do painel tem uma linha a mais (pendência \"nota-da-analise-fim\"): uma linha vazia no fim da nota do kit deixa a página da mesma altura. Sai com a pendência, quando o proprietário decidir.", "arquivo": "inteligencia.js", "de": "'. Agrupamento pela data de registro. A taxa usa a situação atual das ocorrências recebidas. As mais recentes tiveram menos tempo para resolução. Média e mediana incluem apenas consertos concluídos. Participantes são autores distintos.</p>'", "para": "'. Agrupamento pela data de registro. A taxa usa a situação atual das ocorrências recebidas. As mais recentes tiveram menos tempo para resolução. Média e mediana incluem apenas consertos concluídos. Participantes são autores distintos.<br><svg width=\"0\" height=\"0\"></svg></p>'"}
       ]
     },
     "telas": {
@@ -152,6 +180,10 @@
       "17-perfil": ["menu", "contagem", "fotos", "comunidade", "perfil", "nota-do-resumo"],
       "18-emblemas": ["menu", "contagem", "comunidade", "perfil"],
       "19-ficha-perfil": ["menu", "contagem", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha", "comunidade", "perfil", "ficha-do-perfil"],
+      "20-estatisticas": ["menu", "contagem", "estatisticas", "indicadores", "graficos", "lugar-do-rodape"],
+      "21-categorias": ["menu", "contagem", "estatisticas", "indicadores", "lugar-do-rodape"],
+      "22-horarios": ["menu", "contagem", "estatisticas", "horarios"],
+      "23-recorrencias": ["menu", "contagem", "pontos", "estatisticas", "recorrencias", "lugar-do-rodape"],
       "35-geral-escuro": ["menu", "contagem", "geral"],
       "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"]
     }
@@ -264,6 +296,38 @@
     ],
     "18-emblemas": [
       {"id": "texto-do-livro", "motivo": "Frase do livro de emblemas (lista do lote 06B, texto 10), à espera do proprietário. No kit: \"Progresso simulado com as atividades dos últimos 365 dias.\" A primeira palavra é a mesma nos dois, e fica fora do retângulo.", "x": 301, "y": 305, "w": 425, "h": 16, "texto": "desde o cadastro da conta, com as mesmas regras do aplicativo."}
+    ],
+    "20-estatisticas": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 1713, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada; o ajuste \"lugar-do-rodape\" põe no kit uma linha vazia.", "x": 267, "y": 1732, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [83, 111, 103]}
+    ],
+    "20-estatisticas-inverso": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 1713, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada; o ajuste \"lugar-do-rodape\" põe no kit uma linha vazia.", "x": 267, "y": 1732, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [178, 207, 195]}
+    ],
+    "21-categorias": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 1506, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada; o ajuste \"lugar-do-rodape\" põe no kit uma linha vazia.", "x": 267, "y": 1525, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [83, 111, 103]}
+    ],
+    "21-categorias-inverso": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 1506, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada; o ajuste \"lugar-do-rodape\" põe no kit uma linha vazia.", "x": 267, "y": 1525, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [178, 207, 195]}
+    ],
+    "22-horarios": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 810, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada.", "x": 267, "y": 829, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [83, 111, 103]}
+    ],
+    "22-horarios-inverso": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 810, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada.", "x": 267, "y": 829, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [178, 207, 195]}
+    ],
+    "23-recorrencias": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 981, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada; o ajuste \"lugar-do-rodape\" põe no kit uma linha vazia.", "x": 267, "y": 1001, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [83, 111, 103]}
+    ],
+    "23-recorrencias-inverso": [
+      {"id": "nota-da-analise", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. No kit: \"autores distintos.\". O começo da linha é igual nos dois e fica fora do retângulo.", "x": 776, "y": 981, "w": 573, "h": 13, "texto": "as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número."},
+      {"id": "nota-da-analise-fim", "motivo": "Rodapé das Estatísticas (tabela \"Textos novos\" do lote 07, parte B), à espera do proprietário. A frase ocupa mais uma linha, onde o kit não tem nada; o ajuste \"lugar-do-rodape\" põe no kit uma linha vazia.", "x": 267, "y": 1001, "w": 134, "h": 11, "texto": "Recusadas não entram.", "tinta": [178, 207, 195]}
     ]
   }
 }

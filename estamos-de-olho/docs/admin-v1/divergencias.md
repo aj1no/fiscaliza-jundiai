@@ -446,7 +446,7 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Quatro textos da Comunidade, nas telas 16, 17 e 18 (seção "Lote 06, parte C"). Nas outras telas, nenhuma.
+Quatro textos da Comunidade, nas telas 16, 17 e 18 (seção "Lote 06, parte C"), e a frase do rodapé das Estatísticas, nas telas 20 a 23 (seção "Lote 07, parte C"). Nas outras telas, nenhuma.
 
 Ficam em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
@@ -530,7 +530,7 @@ Valem também os ajustes já usados nas outras telas (menu, contagem, apoios, po
 
 ## Lote 07, parte B (telas das Estatísticas e das recorrências)
 
-Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
+A comparação ponto a ponto das telas 20 a 23 com o kit está na parte C, no fim. **Os textos novos abaixo são propostas: esperam a confirmação do proprietário.**
 
 ### O que muda na imagem
 
@@ -544,7 +544,7 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | 20, 21 | quando falta uma variação, uma linha sob a lista ou a tabela diz por quê; com comparação em tudo, nada muda | o kit não explica, e a dica do mouse não chega ao toque nem ao teclado |
 | 20 | com a referência fora do histórico, os cartões dizem "Sem comparação"; o kit diz "Período selecionado", que aqui fica só para a comparação desligada | a pessoa pediu a comparação, e ela não existe |
 | 23 | com outro conserto escolhido, "A lista, os totais e a exportação usam o par automático." aparece sob o par; no kit, só dentro de "Como os pontos são comparados?" | o que está à vista não é o que o arquivo leva |
-| 23 | 622, 580 e 1.202 pares; no kit, 621, 584 e 1.205 | distância geodésica e ocorrências da semente, e não a conta aproximada do kit |
+| 23 | 622, 580 e 1.202 pares; no kit, 621, 584 e 1.205 | o kit também junta por nome de rua e mede numa esfera; aqui só a distância geodésica forma par (D15) |
 | 23 | os lados do par mostram só o bairro, e sai "Repetições por rua" | D7 e D15: nenhum nome de rua |
 | 23 | sem acesso a Mapa, uma frase no lugar do mapa; sem acesso a Ocorrências, os lados do par não são botões | permissões |
 
@@ -597,3 +597,32 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | Já usado em outras telas. Recorrências, sem acesso a Ocorrências | "A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências." | permissão, que o kit não tem |
 
 **Provas no navegador:** `admin-v1:e5` (os números contra as tabelas, a comparação, o par, os atrasos e as permissões), e as partes novas do `admin-v1:e1` e do `admin-v1:e7`.
+
+## Lote 07, parte C (pares 20 a 23)
+
+O kit roda com a própria semente, e o painel com a mesma semente no servidor. **Os números não são copiados de um lado para o outro:** o kit ajustado calcula os indicadores, o gráfico, os horários e os pares com o código dele, e chega aos mesmos números do servidor.
+
+**Ajustes no kit** (`ajustes` de `divergencias.json`):
+
+| Ajuste | Tipo | Telas | Motivo |
+|---|---|---|---|
+| `nota-d24` | texto | 20 a 23 | D24, só na parte do rodapé que troca "relatos" |
+| `ocorrencias-recebidas-na-analise` | texto | 20, 21 | D24 |
+| `evolucao-na-analise`, `ver-ocorrencias-do-ponto`, `ver-ocorrencias-da-situacao`, `ocorrencias-do-anel` | texto (o último, dado) | 20 | D24 |
+| `quando-chegam`, `ocorrencias-da-celula` | texto (o último, dado) | 22 | D24 |
+| `sem-rua-nas-recorrencias`, `so-ate-100-m` | dado | 23 | D15: nome de rua não forma par |
+| `distancia-geodesica`, `circulo-geodesico` | dado | 23 | a distância e o círculo no elipsoide WGS84, como no servidor; o kit usa uma esfera |
+| `lados-sem-rua` | dado | 23 | D7 |
+| `sem-pontos-simulados` | texto | 23 | rótulo de simulação |
+| `sem-repeticoes-por-rua` | dado e layout | 23 | D15: sai o quadro inteiro |
+| `lugar-do-rodape` | layout | 20, 21, 23 | linha vazia do tamanho da que espera o proprietário. Sai ou fica com a decisão dele |
+
+Valem também os ajustes já usados nas outras telas (menu, contagem e, na 23, pontos).
+
+**Regiões:** nenhuma.
+
+**À espera do proprietário:** nas quatro telas, "Participantes são as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número. Recusadas não entram." No kit: "Participantes são autores distintos." Fora dessa frase, a diferença é de 0 px, nos dois temas. **Nenhum dos quatro pares foi gravado em `provas/`,** e as imagens da 23, com o mapa da Prefeitura, nunca vão para o git.
+
+**Mapa da 23:** ele abre em duas pontas a poucos metros, e só 49% dos blocos têm desenho. Nessa tela a captura aceita a partir de 40%; nas outras, 90%.
+
+**O que as imagens não mostram:** os outros textos da tabela da parte B, os outros indicadores, a comparação com outra data, as linhas de "Sem comparação", outro raio, outro escopo e a ficha do par. São provados pelos testes e pelo `admin-v1:e5`, e não por estes pares.

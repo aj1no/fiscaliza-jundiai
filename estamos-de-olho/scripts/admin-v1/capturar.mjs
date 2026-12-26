@@ -201,7 +201,7 @@ async function prepararPagina(page, caso, alvo) {
 async function fotografar(page, arquivo, fullPage) {
   const foto = (path) => page.screenshot({ path, fullPage, animations: 'disabled' })
   if (!await page.locator('.maplibregl-map').count()) return foto(arquivo)
-  const minimo = await page.locator('dialog .maplibregl-map').count() ? BLOCOS_NA_FICHA : BLOCOS_COM_DESENHO
+  const minimo = await page.locator('dialog .maplibregl-map').count() ? BLOCOS_NA_FICHA : await page.locator('#repeat-map').count() ? BLOCOS_NAS_RECORRENCIAS : BLOCOS_COM_DESENHO
   const inteiro = await mapaParado(page, minimo)
   // Na página inteira, a conferência é com o mapa todo. Com um diálogo aberto a captura é a da janela, e só tem
   // a parte do mapa que cabe nela, desfocada: a comparação é com essa parte, e o mapa todo é visto sem o diálogo.
@@ -301,6 +301,9 @@ const BLOCOS_COM_DESENHO = 0.9
 // O mapa da ficha é pequeno e aproximado, com ruas espaçadas: 72% a 97% dos blocos têm desenho (10 fichas, dois
 // temas). Em branco, só com o pino e os botões, são de 13% a 17%.
 const BLOCOS_NA_FICHA = 0.5
+// Nas Recorrências o mapa abre em duas pontas a poucos metros: cabem poucas ruas, e o meio dos quarteirões é liso (49% dos blocos na
+// prova 23). Sem o desenho sobram as letras A e B, a escala, os botões e o crédito, bem abaixo disto.
+export const BLOCOS_NAS_RECORRENCIAS = 0.4
 export function temDesenho(img, caixa, minimo = BLOCOS_COM_DESENHO) {
   const a = area(img, caixa)
   if (!a) return false

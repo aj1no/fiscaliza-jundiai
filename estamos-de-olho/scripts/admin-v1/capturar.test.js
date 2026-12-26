@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ajustesDe, casoNoProduto, COM_CENARIO, lerExplicacoes, mapaForaDaVista, mesmoMapa, PAR_DEPOIS, pendentesDe, regioesDe, temDesenho } from './capturar.mjs'
+import { ajustesDe, BLOCOS_NAS_RECORRENCIAS, casoNoProduto, COM_CENARIO, lerExplicacoes, mapaForaDaVista, mesmoMapa, PAR_DEPOIS, pendentesDe, regioesDe, temDesenho } from './capturar.mjs'
 
 const L = 200
 const imagem = (cor, altura = 200) => {
@@ -41,6 +41,14 @@ describe('capturar', () => {
     expect([temDesenho(espacado, inteira), temDesenho(espacado, inteira, naFicha)]).toEqual([false, true])
     expect(temDesenho(soPino, inteira, naFicha)).toBe(false)
     expect(mesmoMapa(soPino, inteira, soPino, inteira, naFicha)).toBe(false)
+  })
+  it('nas Recorrências bastam as poucas ruas em volta do par; as letras, a escala, os botões e o crédito num mapa em branco, não', () => {
+    const minimo = BLOCOS_NAS_RECORRENCIAS
+    const pecas = (x, y) => (x - 70) ** 2 + (y - 70) ** 2 < 200 || (x < 35 && y < 35) || (x < 45 && y > 160) || (x > 135 && y > 160)
+    const poucasRuas = imagem((x, y) => (pecas(x, y) ? 30 : Math.abs(x - y) < 25 ? ruas(x, y) : 230))
+    const emBranco = imagem((x, y) => (pecas(x, y) ? 30 : 230))
+    expect([temDesenho(poucasRuas, inteira), temDesenho(poucasRuas, inteira, minimo)]).toEqual([false, true])
+    expect([temDesenho(emBranco, inteira, minimo), temDesenho(emBranco, inteira, 0.2)]).toEqual([false, true])
   })
   it('só um mapa dentro de um diálogo pode ficar fora da vista', () => {
     expect(mapaForaDaVista({ altura: 39, noDialogo: true })).toBe(true)
@@ -122,6 +130,24 @@ it('16 a 19: só os textos à espera do proprietário, cada um com a frase confe
   for (const [id, ajuste, pendencia] of [['16-comunidade', 'lugar-da-nota-do-diretorio', 'nota-do-diretorio'], ['17-perfil', 'lugar-da-nota-do-resumo', 'nota-do-resumo']]) {
     expect(ajustesDe(e, id).find((a) => a.id === ajuste).motivo).toContain(pendencia)
     expect(pendentesDe(e, id).find((p) => p.id === pendencia).motivo).toContain(ajuste)
+  }
+})
+
+it('20 a 23: só a frase do rodapé espera o proprietário, conferida linha a linha, e nenhuma região livre', () => {
+  const e = lerExplicacoes()
+  for (const id of ['20-estatisticas', '21-categorias', '22-horarios', '23-recorrencias']) {
+    for (const inverso of [false, true]) {
+      expect(regioesDe(e, id, inverso)).toEqual([])
+      expect(pendentesDe(e, id, inverso).map((p) => [p.id, p.texto, p.sem, p.fora_da_imagem])).toEqual([
+        ['nota-da-analise', 'as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número.', undefined, undefined],
+        ['nota-da-analise-fim', 'Recusadas não entram.', undefined, undefined],
+      ])
+    }
+    expect(PAR_DEPOIS[id]).toBeUndefined()
+    // A linha vazia que compensa a frase sai junto com a pendência. Na 22 a página cabe na janela, e não é preciso.
+    const lugar = ajustesDe(e, id).find((a) => a.id === 'lugar-do-rodape')
+    expect(Boolean(lugar)).toBe(id !== '22-horarios')
+    if (lugar) expect([lugar.motivo.includes('nota-da-analise-fim'), pendentesDe(e, id)[1].motivo.includes('lugar-do-rodape')]).toEqual([true, true])
   }
 })
 
