@@ -539,8 +539,11 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 | 20 a 23 | "Ocorrências recebidas", "Evolução das ocorrências", "Ver ocorrências", "Quando chegam as ocorrências?" no lugar de "relatos" | D24 |
 | 20 a 23 | saem "Dados simulados" e "Pontos simulados" | seriam falsos |
 | 20, 21 | a fatia e a linha "Expiradas" só aparecem quando há alguma num dos períodos | D13; sem elas a soma das situações não fecharia |
-| 20 | em 7 e 30 dias, os intervalos contam do fim do período; no kit, do começo | é a regra da Visão geral: o intervalo incompleto é o mais antigo, e a tela diz |
+| 20 | em 7 e 30 dias, os intervalos contam do fim do período; no kit, do começo | é a regra da Visão geral: o intervalo incompleto é o mais antigo, e uma linha fixa sob o gráfico diz qual é e quantos dias tem |
 | 20 a 22 | a nota do rodapé diz o que são participantes, que contas excluídas não entram e que recusadas ficam fora | é o que o servidor conta |
+| 20, 21 | quando falta uma variação, uma linha sob a lista ou a tabela diz por quê; com comparação em tudo, nada muda | o kit não explica, e a dica do mouse não chega ao toque nem ao teclado |
+| 20 | com a referência fora do histórico, os cartões dizem "Sem comparação"; o kit diz "Período selecionado", que aqui fica só para a comparação desligada | a pessoa pediu a comparação, e ela não existe |
+| 23 | com outro conserto escolhido, "A lista, os totais e a exportação usam o par automático." aparece sob o par; no kit, só dentro de "Como os pontos são comparados?" | o que está à vista não é o que o arquivo leva |
 | 23 | 622, 580 e 1.202 pares; no kit, 621, 584 e 1.205 | distância geodésica e ocorrências da semente, e não a conta aproximada do kit |
 | 23 | os lados do par mostram só o bairro, e sai "Repetições por rua" | D7 e D15: nenhum nome de rua |
 | 23 | sem acesso a Mapa, uma frase no lugar do mapa; sem acesso a Ocorrências, os lados do par não são botões | permissões |
@@ -548,30 +551,47 @@ Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
 ### O que o comportamento tem de diferente
 
 - **Período anterior sem registros:** o kit impede "Aplicar". Aqui a análise abre com "Sem comparação" e o motivo do servidor.
-- **Nenhum par no raio:** a tela passa sozinha para "Todos os pares" e avisa. A escolha da pessoa continua "Dentro", e trocar o raio volta a ela.
+- **Nenhum par no raio:** a tela passa sozinha para "Todos os pares" e avisa. A escolha da pessoa continua "Dentro", e trocar o raio volta a ela. A troca acontece ao abrir, ao mudar a ordem e também ao mudar o raio; no kit, mudar o raio não troca.
 - **Trocar raio, escopo ou filtro** mantém o par escolhido só se ele estiver no primeiro bloco da lista nova.
-- **Arquivo:** leva sempre o par automático, como no kit. Com outro conserto na tela, o diálogo diz isso. "Pontos e prazos" só é oferecido na aba Recorrências, onde o raio, o escopo e a ordem estão à vista.
+- **Arquivo:** leva sempre o par automático, como no kit. Com outro conserto na tela, o diálogo diz isso, só para esse arquivo. "Pares e prazos" (no kit, "Pontos e prazos · filtro atual") só é oferecido na aba Recorrências, onde o raio, o escopo e a ordem estão à vista. "Ocorrências detalhadas" leva só o período principal, e o diálogo e o JSON não falam da referência.
+- **Conteúdos do arquivo:** sai "Recorrências" (as repetições por rua do kit), por D7 e D15.
 - **CSV:** a variação ("+30,9%", "-1 d") sai sem o apóstrofo que protege as outras células que começam por sinal. Só esse formato exato passa.
 
 ### Textos novos
 
-| Onde | Texto |
-|---|---|
-| Rodapé das quatro abas | "Participantes são as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número. Recusadas não entram." |
-| Comparação, motivo | "O período anterior começa antes do primeiro registro (data)." ; no diálogo, com " A análise fica sem comparação." |
-| Comparação, motivo | "A referência começa antes do primeiro registro (data)." ; no diálogo, com " Escolha outra data ou selecione “Sem comparação”." |
-| Comparação, motivo | "A referência precisa terminar antes do período principal." e "A referência precisa ter a mesma duração do período principal." |
-| Dica sobre "Sem comparação" | "Este indicador é zero na referência." e "Este indicador não tem valor em um dos períodos." |
-| Recorrências, troca automática | "Nenhum par até R m; mostrando todos até 100 m." |
-| Recorrências, sem par nenhum | "Nenhum par neste recorte. Tente outro período." |
-| Recorrências, sem par nenhum | "Isso não quer dizer que nenhum problema voltou: um relato perto de um conserto recente costuma reabrir a mesma ocorrência, e aí não há par." |
-| "Como os pontos são comparados?" | o texto do kit, com "ocorrência" no lugar de "relato" e mais: "Uma ocorrência reaberta não forma par com ela mesma. Recusadas não entram." |
-| Recorrências, sem acesso a Mapa | "O mapa das recorrências só aparece para quem tem acesso a Mapa." |
-| Recorrências, falha nos outros consertos | "Os outros consertos não carregaram." e o motivo |
-| Ficha aberta por uma possível duplicata do par | "Fora do par" |
-| Ficha, sem acesso a Mapa | "Voltar às recorrências" |
-| Exportar | "O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela." |
-| Exportar, antes da hora | "Espere a análise carregar para exportar." e "A análise não carregou. Tente de novo antes de exportar." |
-| Erro, em todo o painel | "O servidor demorou demais para responder. Tente de novo." |
+| Onde | Texto | Por que não é o do kit |
+|---|---|---|
+| Indicadores, cartões e títulos do gráfico | "Ocorrências recebidas", "Evolução das ocorrências", "Ocorrências em aberto", "Ocorrências em validação", "Ocorrências resolvidas" | o kit diz "relatos" (D24) |
+| Indicador, fatia do anel e título do gráfico | "Expiradas", "Ocorrências expiradas" | o kit não tem expiradas (D13) |
+| Dias e horários; gráfico e anel | "Quando chegam as ocorrências?", "Ver ocorrências ↗", "N ocorrências" (também na leitura em voz alta de cada casa da grade) | o kit diz "relatos" (D24) |
+| Rodapé das quatro abas | "A taxa usa a situação atual das ocorrências recebidas. As mais recentes tiveram menos tempo para resolução." | o kit diz "dos relatos recebidos. Os mais recentes" (D24) |
+| Rodapé das quatro abas | "Participantes são as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número. Recusadas não entram." | o kit diz só "Participantes são autores distintos." |
+| Sob o gráfico, sempre à vista quando o primeiro intervalo é menor que os outros (em 7 e 30 dias) | "23 nov – 24 nov · Intervalo parcial: 2 de 7 dias" (datas e números variam) | o kit não diz; é a frase que a Visão geral já usa |
+| Sob "Por bairro", "Por categoria" e a tabela dos grupos, só quando falta uma variação | "Sem comparação · Este indicador é zero na referência." ou "Sem comparação · Este indicador não tem valor em pelo menos um dos períodos." | o kit não explica |
+| Sob "Comparação de períodos", só quando falta uma variação | "Sem comparação · Tempo mediano. Este indicador não tem valor em pelo menos um dos períodos." ou "Sem comparação · Participantes. Este indicador é zero na referência." (o nome varia) | o kit não explica |
+| O mesmo lugar, com mais de um indicador | "Sem comparação · Tempo mediano, Tempo médio. Estes indicadores não têm valor em pelo menos um dos períodos." ou "Sem comparação · Em aberto, Resolvidos. Estes indicadores são zero na referência." (os nomes variam) | o kit não explica |
+| Dica do mouse sobre "Sem comparação" | "Este indicador é zero na referência." e "Este indicador não tem valor em pelo menos um dos períodos." | o kit não explica |
+| Rodapé, quando o período anterior não vale | "O período anterior começa antes do primeiro registro (data)." | o motivo é do servidor |
+| Diálogo "Comparar períodos", o mesmo caso | "O período anterior começa antes do primeiro registro (data). A análise fica sem comparação." | o kit impede "Aplicar" |
+| Rodapé, quando a data escolhida não vale | "A referência começa antes do primeiro registro (data)." | o motivo é do servidor |
+| Diálogo "Comparar períodos", o mesmo caso | "A referência começa antes do primeiro registro (data). Escolha outra data ou selecione “Sem comparação”." | o motivo é do servidor |
+| Rodapé, quando o servidor recusa a referência | "A referência precisa terminar antes do período principal." e "A referência precisa ter a mesma duração do período principal." | versão curta da frase do kit; a tela evita pedir esses casos |
+| Recorrências, troca automática | "Nenhum par até R m; mostrando todos até 100 m." | o kit troca sem dizer |
+| Recorrências, sem par nenhum até 100 m | "Nenhum par neste recorte. Tente outro período." | o kit sugere "outro raio ou período", e outro raio não ajudaria |
+| Recorrências, sem par nenhum até 100 m | "Isso não quer dizer que nenhum problema voltou: um relato perto de um conserto recente costuma reabrir a mesma ocorrência, e aí não há par." | sem ela, o vazio pareceria prova |
+| Recorrências, sob o par, só com outro conserto escolhido | "A lista, os totais e a exportação usam o par automático." | a frase é do kit, mas lá só aparece dentro de "Como os pontos são comparados?" |
+| "Como os pontos são comparados?" | "Para cada ocorrência nova do período e dos filtros atuais, buscamos o conserto mais recente da mesma categoria dentro do raio. Em caso de empate, usamos o mais próximo. A busca inclui consertos de qualquer data e pode atravessar limites de bairros. Sem conserto no raio, mostramos o mais próximo até 100 m, para conferência. O intervalo usa dias de calendário e exclui registros no dia do conserto. Cada ocorrência nova conta uma vez. Uma ocorrência reaberta não forma par com ela mesma. Recusadas não entram. Escolher outro conserto muda a comparação mostrada. A lista, os totais e a exportação usam o par automático. A posição aproximada e a categoria não comprovam que o defeito voltou." | o do kit fala em "365 dias simulados", em ruas e em "relato"; as frases sobre reaberta e recusadas são novas |
+| Recorrências, sem acesso a Mapa (também se o acesso cair com a tela aberta) | "O mapa das recorrências só aparece para quem tem acesso a Mapa." | permissão, que o kit não tem |
+| Recorrências, falha ao buscar os outros consertos | "Os outros consertos não carregaram." e a mensagem do erro | o kit não falha |
+| Faixa da ficha aberta pelo par | "A · Conserto em (data)" e "B · Novo relato em (data)" | a ficha do kit não diz de que lado do par ela é |
+| Ficha de uma possível duplicata, aberta de dentro da ficha do par | "Fora do par" | caso que o kit não tem |
+| Botão de voltar da ficha, sem acesso a Mapa | "Voltar às recorrências" | "Voltar ao mapa" seria falso |
+| Exportar, na lista de conteúdos | "Pares e prazos" | o kit diz "Pontos e prazos · filtro atual"; o arquivo não leva coordenadas e inclui os pares da referência |
+| Exportar, só com "Pares e prazos" e outro conserto escolhido na tela | "O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela." | o kit não avisa |
+| Aviso ao tocar em "Exportar dados" antes da hora | "Espere a análise carregar para exportar." | o kit não espera resposta |
+| Aviso ao tocar em "Exportar dados" depois de uma falha | "A análise não carregou. Tente de novo antes de exportar." | o kit não falha |
+| Erro de tempo esgotado, em todo o painel | "O servidor demorou demais para responder. Tente de novo." | antes caía no erro genérico |
+
+Já aprovados em outras telas e reaproveitados: "Sem bairro", "Ocorrências fora dos bairros cadastrados", "Ainda não há registros.", "A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências."
 
 **Provas no navegador:** `admin-v1:e5` (os números contra as tabelas, a comparação, o par, os atrasos e as permissões), e as partes novas do `admin-v1:e1` e do `admin-v1:e7`.
