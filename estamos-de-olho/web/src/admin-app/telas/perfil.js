@@ -65,6 +65,9 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
   const textos = no('div')
   textos.append(detalhe, titulo)
   const nome = no('div', 'member-name')
+  let avatar = no('span')
+  let pilula = no('span')
+  nome.append(avatar, textos, pilula)
   const dispensar = botao('close', icone('x'))
   dispensar.dataset.foco = 'fechar'
   dispensar.setAttribute('aria-label', 'Fechar perfil')
@@ -118,7 +121,11 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
   function pintarCabeca() {
     detalhe.textContent = [conta.apelido && nomeDoAutor(conta), 'Cadastro em ' + data(conta.criado_em)].filter(Boolean).join(' · ')
     titulo.textContent = nomeNaTela(conta)
-    nome.replaceChildren(avatarDaConta(conta), textos, pilulaDaConta(conta.situacao))
+    // O bloco do título não sai do documento: ele pode estar com o foco.
+    const novos = [avatarDaConta(conta), pilulaDaConta(conta.situacao)]
+    avatar.replaceWith(novos[0])
+    pilula.replaceWith(novos[1])
+    ;[avatar, pilula] = novos
   }
   function pintarPe() {
     posicao.textContent = `${numero(n)} de ${contagem(total, 'perfil', 'perfis')}`

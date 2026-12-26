@@ -125,6 +125,17 @@ describe('emblemas', () => {
 })
 
 describe('anterior e próximo', () => {
+  // No navegador, tirar do documento o bloco que tem o foco e pôr de volta perde o foco.
+  it('a resposta do perfil repinta o cabeçalho sem tirar o título do lugar', async () => {
+    const r = adiada()
+    responder = (nome) => (nome === 'admin_perfil' ? r.promessa : null)
+    await abrir()
+    const linha = dlg().querySelector('.member-name')
+    const trocas = vi.spyOn(linha, 'replaceChildren')
+    r.ok(perfil(1, { situacao: 'banida' })); await assentar(); await assentar()
+    expect(linha.textContent).toContain('Banida')
+    expect(trocas).not.toHaveBeenCalled()
+  })
   it('troca a pessoa, mantém a aba e o filtro, e o foco vai para o nome', async () => {
     await abrir()
     await aba('Atividades'); await grupo('consertos')
