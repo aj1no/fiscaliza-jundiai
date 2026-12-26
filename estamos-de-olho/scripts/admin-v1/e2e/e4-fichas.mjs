@@ -11,6 +11,7 @@
 //    de casos-moderacao.mjs, com o relógio fixo, e o tira no fim. Decidir e punir de verdade são do E2 e do E3.
 // 9. O perfil da Comunidade: a ficha aberta a partir dele, a volta ao mesmo lugar, a pessoa seguinte, uma consulta por abertura, a
 //    resposta atrasada, a permissão perdida no meio e os caminhos para a Moderação e as Penalidades.
+// 10. O livro de emblemas do perfil diz o mesmo que a página Eu do aplicativo mostra à própria pessoa: nível e progresso dos 13.
 // O esperado sai das tabelas, sem as funções do painel. O que a prova muda volta, também se ela for interrompida
 // (guarda.mjs); a auditoria fica (só acrescenta).
 // Para rodar só algumas partes: node e4-fichas.mjs navegacao nota
@@ -19,7 +20,7 @@ import { CENARIO, idDaConta, idDoCaso } from '../casos-moderacao.mjs'
 import { matrizDe } from '../contas.mjs'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { decodificar } from '../png.mjs'
-import { entrar } from '../previa.mjs'
+import { entrar, sessaoDoMorador } from '../previa.mjs'
 import { AGORA_FIXA_ISO } from '../relogio.mjs'
 import {
   abaDaFicha, abrir, abrirDaFila, abrirDaLista, abrirLista, buscarNaLista, comPrazo, contarNo, criarConferencia, eDe, esperarFicha,
@@ -603,6 +604,55 @@ async function perfil({ base, contexto }) {
   } finally { await CENARIO.apagar() }
 }
 
+// ----- o livro de emblemas e a página Eu, da mesma conta -----
+// Nas duas telas: { nome: [nível, [[quanto tem, quanto falta alcançar], …]] }. No emblema de conquista única a página Eu não mostra metas.
+const doPainel = (l) => Object.fromEntries(l.map((a) => {
+  const [nivel, conta] = [...a.querySelectorAll('small')].map((s) => s.textContent)
+  const n = (t) => Number(t.replace(/\./g, ''))
+  const partes = /^([\d.]+) de ([\d.]+)(?: · ([\d.]+)\/([\d.]+) \S+)?$/.exec(conta)
+  const unica = nivel === 'Conquista única'
+  return [a.querySelector('h4').textContent, [unica ? 1 : Number(/^Nível (\d)$/.exec(nivel)?.[1] ?? 0), partes ? [[partes[1], partes[2]], [partes[3], partes[4]]].filter(([x]) => x).map((x) => x.map(n)) : conta]]
+}))
+const daPaginaEu = (l) => Object.fromEntries(l.map((b) => {
+  const n = (t) => Number(t.replace(/\./g, ''))
+  const metas = [...b.querySelectorAll('.conta')].map((c) => { const [, x, y] = /^([\d.]+) de ([\d.]+) /.exec(c.textContent) ?? /^([\d.]+) .* · meta de ([\d.]+)$/.exec(c.textContent); return [n(x), n(y)] })
+  return [b.querySelector('.nomeSelo').textContent, [Number(/cor(\d)/.exec(b.querySelector('.tag').className)[1]), metas.length ? metas : b.querySelector('.feito').textContent]]
+}))
+async function emblemas({ base, contexto }) {
+  // A mais participativa, a de níveis mais altos, e uma sem nenhum relato publicado.
+  const contas = JSON.parse(sqlDescartavel(`with e as (select p.id, p.apelido, sum(d.nivel) s, max(d.nivel) m, sum(d.total) t, max(d.nivel) filter (where d.codigo = 'primeiro_relato') pr
+    from public.perfis p cross join lateral app.emblemas_de(p.id) d where p.apelido like 'conta\\_%' and not p.banido group by 1, 2)
+    select json_agg(distinct jsonb_build_object('id', id, 'apelido', apelido)) from ((select * from e order by t desc, id limit 1) union all (select * from e order by m desc, s desc, id limit 1) union all (select * from e where pr = 0 order by t desc, id limit 1)) x`))
+  conferir('há contas diferentes para comparar', contas.length >= 2, contas.length)
+  const g = await contexto('gestao_teste')
+  let [concluidos, comMeta, semNada] = [0, 0, 0]
+  for (const c of contas) {
+    await abrir(g.page, base, 'comunidade')
+    await g.page.locator('#member-query').fill(c.apelido)
+    await g.page.locator(`tr[data-member="${c.id}"] .member-name`).click()
+    await g.page.locator('#member .member-content:not([aria-busy])').waitFor()
+    await g.page.locator('#member [data-mtab=emblemas]').click()
+    await g.page.locator('#member .badge-book article').first().waitFor()
+    const livro = await g.page.locator('#member .badge-book article').evaluateAll(doPainel)
+    const sessao = sessaoDoMorador(c.id)
+    const m = await contexto('morador', { sessao })
+    // As contas da semente não existem no Auth: só a pergunta "quem é" é respondida aqui. O perfil e os emblemas vêm do servidor.
+    await m.page.route('**/auth/v1/user', (rota) => rota.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(sessao.user) }))
+    await m.page.goto(base + '#/eu?emblemas')
+    await m.page.locator('#lista .selo').first().waitFor()
+    const eu = await m.page.locator('#lista .selo').evaluateAll(daPaginaEu)
+    await m.ctx.close()
+    igual(`${c.apelido}: os 13 emblemas`, [Object.keys(livro).length, Object.keys(eu).length], [13, 13])
+    // O que cada tela escreve onde não há meta a mostrar: conta como o mesmo estado.
+    const comum = ([nivel, metas], nome) => [nivel, nome === 'Primeiro relato' ? 'única' : typeof metas === 'string' ? 'completo' : metas]
+    const lado = (x) => Object.fromEntries(Object.entries(x).sort(([a], [b]) => a.localeCompare(b)).map(([nome, v]) => [nome, comum(v, nome)]))
+    igual(`${c.apelido}: o livro do painel e a página Eu, nível e progresso`, lado(livro), lado(eu))
+    for (const [nivel, metas] of Object.values(eu)) { if (nivel === 3) concluidos++; if (Array.isArray(metas) && metas[0][0]) comMeta++; if (!nivel) semNada++ }
+  }
+  conferir('a comparação passou por emblemas sem nível e com progresso no meio', comMeta > 0 && semNada > 0, { concluidos, comMeta, semNada })
+  await g.ctx.close()
+}
+
 // ----- a decisão, por papel -----
 async function decisao({ base, contexto }) {
   await CENARIO.criar()
@@ -657,7 +707,7 @@ async function decisao({ base, contexto }) {
 }
 
 // Por último: só as duas mexem no relógio.
-const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida, perfil, decisao }
+const PARTES = { navegacao, foto, nota, acompanhamento, historico, saida, perfil, emblemas, decisao }
 
 export const e4 = (so) => rodarPartes(contador, PARTES, so, { criar() {}, apagar: CENARIO.apagar })
 

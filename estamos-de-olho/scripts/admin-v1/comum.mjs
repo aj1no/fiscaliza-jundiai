@@ -146,7 +146,7 @@ export function statusDescartavel() {
   const s = JSON.parse(r.stdout.slice(i))
   const url = exigirUrlDescartavel(s.API_URL)
   if (!s.ANON_KEY || !s.SERVICE_ROLE_KEY) throw new ErroCurto(PILHA_PARADA)
-  return { url, anon: s.ANON_KEY, service: s.SERVICE_ROLE_KEY }
+  return { url, anon: s.ANON_KEY, service: s.SERVICE_ROLE_KEY, segredo: s.JWT_SECRET }
 }
 
 // Lê scripts/admin-v1/.ambiente.json (URL e chave anônima local) e passa pela trava.

@@ -4,11 +4,12 @@
 // - sessões reais das contas de teste (senha e, para aal2, TOTP), postas no armazenamento do navegador
 //   como o supabase-js as guarda. Senha, segredo, código e token nunca são impressos.
 import { spawn, spawnSync } from 'node:child_process'
+import { createHmac } from 'node:crypto'
 import { existsSync, readFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
 import { totp } from '../teste/admin-mfa.mjs'
-import { ARQUIVO_CONTAS, cliente, DIR_TRABALHO, ErroCurto, exigirUrlDescartavel, lerAmbiente, portaLivre, WEB } from './comum.mjs'
+import { ARQUIVO_CONTAS, cliente, DIR_TRABALHO, ErroCurto, exigirUrlDescartavel, lerAmbiente, portaLivre, statusDescartavel, WEB } from './comum.mjs'
 
 export const DIST = join(DIR_TRABALHO, 'web-dist')
 const VITE = join(WEB, 'node_modules', 'vite', 'bin', 'vite.js')
@@ -69,6 +70,18 @@ export async function entrar(conta, nivel = 'aal2') {
   const { data } = await c.auth.getSession()
   if (aalDe(data.session) !== nivel) throw new ErroCurto(`${conta.nome}: sessão em ${aalDe(data.session)}, esperado ${nivel}`)
   return data.session
+}
+
+// A sessão de um morador da semente, que não tem login: o token é assinado aqui, com o segredo da pilha descartável. Não escreve
+// nada no banco. Só aal1: nunca serve para o painel.
+export function sessaoDoMorador(id) {
+  const { segredo } = statusDescartavel()
+  if (!segredo) throw new ErroCurto('A pilha descartável não disse o segredo dos tokens.')
+  const agora = Math.floor(Date.now() / 1000)
+  const corpo = [{ alg: 'HS256', typ: 'JWT' }, { sub: id, role: 'authenticated', aud: 'authenticated', aal: 'aal1', iat: agora, exp: agora + 3600 }]
+    .map((x) => Buffer.from(JSON.stringify(x)).toString('base64url')).join('.')
+  const token = `${corpo}.${createHmac('sha256', segredo).update(corpo).digest('base64url')}`
+  return { access_token: token, refresh_token: 'sem-renovacao', token_type: 'bearer', expires_in: 3600, expires_at: agora + 3600, user: { id, aud: 'authenticated', role: 'authenticated', app_metadata: {}, user_metadata: {} } }
 }
 
 // Chave do supabase-js: sb-<primeiro trecho do host>-auth-token.
