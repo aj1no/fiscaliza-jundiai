@@ -94,11 +94,23 @@ async function numeros({ base, contexto }) {
   await page.keyboard.press('ArrowLeft')
   const depois = await ponto()
   conferir('a seta muda o ponto da série', depois !== antes && depois.startsWith('21 dez'), depois)
+  igual('dia a dia, nenhum intervalo parcial', await page.locator('#trend-partial').isVisible(), false)
+  await page.locator('#bin-size').selectOption('7')
+  await pronta(page)
+  igual('de 7 em 7, o primeiro intervalo é dito sem levar o cursor até ele', [await page.locator('#trend-partial').textContent(), await page.locator('#trend-partial').isVisible(), (await ponto()).startsWith('16 dez – 22 dez')], ['23 nov – 24 nov · Intervalo parcial: 2 de 7 dias', true, true])
+  await page.locator('#stats-map').click()
+  await page.locator('[data-measure="rate"][aria-pressed="true"]').waitFor()
+  const noEndereco = () => new URL(page.url()).hash.includes('medida')
+  const vinda = noEndereco()
+  await page.locator('[data-measure="total"]').click()
+  igual('o Mapa abre na taxa, e a volta para "Quantidade" fica no endereço', [vinda, noEndereco()], [true, false])
+  await irPara(page, base)
 
   await aba(page, 2)
   const celulas = await page.locator('[data-cell]').allTextContents()
   igual('a grade conta as tabelas, casa por casa', celulas.map(numeroDe), linhas(`select count(p.id) from generate_series(0, 6) d cross join generate_series(0, 7) f
     left join public.problemas p on extract(isodow from p.criado_em at time zone 'America/Sao_Paulo') = d + 1 and floor(extract(hour from p.criado_em at time zone 'America/Sao_Paulo') / 3) = f and ${entre(DE, ATE)} group by d, f order by d, f`).map(Number))
+  igual('a grade é uma parada só do Tab', await page.locator('[data-cell][tabindex="0"]').count(), 1)
   await page.locator('[data-cell="0,0"]').focus()
   await page.keyboard.press('ArrowDown')
   await page.keyboard.press('Enter')
@@ -151,6 +163,8 @@ async function comparar({ base, contexto }) {
   await irPara(page, base, { bairro: String(bairro) })
   const base0 = page.locator('[data-indicator="recebidos"] b')
   igual('referência zero: sem comparação, e por quê', [await base0.textContent(), await base0.getAttribute('title')], ['Sem comparação', 'Este indicador é zero na referência.'])
+  const motivo = page.locator(`#${await page.locator('[data-indicator="recebidos"]').getAttribute('aria-describedby')}`)
+  igual('o motivo também é texto à vista, e o cartão aponta para ele', [await motivo.isVisible(), /^Sem comparação · Ocorrências recebidas, .+\. Estes indicadores são zero na referência\.$/.test(await motivo.textContent())], [true, true])
   await ctx.close()
 }
 
@@ -189,7 +203,10 @@ async function par({ base, contexto }) {
 
   // O arquivo, com outro conserto na tela.
   await page.locator('#export').click()
-  conferir('o diálogo diz que o arquivo leva o par automático', (await page.locator('dialog[open]').textContent()).includes('O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela.'))
+  const doDialogo = async () => { const t = await page.locator('dialog[open]').textContent(); return [t.includes('O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela.'), t.includes('Referência de 24/10/2026 – 22/11/2026.')] }
+  const ditos = [await doDialogo()]
+  for (const tipo of ['insight-hours', 'all']) { await page.locator('dialog[open] #kind').selectOption(tipo); ditos.push(await doDialogo()) }
+  igual('o diálogo fala do par automático só no arquivo de pares, e da referência só onde ela vai', ditos, [[true, true], [false, true], [false, false]])
   await page.locator('dialog[open] .close').click()
   const [cabecalho, ...dados] = lerCSV((await baixarPelaTela(page, { tipo: 'insight-points', formato: 'csv' })).bytes)
   const c = Object.fromEntries(cabecalho.map((h, i) => [h, i]))

@@ -359,7 +359,7 @@ async function estatisticas({ page, base, total, quem }) {
   const horas = await baixar('insight-hours')
   const h = await ler('admin_estatisticas_horarios', { p_filtros: f, p_referencia: { modo: 'auto' } })
   igual('insight-hours: colunas e as 56 casas da grade', [horas.cabecalho, horas.dados.map((l) => l.slice(2))], [['Dia', 'Faixa', 'Ocorrências recebidas', 'Referência'], h.celulas.map((c) => [String(c.atual), String(c.anterior)])])
-  igual('fora das Recorrências, "Pontos e prazos" não é oferecido', await tiposOferecidos(page), ['insight', 'insight-groups', 'insight-days', 'insight-hours', 'all'])
+  igual('fora das Recorrências, "Pares e prazos" não é oferecido', await tiposOferecidos(page), ['insight', 'insight-groups', 'insight-days', 'insight-hours', 'all'])
 
   const todas = await baixarPelaTela(page, { tipo: 'all', formato: 'csv' })
   igual('all: as ocorrências das tabelas', lerCSV(todas.bytes).slice(1).map((l) => l[0]).join(), protocolos().join())
