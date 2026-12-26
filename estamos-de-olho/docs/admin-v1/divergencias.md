@@ -446,15 +446,17 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Nenhuma.
+Quatro textos da Comunidade, nas telas 16, 17 e 18 (seção "Lote 06, parte C"). Nas outras telas, nenhuma.
 
-Quando houver, ficam em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
+Ficam em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
+
+Uma pendência com `texto` também confere a frase, o fundo e a tinta ali dentro. Assim uma diferença nova não se esconde embaixo da que espera resposta: o par passa de "ESPERA O PROPRIETÁRIO" a "REPROVOU".
 
 Uma pendência pode pedir a captura do kit sem um elemento (pasta `sem/`, na área temporária). Essa captura é auxiliar: serve só para conferir o que foi para o lugar do elemento, e não é referência aprovada.
 
 ## Lote 06, parte B (telas da Comunidade)
 
-As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é do lote 06C. **Os textos novos abaixo são propostas: esperam a confirmação do proprietário.**
+As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit está em "Lote 06, parte C". **Os textos novos abaixo são propostas: esperam a confirmação do proprietário.**
 
 ### O que muda na imagem
 
@@ -499,3 +501,29 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é d
 | Perfil, Mapa, em Relatos e Consertos, com a lista cortada | "A lista de datas vem das N atividades mais recentes de M, de todos os tipos." |
 | Mapa do perfil e do histórico da conta, com a lista cortada e sem nenhuma com local | "Nenhuma atividade com local entre as N mais recentes." |
 | Exportar, no diálogo e no campo `nota` do JSON | "Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas." |
+
+## Lote 06, parte C (pares 16 a 19)
+
+**Mesmas contas dos dois lados.** O kit ajustado desenha as dez contas que o servidor entrega na primeira página, com a semente, lidas no relógio fixo e numa transação desfeita (`comunidade-kit.mjs`). Quem desenha continua sendo o código do kit. Continuam do kit, e por isso comparados: a ocorrência de cada atividade (achada pelo protocolo), as metas, os nomes e a ordem dos emblemas, as contagens somadas das atividades e os textos.
+
+| Ajuste no kit | Tipo | Telas | Por quê |
+|---|---|---|---|
+| `dados-da-comunidade`, `contas-do-servidor`, `ordem-da-comunidade` | dado | 16 a 19 | contas, atividades, progresso e ordem do servidor |
+| `indicadores-do-servidor` | dado | 16 a 19 | os quatro números do topo |
+| `avatar-da-conta` | dado | 16 a 19 | cor pelo número da conta, com a conta do kit (resto por 5), e inicial do apelido (D9) |
+| `rodape-do-perfil`, `sem-foto-ia` | dado | 17 a 19 | saem "Dados simulados" e "Foto IA", rótulos de simulação |
+| `sem-participacao-por-bairro` | layout e dado | 17 a 19 | D8 |
+| `autor-do-relato`, `ponto-do-relato` | dado, texto | 19 | número da conta do servidor; sai "Ponto simulado" |
+| `lugar-da-nota-do-diretorio`, `lugar-da-nota-do-resumo` | layout | 16, 17 | espaço vazio com a altura da nota que espera o proprietário. Saem ou ficam com a decisão dele |
+
+Valem também os ajustes já usados nas outras telas (menu, contagem, apoios, pontos, fotos, ficha e rua).
+
+**Regiões:** nenhuma.
+
+**À espera do proprietário:** os textos 1 e 2 (tela 16), 6 (17) e 10 (18) da lista do lote 06B. No kit, o lugar deles mostra o texto original. Fora deles, a diferença é de 0 px, nos dois temas. Na 19 nenhum texto novo aparece, e a diferença é de 0 px. **Nenhum dos quatro pares foi gravado em `provas/`.**
+
+**O que as imagens não mostram:** as atividades em páginas de 20 (o rodapé da lista fica abaixo da dobra), a aba Mapa, a aba Moderação e os outros 22 textos da lista. São provados pelos testes e pelo `admin-v1:e4`, e não por estes pares.
+
+**Consertado:** a miniatura da foto, na lista de atividades, não tinha o contorno de 1 px do kit, e o recorte dela mudava a suavização das letras da lista inteira. Agora a foto é o fundo do quadro, como no kit.
+
+**Livro de emblemas e página Eu:** o `admin-v1:e4` (parte `emblemas`) abre as duas telas da mesma conta e compara nível e progresso dos 13 emblemas.
