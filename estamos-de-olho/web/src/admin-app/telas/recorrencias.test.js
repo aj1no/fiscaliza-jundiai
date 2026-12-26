@@ -166,7 +166,7 @@ describe('nenhum par', () => {
     const antes = responder
     responder = () => { throw new ErroPainel('tempo_esgotado') }
     await mudar(id('repeat-radius'), '100')
-    expect(texto()).toContain('A consulta demorou demais.')
+    expect(texto()).toContain('O servidor demorou demais para responder.')
     expect(texto()).not.toMatch(/Nenhum par|Sem pontos/)
     expect(id('repeat-summary').textContent).not.toMatch(/[0-9] ?Dentro|Referência/)
     expect(id('repeat-count').textContent).toBe('')

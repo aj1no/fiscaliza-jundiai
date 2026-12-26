@@ -22,6 +22,6 @@ describe('acesso que mudou', () => {
 describe('consulta que passou do tempo do servidor', () => {
   it('tem código e texto próprios: nunca é um resultado vazio', async () => {
     const d = criarDados({ cliente: { rpc: () => Promise.resolve({ error: { code: '57014', message: 'canceling statement due to statement timeout' } }) } })
-    await expect(d.rpc('admin_recorrencias')).rejects.toMatchObject({ codigo: 'tempo_esgotado', message: 'A consulta demorou demais. Tente de novo ou escolha um período menor.' })
+    await expect(d.rpc('admin_recorrencias')).rejects.toMatchObject({ codigo: 'tempo_esgotado', message: 'O servidor demorou demais para responder. Tente de novo.' })
   })
 })

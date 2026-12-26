@@ -251,7 +251,7 @@ describe('Dias e horários', () => {
     const antes = responder
     responder = (n, a) => { if (n.endsWith('horarios')) throw new ErroPainel('tempo_esgotado'); return antes(n, a) }
     await clicar(aba(2))
-    expect(texto()).toContain('A consulta demorou demais.')
+    expect(texto()).toContain('O servidor demorou demais para responder.')
     responder = antes
     await clicar(comTexto(raiz, 'button', 'Tentar novamente'))
     expect(id('cell-info').textContent).toContain('44 ocorrências')
