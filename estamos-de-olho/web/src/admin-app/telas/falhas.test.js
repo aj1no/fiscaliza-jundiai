@@ -103,6 +103,17 @@ describe('Mapa', () => {
     expect(await legenda(null)).toContain('Taxa = resolvidos ÷ total registrado')
     expect(await legenda('aberto')).toContain('A escala acompanha o maior total filtrado.')
   })
+  it('voltar para "Quantidade" tira a taxa do endereço: recarregar não a traz de volta', async () => {
+    const guardarCamada = vi.fn()
+    abrir(montarMapa, { guardarCamada, rota: { consulta: { camada: 'bairros' }, params: { medida: 'taxa' } } })
+    await assentar()
+    expect(guardarCamada).not.toHaveBeenCalled()
+    raiz.querySelector('#metricGeo').querySelector = () => ({ focus() {} }) // o DOM falso não lê [data-measure=…]
+    raiz.querySelectorAll('button').find((b) => b.dataset.measure === 'total').click()
+    expect(guardarCamada).toHaveBeenCalledTimes(1)
+    expect(guardarCamada).toHaveBeenCalledWith('bairros')
+    expect(raiz.textContent).toContain('A escala acompanha o maior total filtrado.')
+  })
   it('em Bairros, o texto sob o mapa some quando a recarga falha e volta com a resposta seguinte', async () => {
     const tela = abrir(montarMapa, { rota: { consulta: { camada: 'bairros' } } })
     await assentar()

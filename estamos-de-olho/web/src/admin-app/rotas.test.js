@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { comCamada, lerRota, decidirRota, TELAS, MENU, tituloDe, AVISO_AREA, semParametros } from './rotas.js'
+import { comCamada, semMedida, lerRota, decidirRota, TELAS, MENU, tituloDe, AVISO_AREA, semParametros } from './rotas.js'
 
 const so = (...permitidas) => (tela) => permitidas.includes(tela)
 
@@ -71,5 +71,10 @@ describe('modo do mapa no endereço', () => {
     expect(comCamada('', 'calor')).toBe('?camada=calor')
     expect(comCamada('?camada=calor&x=1', 'bairros')).toBe('?camada=bairros&x=1')
     expect(comCamada('?camada=calor', null)).toBe('')
+  })
+  it('a medida sai e os filtros ficam', () => {
+    expect(semMedida('#mapa?de=2026-12-01&ate=2026-12-22&medida=taxa')).toBe('#mapa?de=2026-12-01&ate=2026-12-22')
+    expect(semMedida('#mapa?medida=taxa')).toBe('#mapa')
+    expect(semMedida('#mapa')).toBe('#mapa')
   })
 })

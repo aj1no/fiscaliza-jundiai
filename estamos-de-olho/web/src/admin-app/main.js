@@ -18,7 +18,7 @@ import { avisoDeAcesso } from './erros.js'
 import { fecharTodos } from './dialogo.js'
 import { iniciarShell } from './shell.js'
 import { criarHistoria } from './historia.js'
-import { comCamada, lerRota, decidirRota } from './rotas.js'
+import { comCamada, lerRota, decidirRota, semMedida } from './rotas.js'
 import { AREAS } from './permissoes.js'
 import { montarEstado } from './estados.js'
 import { criarRecorte, doLink, paraLink } from './filtros.js'
@@ -109,7 +109,8 @@ function navegar(destino, mudancas = {}, { camada, params } = {}) {
   historia.abrir(location.pathname + busca + paraLink(destino, { ...recorte.atual(), ...mudancas }, params))
   renderizar()
 }
-const guardarCamada = (camada) => historia.trocar(location.pathname + comCamada(location.search, camada) + location.hash)
+// O modo que a pessoa escolheu no mapa. A medida que veio das Estatísticas acaba aí.
+const guardarCamada = (camada) => historia.trocar(location.pathname + comCamada(location.search, camada) + semMedida(location.hash))
 
 function renderizar() {
   if (estado.tipo !== 'pronto') return

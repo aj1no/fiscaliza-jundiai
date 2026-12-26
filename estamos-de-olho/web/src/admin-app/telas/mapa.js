@@ -292,6 +292,7 @@ export function montarMapa({ raiz, dados, can, recorte, rota, navegar, mudar, av
       b.setAttribute('aria-pressed', String(taxa === v))
       b.addEventListener('click', () => {
         taxa = v
+        if (!v) guardarCamada(CAMADA_DO_MODO.areas)
         if (v && recorte.atual().situacao != null) { avisar('A taxa inclui todas as situações.'); mudar({ situacao: null }) }
         pintarModo()
         medida.querySelector(`[data-measure=${k}]`).focus()

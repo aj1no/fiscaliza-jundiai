@@ -56,6 +56,15 @@ export function decidirRota(rota, can) {
 // O endereço da mesma tela sem o que vinha depois do ? (filtros, ficha): é de quem estava na conta.
 export const semParametros = (hash) => hash.split('?', 1)[0]
 
+// O endereço sem a medida com que as Estatísticas abrem o Mapa (?medida=taxa): quem a troca não a quer de volta ao recarregar.
+export function semMedida(hash) {
+  const [tela, busca = ''] = hash.split('?')
+  const p = new URLSearchParams(busca)
+  p.delete('medida')
+  const resto = p.toString()
+  return tela + (resto ? '?' + resto : '')
+}
+
 // Consulta antes do # com o modo do mapa trocado (?camada=calor|bairros; pontos = sem o parâmetro).
 export function comCamada(search, camada) {
   const p = new URLSearchParams(search)
