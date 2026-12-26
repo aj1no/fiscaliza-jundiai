@@ -28,7 +28,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
-const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação por conteúdo; a Moderação e as Penalidades têm conteúdo, sem exportação; a Comunidade exporta só o diretório
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação por conteúdo; a Moderação e as Penalidades têm conteúdo, sem exportação; a Comunidade exporta só o diretório e as Estatísticas têm os tipos delas
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -109,6 +109,11 @@ const RPCS = {
     portao: ['penalidades', 'W'], a: (r) => ({ p_problema: r.devolver, p_caso: r.caso, p_motivo: 'Intrusa', p_estado: r.estado_caso, p_operacao: randomUUID() }),
     inofensivo: { p_problema: NADA, p_caso: NADA, p_motivo: 'x', p_estado: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado',
   },
+  admin_estatisticas: { portao: ['estatisticas', 'R'], a: () => ({ p_filtros: {}, p_referencia: null, p_passo: 1 }), responde: 'ok' },
+  admin_estatisticas_grupos: { portao: ['estatisticas', 'R'], a: () => ({ p_filtros: {}, p_referencia: null, p_dimensao: 'bairro' }), responde: 'ok' },
+  admin_estatisticas_horarios: { portao: ['estatisticas', 'R'], a: () => ({ p_filtros: {}, p_referencia: null }), responde: 'ok' },
+  admin_recorrencias: { portao: ['estatisticas', 'R'], a: () => ({ p_filtros: {}, p_raio: 25, p_escopo: 'dentro', p_ordem: 'recentes', p_pagina: 1, p_tamanho: 40, p_referencia: null }), responde: 'ok' },
+  admin_recorrencia_candidatos: { portao: ['estatisticas', 'R'], a: (r) => ({ p_problema: r.analise }), inofensivo: { p_problema: NADA }, responde: 'nao_encontrado' },
   // Por área, logo abaixo; sem portão próprio: admin_sessao, admin_resumo, admin_equipe_vincular.
   admin_registrar_acesso: { portao: 'por_area' },
   admin_mapa_bairros: { portao: 'por_area' },
@@ -127,7 +132,8 @@ const daExportacao = (area, tipo, portoes) => [
 const POR_AREA = [...PRONTAS.flatMap((area) => [
   { nome: 'admin_mapa_bairros', rotulo: area, portoes: [[area, 'R']], args: () => ({ p_filtros: {}, p_area: area }), responde: 'ok' },
   ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => daExportacao(area, tipo, [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])])),
-]), ...daExportacao('comunidade', 'diretorio', [['comunidade', 'X']])]
+]), ...daExportacao('comunidade', 'diretorio', [['comunidade', 'X']]),
+...['insight', 'insight-groups', 'insight-days', 'insight-hours', 'insight-points', 'all'].flatMap((tipo) => daExportacao('estatisticas', tipo, [['estatisticas', 'X'], ...(['insight-points', 'all'].includes(tipo) ? [['lista', 'R']] : [])]))]
 
 // Quem é quem: a conta, o nível da sessão e o código que o portão devolve a quem não passa.
 const SESSOES = [
@@ -270,6 +276,18 @@ async function conteudoDaArea(s, page, tela) {
   }
 }
 
+// As Estatísticas: o total do banco e só os caminhos que a pessoa pode seguir. Os números e os pares são do E5.
+async function conteudoDasEstatisticas(s, page) {
+  const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
+  await page.waitForFunction(() => document.querySelector('.stat-note')?.textContent && !document.querySelector('#insights [aria-busy=true]'))
+  igual('#estatisticas: o total do banco no indicador', Number((await page.locator('[data-indicator="recebidos"] strong').textContent()).replace(/\D/g, '')), totalPadrao())
+  igual('#estatisticas: exportar e abrir o mapa só com a letra', [await page.locator('#export').isVisible(), await page.locator('#stats-map').count()], [tem('estatisticas', 'X'), Number(tem('mapa', 'R'))])
+  igual('#estatisticas: abrir as ocorrências só com a Lista', await page.locator('#insights').getByText('Ver ocorrências ↗').count(), tem('lista', 'R') ? 2 : 0)
+  await page.locator('[data-stat-tab="3"]').click()
+  await page.locator('.point-facts').waitFor()
+  igual('#estatisticas: as duas fichas do par só com a Lista; o mapa do par só com o Mapa', [await page.locator('.point-facts button').count(), await page.locator('#repeat-map').isVisible()], [tem('lista', 'R') ? 2 : 0, tem('mapa', 'R')])
+}
+
 async function telasDaSessao(s, page, base) {
   const menu = menuDe(s)
   for (const alvo of [...TELAS, 'historico']) {
@@ -284,6 +302,7 @@ async function telasDaSessao(s, page, base) {
       if (tela === 'moderacao') await conteudoDaModeracao(s, page)
       else if (tela === 'penalidades') await conteudoDasPenalidades(s, page)
       else if (tela === 'comunidade') await conteudoDaComunidade(s, page)
+      else if (tela === 'estatisticas') await conteudoDasEstatisticas(s, page)
       else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
       else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {

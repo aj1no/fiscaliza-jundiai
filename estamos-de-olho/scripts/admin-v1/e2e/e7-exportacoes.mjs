@@ -1,4 +1,4 @@
-// admin-v1:e7 — E7 (partes Visão geral, Mapa, Ocorrências e Comunidade): o arquivo que o navegador entrega, contra a pilha descartável.
+// admin-v1:e7 — E7 (partes Visão geral, Mapa, Ocorrências, Comunidade e Estatísticas): o arquivo que o navegador entrega, contra a pilha descartável.
 // 1. CSV e JSON de cada tipo, nas três áreas, com todas as páginas (mais de mil ocorrências).
 // 2. Os mesmos filtros dão o mesmo total no indicador, no mapa, na matriz e nos arquivos. O total esperado é
 //    contado direto em public.problemas, sem passar pelas funções do painel.
@@ -8,6 +8,7 @@
 // 6. A lista muda entre duas páginas, com o mesmo total: a leitura recomeça e nenhuma linha falta ou se repete.
 // 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela, e o protocolo de fora do período.
 // 8. Comunidade: o diretório inteiro e o filtrado, sem e-mail nem bairro; quem não tem a letra não exporta.
+// 9. Estatísticas: cada tipo contra o que o serviço responde à tela com os mesmos filtros e a mesma referência; quem só vê não exporta.
 // As datas são fixas, dentro da semente (o relógio não precisa ser fixado). O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
@@ -128,6 +129,7 @@ async function exportacoes() {
     await formulas(o)
     await falhaNoMeio(o)
     await listaMuda(o)
+    await estatisticas(o)
     // Análise lê Ocorrências, mas só exporta as outras duas.
     await negada(analise, previa.base, 'Análise', ['lista'])
     const gestao = await contexto('gestao_teste')
@@ -138,6 +140,7 @@ async function exportacoes() {
     await gestao.ctx.close()
     await negada(await contexto('consulta_teste'), previa.base, 'Consulta', [...AREAS, 'lista'])
     for (const [conta, perfil] of [['moderacao_teste', 'Moderação'], ['consulta_teste', 'Consulta'], ['analise_teste', 'Análise']]) await diretorioNegado(await contexto(conta), previa.base, perfil)
+    await estatisticasNegadas(await contexto('consulta_teste'), previa.base)
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
   } finally {
@@ -307,6 +310,101 @@ async function diretorioNegado({ ctx, page }, base, perfil) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
+// O esperado é a resposta que a tela recebe; os números dela contra as tabelas são do E5.
+const paraCelula = (v) => String(comoCelula(v ?? null))
+async function estatisticas({ page, base, total, quem }) {
+  em('estatísticas')
+  const f = { de: DE, ate: ATE }
+  const ler = async (nome, args) => { const r = await rpc(page, nome, args); if (r.erro) throw new ErroCurto(`${nome}: ${r.erro}`); return r.data }
+  await abrir(page, base, hashDe('estatisticas'))
+  const pronta = () => page.waitForFunction(() => document.querySelector('.stat-note')?.textContent && !document.querySelector('#insights [aria-busy=true]'))
+  await pronta()
+  await page.locator('#bin-size').selectOption('7')
+  await pronta()
+  await page.locator('#stat-indicator').selectOption('abertos')
+  const s = await ler('admin_estatisticas', { p_filtros: f, p_referencia: { modo: 'auto' }, p_passo: 7 })
+  const r = s.referencia
+  igual('o total na tela é o das tabelas', Number((await page.locator('[data-indicator="recebidos"] strong').textContent()).replace(/\D/g, '')), total)
+  const baixar = async (tipo) => {
+    const csv = await baixarPelaTela(page, { tipo, formato: 'csv' })
+    const [cabecalho, ...dados] = lerCSV(csv.bytes)
+    const o = ultimaExportacao()
+    igual(`${tipo}: nome, auditoria e aviso`, [csv.nome, o.fases, o.atores, o.linhas, o.area, o.tipo, o.filtros.map((x) => [x.de, x.ate, x.referencia?.de, x.referencia?.ate, x.passo, x.indicador]), csv.aviso],
+      [`juntos-estatisticas-${tipo}-${DE}_${ATE}.csv`, ['solicitada', 'concluida'], [quem], dados.length, 'estatisticas', tipo, [[DE, ATE, r.de, r.ate, 7, 'abertos']], `Exportação preparada · ${dados.length.toLocaleString('pt-BR')} linhas`])
+    const j = JSON.parse((await baixarPelaTela(page, { tipo, formato: 'json' })).bytes.toString('utf8'))
+    igual(`${tipo}: no JSON, a referência e as mesmas linhas`, [j.tela, j.referencia, j.dados.map((l) => Object.values(l).map(paraCelula))], ['estatisticas', { de: r.de, ate: r.ate }, dados.map((l) => l.map((v) => v.replace(/^'(?=[=+@-])/, '')))])
+    return { cabecalho, dados }
+  }
+  const NOMES = { recebidos: 'Ocorrências recebidas', taxa: 'Taxa de resolução', mediana_dias: 'Tempo mediano', participantes: 'Participantes', media_dias: 'Tempo médio', abertos: 'Em aberto', validacao: 'Em validação', resolvidos: 'Resolvidos', expirados: 'Expiradas' }
+  const chaves = Object.keys(NOMES)
+  const DATAS = ['Indicador', 'De', 'Até', 'Valor', 'Referência de', 'Referência até', 'Valor de referência', 'Variação']
+  const semVariacao = (l) => l.slice(0, -1)
+
+  const insight = await baixar('insight')
+  igual('insight: colunas', insight.cabecalho, DATAS)
+  igual('insight: os nove indicadores da tela', insight.dados.map(semVariacao), chaves.map((k) => [NOMES[k], DE, ATE, paraCelula(s.atual[k]), r.de, r.ate, paraCelula(s.anterior[k])]))
+  const naTela = await page.locator('.stat-table tbody tr').evaluateAll((l) => l.map((t) => [t.children[0].textContent.replace(' ↗', ''), t.children[3].textContent]))
+  igual('insight: a variação como a tela a escreve', naTela, insight.dados.map((l) => [l[0], l.at(-1)]).filter(([n]) => naTela.some(([x]) => x === n)))
+  conferir('insight: há variação com sinal, sem apóstrofo', insight.dados.some((l) => /^[+-]\d/.test(l.at(-1))))
+
+  const grupos = await baixar('insight-groups')
+  igual('insight-groups: colunas e nove linhas por grupo', [grupos.cabecalho, grupos.dados.length], [['Grupo', 'Nome', ...DATAS], 9 * (s.por_bairro.length + s.por_categoria.length)])
+  const chaveDe = (l) => l.join('|')
+  igual('insight-groups: os recebidos de cada bairro da tela', grupos.dados.filter((l) => l[0] === 'Bairro' && l[2] === NOMES.recebidos).map((l) => chaveDe([l[1], l[5], l[8]])).sort(),
+    s.por_bairro.map((b) => chaveDe([b.nome ?? 'Sem bairro', paraCelula(b.atual.recebidos), paraCelula(b.anterior.recebidos)])).sort())
+
+  const dias = await baixar('insight-days')
+  igual('insight-days: o indicador e o intervalo da tela', dias.dados.map(semVariacao), s.serie.map((c) => [NOMES.abertos, c.de, c.ate, paraCelula(c.atual.abertos), c.anterior_de, c.anterior_ate, paraCelula(c.anterior.abertos)]))
+
+  const horas = await baixar('insight-hours')
+  const h = await ler('admin_estatisticas_horarios', { p_filtros: f, p_referencia: { modo: 'auto' } })
+  igual('insight-hours: colunas e as 56 casas da grade', [horas.cabecalho, horas.dados.map((l) => l.slice(2))], [['Dia', 'Faixa', 'Ocorrências recebidas', 'Referência'], h.celulas.map((c) => [String(c.atual), String(c.anterior)])])
+  igual('fora das Recorrências, "Pontos e prazos" não é oferecido', await tiposOferecidos(page), ['insight', 'insight-groups', 'insight-days', 'insight-hours', 'all'])
+
+  const todas = await baixarPelaTela(page, { tipo: 'all', formato: 'csv' })
+  igual('all: as ocorrências das tabelas', lerCSV(todas.bytes).slice(1).map((l) => l[0]).join(), protocolos().join())
+
+  await page.locator('[data-stat-tab="3"]').click()
+  await page.locator('[data-pair]').first().waitFor()
+  await page.locator('#repeat-radius').selectOption('50')
+  await pronta()
+  await page.locator('#repeat-order').selectOption('perto')
+  await pronta()
+  const pontos = lerCSV((await baixarPelaTela(page, { tipo: 'insight-points', formato: 'csv' })).bytes)
+  const pares = []
+  for (let p = 1; ; p++) {
+    const x = await ler('admin_recorrencias', { p_filtros: f, p_raio: 50, p_escopo: 'dentro', p_ordem: 'perto', p_pagina: p, p_tamanho: 40, p_referencia: { modo: 'auto' } })
+    pares.push(...x.pares)
+    if (pares.length >= x.total) { igual('insight-points: os totais dos dois períodos', [pontos.length - 1, pontos.slice(1).filter((l) => l[0] === 'Referência').length], [x.total + x.referencia.contagens.dentro, x.referencia.contagens.dentro]); break }
+  }
+  igual('insight-points: colunas, sem rua nem coordenada', pontos[0], ['Período', 'Categoria', 'Protocolo anterior', 'Conserto', 'Bairro anterior', 'Novo protocolo', 'Data do relato', 'Novo bairro', 'Distância (m)', 'Raio (m)', 'Dias depois', 'Dentro do raio'])
+  igual('insight-points: os pares da tela, na ordem', pontos.slice(1).filter((l) => l[0] === 'Atual').map((l) => [l[2], l[5], l[8], l[9], l[10], l[11]].join()).join(';'),
+    pares.map((x) => [x.conserto.protocolo_texto, x.novo.protocolo_texto, paraCelula(x.metros), '50', String(x.dias), 'Sim'].join()).join(';'))
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+async function tiposOferecidos(page) {
+  await page.locator('#export').click()
+  const l = await page.locator('dialog[open] #kind option').evaluateAll((o) => o.map((x) => x.value))
+  await page.locator('dialog[open] .close').click()
+  return l
+}
+async function estatisticasNegadas({ ctx, page }, base) {
+  em('estatísticas, Consulta')
+  const antes = rastro()
+  await abrir(page, base, hashDe('estatisticas'))
+  await page.waitForFunction(() => document.querySelector('.stat-note')?.textContent)
+  igual('a tela abre, sem botão de exportar', await page.locator('#export').isVisible(), false)
+  for (const p_tipo of ['insight', 'insight-groups', 'insight-days', 'insight-hours', 'insight-points', 'all']) {
+    const p_operacao = randomUUID()
+    const pedido = await rpc(page, 'admin_exportacao_registrar', { p_operacao, p_area: 'estatisticas', p_tipo, p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })
+    const lido = await rpc(page, 'admin_exportar', { p_operacao, p_area: 'estatisticas', p_tipo, p_pagina: 1, p_tamanho: PAGINA })
+    igual(`${p_tipo}: registrar e ler negados`, [pedido.erro, lido.erro], ['sem_permissao', 'sem_permissao'])
+  }
+  igual('sem rastro', rastro(), antes)
+  await ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
 async function formulas({ page, base, total, quem }) {
   em('fórmula')
   const nomes = ['=SOMA("A1";2)', '+55 11', '-2+3', '@cmd', '\t=1+1', '\r=1+1', 'Vila "Nova"; Leste\r\nSul']
@@ -421,7 +519,7 @@ async function negada({ ctx, page }, base, perfil, areas) {
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const r = await e7()
-    console.log(`E7 (Visão geral, Mapa, Ocorrências e Comunidade): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E7 (Visão geral, Mapa, Ocorrências, Comunidade e Estatísticas): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E7 reprovou.')
   })
 }
