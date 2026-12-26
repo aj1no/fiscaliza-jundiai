@@ -44,13 +44,13 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   const controle = new AbortController()
   const sinal = controle.signal
   const veLista = can('lista', 'r')
-  const veMapa = can('mapa', 'r')
   let resposta = null
   let falhou = false
   let escopo = preferencias.escopo // o que está à vista: sem par no raio, a tela mostra todos sozinha
   let pagina = 1
   let par = null // o automático, da lista
   let comparado = null // { conserto, metros, dias } à vista: o do par ou outro escolhido
+  let comPontos // o acesso a Mapa: o da conta ao abrir, e depois o que cada resposta diz
   let mapa = null
   let mapaPedido = false
   let vezDoMapa = 0
@@ -91,7 +91,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   lateral.append(topoDaLista, itens)
   const caixaDoMapa = no('div')
   caixaDoMapa.id = 'repeat-map'
-  caixaDoMapa.hidden = !veMapa
+  const semMapa = no('p', 'recur-sem-mapa', SEM_MAPA)
   const fatos = no('div')
   fatos.id = 'repeat-facts'
   const linhaDoPar = no('div', 'row pair-summary') // fica a mesma: é lida em voz alta quando muda
@@ -104,7 +104,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   const automatico = no('p', 'recur-auto', PAR_AUTOMATICO)
   automatico.setAttribute('role', 'status')
   const principal = no('div', 'recur-main')
-  principal.append(caixaDoMapa, ...(veMapa ? [] : [no('p', 'recur-sem-mapa', SEM_MAPA)]), fatos)
+  principal.append(caixaDoMapa, semMapa, fatos)
   const vista = no('div', 'recur-view')
   vista.append(lateral, principal)
   const como = no('details', 'recur-how')
@@ -113,6 +113,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   raiz.replaceChildren(painel)
   itens.append(carregando())
   pintarResumo()
+  decidirMapa(can('mapa', 'r'))
 
   // O que está à vista durante uma leitura é do recorte anterior.
   const ocupada = () => vista.getAttribute('aria-busy') === 'true'
@@ -120,7 +121,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   // ===== leitura =====
   const ler = (s, e, p) => dados.rpc('admin_recorrencias', { ...pedido(), p_raio: preferencias.raio, p_escopo: e, p_ordem: preferencias.ordem, p_pagina: p, p_tamanho: BLOCO }, { sinal: s })
   let escolheuEscopo = false // a troca automática para "todos" só acontece quando não foi a pessoa que pediu "dentro"
-  let outroBloco = false // o próximo bloco é do escopo à vista, também o da troca automática
+  let doBloco = null // o escopo do bloco pedido por Próximos ou Anteriores, também o da troca automática; nulo: o que a pessoa escolheu
   let focar = false // depois de trocar de bloco, o botão que trocou não existe mais
   const bloco = criarBloco({
     alvos: [resumo, vista],
@@ -128,31 +129,35 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
     async pedir(s) {
       resposta = null
       falhou = false
-      const e = outroBloco ? escopo : preferencias.escopo
+      // Os outros consertos são do par que está saindo: a resposta deles não tem mais onde entrar.
+      blocoDeCandidatos.cancelar()
+      escolha.removeAttribute('aria-busy')
+      const e = doBloco ?? preferencias.escopo
       let r = await ler(s, e, pagina)
       if (!r.pares.length && r.total && pagina > 1) r = await ler(s, e, Math.ceil(r.total / BLOCO)) // a lista encolheu
       if (!escolheuEscopo && e === 'dentro' && !r.contagens.dentro && r.contagens.todos) return { r: await ler(s, 'todos', 1), trocou: true }
-      return { r, trocou: outroBloco && e !== preferencias.escopo }
+      return { r, trocou: doBloco != null && e !== preferencias.escopo }
     },
     pintar({ r, trocou }) {
       resposta = r
       escopo = r.escopo
       pagina = r.pagina
+      decidirMapa(r.com_pontos)
       troca.textContent = trocou ? `Nenhum par até ${r.raio} m; mostrando todos até 100 m.` : ''
       pintarResumo()
       pintarLista()
     },
     aoFalhar(e, tentar) {
       falhou = true
-      escopo = preferencias.escopo
+      escopo = doBloco ?? preferencias.escopo
       troca.textContent = quantos.textContent = ''
       pintarResumo()
-      itens.replaceChildren(estadoDoErro(e, () => { itens.replaceChildren(carregando()); tentar() }))
+      itens.replaceChildren(estadoDoErro(e, () => { raio.focus({ preventScroll: true }); itens.replaceChildren(carregando()); tentar() }))
       escolher(null)
       fatos.replaceChildren()
     },
   })
-  const recomecar = () => { pagina = 1; outroBloco = false; bloco.carregar() }
+  const recomecar = () => { pagina = 1; doBloco = null; focar = false; bloco.carregar() }
   raio.addEventListener('change', () => { preferencias.raio = Number(raio.value); recomecar() })
   ordem.addEventListener('change', () => { preferencias.ordem = ordem.value; par = null; recomecar() })
 
@@ -174,7 +179,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
     const trocarBloco = (texto, p) => {
       const b = botao('', texto)
       b.dataset.offset = String(p)
-      b.addEventListener('click', () => { if (ocupada()) return; pagina = p; par = null; focar = outroBloco = true; bloco.carregar() })
+      b.addEventListener('click', () => { if (ocupada()) return; pagina = p; par = null; focar = true; doBloco = escopo; bloco.carregar() })
       return b
     }
     const linhas = pares.map((x) => {
@@ -203,15 +208,25 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
     alvos: [escolha],
     sinal,
     pedir: (s) => dados.rpc('admin_recorrencia_candidatos', { p_problema: par.novo.problema_id }, { sinal: s }),
-    pintar: (r) => pintarEscolha(opcoesDeConserto(r.candidatos, resposta.raio, escopo)),
+    pintar(r) {
+      // O acesso a Mapa caiu depois da lista: estes consertos já vêm sem ponto.
+      if (comPontos && !r.com_pontos) { decidirMapa(false); comparar(comparado) }
+      trocarEscolha(() => pintarEscolha(opcoesDeConserto(r.candidatos, resposta.raio, escopo)))
+    },
     aoFalhar(e, tentar) {
       const p = no('p', null, `Os outros consertos não carregaram. ${e.message} `)
       p.setAttribute('role', 'alert')
       const outra = botao('btn', 'Tentar novamente')
-      outra.addEventListener('click', tentar)
-      escolha.replaceChildren(p, outra)
+      outra.addEventListener('click', () => { if (!ocupada()) tentar() })
+      trocarEscolha(() => escolha.replaceChildren(p, outra))
     },
   })
+  // O que estava ali some: quem estava nele com o teclado continua no que chegou, ou no raio.
+  function trocarEscolha(pintar) {
+    const comFoco = escolha.contains(document.activeElement)
+    pintar()
+    if (comFoco) (escolha.querySelector('select') ?? escolha.querySelector('button') ?? raio).focus({ preventScroll: true })
+  }
   function pintarEscolha(opcoes) {
     if (opcoes.length < 2) return escolha.replaceChildren()
     const s = no('select', 'compact')
@@ -253,7 +268,7 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   function comparar(c) {
     comparado = { conserto: c.conserto, metros: c.metros, dias: c.dias }
     const dentro = c.metros <= resposta.raio
-    linhaDoPar.replaceChildren(no('strong', null, depois(c.dias)), no('b', dentro ? 'within' : 'outside', `${textoDosMetros(c.metros, resposta.raio)} · ${dentro ? 'Dentro do raio' : 'Fora do raio'}`), ...(veMapa && resposta.com_pontos ? [enquadrar] : []))
+    linhaDoPar.replaceChildren(no('strong', null, depois(c.dias)), no('b', dentro ? 'within' : 'outside', `${textoDosMetros(c.metros, resposta.raio)} · ${dentro ? 'Dentro do raio' : 'Fora do raio'}`), ...(comPontos ? [enquadrar] : []))
     pontas.replaceChildren(...lados().map((p, i) => {
       const texto = no('span')
       texto.append(no('b', null, p.texto), no('small', null, p.bairro ?? SEM_BAIRRO), no('small', null, `${p.protocolo_texto} · ${rotuloSituacao(p.situacao)}${veLista ? ' ↗' : ''}`))
@@ -295,14 +310,18 @@ export function montarRecorrencias({ raiz, dados, cliente, can, avisar, pedido, 
   // ===== mapa =====
   function mostrarNoMapa() {
     if (!mapa) return
-    if (!comparado || !resposta?.com_pontos) return mapa.mostrar(null)
+    if (!comparado || !resposta || !comPontos) return mapa.mostrar(null)
     const [a, b] = lados()
     const titulo = (p) => `${p.sigla === 'A' ? 'Conserto' : 'Novo relato'} · ${p.protocolo_texto} · ${dataDoDia(p.dia)}`
     mapa.mostrar({ a, b, raio: resposta.raio, circulo: circulo(a, resposta.raio), titulos: [titulo(a), titulo(b)] })
   }
+  function decidirMapa(pode) {
+    comPontos = pode
+    caixaDoMapa.hidden = !pode
+    semMapa.hidden = pode
+  }
   function prepararMapa() {
-    caixaDoMapa.hidden = !veMapa || !resposta.com_pontos
-    if (caixaDoMapa.hidden || mapaPedido) return
+    if (!comPontos || mapaPedido) return
     mapaPedido = true
     abrirMapa()
   }

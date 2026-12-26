@@ -257,9 +257,109 @@ describe('o par', () => {
   })
 })
 
+describe('os outros consertos e a lista que recomeça', () => {
+  const candidatos = () => pedidos.filter((p) => p.nome === 'admin_recorrencia_candidatos')
+  const comOutros = (x) => resposta(x, { pares: [par(1, { outros_candidatos: 2 }), par(2)] })
+  const DOIS = { com_pontos: true, candidatos: [{ conserto: conserto(1001), metros: 5.4, dias: 84 }, { conserto: conserto(9), metros: 6, dias: 100 }] }
+  it('trocar o raio com eles a caminho cancela a leitura: a resposta velha não é pintada nem quebra', async () => {
+    const [deles, lista] = [adiada(), adiada()]
+    responder = (n, x) => (n === 'admin_recorrencias' ? comOutros(x) : deles.promessa)
+    await abrir()
+    expect(candidatos()).toHaveLength(1)
+    responder = (n) => (n === 'admin_recorrencias' ? lista.promessa : DOIS)
+    mudar(id('repeat-radius'), '50'); await assentar()
+    expect(candidatos()[0].sinal.aborted).toBe(true)
+    expect(id('repeat-facts').children.some((e) => e.getAttribute('aria-busy') === 'true')).toBe(false)
+    deles.ok(DOIS); await assentar()
+    expect(raiz.querySelector('.repeat-choices')).toBe(null)
+    lista.ok(comOutros(listas().at(-1))); await assentar(); await assentar()
+    expect(raiz.querySelector('.repeat-choices')).not.toBe(null)
+  })
+  it('"Tentar novamente" deles, durante a leitura da lista, não pede nada nem mostra mensagem interna', async () => {
+    const lista = adiada()
+    responder = (n, x) => { if (n !== 'admin_recorrencias') throw new ErroPainel('rede'); return comOutros(x) }
+    await abrir()
+    responder = () => lista.promessa
+    mudar(id('repeat-order'), 'perto'); await assentar()
+    comTexto(id('repeat-facts'), 'button', 'Tentar novamente').click(); await assentar()
+    expect(candidatos()).toHaveLength(1)
+    expect(texto()).not.toMatch(/Cannot read|null/)
+  })
+  it('depois de "Tentar novamente", o foco vai para o seletor que chegou, e não para o corpo da página', async () => {
+    let falha = true
+    responder = (n, x) => { if (n === 'admin_recorrencias') return comOutros(x); if (falha) throw new ErroPainel('rede'); return DOIS }
+    await abrir()
+    const tentar = async () => { const b = comTexto(id('repeat-facts'), 'button', 'Tentar novamente'); b.focus(); b.click(); await assentar() }
+    await tentar()
+    expect(document.activeElement).toBe(comTexto(id('repeat-facts'), 'button', 'Tentar novamente'))
+    falha = false
+    await tentar()
+    expect(document.activeElement).toBe(raiz.querySelector('.repeat-choices').querySelector('select'))
+  })
+})
+
+describe('falha no meio dos blocos', () => {
+  const muitos = Array.from({ length: 40 }, (_, i) => par(i + 1, { metros: 60, dentro: false }))
+  const soFora = (n, a) => resposta(a, { dentro: 0, fora: 60, pares: a.p_escopo === 'dentro' ? [] : a.p_pagina === 1 ? muitos : [par(50, { metros: 60, dentro: false })] })
+  const falharNoSegundo = async () => {
+    responder = soFora
+    await abrir()
+    responder = () => { throw new ErroPainel('rede') }
+    comTexto(raiz, 'button', 'Próximos pares ↓').click(); await assentar()
+    responder = soFora
+  }
+  it('repetir o segundo bloco, depois da troca automática, pede o mesmo bloco do mesmo escopo', async () => {
+    await falharNoSegundo()
+    const antes = listas().length
+    expect(comDado(raiz, 'scope', 'todos').getAttribute('aria-pressed')).toBe('true')
+    comTexto(raiz, 'button', 'Tentar novamente').click(); await assentar()
+    expect(listas().slice(antes).map((a) => [a.p_escopo, a.p_pagina])).toEqual([['todos', 2]])
+    expect(itens()).toHaveLength(1)
+    expect(texto()).toContain('Nenhum par até 25 m; mostrando todos até 100 m.')
+  })
+  it('trocar o raio depois da falha volta ao começo e não tira o foco do seletor', async () => {
+    await falharNoSegundo()
+    id('repeat-radius').focus()
+    await mudar(id('repeat-radius'), '50'); await assentar()
+    expect(listas().at(-1)).toMatchObject({ p_escopo: 'todos', p_pagina: 1 })
+    expect(document.activeElement).toBe(id('repeat-radius'))
+  })
+  it('"Tentar novamente" da lista some no clique, e o foco vai para o raio', async () => {
+    responder = () => { throw new ErroPainel('rede') }
+    await abrir()
+    const b = comTexto(raiz, 'button', 'Tentar novamente')
+    b.focus(); b.click()
+    expect(document.activeElement).toBe(id('repeat-radius'))
+    await assentar()
+  })
+})
+
 describe('permissões', () => {
+  const semPonto = { lat: null, lng: null }
+  const SEM_MAPA = 'O mapa das recorrências só aparece para quem tem acesso a Mapa.'
+  const frase = () => { const p = raiz.querySelector('.recur-sem-mapa'); return p && !p.hidden ? p.textContent : null }
+  it('quem perde só o Mapa com a tela aberta vê a frase no lugar dele; se o acesso volta, o mapa também', async () => {
+    await abrir()
+    expect([frase(), id('repeat-map').hidden]).toEqual([null, false])
+    const antes = responder
+    responder = (n, a) => resposta(a, { com_pontos: false, pares: [par(1, { novo: ponta(1, semPonto), conserto: conserto(1001, '2026-09-29', semPonto) })] })
+    await mudar(id('repeat-radius'), '50')
+    expect([frase(), id('repeat-map').hidden, id('fit-pair')]).toEqual([SEM_MAPA, true, null])
+    expect(mapas[0].mostrar).toHaveBeenLastCalledWith(null)
+    responder = antes
+    await mudar(id('repeat-radius'), '25')
+    expect([frase(), id('repeat-map').hidden]).toEqual([null, false])
+  })
+  it('se o acesso cai entre a lista e os outros consertos, o mapa sai já ali', async () => {
+    responder = (n, a) => (n === 'admin_recorrencias' ? resposta(a, { pares: [par(1, { outros_candidatos: 2 })] })
+      : { com_pontos: false, candidatos: [{ conserto: conserto(1001, '2026-09-29', semPonto), metros: 5.4, dias: 84 }, { conserto: conserto(9, '2026-03-02', semPonto), metros: 6, dias: 293 }] })
+    await abrir()
+    expect([frase(), id('repeat-map').hidden, id('fit-pair')]).toEqual([SEM_MAPA, true, null])
+    await mudar(raiz.querySelector('.repeat-choices').querySelector('select'), '1')
+    expect(raiz.querySelector('.pair-summary').textContent).toContain('293 dias depois')
+    expect(mapas.every((m) => m.mostrar.mock.calls.every(([x]) => x === null || x.a.lat != null))).toBe(true)
+  })
   it('sem mapa R: nada de mapa, e o resto funciona', async () => {
-    const semPonto = { lat: null, lng: null }
     responder = (n, a) => resposta(a, { com_pontos: false, pares: [par(1, { novo: ponta(1, semPonto), conserto: conserto(1001, '2026-09-29', semPonto) })] })
     const importar = vi.fn()
     await abrir({ estatisticas: 'R', lista: 'R' }, { importar })
@@ -310,10 +410,28 @@ describe('respostas fora de ordem', () => {
   })
   it('fechada no meio, nada mais é pintado, e o mapa que chega depois não é criado', async () => {
     const a = adiada()
+    const criar = vi.fn(() => ({ mostrar() {}, enquadrar() {}, remover() {} }))
     await abrir(undefined, { importar: () => a.promessa })
     tela.dispose()
-    a.ok({ criarMapaDoPar: () => { throw new Error('não devia criar') } }); await assentar()
+    a.ok({ criarMapaDoPar: criar }); await assentar()
+    expect(criar).not.toHaveBeenCalled()
     expect(texto()).not.toContain('Não foi possível abrir o mapa')
+  })
+  it('fechar a tela solta o mapa', async () => {
+    await abrir()
+    expect(mapas[0].remover).not.toHaveBeenCalled()
+    tela.dispose()
+    expect(mapas).toHaveLength(1)
+    expect(mapas[0].remover).toHaveBeenCalledTimes(1)
+  })
+  it('a troca de tema solta o mapa antigo antes de criar o outro; duas trocas seguidas criam um só', async () => {
+    await abrir()
+    tela.aoMudarTema(); tela.aoMudarTema()
+    expect(mapas[0].remover).toHaveBeenCalledTimes(1)
+    await assentar()
+    expect(mapas).toHaveLength(2)
+    expect(mapas[1].remover).not.toHaveBeenCalled()
+    expect(mapas[1].mostrar.mock.calls.at(-1)[0]).toMatchObject({ a: { protocolo: 1001 } })
   })
   it('o mapa que não abre oferece nova tentativa', async () => {
     vi.spyOn(console, 'error').mockImplementation(() => {})
