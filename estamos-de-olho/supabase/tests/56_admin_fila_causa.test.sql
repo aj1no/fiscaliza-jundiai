@@ -168,7 +168,7 @@ rollback to banir;
 -- ===== o cidadão nunca vê =====
 select is((select string_agg(n.nspname || '.' || p.proname, ' ' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace
             where n.nspname in ('app', 'public') and p.prosrc ~ 'analise_causa'),
-  'public.admin_decidir_problema public.admin_fila_listar app.avaliar_pendente app.esquecer_analise_causa app.fila_filtrada app.fila_item_json app.gravar_analise_causa app.tentar_publicar', 'só a fila e a decisão leem a causa, e só a entrada e o fim da análise a gravam');
+  'public.admin_decidir_problema public.admin_fila_listar app.avaliar_pendente app.esquecer_analise_causa app.fila_filtrada app.fila_item_json app.gravar_analise_causa app.moderacao_linhas app.tentar_publicar', 'só a fila e a decisão leem a causa, e só a entrada e o fim da análise a gravam');
 select ok(c.relrowsecurity and not has_table_privilege('anon', c.oid, 'select,insert,update,delete,truncate') and not has_table_privilege('authenticated', c.oid, 'select,insert,update,delete,truncate'), 'tabela fechada')
   from pg_class c where c.oid = 'app.analise_causa'::regclass;
 select is(has_schema_privilege('anon', 'app', 'usage')::int + has_schema_privilege('authenticated', 'app', 'usage')::int + (select count(*)::int from pg_proc p join pg_namespace n on n.oid = p.pronamespace
