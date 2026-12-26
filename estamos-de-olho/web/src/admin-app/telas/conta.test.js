@@ -191,7 +191,7 @@ describe('mapa', () => {
     await abrir({ direto: true })
     expect(dlg().querySelector('.point-list').textContent).not.toMatch(/Apoio|JO-00006/)
     expect(dlg().querySelector('.point-bar').textContent).toContain('RelatoConserto')
-    responder = (n) => (n === 'admin_conta_atividade' ? atividade({ itens: ITENS.slice(0, 1), alertas: [] }) : null)
+    responder = (n) => (n === 'admin_conta_atividade' ? atividade({ itens: ITENS.slice(0, 1), total: 1, alertas: [] }) : null)
     fecharTodos(); await assentar()
     await abrir({ direto: true })
     expect(texto()).toContain('Nenhuma atividade com local neste grupo.')

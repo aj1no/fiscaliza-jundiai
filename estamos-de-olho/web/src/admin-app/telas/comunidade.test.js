@@ -17,7 +17,7 @@ const conta = (n, extra = {}) => ({ conta_id: id(n), apelido: 'conta_' + n, cria
   top3: [{ codigo: 'confirmador', nivel: 2 }, { codigo: 'pioneiro', nivel: 1 }, { codigo: 'primeiro_relato', nivel: 1 }], ultima_atividade: { em: '2026-12-22T17:49:00Z', bairro: 'Centro' }, ...extra })
 const BAIRROS = [{ bairro_id: 7, bairro: 'Vila Rio', autores: 3, relatos: 4, media: 1.3 }, { bairro_id: 3, bairro: 'Centro', autores: 1, relatos: 2, media: 2 }, { bairro_id: null, bairro: null, autores: 1, relatos: 1, media: 1 }]
 
-let avisos, pedidos, responder, lista, raiz, barra, tela, exportado
+let vezes, avisos, pedidos, responder, lista, raiz, barra, tela, exportado
 const listas = () => pedidos.filter((p) => p.nome === 'admin_comunidade_listar').map((p) => p.args)
 const ultima = () => listas().at(-1)
 const texto = () => raiz.textContent
@@ -31,12 +31,12 @@ async function abrir(letras = { comunidade: 'RX' }) {
   tela = montarComunidade({
     raiz, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), cliente: {}, navegar() {}, avisar: (t) => avisos.push(t), recorte: { hoje: () => '2026-12-22' },
     dados: { rpc: async (nome, args, o = {}) => { pedidos.push({ nome, args, ...o }); return responder(nome, args) } },
-    personalizarFiltros: (b) => { barra = b; return () => { barra = null } }, exportarDados: (e) => { exportado = e },
+    personalizarFiltros: (b) => { barra = b; return () => { barra = null } }, exportarDados: (e) => { exportado = e; vezes++ },
   })
   await assentar(); await assentar()
 }
 beforeEach(() => {
-  avisos = []; pedidos = []; perfis.length = 0; exportado = null
+  vezes = 0; avisos = []; pedidos = []; perfis.length = 0; exportado = null
   lista = (a) => ({ itens: Array.from({ length: 10 }, (_, i) => conta((a.p_pagina - 1) * 10 + i + 1)), total: 25, agora: AGORA })
   responder = (n, a) => (n === 'admin_comunidade_listar' ? lista(a) : n === 'admin_comunidade_bairros' ? BAIRROS : { contas: 1856, ativos_30d: 1286, confirmacoes_365d: 6879, com_emblemas: 0 })
   instalarDom()
@@ -185,6 +185,39 @@ describe('enquanto a lista é lida', () => {
     expect(perfis).toHaveLength(0)
     expect(raiz.querySelector('section#directory').getAttribute('aria-busy')).toBe('true')
   })
+  it('digitar com uma leitura no ar: a resposta dela não solta as linhas antes da busca nova', async () => {
+    await abrir()
+    const lenta = adiada(); const outra = lista
+    lista = () => lenta.promessa
+    comDado(raiz, 'foco', 'proxima').click()
+    campo().value = 'ana'; campo().disparar('input')
+    lenta.ok(outra({ p_pagina: 2 })); await assentar(); await assentar()
+    linhas()[2].disparar('click')
+    expect(perfis).toHaveLength(0)
+    expect(raiz.querySelector('section#directory').getAttribute('aria-busy')).toBe('true')
+    lista = outra
+    campo().disparar('keydown', { key: 'Enter', preventDefault() {} }); await assentar()
+    linhas()[2].disparar('click')
+    expect(perfis[0].n).toBe(3)
+  })
+  it('os botões das linhas dizem que estão parados, e voltam', async () => {
+    await abrir()
+    const outra = lista
+    const parados = () => linhas().flatMap((l) => l.querySelectorAll('button')).map((b) => b.getAttribute('aria-disabled') === 'true')
+    expect(parados()).not.toContain(true)
+    for (const [certo, agir] of [[true, () => comTexto(raiz, 'button', 'Mais emblemas').click()], [false, () => { campo().value = 'ana'; campo().disparar('input'); campo().disparar('keydown', { key: 'Enter', preventDefault() {} }) }]]) {
+      const lenta = adiada()
+      lista = () => lenta.promessa
+      agir()
+      expect(parados()).toHaveLength(20); expect(parados()).not.toContain(false)
+      expect(comDado(raiz, 'foco', 'proxima').getAttribute('aria-disabled')).not.toBe('true')
+      if (certo) { lenta.ok(outra({ p_pagina: 1 })); await assentar(); expect(parados()).not.toContain(true) } else {
+        lenta.falha(new ErroPainel('rede')); await assentar(); lista = outra
+        comTexto(raiz, 'button', 'Tentar novamente').click(); await assentar()
+        expect(parados()).toHaveLength(20); expect(parados()).not.toContain(true)
+      }
+    }
+  })
   it('chegou: a linha abre na posição da página nova', async () => {
     await abrir()
     const lenta = adiada(); const outra = lista
@@ -239,7 +272,20 @@ describe('falhas, perfil e exportação', () => {
     expect(exportado.nomeBairro).toBe('Vila Rio')
     responder = (n, a) => (n === 'admin_comunidade_bairros' ? [] : certo(n, a))
     tela.dispose(); await abrir(); await tela.exportar()
-    expect(exportado.nomeBairro).toBe('Bairro selecionado')
+    expect(exportado.nomeBairro).toBe(null)
+    expect(bairro().children.at(-1).textContent).toBe('Bairro selecionado')
+  })
+  it('dois cliques em exportar com os bairros a caminho: um diálogo só, e depois volta a valer', async () => {
+    await abrir(); await mudar(bairro(), '7'); tela.dispose()
+    const certo = responder; const lenta = adiada()
+    responder = (n, a) => (n === 'admin_comunidade_bairros' ? lenta.promessa : certo(n, a))
+    await abrir()
+    vezes = 0
+    const [a, b] = [tela.exportar(), tela.exportar()]
+    lenta.ok(BAIRROS); await a; await b
+    expect(vezes).toBe(1)
+    await tela.exportar()
+    expect(vezes).toBe(2)
   })
   it('o nível do emblema está no nome da imagem, e não só na dica', async () => {
     await abrir()
@@ -282,7 +328,7 @@ describe('falhas, perfil e exportação', () => {
   it('o diálogo de exportar diz o que as contagens incluem; o das outras áreas, não', async () => {
     const op = { dados: {}, can: () => true, recorte: { de: '2025-12-23', ate: '2026-12-22' }, filtros: {}, total: 3, avisar() {} }
     abrirExportacao({ ...op, area: 'comunidade', tipo: 'diretorio' })
-    expect(document.querySelector('dialog').textContent).toContain('Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data.')
+    expect(document.querySelector('dialog').textContent).toContain('Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas.')
     fecharTodos(); await assentar()
     expect(document.querySelector('dialog')).toBe(null)
     abrirExportacao({ ...op, area: 'geral' })

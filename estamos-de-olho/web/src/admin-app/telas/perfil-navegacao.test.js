@@ -275,6 +275,7 @@ describe('mapa e moderação', () => {
     expect(corpo()).toContain('Revisão pendente')
     await aba('Moderação')
     for (const x of ['0 penalidades registradas · 0 em vigor', 'Deslocamento atípico', '6 km em 1 min', 'Aguardando análise', 'Explicação do servidor.']) expect(corpo()).toContain(x)
+    expect(corpo()).not.toContain('Não há caso')
     await acionar(dlg().querySelector('button#go-trip'))
     expect(dlg().querySelector('select#point-day').value).toBe('2026-12-20')
     expect(corpo()).toContain('1 trecho para revisar')
@@ -298,17 +299,32 @@ describe('mapa e moderação', () => {
   it('lista do mapa cortada: o tipo com atividade fora da lista não é "sem atividades"', async () => {
     const certo = responder
     responder = (n, a) => (n === 'admin_conta_atividade' ? { ...ATIVIDADE, contagens: { relatos: 5, confirmacoes: 0, apoios: 501, alertas: 0 }, alertas: [], total: 506, itens: [EVENTOS[0]] } : certo(n, a))
-    const nota = 'A lista de datas vem das 1 atividades mais recentes de 506 e dos alertas. Apoios não têm ponto no mapa.'
     await abrir(); await aba('Mapa')
-    expect(corpo()).toContain(nota)
+    expect(corpo()).toContain('Nenhuma atividade com local entre as 1 mais recentes.')
+    expect(corpo()).not.toMatch(/com local neste grupo|A lista de datas/)
     await grupo('relatos')
-    // Num tipo só, os dias de alerta não entram na lista de datas: a nota não valeria.
     expect(corpo()).not.toContain('A lista de datas')
     expect(corpo()).toContain('Relatos · 5')
     expect(corpo()).toContain('Nenhuma atividade deste tipo entre as 1 mais recentes.')
     expect(corpo()).not.toMatch(/Sem atividades|No mapa, as/)
     await grupo('consertos')
     expect(corpo()).toContain('Sem atividades deste tipo nos últimos 365 dias.')
+    await grupo('apoios')
+    expect(corpo()).toContain('Nenhuma atividade com local neste grupo.')
+    expect(corpo()).not.toContain('A lista de datas')
+  })
+  it('lista do mapa cortada, com datas: cada tipo diz de onde elas vêm', async () => {
+    const certo = responder
+    responder = (n, a) => (n === 'admin_conta_atividade' ? { ...ATIVIDADE, contagens: { relatos: 600, confirmacoes: 1, apoios: 1, alertas: 1 }, total: 602 } : certo(n, a))
+    await abrir(); await aba('Mapa')
+    expect(corpo()).toContain('A lista de datas vem das 4 atividades mais recentes de 602 e dos alertas. Apoios não têm ponto no mapa.')
+    for (const g of ['relatos', 'consertos']) {
+      await grupo(g)
+      expect(corpo()).toContain('A lista de datas vem das 4 atividades mais recentes de 602, de todos os tipos.')
+      expect(corpo()).not.toContain('e dos alertas')
+    }
+    await grupo('apoios')
+    expect(corpo()).not.toContain('A lista de datas')
   })
   it.each([['com', TUDO, {}], ['sem', { comunidade: 'R', moderacao: 'R' }, { penalidades: undefined }]])('Resumo, alerta sem revisão e sem item na fila, %s Penalidades: a tela diz o alerta', async (_n, letras, extra) => {
     comAlerta({ item_fila: null })
@@ -347,13 +363,15 @@ describe('mapa e moderação', () => {
     await abrir(); await aba('Moderação')
     expect(corpo()).toContain('Deslocamento atípico')
     expect(corpo()).not.toContain('Aguardando análise')
+    expect(corpo()).toContain('Alerta ainda sem revisão. Não há caso aberto na fila para este alerta.')
     expect(dlg().querySelector('button#go-queue')).toBe(null)
     fecharTodos(); await assentar()
     comAlerta({ alertas: [], item_fila: { item: 'conta:x', tipo: 'conta', causa: 'rajada', causa_rotulo: 'Muitas ações seguidas', pendente: false }, ultima_revisao: { decisao: 'manter', rotulo: 'Observação mantida', motivo: 'Conferido.', criado_em: AGORA } })
     await abrir()
     expect(corpo()).not.toContain('Revisão pendente')
     await aba('Moderação')
-    for (const x of ['Muitas ações seguidas', 'Observação mantida', 'Conferido.']) expect(corpo()).toContain(x)
+    for (const x of ['Muitas ações seguidas', 'Última revisão da conta: Observação mantida, em ', 'Conferido.']) expect(corpo()).toContain(x)
+    expect(corpo()).not.toMatch(/Última decisão|Não há caso/)
     expect(dlg().querySelector('button#go-queue')).toBe(null)
   })
   it('penalidades: em vigor, revertida e o caminho para a aba certa', async () => {

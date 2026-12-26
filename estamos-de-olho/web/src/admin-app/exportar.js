@@ -63,9 +63,10 @@ export const EXIBICOES = { acompanhadas: 'Acompanhando', sinalizadas: 'Sinalizad
 const soDaLista = ({ busca, dias_sem_resolucao, exibir }) => ({ busca, dias_sem_resolucao, exibir: EXIBICOES[exibir] ?? null })
 
 // O diretório tem filtros próprios e nenhum período escolhido: a nota diz de quando é cada contagem, no diálogo e no JSON.
-const NOTA_DO_DIRETORIO = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data.'
-const doRecorte = (area, recorte, filtros, bairro) => (area === 'comunidade'
-  ? { bairro, situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
+const NOTA_DO_DIRETORIO = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas.'
+const doRecorte = (area, recorte, filtros, bairro, nomeBairro) => (area === 'comunidade'
+  // Sem o nome do bairro, o número dele, num campo que diz que é número.
+  ? { ...(filtros.bairro != null && nomeBairro == null ? { bairro_id: filtros.bairro } : { bairro }), situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
   : {
     de: recorte.de,
     ate: recorte.ate,
@@ -83,7 +84,7 @@ export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairr
   const id = area === 'comunidade' ? filtros.bairro : recorte.bairro
   const bairro = id == null ? null : nomeBairro ?? String(id)
   const texto = formato === 'csv' ? textoCSV([cabecalho, ...corpo]) : JSON.stringify({
-    ...doRecorte(area, recorte, filtros, bairro),
+    ...doRecorte(area, recorte, filtros, bairro, nomeBairro),
     tela: area,
     dados: corpo.map((l) => Object.fromEntries(cabecalho.map((h, i) => [h, l[i]]))),
   }, null, 2)

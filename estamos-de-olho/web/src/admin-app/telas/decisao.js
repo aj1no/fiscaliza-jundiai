@@ -239,7 +239,7 @@ export function pintarRevisao({ registro, nome, itens, podeDecidir, can, relatos
       caixa.append(resto)
     }
     const u = c.ultima_revisao
-    if (u) caixa.append(no('p', 'descricao', `Última decisão: ${rotuloDaRevisao(u)}, em ${quando(u.criado_em)}.${u.motivo ? ' Motivo: ' + u.motivo : ''}`))
+    if (u) caixa.append(no('p', 'descricao', `Última revisão da conta: ${rotuloDaRevisao(u)}, em ${quando(u.criado_em)}.${u.motivo ? ' Motivo: ' + u.motivo : ''}`))
     const qual = (d) => (d.sinais.length && d.sinais.length < c.sinais.length ? ` Vale para ${d.sinais.length} de ${c.sinais.length} sinais.` : '')
     return [caixa, ...pintarDecisoes(`${item.item}|${c.conta_id}`, c.decisoes_permitidas, (d, motivo) => ({
       objeto: 'conta', nome: nomeDaConta(c), rpc: 'admin_decidir_conta',

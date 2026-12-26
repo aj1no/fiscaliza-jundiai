@@ -239,12 +239,20 @@ describe('baixarCSV e a URL blob:', () => {
 describe('diretório da Comunidade', () => {
   const colunas = [{ chave: 'conta', rotulo: 'Conta', tipo: 'texto' }, { chave: 'apelido', rotulo: 'Apelido', tipo: 'texto' }, { chave: 'emblemas', rotulo: 'Emblemas', tipo: 'inteiro' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'situacao_conta' }]
   const linhas = [{ conta: 'abc', apelido: '=ana', emblemas: null, situacao: 'em_observacao' }, { conta: 'def', apelido: null, emblemas: 0, situacao: 'banida' }]
-  const NOTA = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data.'
+  const NOTA = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas.'
   const base = { area: 'comunidade', tipo: 'diretorio', recorte: { ...RECORTE, de: '2025-12-23' }, filtros: { busca: 'ana', bairro: 7, situacao: 'em_observacao' }, nomeBairro: 'Vila Rio', colunas, linhas }
   it('situação da conta com o rótulo da tela, apelido que parece fórmula neutralizado e banida sem número de emblemas', () => {
     const { texto, nome } = montarArquivo({ ...base, formato: 'csv' })
     expect(texto.split('\r\n').slice(1)).toEqual(['"abc";"\'=ana";"";"Em observação"', '"def";"";"0";"Banida"'])
     expect(nome).toBe('juntos-comunidade-diretorio-2025-12-23_2026-12-22.csv')
+  })
+  it('sem o nome do bairro, o JSON leva o número dele num campo que diz que é número', () => {
+    const j = JSON.parse(montarArquivo({ ...base, nomeBairro: null, formato: 'json' }).texto)
+    expect(Object.keys(j)).toEqual(['bairro_id', 'situacao', 'busca', 'nota', 'tela', 'dados'])
+    expect(j.bairro_id).toBe(7)
+    const sem = JSON.parse(montarArquivo({ ...base, filtros: { ...base.filtros, bairro: null }, nomeBairro: null, formato: 'json' }).texto)
+    expect(sem.bairro).toBe(null)
+    expect(sem).not.toHaveProperty('bairro_id')
   })
   it('a nota das contagens não vira linha no CSV, nem vai ao arquivo das outras áreas', () => {
     expect(montarArquivo({ ...base, formato: 'csv' }).texto).not.toContain('365 dias')

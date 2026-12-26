@@ -153,6 +153,13 @@ describe('o que aparece', () => {
       expect(vezes()).toBe(0)
     })
   })
+  it('a última revisão da conta não se diz decisão: suspensão e banimento não entram nela', async () => {
+    moderacao = com(deConta([umaConta({ ultima_revisao: { decisao: 'manter', rotulo: 'Observação mantida', motivo: 'Conferido.', criado_em: '2026-12-21T12:00:00Z' } })]))
+    await abrir()
+    expect(caixa().textContent).toContain('Última revisão da conta: Observação mantida, em ')
+    expect(caixa().textContent).toContain('Motivo: Conferido.')
+    expect(caixa().textContent).not.toContain('Última decisão')
+  })
   it('a última decisão, do servidor', async () => {
     moderacao = com(); extraDaFicha = { linha_do_tempo: { eventos: [], ciclos: [], decisoes: [{ acao: 'recusa', rotulo: 'Relato recusado', motivo: 'Repetido', ator_nome: 'Bia', criado_em: '2026-12-21T12:00:00Z' }] } }
     await abrir()

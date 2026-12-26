@@ -61,7 +61,11 @@ export function criarMapaDaAtividade({ conta_id, dados, sinal, direto = false, a
     const doAlerta = atividade.alertas.map((t) => t.dia)
     // Um alerta mais velho que as atividades da lista também tem o dia dele.
     const opcoes = [...new Set([...itens.filter((e) => e.ponto).map((e) => e.dia), ...(comAlertas ? doAlerta : [])])].sort().reverse()
-    if (!opcoes.length) return [vazio('Nenhuma atividade com local neste grupo.')]
+    if (!opcoes.length) {
+      // As com local podem ser mais velhas que as que o servidor mandou.
+      const cortou = comAlertas && atividade.total > atividade.itens.length && !atividade.itens.some((e) => e.ponto)
+      return [vazio(cortou ? `Nenhuma atividade com local entre as ${numero(atividade.itens.length)} mais recentes.` : 'Nenhuma atividade com local neste grupo.')]
+    }
     if (!opcoes.includes(dia)) dia = sumiu ? null : [alvo?.dia, ...doAlerta, opcoes[0]].find((x) => opcoes.includes(x))
     const geo = no('div', 'geo-activity')
     const quais = no('select')

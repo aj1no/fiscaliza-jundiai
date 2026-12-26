@@ -386,8 +386,10 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     const contagens = { tudo: relatos + confirmacoes + apoios, relatos, apoios, consertos: confirmacoes }
     const nada = () => (grupo === 'tudo' ? 'Sem atividades nos últimos 365 dias.' : contagens[grupo] ? `Nenhuma atividade deste tipo entre as ${numero(r.itens.length)} mais recentes.` : 'Sem atividades deste tipo nos últimos 365 dias.')
     lugar.append(...(itens.length ? dela.geo.pintar(itens, filtro, grupo === 'tudo') : [vazio(nada())]))
-    // Só em Tudo os dias de alerta entram na lista de datas.
-    const cortou = grupo === 'tudo' && r.total > r.itens.length ? no('p', 'member-note', `A lista de datas vem das ${numero(r.itens.length)} atividades mais recentes de ${numero(r.total)} e dos alertas. Apoios não têm ponto no mapa.`) : null
+    // Só em Tudo os dias de alerta entram na lista de datas. Sem nenhuma data, não há lista a explicar.
+    const comDatas = itens.some((e) => e.ponto) || (grupo === 'tudo' && r.alertas.length > 0)
+    const cortou = r.total > r.itens.length && comDatas
+      ? no('p', 'member-note', `A lista de datas vem das ${numero(r.itens.length)} atividades mais recentes de ${numero(r.total)}${grupo === 'tudo' ? ' e dos alertas. Apoios não têm ponto no mapa.' : ', de todos os tipos.'}`) : null
     return [pintarGrupos(contagens), lugar, cortou]
   }
 
@@ -436,7 +438,7 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     }
     return partes
   }
-  // Alertas sem revisão, o caso na fila e a última decisão: qualquer um deles pode faltar.
+  // Alertas sem revisão, o caso na fila e a última revisão: qualquer um deles pode faltar.
   function pintarSinal({ alertas, item_fila: item, ultima_revisao: u }) {
     if (!alertas.length && !item && !u) return null
     const caixa = no('div', 'signal')
@@ -446,8 +448,8 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     }
     if (!alertas.length && item) caixa.append(no('b', null, item.causa_rotulo))
     if (item?.pendente) caixa.append(no('p', null, 'Aguardando análise'))
-    else if (alertas.length) caixa.append(no('p', null, 'Alerta ainda sem revisão.'))
-    if (u) caixa.append(no('p', null, `Última decisão: ${rotuloDaRevisao(u)}, em ${quando(u.criado_em)}.${u.motivo ? ' Motivo: ' + u.motivo : ''}`))
+    else if (alertas.length) caixa.append(no('p', null, 'Alerta ainda sem revisão. Não há caso aberto na fila para este alerta.'))
+    if (u) caixa.append(no('p', null, `Última revisão da conta: ${rotuloDaRevisao(u)}, em ${quando(u.criado_em)}.${u.motivo ? ' Motivo: ' + u.motivo : ''}`))
     const busca = item?.pendente && buscaNaFila(item, alertas)
     if (busca) {
       const b = botao('btn', 'Analisar na moderação', icone('arrow-up-right'))
