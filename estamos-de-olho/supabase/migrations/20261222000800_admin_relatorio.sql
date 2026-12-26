@@ -79,7 +79,7 @@ declare
   v jsonb;
 begin
   perform app.exigir_permissao('relatorios', 'r');
-  if p_secoes is null or array_position(p_secoes, null) is not null or not p_secoes <@ v_ordem then
+  if p_secoes is null or not p_secoes <@ v_ordem then
     raise exception 'parametros_invalidos';
   end if;
   v_f := app.relatorio_filtros(p_filtros);

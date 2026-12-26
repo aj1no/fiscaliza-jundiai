@@ -184,7 +184,8 @@ select is(tests.exp('{}', 9)->'linhas', '[]'::jsonb, 'ocorrências: além do fim
 -- o dia e a hora são os de Jundiaí
 savepoint horas;
 insert into problemas (categoria, ponto, bairro_id, status, criado_em, publicado_em) values ('buraco', app.ponto_de(tests.lat(1), tests.lng()), null, 'aberto', '2026-12-20 23:59:59-03', '2026-12-20 23:59:59-03');
-select is((l->'data', l->'horario', l->'bairro', l->'dias_conserto')::text, '("""2026-12-20""","""23:59""",null,null)', 'ocorrências: 23h59 em Jundiaí já é outro dia em UTC') from jsonb_array_elements(tests.exp('{"de":"2026-12-20","ate":"2026-12-20","categorias":["buraco"]}')->'linhas') l where l->>'horario' = '23:59';
+select is((select array_agg((l->'data', l->'horario', l->'bairro', l->'dias_conserto')::text) from jsonb_array_elements(tests.exp('{"de":"2026-12-20","ate":"2026-12-20","categorias":["buraco"]}')->'linhas') l
+             where l->>'protocolo' = (select app.protocolo_texto(max(protocolo)) from problemas)), array['("""2026-12-20""","""23:59""",null,null)'], 'ocorrências: 23h59 em Jundiaí já é outro dia em UTC');
 rollback to savepoint horas;
 savepoint impressao;
 select tests.exp('{}')->>'impressao' as antes \gset
