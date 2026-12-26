@@ -1,0 +1,225 @@
+{
+  "todas": [
+    {"id": "dados-simulados", "motivo": "Etiqueta \"Dados simulados\" do kit: rótulo de simulação.", "x": 368, "y": 31, "w": 110, "h": 25, "vazio": true},
+    {"id": "contagem-moderacao", "motivo": "Decisão do proprietário (24/12/2026): a contagem do menu é de todas as pendências, e não só as do período.", "x": 160, "y": 311, "w": 35, "h": 21, "texto": "150"},
+    {"id": "menu-de-baixo", "motivo": "O botão \"Sair\", pedido pelo plano, sobe \"Abrir aplicativo\" e o tema em 50 px. O desenho é o mesmo.", "x": 16, "y": 755, "w": 192, "h": 97, "do_kit": [16, 805]},
+    {"id": "sair", "motivo": "Botão \"Sair\", pedido pelo plano: o kit não tem.", "x": 30, "y": 869, "w": 120, "h": 20, "texto": "Sair"},
+    {"id": "pessoa-nome", "motivo": "Nome real da sessão, no lugar do nome fixo do kit.", "x": 78, "y": 943, "w": 96, "h": 18, "texto": "Dono Teste"},
+    {"id": "pessoa-papel", "motivo": "Papel real da sessão, no lugar de \"Administrador\".", "x": 78, "y": 963, "w": 96, "h": 18, "texto": "Proprietário"},
+    {"id": "pessoa-inicial", "motivo": "Inicial do nome real.", "x": 37, "y": 947, "w": 21, "h": 23, "texto": "D"}
+  ],
+  "ajustes": {
+    "grupos": {
+      "menu": [
+        {"id": "dados-simulados", "tipo": "layout", "motivo": "Etiqueta \"Dados simulados\": rótulo de simulação, retirado. No lugar fica um espaço vazio de 25 px de altura, a que ele dava ao cabeçalho e o painel mantém.", "arquivo": "index.html", "de": "Jundiaí, SP <span>Dados simulados</span></small>", "para": "Jundiaí, SP <svg width=\"0\" height=\"25\"></svg></small>"},
+        {"id": "sair", "tipo": "layout", "motivo": "Botão \"Sair\", pedido pelo plano: o kit não tem. Ele sobe \"Abrir aplicativo\" e o tema.", "arquivo": "index.html", "de": "<button id=\"theme\"></button>", "para": "<button id=\"theme\"></button><button id=\"sair\"><i data-lucide=\"log-out\"></i>Sair</button>"},
+        {"id": "pessoa", "tipo": "texto", "motivo": "Nome e papel reais da sessão, no lugar dos fixos do kit.", "arquivo": "index.html", "de": "<b>R</b><div>Rodolfo<small>Administrador</small>", "para": "<b>D</b><div>Dono Teste<small>Proprietário</small>"},
+        {"id": "categorias", "tipo": "texto", "motivo": "Rótulos do catálogo do app cidadão (Global Constraints, Textos).", "arquivo": "dash.js", "de": "'Lixo e entulho','Calçada','Sinalização','Árvore em risco','Vazamento e esgoto','Outro']", "para": "'Lixo/entulho','Calçada danificada','Sinalização','Árvore (queda/risco/poda)','Vazamento/esgoto','Outros']"},
+        {"id": "filtro-de-categorias", "tipo": "dado", "motivo": "O seletor fechado tem a largura do kit; as opções, com os rótulos do app, não aparecem na captura.", "arquivo": "dash.js", "de": "'Todas as categorias',cats,'shapes'", "para": "'Todas as categorias',['Buraco na via','Mato alto','Iluminação pública','Lixo e entulho','Calçada','Sinalização','Árvore em risco','Vazamento e esgoto','Outro'],'shapes'"}
+      ],
+      "contagem": [
+        {"id": "contagem-moderacao", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): a contagem do menu é de todas as pendências, e não só as do período. 150 é o total delas na semente (87 análises, 34 denúncias e 29 contas).", "arquivo": "dash.js", "de": "moderationRows.filter(x=>x.flag&&queueDay(x)>=z&&queueDay(x)<=a).length+'</em>'", "para": "'150</em>'"}
+      ],
+      "geral": [
+        {"id": "ocorrencias-recebidas", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "dash.js", "de": "['Relatos recebidos',...states", "para": "['Ocorrências recebidas',...states"},
+        {"id": "evolucao", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "dash.js", "de": "box('Evolução dos relatos'", "para": "box('Evolução das ocorrências'"},
+        {"id": "nota-geral", "tipo": "texto", "motivo": "Nota do plano: sem \"Base simulada\", com os consertos do período, as recusadas e a base da comparação.", "arquivo": "dash.js", "de": "'Base simulada por data de registro. Resolvidos são relatos do período já concluídos. Tempo médio até a resolução: '+mean(rows)+'.'", "para": "'Por data de registro. Resolvidos são ocorrências do período já concluídas. No mesmo período, 721 consertos foram concluídos. Recusadas não entram. Tempo médio até a resolução: '+mean(rows)+'. A comparação usa a situação de hoje nos dois períodos.'"}
+      ],
+      "exportar": [
+        {"id": "nota-exportar", "tipo": "texto", "motivo": "Sai \"Base fictícia\"; diz o que o arquivo não traz.", "arquivo": "dash.js", "de": "info('Base fictícia, sem dados pessoais.", "para": "info('Sem dados de conta dos moradores. Recusadas não entram."}
+      ],
+      "mapa": [
+        {"id": "pontos-reais", "tipo": "texto", "motivo": "Sai \"Pontos simulados.\": os pontos são os reais.", "arquivo": "dash.js", "de": ":'Pontos simulados. No mapa de calor, clique em uma mancha para selecionar o bairro do ponto mais próximo. A intensidade depende", "para": ":'No mapa de calor, clique em uma mancha para selecionar o bairro do ponto mais próximo. A intensidade depende"},
+        {"id": "nota-mapa", "tipo": "dado", "motivo": "Nota do plano: sem \"Base simulada\". O tempo médio é dado da Visão geral.", "arquivo": "dash.js", "de": "'Base simulada por data de registro. Resolvidos são relatos do período já concluídos. Tempo médio até a resolução: '+mean(rows)+'.'", "para": "'Por data de registro. Resolvidos são ocorrências do período já concluídas. Recusadas não entram.'"},
+        {"id": "total-da-matriz", "tipo": "dado", "motivo": "Número com separador de milhar (Global Constraints, Textos): 1.336.", "arquivo": "dash.js", "de": "return '<th>'+v+'</th>'", "para": "return '<th>'+(typeof v==='number'?n(v):v)+'</th>'"}
+      ],
+      "pontos": [
+        {"id": "pontos-do-banco", "tipo": "dado", "motivo": "Dado: os pontos da semente têm 7 casas (cerca de 1 cm); o kit usa todas as casas do sorteio.", "arquivo": "dash.js", "de": "x.pt=inArea(x.b,near)?near:pt\r\n}", "para": "x.pt=inArea(x.b,near)?near:pt\r\n}\r\nfor(const x of db)x.pt=x.pt.map(v=>+v.toFixed(7))"}
+      ],
+      "lista": [
+        {"id": "busca", "tipo": "texto", "motivo": "D7: a busca é por protocolo, bairro ou descrição; não há rua.", "arquivo": "dash.js", "de": "placeholder=\"Protocolo, rua ou bairro\"", "para": "placeholder=\"Protocolo, bairro ou descrição\""},
+        {"id": "aba-expiradas", "tipo": "dado", "motivo": "D13: aba \"Expiradas\", que o kit não tem. Entra na lista de abas dele; a cor da bolinha é a região \"bolinha-expiradas\".", "arquivo": "dash.js", "de": "'Resolvidas','Recusadas'].map((label,j)", "para": "'Resolvidas','Recusadas','Expiradas'].map((label,j)"},
+        {"id": "sem-rua", "tipo": ["dado", "layout"], "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "dash.js", "de": "bairros[x.b]+'</b><small class=\"street\" title=\"'+street(x)+'\">'+street(x)+'</small></td>", "para": "bairros[x.b]+'</b></td>"},
+        {"id": "apoios-do-banco", "tipo": "dado", "motivo": "Dado: na semente cada apoio fica 97 minutos depois do anterior (divergencias.md, item 4), e os que cairiam depois de agora não existem.", "arquivo": "dash.js", "de": "const seen=x=>(reportId(x)*7%13)+(x.initial.s===1?0:1)", "para": "const seen=x=>Math.min((reportId(x)*7%13)+(x.initial.s===1?0:1),Math.ceil((x.i*1440+minutesNow-regMinutes(x))/97)-1)"},
+        {"id": "nota-lista", "tipo": "texto", "motivo": "Nota do plano: sai \"Fotos, endereços e relatos são ilustrativos\"; entram a recusa e a expiração.", "arquivo": "dash.js", "de": "'Duração até a resolução ou até hoje para casos pendentes. Apoios são registros de “Eu também vi”. Fotos, endereços e relatos são ilustrativos.'", "para": "'Duração até a resolução, a recusa ou a expiração, ou até agora para casos pendentes. Apoios são registros de “Eu também vi”.'"}
+      ],
+      "ficha": [
+        {"id": "foto-da-semente", "tipo": "dado", "motivo": "Dado: no lugar das fotos ilustrativas do kit, as fotos sintéticas que a semente pôs no banco.", "arquivo": "exemplos.png"},
+        {"id": "etiqueta-da-foto", "tipo": "texto", "motivo": "\"Ilustrativa · IA\" é rótulo de simulação: a foto é a do relato.", "arquivo": "dash.js", "de": "'Foto ilustrativa · IA</span></button>'", "para": "'Foto do relato</span></button>'"}
+      ],
+      "sem-rua-na-ficha": [
+        {"id": "localizacao-sem-rua", "tipo": "dado", "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "dash.js", "de": "street(x)+' · '+bairros[x.b]+'</p><div id=\"smallmap\">", "para": "bairros[x.b]+'</p><div id=\"smallmap\">"}
+      ],
+      "bairros": [
+        {"id": "limites-do-cadastro", "tipo": "texto", "motivo": "D4: o texto diz quantos bairros do cadastro têm contorno; sai \"Simulação em 12 dos 74 bairros\".", "arquivo": "dash.js", "de": "(active?'Limites do GeoJundiaí. Simulação em 12 dos 74 bairros. ", "para": "(active?'75 bairros têm contorno no cadastro, de 521. Os demais não têm ocorrências neste recorte. "},
+        {"id": "credito-dos-bairros", "tipo": "layout", "motivo": "D4: crédito dos contornos à mostra: os 74 de teste, do GeoJundiaí, e o do cadastro real, do OpenStreetMap.", "arquivo": "dash.js", "de": "credit.innerHTML='GeoJundiaí · <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">© OpenStreetMap</a>';$('#map').append(credit)\r\n const markers", "para": "credit.innerHTML='GeoJundiaí · <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">© OpenStreetMap</a><span> · Bairros: GeoJundiaí e <a href=\"https://www.openstreetmap.org/copyright\" target=\"_blank\" rel=\"noopener\">© OpenStreetMap (ODbL)</a></span>';$('#map').append(credit)\r\n const markers"},
+        {"id": "contornos-do-banco", "tipo": "dado", "motivo": "Dado (D4): os contornos que o servidor entrega, simplificados em 0,00005° (cerca de 5 m), mais o único bairro do cadastro que já tem contorno. O sorteio dos pontos do kit continua com os dele.", "arquivo": "dash.js", "de": "const inArea=(i,p)=>", "para": "const doBanco=await (await fetch('contornos-do-banco.json')).json(),areas=bairros.map(name=>doBanco.features.find(f=>f.properties.nmbairro===name.toUpperCase()))\r\nconst inArea=(i,p)=>"},
+        {"id": "contornos-no-mapa", "tipo": "dado", "motivo": "Dado (D4): idem, no desenho.", "arquivo": "dash.js", "de": "m.addSource('limits',{type:'geojson',data:city})", "para": "m.addSource('limits',{type:'geojson',data:doBanco})"},
+        {"id": "contornos-no-enquadramento", "tipo": "dado", "motivo": "Dado (D4): idem, no enquadramento.", "arquivo": "dash.js", "de": "const pts=district?(fixed?[polygons[filter.b]]:polygons)", "para": "const pts=district?(fixed?[areas[filter.b]]:areas)"}
+      ],
+      "taxa": [
+        {"id": "sem-icones-depois-do-clique", "tipo": "estado", "motivo": "Estado: no kit os ícones da lateral e da linha de informação aparecem ou não conforme o clique em \"Taxa de resolução\" vem antes ou depois de o mapa carregar. A imagem oficial não os tem; a referência fica nesse estado.", "arquivo": "dash.js", "de": "message('A taxa inclui todas as situações.');return}\r\n paintDistricts(m);icons()", "para": "message('A taxa inclui todas as situações.');return}\r\n paintDistricts(m)"}
+      ],
+      "do-servidor": [
+        {"id": "dados-do-servidor", "tipo": "dado", "motivo": "Dados sintéticos: a fila, as contas e as penalidades são as que o servidor entrega com o cenário ligado (scripts/admin-v1/moderacao-kit.mjs), no lugar das sorteadas pelo kit. Quem desenha continua sendo o código do kit.", "arquivo": "dash.js", "de": "const moderationRows=[...db]\r\nscanTravel()", "para": "const doServidor=await (await fetch('moderacao-do-banco.json')).json(),moderationRows=doServidor.fila\r\nfor(const x of moderationRows)if(x.atividade){for(const e of x.atividade)if(e.stats)e.redFrom=x.atividade[e.anterior];x.travel=x.atividade[x.trecho]}"},
+        {"id": "contagem-do-cenario", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): a contagem do menu é de todas as pendências, e não só as do período. O número é o do cenário.", "arquivo": "dash.js", "de": "moderationRows.filter(x=>x.flag&&queueDay(x)>=z&&queueDay(x)<=a).length+'</em>'", "para": "doServidor.total+'</em>'"}
+      ],
+      "sem-exportar": [
+        {"id": "sem-exportar", "tipo": "dado", "motivo": "Aprovado pelo proprietário em 25/12/2026: o lote 05 fecha sem \"Exportar dados\" na Moderação e em Penalidades; a exportação é do lote 08. O período vai para o lugar do botão, e a tela toda continua comparada pixel a pixel.", "arquivo": "dash.js", "de": "$('#export').onclick=exportDialog", "para": "$('#export').remove()"}
+      ],
+      "fila": [
+        {"id": "sem-periodo", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): a fila e os cartões mostram todas as pendências, de qualquer data.", "arquivo": "dash.js", "de": "moderationRows.filter(x=>queueDay(x)>=z&&queueDay(x)<=a&&(", "para": "moderationRows.filter(x=>("},
+        {"id": "ordem-do-servidor", "tipo": "dado", "motivo": "Dado: no mesmo dia, o servidor ordena pela hora do alerta; o kit só tem o dia e desempata pelo protocolo.", "arquivo": "dash.js", "de": "queueDay(x)-queueDay(y)||reportId(y)-reportId(x)))", "para": "x.ordem-y.ordem))"},
+        {"id": "motivo-do-servidor", "tipo": "dado", "motivo": "Dado: o motivo de cada pendência é o que o servidor deu. \"Publicação em análise\", quando ele não guardou a causa, no lugar de \"Só contas novas\": aprovado pelo proprietário em 25/12/2026. O lugar, a letra e a cor continuam comparados.", "arquivo": "dash.js", "de": "const cause=x=>x.travel?'Deslocamento atípico':originalCause(x)", "para": "const cause=x=>x.causa"},
+        {"id": "outros-motivos", "tipo": "dado", "motivo": "Dado: \"Também\" só aparece quando a conta tem outro alerta por revisar.", "arquivo": "dash.js", "de": "(x.accountKey?'':'<small>Também · '+originalCause(x)+'</small>')", "para": "(x.tambem?'<small>Também · '+x.tambem+'</small>':'')"},
+        {"id": "nota-da-fila", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): o período não vale para a fila, e a nota diz isso e de quando é cada data. Saem \"Alertas simulados\" e \"As decisões ficam apenas neste navegador\" (plano). É só texto; está como dado porque a conferência toma o ponto e vírgula por código.", "arquivo": "dash.js", "de": "info('Deslocamentos usam a data do alerta. Demais casos usam a data de registro. Alertas simulados. As decisões ficam apenas neste navegador.')", "para": "info('A fila mostra todas as pendências, de qualquer data. O período escolhido vale só para o histórico de decisões. Contas e fraudes usam a data do último alerta; denúncias, a da primeira em aberto; validações, a de registro.')"}
+      ],
+      "conta": [
+        {"id": "atividade-do-servidor", "tipo": "dado", "motivo": "Dado: a atividade da conta é a que o servidor entrega.", "arquivo": "dash.js", "de": "const {events,evidence,pair}=activities.get(x.user)", "para": "const events=x.atividade,evidence='',pair=[]"},
+        {"id": "medida-do-servidor", "tipo": "dado", "motivo": "Dado: a distância e as velocidades do trecho em alerta são as do servidor.", "arquivo": "dash.js", "de": "const {minutes,meters,lower}=intervalStats(one,two)", "para": "const {minutes,meters,lower}=two.redFrom===one?two.stats:intervalStats(one,two)"},
+        {"id": "apelido-no-historico", "tipo": "dado", "motivo": "D9: a conta aparece pelo número e pelo apelido. Sai \"Dados simulados\".", "arquivo": "dash.js", "de": "<small>Histórico da conta · Dados simulados</small>", "para": "<small>Histórico da conta · '+x.apelido+'</small>"},
+        {"id": "sem-apoio-no-mapa", "tipo": ["dado"], "motivo": "D3: só relatos e confirmações de conserto entram no mapa; \"Eu também vi\" sai da legenda.", "arquivo": "dash.js", "de": "types.map((t,i)=>'<span><i", "para": "types.map((t,i)=>i===1?'':'<span><i"},
+        {"id": "aviso-do-trecho", "tipo": "texto", "motivo": "D3: o aviso aprovado, com a distância calculada pelo servidor.", "arquivo": "dash.js", "de": "'<small class=\"geo-caution\">Locais das ocorrências simuladas. A distância e a média teórica usam a linha reta entre ocorrências. Não comprovam a posição nem a velocidade da pessoa.</small></div>'", "para": "'<small class=\"geo-caution\">O traço liga locais de problemas relatados ou confirmados. Não prova a posição nem a velocidade da pessoa. A distância pode variar até 500 m por causa do raio de presença e do GPS.</small></div>'"},
+        {"id": "sem-confirmacoes-ilustrativas", "tipo": "layout", "motivo": "Sai \"Confirmações ilustrativas\": rótulo de simulação.", "arquivo": "dash.js", "de": "'<div class=\"row acct-foot\"><small>Últimos 365 dias · Todos os bairros<br>Confirmações ilustrativas</small><button class=\"primary\">'", "para": "'<div class=\"row acct-foot\"><small>Últimos 365 dias · Todos os bairros</small><button class=\"primary\">'"}
+      ],
+      "ficha-do-servidor": [
+        {"id": "hora-do-servidor", "tipo": "dado", "motivo": "Dado: a hora do registro é a do servidor.", "arquivo": "dash.js", "de": "const regMinutes=x=>", "para": "const regMinutes=x=>x.minuto??"},
+        {"id": "apoios-do-servidor", "tipo": "dado", "motivo": "Dado: os apoios são os do servidor.", "arquivo": "dash.js", "de": "const seen=x=>", "para": "const seen=x=>x.apoios??"},
+        {"id": "foto-do-servidor", "tipo": "dado", "motivo": "Dado: há foto quando o relato tem uma.", "arquivo": "dash.js", "de": "const withPhoto=x=>", "para": "const withPhoto=x=>x.foto??"},
+        {"id": "descricao-do-servidor", "tipo": "dado", "motivo": "Dado: o texto é o que o morador escreveu, ou \"Sem descrição.\".", "arquivo": "dash.js", "de": "<h3>Relato do morador</h3><p>'+descriptions[x.c]+'</p>'", "para": "<h3>Relato do morador</h3><p>'+(x.descricao??descriptions[x.c])+'</p>'"},
+        {"id": "apelido-na-suspensao", "tipo": "dado", "motivo": "D9: a conta aparece pelo número e pelo apelido. Sai \"Simulação local\".", "arquivo": "dash.js", "de": "'<p>Conta #'+x.user+' · Simulação local</p>", "para": "'<p>Conta #'+x.user+' · '+x.apelido+'</p>"},
+        {"id": "alertas-acima-da-vista", "tipo": ["dado", "layout"], "motivo": "A caixa do alerta do painel, com a frase da observação, foi aprovada pelo proprietário em 25/12/2026. É mais alta e fica rolada para fora da captura: o texto dela é conferido no E3. Um espaço vazio com essa altura põe o formulário na mesma fração de pixel; nada dele aparece na imagem.", "arquivo": "dash.js", "de": "if(x.kind===1)return accountLink(x)+' · '+", "para": "if(x.kind===1)return '<svg width=\"0\" height=\"105.734375\"></svg><br>'+accountLink(x)+' · '+"},
+        {"id": "ajuda-da-suspensao", "tipo": "texto", "motivo": "Sai \"deste navegador\": o histórico é o do servidor (plano).", "arquivo": "dash.js", "de": "'<label>Motivo da decisão<textarea required maxlength=\"500\" rows=\"3\" placeholder=\"Descreva o que você verificou na análise…\"></textarea></label><small>O motivo ficará no histórico administrativo deste navegador.</small></div>'", "para": "'<label>Motivo da decisão<textarea required maxlength=\"500\" rows=\"3\" placeholder=\"Descreva o que você verificou na análise…\"></textarea></label><small>O motivo ficará no histórico administrativo.</small></div>'"}
+      ],
+      "recusa": [
+        {"id": "analise-sem-causa", "tipo": "texto", "motivo": "Aprovado pelo proprietário em 25/12/2026: \"Publicação em análise\" e a explicação dela, no lugar de \"Só contas novas\", quando o servidor não guardou a causa. É o caso da JO-43799. O ícone, o lugar, a letra e a cor continuam comparados.", "arquivo": "dash.js", "de": "'Só contas novas','O limite de confirmações foi atingido apenas com contas novas. Uma contribuição de conta antiga também pode validar o relato.'", "para": "'Publicação em análise','As contribuições vieram só de contas novas ou as respostas se dividiram. A equipe decide se a ocorrência é publicada.'"},
+        {"id": "efeito-da-recusa", "tipo": "texto", "motivo": "D13: o texto aprovado do efeito da recusa.", "arquivo": "dash.js", "de": "'O relato sairá do mapa e dos indicadores. A ficha ficará em Recusadas.'][v]", "para": "'A publicação será recusada. O problema continua aguardando confirmação e só volta à análise com relatos novos. Sem novidade, expira em 60 dias.'][v]"},
+        {"id": "ajuda-da-decisao", "tipo": "texto", "motivo": "Sai \"deste navegador\": o histórico é o do servidor (plano).", "arquivo": "dash.js", "de": "'<p role=\"status\"></p><label>Motivo da decisão<textarea maxlength=\"500\" rows=\"3\" required placeholder=\"Explique brevemente o motivo…\"></textarea></label><small>Visível no histórico administrativo deste navegador.</small><div class=\"decide\"><button type=\"button\" class=\"btn\">Cancelar</button><button class=\"primary\" type=\"submit\" disabled></button></div></form>'", "para": "'<p role=\"status\"></p><label>Motivo da decisão<textarea maxlength=\"500\" rows=\"3\" required placeholder=\"Explique brevemente o motivo…\"></textarea></label><small>Visível no histórico administrativo.</small><div class=\"decide\"><button type=\"button\" class=\"btn\">Cancelar</button><button class=\"primary\" type=\"submit\" disabled></button></div></form>'"}
+      ],
+      "penalidades": [
+        {"id": "penalidades-do-servidor", "tipo": "dado", "motivo": "Dados sintéticos: as penalidades são as do cenário, no lugar dos exemplos do kit.", "arquivo": "dash.js", "de": "const all={...examplePenalties,...reviews},records=[]", "para": "const all=doServidor.penalidades,records=[]"},
+        {"id": "encerrada-pelo-servidor", "tipo": "dado", "motivo": "Dado: a suspensão substituída por um banimento termina antes do prazo; quem diz que ela acabou é o servidor.", "arquivo": "dash.js", "de": "const active=!undo&&(", "para": "const active=!undo&&!entry.fim&&("},
+        {"id": "nota-das-penalidades", "tipo": "texto", "motivo": "Saem \"Simulação local\" e \"neste navegador\" (plano).", "arquivo": "dash.js", "de": "info('Todos os períodos · Simulação local. As decisões e reversões ficam registradas neste navegador.')", "para": "info('Todos os períodos. As decisões e reversões ficam no histórico administrativo.')"}
+      ],
+      "reverter": [
+        {"id": "autor-da-penalidade", "tipo": "dado", "motivo": "Nome real de quem aplicou, no lugar do nome fixo do kit.", "arquivo": "dash.js", "de": "definitivo')+'</b><small>Rodolfo · '+sanctionEnd(e.stamp)", "para": "definitivo')+'</b><small>'+e.autor+' · '+sanctionEnd(e.stamp)"},
+        {"id": "efeito-da-reversao", "tipo": "texto", "motivo": "Texto da reversão aprovado pelo proprietário em 25/12/2026.", "arquivo": "dash.js", "de": "'<form id=\"revoke-form\"><p>A conta voltará a ter acesso imediatamente na simulação. O histórico será preservado.</p><label>Motivo da reversão<textarea required rows=\"3\" maxlength=\"500\" placeholder=\"Explique o que mudou após a revisão…\"></textarea></label><p role=\"alert\"></p><div class=\"row\"><button type=\"button\" class=\"btn\">Cancelar</button><button type=\"submit\" class=\"primary\" disabled>Confirmar reversão</button></div></form>'", "para": "'<form id=\"revoke-form\"><p>A conta volta a poder relatar, confirmar e responder perguntas na hora. O histórico é preservado.</p><label>Motivo da reversão<textarea required rows=\"3\" maxlength=\"500\" placeholder=\"Explique o que mudou após a revisão…\"></textarea></label><p role=\"alert\"></p><div class=\"row\"><button type=\"button\" class=\"btn\">Cancelar</button><button type=\"submit\" class=\"primary\" disabled>Confirmar reversão</button></div></form>'"}
+      ]
+    },
+    "telas": {
+      "01-geral": ["menu", "contagem", "geral"],
+      "02-exportar": ["menu", "contagem", "geral", "exportar"],
+      "03-mapa": ["menu", "contagem", "mapa", "pontos"],
+      "04-calor": ["menu", "contagem", "mapa", "pontos"],
+      "05-bairros": ["menu", "contagem", "mapa", "pontos", "bairros"],
+      "06-resolucao": ["menu", "contagem", "mapa", "pontos", "bairros", "taxa"],
+      "07-ocorrencias": ["menu", "contagem", "lista"],
+      "08-ficha": ["menu", "contagem", "lista", "pontos", "ficha", "sem-rua-na-ficha"],
+      "09-revisao": ["menu", "contagem", "lista", "pontos", "ficha", "sem-rua-na-ficha", "recusa"],
+      "10-moderacao": ["menu", "do-servidor", "sem-exportar", "fila"],
+      "11-contas": ["menu", "do-servidor", "sem-exportar", "fila"],
+      "12-trecho": ["menu", "do-servidor", "sem-exportar", "fila", "conta"],
+      "13-suspender": ["menu", "do-servidor", "fila", "ficha-do-servidor", "sem-rua-na-ficha"],
+      "14-penalidades": ["menu", "do-servidor", "sem-exportar", "penalidades"],
+      "15-reverter": ["menu", "do-servidor", "sem-exportar", "penalidades", "reverter"],
+      "35-geral-escuro": ["menu", "contagem", "geral"],
+      "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"]
+    }
+  },
+  "telas": {
+    "09-revisao": [
+      {"id": "contador", "motivo": "Aprovado pelo proprietário em 25/12/2026: o contador do limite de 500 letras. O kit só limita. O texto, a cor e o fundo são conferidos aqui; em volta, a comparação é de 0 px.", "x": 1364, "y": 624, "w": 35, "h": 10, "texto": "0/500", "tinta": [83, 111, 103]}
+    ],
+    "09-revisao-inverso": [
+      {"id": "contador", "motivo": "Aprovado pelo proprietário em 25/12/2026: o contador do limite de 500 letras. O kit só limita. O texto, a cor e o fundo são conferidos aqui; em volta, a comparação é de 0 px.", "x": 1364, "y": 624, "w": 35, "h": 10, "texto": "0/500", "tinta": [178, 207, 195]}
+    ],
+    "11-contas": [
+      {"id": "em-observacao", "motivo": "\"Contas em observação\", aprovado pelo proprietário: o botão, com o desenho do vizinho, leva às contas em observação sem pendência. O kit não tem esse caso.", "x": 1004, "y": 421, "w": 237, "h": 20, "texto": "Em observação sem pendência · 1", "tinta": [1, 102, 90]}
+    ],
+    "11-contas-inverso": [
+      {"id": "em-observacao", "motivo": "\"Contas em observação\", aprovado pelo proprietário: o botão, com o desenho do vizinho, leva às contas em observação sem pendência. O kit não tem esse caso.", "x": 1004, "y": 421, "w": 237, "h": 20, "texto": "Em observação sem pendência · 1", "tinta": [140, 243, 180]}
+    ],
+    "01-geral": [
+      {"id": "ver-em-tabela", "motivo": "Botão que abre os números do gráfico em tabela (plano, acessibilidade): o kit não tem. A cor é a dos links do kit no tema.", "x": 831, "y": 443, "w": 83, "h": 18, "texto": "Ver em tabela", "tinta": [1, 102, 90]}
+    ],
+    "07-ocorrencias": [
+      {"id": "bolinha-expiradas", "motivo": "D13: a aba \"Expiradas\" não existe no kit. A bolinha dela é a do kit, na cor de texto apagado; sem cor própria, o kit a pinta de \"Em aberto\".", "x": 1055, "y": 226, "w": 12, "h": 12, "cor": [83, 111, 103]}
+    ],
+    "07-ocorrencias-inverso": [
+      {"id": "bolinha-expiradas", "motivo": "D13: a mesma da tela clara, na cor de texto apagado do tema escuro.", "x": 1055, "y": 226, "w": 12, "h": 12, "cor": [178, 207, 195]}
+    ],
+    "35-geral-escuro": [
+      {"id": "ver-em-tabela", "motivo": "Botão que abre os números do gráfico em tabela (plano, acessibilidade): o kit não tem. A cor é a dos links do kit no tema.", "x": 831, "y": 443, "w": 83, "h": 18, "texto": "Ver em tabela", "tinta": [140, 243, 180]}
+    ],
+    "29-equipe": [
+      {"id": "nome-do-dono", "motivo": "Nome real do dono (a conta dono de teste), no lugar do nome fixo do kit.", "x": 356, "y": 338, "w": 130, "h": 16, "texto": "Dono Teste · Você"},
+      {"id": "inicial-do-dono", "motivo": "Iniciais do nome real do dono.", "x": 307, "y": 346, "w": 31, "h": 21, "texto": "DT"},
+      {"id": "nota-acesso", "motivo": "Texto do D19: o acesso vale no primeiro login; o kit falava de cadastro local.", "x": 317, "y": 657, "w": 285, "h": 53, "texto": "Somente o proprietário gerencia a equipe. O acesso vale depois que a pessoa entrar com este e-mail."},
+      {"id": "nota-borda-esquerda", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 690, "w": 20, "h": 2, "do_kit": [267, 672]},
+      {"id": "nota-borda-direita", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 609, "y": 690, "w": 20, "h": 2, "do_kit": [609, 672]},
+      {"id": "nota-fim-do-cartao", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 692, "w": 362, "h": 40, "do_kit": [267, 674], "curva": true},
+      {"id": "email-cabecalho", "motivo": "E-mail de teste (@teste.local).", "x": 798, "y": 205, "w": 88, "h": 16, "texto": "camila@teste.local"},
+      {"id": "email-campo", "motivo": "E-mail de teste (@teste.local).", "x": 1065, "y": 304, "w": 90, "h": 16, "texto": "camila@teste.local"},
+      {"id": "ver-como", "motivo": "\"Ver como\" fica desabilitado até o lote 10.", "x": 1054, "y": 943, "w": 124, "h": 43, "texto": "Ver como", "opacidade": 0.45}
+    ],
+    "30-cadastrar": [
+      {"id": "nome-do-dono", "motivo": "Nome real do dono (a conta dono de teste), no lugar do nome fixo do kit.", "x": 356, "y": 338, "w": 130, "h": 16, "texto": "Dono Teste · Você"},
+      {"id": "inicial-do-dono", "motivo": "Iniciais do nome real do dono.", "x": 307, "y": 346, "w": 31, "h": 21, "texto": "DT"},
+      {"id": "nota-acesso", "motivo": "Texto do D19: o acesso vale no primeiro login; o kit falava de cadastro local.", "x": 317, "y": 657, "w": 285, "h": 53, "texto": "Somente o proprietário gerencia a equipe. O acesso vale depois que a pessoa entrar com este e-mail."},
+      {"id": "nota-borda-esquerda", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 690, "w": 20, "h": 2, "do_kit": [267, 672]},
+      {"id": "nota-borda-direita", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 609, "y": 690, "w": 20, "h": 2, "do_kit": [609, 672]},
+      {"id": "nota-fim-do-cartao", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 692, "w": 362, "h": 40, "do_kit": [267, 674], "curva": true},
+      {"id": "subtitulo", "motivo": "Texto do D19 no lugar de \"Cadastro de demonstração\".", "x": 749, "y": 205, "w": 360, "h": 16, "texto": "O acesso vale depois que a pessoa entrar com este e-mail."},
+      {"id": "ver-como", "motivo": "\"Ver como\" fica desabilitado até o lote 10.", "x": 1100, "y": 943, "w": 124, "h": 43, "texto": "Ver como", "opacidade": 0.45}
+    ],
+    "32-historico": [
+      {"id": "so-acoes-locais", "motivo": "Filtro de simulação do kit (\"Só ações locais\"): o produto só tem ações do servidor.", "x": 803, "y": 239, "w": 121, "h": 21, "vazio": true},
+      {"id": "etiqueta-detalhe", "motivo": "Etiqueta \"Exemplo\" do kit no detalhe: rótulo de simulação.", "x": 1308, "y": 234, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-1", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 779, "y": 335, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-2", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 779, "y": 406, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-3", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 478, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-4", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 549, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-5", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 621, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-6", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 776, "y": 692, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-7", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 778, "y": 764, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-8", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 774, "y": 835, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-9", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 778, "y": 955, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-10", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 1026, "w": 64, "h": 25, "vazio": true},
+      {"id": "nome-do-dono-1", "motivo": "Nome real de quem fez (a conta dono de teste), no lugar do nome fixo do kit.", "x": 354, "y": 566, "w": 184, "h": 17, "texto": "Dono Teste · Raio de presença"},
+      {"id": "nome-do-dono-2", "motivo": "Nome real de quem fez (a conta dono de teste), no lugar do nome fixo do kit.", "x": 354, "y": 781, "w": 138, "h": 17, "texto": "Dono Teste · JO-30785"},
+      {"id": "nome-do-dono-3", "motivo": "Nome real de quem fez (a conta dono de teste), no lugar do nome fixo do kit.", "x": 354, "y": 1043, "w": 202, "h": 17, "texto": "Dono Teste · Caçador de buracos"},
+      {"id": "rodape-linha-1", "motivo": "Texto do rodapé: sai o que falava de simulação (\"deste navegador\", \"exemplos\").", "x": 267, "y": 1178, "w": 1126, "h": 17, "texto": "Registro só de acréscimo: ninguém da equipe edita nem apaga uma atividade. A abertura de cada área fica registrada como consulta. A prévia “Ver como” não gera ações em nome de"},
+      {"id": "rodape-linha-2", "motivo": "Texto do rodapé: sai o que falava de simulação (\"deste navegador\", \"exemplos\").", "x": 267, "y": 1199, "w": 100, "h": 17, "texto": "outra pessoa."}
+    ],
+    "38-historico-escuro": [
+      {"id": "so-acoes-locais", "motivo": "Filtro de simulação do kit (\"Só ações locais\"): o produto só tem ações do servidor.", "x": 803, "y": 239, "w": 121, "h": 21, "vazio": true},
+      {"id": "etiqueta-detalhe", "motivo": "Etiqueta \"Exemplo\" do kit no detalhe: rótulo de simulação.", "x": 1308, "y": 234, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-1", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 779, "y": 335, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-2", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 779, "y": 406, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-3", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 478, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-4", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 549, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-5", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 621, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-6", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 776, "y": 692, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-7", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 778, "y": 764, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-8", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 774, "y": 835, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-9", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 778, "y": 955, "w": 64, "h": 25, "vazio": true},
+      {"id": "etiqueta-linha-10", "motivo": "Etiqueta \"Exemplo\" do kit na linha: rótulo de simulação.", "x": 777, "y": 1026, "w": 64, "h": 25, "vazio": true},
+      {"id": "nome-do-dono-1", "motivo": "Nome real de quem fez (a conta dono de teste), no lugar do nome fixo do kit.", "x": 354, "y": 566, "w": 184, "h": 17, "texto": "Dono Teste · Raio de presença"},
+      {"id": "nome-do-dono-2", "motivo": "Nome real de quem fez (a conta dono de teste), no lugar do nome fixo do kit.", "x": 354, "y": 781, "w": 138, "h": 17, "texto": "Dono Teste · JO-30785"},
+      {"id": "nome-do-dono-3", "motivo": "Nome real de quem fez (a conta dono de teste), no lugar do nome fixo do kit.", "x": 354, "y": 1043, "w": 202, "h": 17, "texto": "Dono Teste · Caçador de buracos"},
+      {"id": "rodape-linha-1", "motivo": "Texto do rodapé: sai o que falava de simulação (\"deste navegador\", \"exemplos\").", "x": 267, "y": 1178, "w": 1126, "h": 17, "texto": "Registro só de acréscimo: ninguém da equipe edita nem apaga uma atividade. A abertura de cada área fica registrada como consulta. A prévia “Ver como” não gera ações em nome de"},
+      {"id": "rodape-linha-2", "motivo": "Texto do rodapé: sai o que falava de simulação (\"deste navegador\", \"exemplos\").", "x": 267, "y": 1199, "w": 100, "h": 17, "texto": "outra pessoa."}
+    ],
+    "13-suspender": [
+      {"id": "contador", "motivo": "Aprovado pelo proprietário em 25/12/2026: o contador do limite de 500 letras. O kit só limita. O texto, a cor e o fundo são conferidos aqui; em volta, a comparação é de 0 px.", "x": 1364, "y": 576, "w": 35, "h": 10, "texto": "0/500", "tinta": [83, 111, 103]}
+    ],
+    "13-suspender-inverso": [
+      {"id": "contador", "motivo": "Aprovado pelo proprietário em 25/12/2026: o contador do limite de 500 letras. O kit só limita. O texto, a cor e o fundo são conferidos aqui; em volta, a comparação é de 0 px.", "x": 1364, "y": 576, "w": 35, "h": 10, "texto": "0/500", "tinta": [178, 207, 195]}
+    ],
+    "15-reverter": [
+      {"id": "confirmar-legivel", "motivo": "Aprovado pelo proprietário em 25/12/2026: \"Confirmar reversão\" em branco, como nos outros botões principais. No kit sai verde sobre verde. São conferidos o texto, a cor do kit que sai, a cor que entra e o fundo. O desenho das letras é o do kit: no tema inverso, onde ele já é legível, a diferença é de 0 px.", "x": 751, "y": 693, "w": 114, "h": 11, "texto": "Confirmar reversão", "tinta_do_kit": [140, 185, 180], "tinta": [255, 255, 255]}
+    ],
+    "15-reverter-inverso": []
+  },
+  "pendentes": {}
+}

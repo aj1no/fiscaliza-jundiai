@@ -1,0 +1,327 @@
+/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/conta/perfil.css (cópia byte a byte do kit).
+   Não edite: rode `npm run v5:escopo`. Técnica: o escopo é :where(.conta-v5), reforçado com
+   :root:not(#a):not(#b) (ver REFORCO_CONTA) para vencer o CSS das telas antigas; :root, body e * viram o
+   próprio .conta-v5; o tema escuro (.dark do kit) segue o sistema, num bloco prefers-color-scheme. */
+
+
+:root:not(#a):not(#b) :where(.conta-v5){--tinta:#03594d;--menta:#82eda6;--bg:#f9f8f4;--text:var(--tinta);--muted:#45665e;--box:#fffefa;--border:#c3d9cb;--soft:#e1efe5;--active:var(--tinta);--inv:#fffefa;--fill:#128260;--focus:#143ddb;--track:#dceae1;--ghost:.67;--title:'League Spartan Variable',sans-serif}
+
+:root:not(#a):not(#b) :where(.conta-v5) *,:root:not(#a):not(#b) :where(.conta-v5){box-sizing:border-box}
+:root:not(#a):not(#b) :where(.conta-v5.conta-pagina){margin:0;background:var(--bg);color:var(--text);font:600 15px/1.5 'Manrope Variable',sans-serif}
+:root:not(#a):not(#b) :where(.conta-v5) [hidden]{display:none!important}
+:root:not(#a):not(#b) :where(.conta-v5) h1,:root:not(#a):not(#b) :where(.conta-v5) h2,:root:not(#a):not(#b) :where(.conta-v5) h3,:root:not(#a):not(#b) :where(.conta-v5) p,:root:not(#a):not(#b) :where(.conta-v5) ol{margin:0}
+:root:not(#a):not(#b) :where(.conta-v5) button,:root:not(#a):not(#b) :where(.conta-v5) a{color:inherit;touch-action:manipulation;cursor:pointer;text-decoration:none;border:0}
+:root:not(#a):not(#b) :where(.conta-v5) button{background:none;font:800 14px/1.2 'Manrope Variable',sans-serif;padding:0}
+:root:not(#a):not(#b) :where(.conta-v5) :focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+:root:not(#a):not(#b) :where(.conta-v5) .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:root:not(#a):not(#b) :where(.conta-v5) header,:root:not(#a):not(#b) :where(.conta-v5) main,:root:not(#a):not(#b) :where(.conta-v5) footer{width:min(1140px,92%);margin:auto}
+:root:not(#a):not(#b) :where(.conta-v5) header{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:14px;padding:20px 0 24px}
+:root:not(#a):not(#b) :where(.conta-v5) .marca,:root:not(#a):not(#b) :where(.conta-v5) .modo,:root:not(#a):not(#b) :where(.conta-v5) .modo button,:root:not(#a):not(#b) :where(.conta-v5) .links,:root:not(#a):not(#b) :where(.conta-v5) .links>*,:root:not(#a):not(#b) :where(.conta-v5) #fechar,:root:not(#a):not(#b) :where(.conta-v5) .linha,:root:not(#a):not(#b) :where(.conta-v5) #filtros,:root:not(#a):not(#b) :where(.conta-v5) #filtros button,:root:not(#a):not(#b) :where(.conta-v5) .feito,:root:not(#a):not(#b) :where(.conta-v5) footer,:root:not(#a):not(#b) :where(.conta-v5) #impacto,:root:not(#a):not(#b) :where(.conta-v5) h1,:root:not(#a):not(#b) :where(.conta-v5) .conta{display:flex;align-items:center}
+:root:not(#a):not(#b) :where(.conta-v5) .marca{font:800 27px/1 var(--title);letter-spacing:-.045em;gap:11px;width:max-content}
+:root:not(#a):not(#b) :where(.conta-v5) .marca img{width:49px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo{padding:4px;background:var(--soft);border-radius:48px;gap:3px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button{height:44px;border-radius:32px;gap:8px;padding:0 20px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button[aria-pressed=true]{background:var(--menta);color:var(--tinta)}
+:root:not(#a):not(#b) :where(.conta-v5) .links{justify-self:end;gap:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .links>*,:root:not(#a):not(#b) :where(.conta-v5) #fechar{width:46px;height:46px;justify-content:center;background:var(--soft);border-radius:50%}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button:hover,:root:not(#a):not(#b) :where(.conta-v5) .links>*:hover,:root:not(#a):not(#b) :where(.conta-v5) #fechar:hover,:root:not(#a):not(#b) :where(.conta-v5) #filtros button:hover{box-shadow:inset 0 0 0 1.5px var(--text)}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{display:flex;align-items:center;min-height:192px;padding:30px 4%;border-radius:32px;background:var(--menta) url(/juntos/marca/bairro.svg) right bottom / auto 100% no-repeat;color:var(--tinta)}
+:root:not(#a):not(#b) :where(.conta-v5) h1,:root:not(#a):not(#b) :where(.conta-v5) h2,:root:not(#a):not(#b) :where(.conta-v5) h3,:root:not(#a):not(#b) :where(.conta-v5) .nomeSelo{font:800 44px/1 var(--title);letter-spacing:-.043em}
+:root:not(#a):not(#b) :where(.conta-v5) h1{font-size:clamp(50px,5vw,68px);gap:12px}
+:root:not(#a):not(#b) :where(.conta-v5) #verificada{display:flex}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto{margin-top:10px;font-size:16px;gap:18px}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto span+span{padding-left:18px;border-left:1px solid #328c68}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto b{font-weight:800}
+:root:not(#a):not(#b) :where(.conta-v5) .linha,:root:not(#a):not(#b) :where(.conta-v5) footer{justify-content:space-between;gap:16px;flex-wrap:wrap}
+:root:not(#a):not(#b) :where(.conta-v5) .linha{margin:36px 0 20px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros{gap:6px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button{justify-content:center;gap:8px;border-radius:32px;min-height:44px;padding:0 15px;border:1px solid var(--border)}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button span{font-size:12px;display:grid;place-items:center;min-width:22px;height:22px;padding:0 5px;background:var(--soft);border-radius:20px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button[aria-pressed=true]{background:var(--active);color:var(--inv);border-color:var(--active)}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button[aria-pressed=true] span{background:var(--inv);color:var(--active)}
+:root:not(#a):not(#b) :where(.conta-v5) #lista{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+:root:not(#a):not(#b) :where(.conta-v5) .selo{display:flex;position:relative;background:var(--box);border-radius:26px;border:1px solid var(--border);align-items:center;gap:15px;padding:20px 21px 20px 14px;text-align:left;min-height:176px}
+:root:not(#a):not(#b) :where(.conta-v5) .publico .selo{min-height:144px}
+:root:not(#a):not(#b) :where(.conta-v5) .selo:hover{border-color:var(--active);box-shadow:inset 0 0 0 1px var(--active)}
+:root:not(#a):not(#b) :where(.conta-v5) .selo:active{background:var(--soft)}
+:root:not(#a):not(#b) :where(.conta-v5) .seta{position:absolute;right:16px;top:23px;color:var(--muted)}
+:root:not(#a):not(#b) :where(.conta-v5) .arte{display:block;position:relative;width:34%;max-width:116px;flex-shrink:0}
+:root:not(#a):not(#b) :where(.conta-v5) .arte img{width:100%;display:block}
+:root:not(#a):not(#b) :where(.conta-v5) .bloqueado img{filter:grayscale(1);opacity:var(--ghost)}
+:root:not(#a):not(#b) :where(.conta-v5) .cadeado{position:absolute;bottom:3%;right:8%;border:2px solid var(--box);border-radius:50%;width:30px;height:30px;background:var(--muted);color:var(--box);display:grid;place-items:center}
+@media(prefers-reduced-motion:no-preference){:root:not(#a):not(#b) :where(.conta-v5) .selo .arte{transition:transform .18s ease}:root:not(#a):not(#b) :where(.conta-v5) .selo:hover .arte{transform:rotate(-5deg) scale(1.045)}}
+:root:not(#a):not(#b) :where(.conta-v5) .info{flex:1;min-width:0;display:flex;flex-direction:column;align-items:flex-start;align-self:stretch;justify-content:flex-start;gap:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .tag{background:var(--soft);color:var(--muted);padding:5px 10px;border-radius:20px;font-size:12px;font-weight:800;line-height:1.3}
+:root:not(#a):not(#b) :where(.conta-v5) .cor1,:root:not(#a):not(#b) :where(.conta-v5) .cor2,:root:not(#a):not(#b) :where(.conta-v5) .cor3{color:var(--tinta);background:var(--menta)}
+:root:not(#a):not(#b) :where(.conta-v5) .cor2{background:#bfcee4}:root:not(#a):not(#b) :where(.conta-v5) .cor3{background:#ffdc74}
+:root:not(#a):not(#b) :where(.conta-v5) .nomeSelo{font-size:24px;letter-spacing:-.035em;text-wrap:balance}
+:root:not(#a):not(#b) :where(.conta-v5) .progresso{display:grid;width:100%;gap:7px}
+:root:not(#a):not(#b) :where(.conta-v5) .passo{display:flex;flex-direction:column;gap:4px;color:var(--muted);font:700 12px/1.2 'Manrope Variable',sans-serif}
+:root:not(#a):not(#b) :where(.conta-v5) .conta,:root:not(#a):not(#b) :where(.conta-v5) .feito{gap:4px}
+:root:not(#a):not(#b) :where(.conta-v5) .conta svg,:root:not(#a):not(#b) :where(.conta-v5) .feito svg{stroke-width:3;color:var(--fill)}
+:root:not(#a):not(#b) :where(.conta-v5) .trilho,:root:not(#a):not(#b) :where(.conta-v5) .trilho>span{display:block;border-radius:20px;height:6px;background:var(--track)}
+:root:not(#a):not(#b) :where(.conta-v5) .trilho>span{background:var(--fill)}
+:root:not(#a):not(#b) :where(.conta-v5) .feito{font-size:13px;color:var(--muted);line-height:1.3}
+:root:not(#a):not(#b) :where(.conta-v5) footer{border-top:1px solid var(--border);margin-top:28px;padding:22px 0 32px;font-size:13px;color:var(--muted)}
+:root:not(#a):not(#b) :where(.conta-v5) footer a{text-decoration:underline;text-underline-offset:4px}
+:root:not(#a):not(#b) :where(.conta-v5) dialog{width:min(94%,562px);padding:35px 24px 26px;border-radius:30px;border:1px solid var(--border);color:var(--text);background:var(--box);text-align:center;max-height:93dvh;overscroll-behavior:contain}
+:root:not(#a):not(#b) :where(.conta-v5) dialog::backdrop{background:#001e19b8}
+:root:not(#a):not(#b) :where(.conta-v5.conta-pagina):has(dialog[open]){overflow:hidden}
+:root:not(#a):not(#b) :where(.conta-v5) #fechar{position:absolute;right:12px;top:12px;z-index:1}
+:root:not(#a):not(#b) :where(.conta-v5) #conteudo>.arte{max-width:160px;margin:0 auto 14px}
+:root:not(#a):not(#b) :where(.conta-v5) dialog h2{font-size:34px;margin:0 28px 10px;text-wrap:balance}
+:root:not(#a):not(#b) :where(.conta-v5) dialog p{line-height:1.5;color:var(--muted);max-width:420px;margin:12px auto;text-wrap:pretty}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));padding:0;margin:20px 0;gap:6px;list-style:none}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus li{display:flex;flex-direction:column;gap:4px;align-items:center;padding:14px 3px;border-radius:22px;font-size:13px;line-height:1.3;color:var(--muted)}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus .atual{background:var(--soft)}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus .arte{width:min(92%,120px);margin-bottom:8px}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus strong{font:800 19px/1.05 var(--title);letter-spacing:-.025em;color:var(--text)}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus b{font-size:12px;margin-top:auto;padding-top:6px}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo{padding:20px 24px;background:var(--soft);text-align:left;border-radius:22px}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo h3{font-size:23px;line-height:1.1}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo .progresso{margin-top:14px;gap:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo .trilho{background:var(--box)}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo p{max-width:none;margin:6px 0 0}
+:root:not(#a):not(#b) :where(.conta-v5) .nota{font-size:13px;margin:14px auto 0}
+@media(max-width:1140px){
+:root:not(#a):not(#b) :where(.conta-v5) #lista{grid-template-columns:repeat(2,minmax(0,1fr))}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{background-size:54% auto;min-height:165px}
+:root:not(#a):not(#b) :where(.conta-v5) .selo{gap:20px;padding-left:20px}
+}
+@media(max-width:925px){
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{background-size:49% auto}
+:root:not(#a):not(#b) :where(.conta-v5) .marca{font-size:23px;gap:7px}:root:not(#a):not(#b) :where(.conta-v5) .marca img{width:40px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button{padding:0 12px}
+:root:not(#a):not(#b) :where(.conta-v5) h2{font-size:36px}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto{font-size:14px;gap:10px}:root:not(#a):not(#b) :where(.conta-v5) #impacto span+span{padding-left:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .selo{gap:12px;padding:16px 16px 16px 10px}
+:root:not(#a):not(#b) :where(.conta-v5) .seta{top:19px;right:12px}
+:root:not(#a):not(#b) :where(.conta-v5) .nomeSelo{font-size:22px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button{font-size:13px;padding:0 10px}
+}
+@media(max-width:760px){
+:root:not(#a):not(#b) :where(.conta-v5) header{grid-template-columns:1fr auto;gap:14px;padding:14px 0 16px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo{grid-area:2/1/3/3}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button{flex:1;justify-content:center}
+:root:not(#a):not(#b) :where(.conta-v5) .links{gap:6px}
+:root:not(#a):not(#b) :where(.conta-v5) .links>*,:root:not(#a):not(#b) :where(.conta-v5) #fechar{height:44px;width:44px}
+:root:not(#a):not(#b) :where(.conta-v5) #lista{grid-template-columns:1fr;gap:12px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{min-height:145px;background-size:56% auto}
+:root:not(#a):not(#b) :where(.conta-v5) h1{font-size:42px;gap:6px}
+:root:not(#a):not(#b) :where(.conta-v5) #verificada svg{width:20px}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto{align-items:flex-start;flex-direction:column;gap:3px;margin-top:4px}:root:not(#a):not(#b) :where(.conta-v5) #impacto span+span{padding-left:0;border:0}
+:root:not(#a):not(#b) :where(.conta-v5) .linha{margin:26px 0 14px;gap:12px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros{width:100%;gap:4px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button{flex:1 0 auto;font-size:clamp(11px,3.2vw,14px);padding:0 5px;gap:4px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button span{font-size:11px;min-width:18px;height:18px;padding:0 3px}
+:root:not(#a):not(#b) :where(.conta-v5) .selo{padding:16px 20px 16px 14px;gap:16px;min-height:148px}:root:not(#a):not(#b) :where(.conta-v5) .info{gap:9px}
+:root:not(#a):not(#b) :where(.conta-v5) .seta{right:16px}:root:not(#a):not(#b) :where(.conta-v5) .nomeSelo{font-size:24px}
+}
+@media(max-width:540px){
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{border-radius:24px;padding:20px;min-height:144px;background-size:77% auto;background-position:right -16px bottom}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca h1{font-size:clamp(31px,8.7vw,42px);gap:6px}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto{font-size:13px;margin-top:10px;gap:2px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button{font-size:13px;gap:6px}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto span{background:var(--menta);padding-right:4px;border-radius:4px}
+:root:not(#a):not(#b) :where(.conta-v5) dialog{padding:32px 12px 20px}
+:root:not(#a):not(#b) :where(.conta-v5) #fechar{top:6px;right:6px}
+:root:not(#a):not(#b) :where(.conta-v5) dialog h2{font-size:28px;margin:0 36px 8px}
+:root:not(#a):not(#b) :where(.conta-v5) dialog p{font-size:14px;padding:0 6px}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus{gap:3px;margin:14px 0}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus li{font-size:clamp(11px,3.1vw,13px);padding:10px 2px}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus strong{font-size:16px}:root:not(#a):not(#b) :where(.conta-v5) .degraus b{font-size:11px}
+:root:not(#a):not(#b) :where(.conta-v5) .degraus .cadeado{width:24px;height:24px;right:1%}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo{padding:16px}
+}
+@media(max-width:370px){
+:root:not(#a):not(#b) :where(.conta-v5) .marca{font-size:21px}:root:not(#a):not(#b) :where(.conta-v5) .marca img{width:36px}:root:not(#a):not(#b) :where(.conta-v5) .modo button{padding:0 4px}
+:root:not(#a):not(#b) :where(.conta-v5) .selo{gap:8px;padding:16px 12px 16px 8px}
+:root:not(#a):not(#b) :where(.conta-v5) .nomeSelo{font-size:21px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{padding:16px;background-size:72% auto}
+:root:not(#a):not(#b) :where(.conta-v5) #impacto{font-size:12px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button{font-size:11px;padding:0 3px;gap:3px}
+:root:not(#a):not(#b) :where(.conta-v5) #filtros button span{font-size:10px;min-width:16px;height:16px}
+:root:not(#a):not(#b) :where(.conta-v5) .tag{font-size:11px}
+}
+:root:not(#a):not(#b) :where(.conta-v5) .resumo h3{text-wrap:balance}
+@media(min-width:761px) and (max-width:825px){:root:not(#a):not(#b) :where(.conta-v5) .modo button{font-size:13px;padding:0 10px}}
+@media(max-width:550px){:root:not(#a):not(#b) :where(.conta-v5) .cabeca{background-size:72% auto}:root:not(#a):not(#b) :where(.conta-v5) .marco{min-width:0}}
+@media(max-width:360px){:root:not(#a):not(#b) :where(.conta-v5) .cabeca{background-size:69% auto}}
+
+
+@media(max-width:360px){:root:not(#a):not(#b) :where(.conta-v5) .degraus li{overflow-wrap:anywhere}}
+
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{min-height:165px;padding:24px 4%}
+:root:not(#a):not(#b) :where(.conta-v5) h1{font-size:clamp(44px,4.8vw,62px);overflow-wrap:anywhere}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca>div{max-width:56%}
+:root:not(#a):not(#b) :where(.conta-v5) #verificada{flex-shrink:0}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button{min-width:122px;justify-content:center}
+:root:not(#a):not(#b) :where(.conta-v5) .dupla{display:grid;grid-template-columns:1.32fr 1fr;gap:22px;align-items:start;margin-top:24px}
+:root:not(#a):not(#b) :where(.conta-v5) .bloco{min-width:0;padding:22px 26px 10px;background:var(--box);border:1px solid var(--border);border-radius:28px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco{display:flex;align-items:center;justify-content:space-between;gap:10px;min-height:44px;margin-bottom:8px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco h2{font-size:clamp(28px,2.6vw,35px)}
+:root:not(#a):not(#b) :where(.conta-v5) #qtd{white-space:nowrap;color:var(--tinta);background:var(--menta);font-size:14px;font-weight:800;line-height:1.5;padding:5px 13px;border-radius:24px}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor{position:relative;display:flex;align-items:center}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor select{appearance:none;min-height:44px;border:1px solid var(--border);background:var(--box);font:800 14px/1.35 'Manrope Variable',sans-serif;color:var(--text);border-radius:30px;padding:0 36px 0 15px;cursor:pointer}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor svg{position:absolute;right:13px;pointer-events:none}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor select:hover{border-color:var(--text)}
+:root:not(#a):not(#b) :where(.conta-v5) .relato{display:flex;width:100%;align-items:center;text-align:left;gap:14px;min-height:78px;padding:8px 0;position:relative}
+:root:not(#a):not(#b) :where(.conta-v5) .relato+.relato{border-top:1px solid var(--border)}
+:root:not(#a):not(#b) :where(.conta-v5) .relato img{width:46px}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto{display:flex;flex-direction:column;gap:5px;margin-right:auto}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto strong{font-weight:800;font-size:16px;line-height:1.3}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto small{color:var(--muted);font-size:13px;font-weight:600}
+:root:not(#a):not(#b) :where(.conta-v5) .estado{display:inline-flex;align-items:center;gap:7px;padding:6px 11px;font:800 12px/1.2 'Manrope Variable',sans-serif;white-space:nowrap;border-radius:32px;color:#095c48;background:#d3f6df}
+:root:not(#a):not(#b) :where(.conta-v5) .estado.aberto{color:#873921;background:#ffe3d8}
+:root:not(#a):not(#b) :where(.conta-v5) .estado.pendente{color:#6c4e05;background:#fff0bf}
+:root:not(#a):not(#b) :where(.conta-v5) .estado:before{content:"";background:currentColor;border-radius:100%;width:6px;height:6px}
+
+
+
+:root:not(#a):not(#b) :where(.conta-v5) .relato>svg,:root:not(#a):not(#b) :where(.conta-v5) #caminho button>svg{color:var(--muted);flex:none}
+:root:not(#a):not(#b) :where(.conta-v5) .mais{border-top:1px solid var(--border);display:flex;align-items:center;gap:8px;justify-content:space-between;padding-top:5px}
+:root:not(#a):not(#b) :where(.conta-v5) .mais>a,:root:not(#a):not(#b) :where(.conta-v5) .mais>button,:root:not(#a):not(#b) :where(.conta-v5) #retorno{display:inline-flex;align-items:center;min-height:44px;font-size:14px;font-weight:800;gap:10px;color:var(--active);border-radius:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .mais>a:hover,:root:not(#a):not(#b) :where(.conta-v5) .mais>button:hover,:root:not(#a):not(#b) :where(.conta-v5) #retorno:hover,:root:not(#a):not(#b) :where(.conta-v5) .opcoes button:enabled:hover,:root:not(#a):not(#b) :where(.conta-v5) .relato:hover strong,:root:not(#a):not(#b) :where(.conta-v5) #destaques button:hover>span:last-child,:root:not(#a):not(#b) :where(.conta-v5) #caminho button:hover strong{text-decoration:underline;text-underline-offset:4px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0 17px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques button{display:flex;flex-direction:column;align-items:center;gap:8px;font-size:14px;line-height:1.3;text-wrap:balance;border-radius:18px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques .arte{width:min(100%,118px)}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho button{width:100%;text-align:left;padding:12px 16px 12px 10px;display:flex;align-items:center;gap:14px;background:var(--soft);border-radius:20px}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .arte{width:23%;max-width:82px}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .trilho{background:var(--box)}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .falta{display:grid;gap:5px;flex:1}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .falta small{color:var(--muted);font-size:12px;font-weight:700}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .falta strong{font:800 23px/1 var(--title);letter-spacing:-.025em}
+:root:not(#a):not(#b) :where(.conta-v5) .vitrine .mais{margin-top:14px;border-top:0}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu{margin-top:20px;border:1px solid var(--border);border-radius:22px}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu summary{display:flex;align-items:center;min-height:60px;gap:12px;cursor:pointer;font-size:16px;font-weight:800;padding:0 24px;list-style:none;border-radius:22px}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu summary::-webkit-details-marker{display:none}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu summary span{display:flex}
+:root:not(#a):not(#b) :where(.conta-v5) #expandir{margin-left:auto}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu[open] #expandir{transform:rotate(90deg)}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu[open] summary{background:var(--soft)}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes{display:flex;flex-direction:column;gap:4px;padding:10px 24px 20px;align-items:start}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes button{min-height:44px}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes button:disabled{color:var(--muted);cursor:not-allowed}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes small{color:var(--muted)}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes form{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes input{border:1px solid var(--muted);background:var(--box);color:var(--text);max-width:100%;padding:11px 14px;border-radius:12px;font:700 16px 'Manrope Variable',sans-serif}
+:root:not(#a):not(#b) :where(.conta-v5) .opcoes button[type=submit]{padding:0 18px;border-radius:30px;background:var(--menta);color:var(--tinta)}
+:root:not(#a):not(#b) :where(.conta-v5) #retorno{margin:16px 0 0}
+:root:not(#a):not(#b) :where(.conta-v5) #retorno:before{content:"←";font-size:20px}
+:root:not(#a):not(#b) :where(.conta-v5) #retorno:not([hidden])+.linha{margin-top:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .fichaCaso img{width:84px}
+:root:not(#a):not(#b) :where(.conta-v5) .fichaCaso .resumo{margin-top:22px}
+:root:not(#a):not(#b) :where(.conta-v5) .fichaCaso .resumo p{padding:0;max-width:none}
+@media(prefers-reduced-motion:no-preference){:root:not(#a):not(#b) :where(.conta-v5) #destaques .arte{transition:transform .14s ease}:root:not(#a):not(#b) :where(.conta-v5) #destaques button:hover .arte{transform:rotate(-5deg) scale(1.04)}}
+@media(max-width:1060px){
+:root:not(#a):not(#b) :where(.conta-v5) .dupla{grid-template-columns:1.18fr 1fr;gap:14px}
+:root:not(#a):not(#b) :where(.conta-v5) .bloco{padding:18px 16px 8px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato{gap:8px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato img{width:40px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques button{font-size:13px}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto strong{font-size:15px}
+:root:not(#a):not(#b) :where(.conta-v5) .estado{font-size:11px;padding:6px 8px}
+}
+@media(max-width:875px){
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco h2{font-size:26px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques button{font-size:12px}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho button{gap:10px}
+}
+@media(max-width:760px){
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca>div{max-width:73%}
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{min-height:134px;padding:16px 20px}
+:root:not(#a):not(#b) :where(.conta-v5) h1{font-size:clamp(31px,8.7vw,42px)}
+:root:not(#a):not(#b) :where(.conta-v5) .dupla{grid-template-columns:1fr;gap:16px;margin-top:16px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco{margin-bottom:2px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco h2{font-size:28px}
+:root:not(#a):not(#b) :where(.conta-v5) .bloco{border-radius:24px;padding:14px 18px 5px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato{min-height:68px;gap:9px}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto{gap:3px}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor select{font-size:13px;padding-left:12px;padding-right:28px}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor svg{right:9px}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto small{font-size:12px}
+:root:not(#a):not(#b) :where(.conta-v5) .mais{padding-top:2px}
+:root:not(#a):not(#b) :where(.conta-v5) #qtd{font-size:13px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques{margin:4px 0 14px}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques button{font-size:13px}
+:root:not(#a):not(#b) :where(.conta-v5) #ajustesEu{margin-top:14px}
+:root:not(#a):not(#b) :where(.conta-v5) .vitrine .mais{margin-top:4px}
+}
+@media(max-width:444px){
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{min-height:120px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato img{width:34px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato{gap:6px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato>svg{width:14px}
+:root:not(#a):not(#b) :where(.conta-v5) .estado{padding:6px 8px;gap:5px;font-size:11px}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto strong{font-size:14px}
+:root:not(#a):not(#b) :where(.conta-v5) .assunto{padding-right:2px}
+:root:not(#a):not(#b) :where(.conta-v5) .bloco{padding:12px 14px 4px}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .cadeado{width:22px;height:22px;right:0;bottom:0}
+:root:not(#a):not(#b) :where(.conta-v5) #caminho .cadeado svg{width:12px}
+}
+@media(max-width:365px){
+:root:not(#a):not(#b) :where(.conta-v5) .cabeca{padding:14px 16px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco h2{font-size:24px}
+:root:not(#a):not(#b) :where(.conta-v5) .cabBloco{gap:5px}
+:root:not(#a):not(#b) :where(.conta-v5) .relato img{width:30px}
+:root:not(#a):not(#b) :where(.conta-v5) .estado:before,:root:not(#a):not(#b) :where(.conta-v5) .relato>svg{display:none}
+:root:not(#a):not(#b) :where(.conta-v5) #destaques button{font-size:12px}
+:root:not(#a):not(#b) :where(.conta-v5) .seletor select{font-size:12px}
+:root:not(#a):not(#b) :where(.conta-v5) .modo button{min-width:0}
+:root:not(#a):not(#b) :where(.conta-v5) .mais>a,:root:not(#a):not(#b) :where(.conta-v5) .mais>button{font-size:13px}
+}
+
+@media(min-width:761px){
+ :root:not(#a):not(#b) :where(.conta-v5) #painelEu:not(.expandido) .dupla{align-items:stretch}
+ :root:not(#a):not(#b) :where(.conta-v5) #painelEu:not(.expandido) .bloco{display:flex;flex-direction:column}
+ :root:not(#a):not(#b) :where(.conta-v5) #painelEu:not(.expandido) .mais{margin-top:auto}
+ :root:not(#a):not(#b) :where(.conta-v5) #painelEu:not(.expandido) #destaques{margin:14px 0 20px}
+ :root:not(#a):not(#b) :where(.conta-v5) #painelEu:not(.expandido) #caminho{padding-bottom:14px}
+ :root:not(#a):not(#b) :where(.conta-v5) .vitrine .mais{border-top:1px solid var(--border)}
+ :root:not(#a):not(#b) :where(.conta-v5) .relatos #historico{flex:1;display:flex;flex-direction:column}
+ :root:not(#a):not(#b) :where(.conta-v5) .relato{flex:1}
+}
+@media(max-width:360px){:root:not(#a):not(#b) :where(.conta-v5) .cabeca>div{max-width:90%}:root:not(#a):not(#b) :where(.conta-v5) .cabeca h1{font-size:29px}}
+@media(min-width:761px) and (max-width:915px){:root:not(#a):not(#b) :where(.conta-v5) .cabeca>div{max-width:62%}}
+@media(min-width:761px){:root:not(#a):not(#b) :where(.conta-v5) .cabeca>div{width:50%}:root:not(#a):not(#b) :where(.conta-v5) .cabeca{background-size:auto min(100%,190px)} :root:not(#a):not(#b) :where(.conta-v5) #impacto{flex-wrap:wrap}}
+@media(min-width:761px) and (max-width:1140px){:root:not(#a):not(#b) :where(.conta-v5) .cabeca{background-size:50% auto}}
+
+
+:root:not(#a):not(#b) :where(.conta-v5) .story-action:not([hidden]){display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;border-radius:40px;padding:10px 21px;background:var(--active);color:var(--inv);font:800 15px/1.3 'Manrope Variable',sans-serif;margin-top:14px}
+:root:not(#a):not(#b) :where(.conta-v5) .story-action:hover,:root:not(#a):not(#b) :where(.conta-v5) .story-close:hover{filter:brightness(.92)}
+:root:not(#a):not(#b) :where(.conta-v5) .story-action:disabled{opacity:.6;cursor:wait}
+:root:not(#a):not(#b) :where(.conta-v5) dialog.story-preview{width:min(94%,435px);padding:22px 16px;max-height:96dvh}
+:root:not(#a):not(#b) :where(.conta-v5) .story-preview h2{margin:6px 32px 16px;font-size:28px}
+:root:not(#a):not(#b) :where(.conta-v5) .story-close{position:absolute;top:12px;right:12px;background:var(--soft);width:44px;height:44px;border-radius:50%;font:500 27px 'Manrope Variable'}
+:root:not(#a):not(#b) :where(.conta-v5) .story-preview img:not([hidden]){display:block;width:min(100%,32dvh,320px);aspect-ratio:9/16;margin:auto;border-radius:15px}
+:root:not(#a):not(#b) :where(.conta-v5) .story-preview p{font-size:14px;margin:14px auto 6px;text-wrap:balance}
+:root:not(#a):not(#b) :where(.conta-v5) .story-preview .story-action:not([hidden]){width:100%;margin-top:10px}
+:root:not(#a):not(#b) :where(.conta-v5) .story-preview button:not([hidden])+a.story-action{background:var(--soft);color:var(--text)}
+:root:not(#a):not(#b) :where(.conta-v5) .story-action:focus-visible,:root:not(#a):not(#b) :where(.conta-v5) .story-close:focus-visible{outline:3px solid var(--focus);outline-offset:3px}
+
+:root:not(#a):not(#b) :where(.conta-v5) dialog.festa{width:min(92%,415px);padding:0;border:0;overflow-x:hidden;border-radius:32px;background:var(--box);--faixa:#82eda6}
+:root:not(#a):not(#b) :where(.conta-v5) .festa[data-nivel="2"]{--faixa:#d8ebfc}
+:root:not(#a):not(#b) :where(.conta-v5) .festa[data-nivel="3"]{--faixa:#ffda65}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .palco{position:relative;display:grid;place-items:center;height:clamp(190px,35dvh,300px);background:#82eda6;isolation:isolate}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .palco:before{content:'';position:absolute;inset:0;background:repeating-conic-gradient(from 7deg,#ffffff27 0 9deg,transparent 9deg 23deg);mask-image:radial-gradient(circle,#000,transparent 76%);z-index:-1}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .palco:after{content:'';position:absolute;bottom:-1px;left:-10%;width:120%;height:17%;border-radius:50% 50% 0 0/100% 100% 0 0;background:var(--box);z-index:-1}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .palco .arte{width:clamp(144px,27dvh,230px);margin:0 0 14px;filter:drop-shadow(0 8px 0 #03594d20);animation:ganhou .72s cubic-bezier(.22,.89,.3,1.35) both}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .faixa{position:absolute;bottom:1%;border-radius:99px;border:2px solid #03594d;padding:7px 17px;font:800 14px 'Manrope Variable';color:#03594d;background:var(--faixa);animation:ganhou .48s .28s both}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .premio{padding:18px 24px 12px}
+:root:not(#a):not(#b) :where(.conta-v5) .festa h2{font:900 clamp(32px,8vw,40px)/1 'League Spartan Variable';letter-spacing:-.035em;margin:0 0 8px}
+:root:not(#a):not(#b) :where(.conta-v5) .festa strong{font:800 18px 'Manrope Variable';color:var(--active)}
+:root:not(#a):not(#b) :where(.conta-v5) .festa p{margin:10px auto 4px;font-size:15px;line-height:1.45;text-wrap:balance}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .story-action,:root:not(#a):not(#b) :where(.conta-v5) .festa .seguir{width:100%;min-height:48px}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .seguir{margin-top:4px;border-radius:32px}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .seguir:hover{background:var(--soft)}
+:root:not(#a):not(#b) :where(.conta-v5) .brilhos{position:absolute;inset:0;pointer-events:none}
+:root:not(#a):not(#b) :where(.conta-v5) .brilhos i{position:absolute;top:calc(50% + var(--dy));left:calc(50% + var(--dx));width:7px;height:15px;background:#03594d;border-radius:3px;transform:rotate(var(--ang));animation:chuva 1s var(--atraso) backwards}
+:root:not(#a):not(#b) :where(.conta-v5) .brilhos i:nth-child(3n){background:#ffdb60}
+:root:not(#a):not(#b) :where(.conta-v5) .brilhos i:nth-child(2n){background:#fffefa;width:19px;height:19px;clip-path:polygon(50% 0,64% 37%,100% 50%,64% 63%,50% 100%,36% 63%,0 50%,36% 37%)}
+@keyframes ganhou{from{transform:scale(.4) rotate(-12deg);opacity:0}to{transform:scale(1);opacity:1}}
+@keyframes chuva{from{top:50%;left:50%;transform:rotate(0);opacity:0}65%{opacity:1}}
+@media(prefers-reduced-motion:reduce){:root:not(#a):not(#b) :where(.conta-v5) .festa *{animation:none!important}}
+:root:not(#a):not(#b) :where(.conta-v5) .festa .brilhos{inset:0 8px 13% 0}@media (prefers-color-scheme: dark){:root:not(#a):not(#b) :where(.conta-v5){--bg:#092f2a;--box:#103d35;--text:#f9f8f4;--border:#32665a;--muted:#c0dfd2;--soft:#174c40;--active:var(--menta);--inv:var(--tinta);--fill:var(--menta);--focus:#ffdc74;--track:#366357;--ghost:.78;color-scheme:dark}
+:root:not(#a):not(#b) :where(.conta-v5) .estado{color:#a6fac0;background:#1e5944}
+:root:not(#a):not(#b) :where(.conta-v5) .estado.aberto{color:#ffb999;background:#58372e}
+:root:not(#a):not(#b) :where(.conta-v5) .estado.pendente{color:#ffe293;background:#554823}}

@@ -1,0 +1,713 @@
+// admin-v1:e1 — E1: quem pode o quê no painel, na tela e no serviço, contra a pilha descartável.
+// 1. Dez sessões, cada uma num contexto separado do navegador: visitante, cidadão, aal1, desativado, os 5
+//    perfis e o dono. Em cada uma: o menu, o endereço direto de cada tela (carga nova) e a chamada direta
+//    de cada RPC admin_* do catálogo pelo supabase-js da própria página.
+// 2. As negativas levam alvos reais e a impressão digital do banco não pode mudar.
+// 3. Sessão já aberta: perde o acesso quando o dono, em outro contexto, desativa o membro ou tira a área, também com o
+//    formulário da decisão, da sanção, da reversão e da devolução já preenchido na tela.
+// 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
+// 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
+// Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim,
+// também com erro ou Ctrl+C (comBancoDeVolta). Uma letra de permissão que falte é reposta na execução seguinte (contasDeTeste).
+// O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel. As
+// telas dos próximos lotes só mostram "Área em preparação": nelas se confere o acesso, não o conteúdo.
+import { randomUUID } from 'node:crypto'
+import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
+import { CENARIO, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
+import { CONTAS, FIXTURE, matrizDe } from '../contas.mjs'
+import { abrirNavegador, armazenamentoCom, codigoDe, entrar, subirPrevia } from '../previa.mjs'
+import { abrir, abrirDaFila, assentar, baixarPelaTela, comBancoDeVolta, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
+
+const AREAS = FIXTURE.areas
+const TELAS = [...AREAS, 'administradores']
+const TITULOS = {
+  geral: 'Visão geral', mapa: 'Mapa de ocorrências', lista: 'Central de ocorrências', moderacao: 'Central de moderação',
+  penalidades: 'Penalidades de contas', comunidade: 'Central da Comunidade', estatisticas: 'Inteligência e Estatísticas',
+  relatorios: 'Central de Relatórios', configuracoes: 'Central de Configurações', administradores: 'Administradores',
+  historico: 'Histórico de atividades',
+}
+const AVISO = 'Área indisponível para este perfil'
+const NADA = '00000000-0000-4000-8000-000000000000'
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação; a Moderação e as Penalidades têm conteúdo, sem exportação
+const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
+
+// Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
+// negativas, os argumentos sem efeito (inofensivo) das permitidas e o que a permitida responde depois do
+// portão ('ok' ou o erro de regra). anon: true = visitante tem execute e o portão responde (Ruling R6).
+const RPCS = {
+  admin_listar_observacao: { portao: ['moderacao', 'R'], responde: 'ok' },
+  admin_listar_em_analise: { portao: ['moderacao', 'R'], responde: 'ok' },
+  admin_listar_denuncias: { portao: ['moderacao', 'R'], responde: 'ok' },
+  admin_liberar: { portao: ['moderacao', 'W'], a: (r) => ({ p_usuario: r.observada }), inofensivo: { p_usuario: NADA }, responde: 'nao_encontrado' },
+  admin_decidir_analise: { portao: ['moderacao', 'W'], a: (r) => ({ p_problema: r.analise, p_aprovar: false }), inofensivo: { p_problema: NADA, p_aprovar: false }, responde: 'nao_encontrado' },
+  admin_decidir_verificacao: { portao: ['moderacao', 'W'], a: (r) => ({ p_problema: r.analise, p_decisao: 'falso' }), inofensivo: { p_problema: NADA, p_decisao: 'falso' }, responde: 'nao_encontrado' },
+  admin_decidir_denuncia: { portao: ['moderacao', 'W'], a: (r) => ({ p_relato_id: r.denunciado, p_decisao: 'ocultar' }), inofensivo: { p_relato_id: NADA, p_decisao: 'ocultar' }, responde: 'nao_encontrado' },
+  admin_ocultar_relato: { portao: ['moderacao', 'W'], a: (r) => ({ p_relato_id: r.denunciado }), inofensivo: { p_relato_id: NADA }, responde: 'nao_encontrado' },
+  admin_banir: { portao: ['penalidades', 'W'], anon: true, a: (r) => ({ p_usuario: r.observada }), inofensivo: { p_usuario: NADA }, responde: 'nao_encontrado' },
+  admin_definir_limiar: { portao: ['configuracoes', 'W'], anon: true, a: () => ({ p_chave: 'relatos_para_publicar', p_valor: 7 }), inofensivo: { p_chave: 'inexistente', p_valor: 7 }, responde: 'config_invalida' },
+  admin_metricas_perguntas: { portao: ['configuracoes', 'R'], a: () => ({ p_dias: 30 }), responde: 'ok' },
+  admin_distribuicao_emblemas: { portao: ['comunidade', 'R'], responde: 'ok' },
+  admin_equipe_listar: { portao: 'dono', responde: 'ok' },
+  admin_equipe_salvar: {
+    portao: 'dono', a: (r) => ({ p_membro: null, p_nome: 'Intrusa', p_email: `intrusa-${randomUUID()}@teste.local`, p_perfil: 'gestao', p_permissoes: null, p_versao: null, p_operacao: randomUUID() }),
+    inofensivo: { p_membro: null, p_nome: '', p_email: 'x@teste.local', p_perfil: 'gestao', p_permissoes: null, p_versao: null, p_operacao: randomUUID() }, responde: 'nome_invalido',
+  },
+  admin_equipe_ativar: {
+    portao: 'dono', a: (r) => ({ p_membro: r.membro, p_ativo: false, p_versao: r.versao, p_operacao: randomUUID() }),
+    inofensivo: { p_membro: NADA, p_ativo: false, p_versao: 1, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_auditoria_listar: { portao: 'dono', a: () => ({ p_filtros: {}, p_pagina: 1, p_tamanho: 10 }), responde: 'ok' },
+  admin_auditoria_item: { portao: 'dono', a: (r) => ({ p_id: r.auditoria }), inofensivo: { p_id: 0 }, responde: 'nao_encontrado' },
+  admin_painel_geral: { portao: ['geral', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_painel_serie: { portao: ['geral', 'R'], a: () => ({ p_filtros: {}, p_passo: 1 }), responde: 'ok' },
+  admin_painel_ultimas: { portao: ['geral', 'R'], a: () => ({ p_filtros: {}, p_ordem: 'protocolo', p_dir: -1, p_limite: 5 }), responde: 'ok' },
+  admin_mapa_pontos: { portao: ['mapa', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_bairros_contornos: { portao: ['mapa', 'R'], responde: 'ok' },
+  admin_matriz_bairro_categoria: { portao: ['mapa', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_ocorrencias_listar: { portao: ['lista', 'R'], a: () => ({ ...LISTA, p_pagina: 1, p_tamanho: 10 }), responde: 'ok' },
+  admin_ocorrencia_vizinhas: { portao: ['lista', 'R'], a: (r) => ({ ...LISTA, p_problema: r.analise }), responde: 'ok' },
+  admin_ocorrencia_ficha: { portao: ['lista', 'R'], a: (r) => ({ p_problema: r.analise }), inofensivo: { p_problema: NADA }, responde: 'nao_encontrado' },
+  admin_nota_adicionar: { portao: ['lista', 'W'], a: (r) => ({ p_problema: r.analise, p_texto: 'Nota intrusa', p_operacao: randomUUID() }), inofensivo: { p_problema: NADA, p_texto: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado' },
+  admin_acompanhar: { portao: ['lista', 'W'], a: (r) => ({ p_problema: r.analise, p_ligado: true, p_operacao: randomUUID() }), inofensivo: { p_problema: NADA, p_ligado: true, p_operacao: randomUUID() }, responde: 'nao_encontrado' },
+  admin_fila_listar: { portao: ['moderacao', 'R'], a: () => ({ p_filtros: {}, p_aba: 'pendentes', p_tipo: null, p_ordem: 'recentes', p_pagina: 1 }), responde: 'ok' },
+  admin_fila_contagem: { portao: ['moderacao', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_sinal_detalhe: { portao: ['moderacao', 'R'], a: (r) => ({ p_item: r.item }), responde: 'ok' },
+  admin_contas_em_observacao: { portao: ['moderacao', 'R'], a: () => ({ p_pagina: 1 }), responde: 'ok' },
+  admin_conta_atividade: { portao: ['moderacao', 'R'], a: (r) => ({ p_usuario: r.suspeita, p_grupo: 'tudo', p_dias: 365 }), responde: 'ok' },
+  admin_conta_trechos: { portao: ['moderacao', 'R'], a: (r) => ({ p_usuario: r.suspeita, p_dia: '2026-12-21' }), responde: 'ok' },
+  // As que escrevem levam, nas negativas, o pedido inteiro que daria certo para quem pode.
+  admin_decidir_problema: {
+    portao: ['moderacao', 'W'], a: (r) => ({ p_problema: r.publicacao, p_motivo_fila: 'publicacao', p_decisao: 'aprovar', p_motivo: 'Intrusa', p_estado_esperado: r.estado_publicacao, p_operacao: randomUUID() }),
+    inofensivo: { p_problema: NADA, p_motivo_fila: 'publicacao', p_decisao: 'aprovar', p_motivo: 'x', p_estado_esperado: {}, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_decidir_relato: {
+    portao: ['moderacao', 'W'], a: (r) => ({ p_relato: r.relato, p_decisao: 'ocultar', p_motivo: 'Intrusa', p_estado_esperado: { denuncias: r.denuncias }, p_operacao: randomUUID() }),
+    inofensivo: { p_relato: NADA, p_decisao: 'ocultar', p_motivo: 'x', p_estado_esperado: { denuncias: [] }, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_decidir_conta: {
+    portao: ['moderacao', 'W'], a: (r) => ({ p_usuario: r.suspeita, p_decisao: 'manter', p_motivo: 'Intrusa', p_sinais: r.sinais, p_estado_esperado: r.estado_conta, p_operacao: randomUUID() }),
+    inofensivo: { p_usuario: NADA, p_decisao: 'manter', p_motivo: 'x', p_sinais: [], p_estado_esperado: {}, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_penalidades_listar: { portao: ['penalidades', 'R'], a: () => ({ p_filtros: {}, p_pagina: 1 }), responde: 'ok' },
+  admin_penalidade_detalhe: { portao: ['penalidades', 'R'], a: (r) => ({ p_penalidade: r.penalidade }), responde: 'ok' },
+  admin_devolucao_ocorrencia: { portao: ['penalidades', 'R'], a: (r) => ({ p_problema: r.devolver }), responde: 'ok' },
+  admin_penalidade_aplicar: {
+    portao: ['penalidades', 'W'], a: (r) => ({ p_usuario: r.suspeita, p_tipo: 'suspensao', p_dias: 7, p_motivo: 'Intrusa', p_operacao: randomUUID() }),
+    inofensivo: { p_usuario: NADA, p_tipo: 'suspensao', p_dias: 7, p_motivo: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_penalidade_reverter: {
+    portao: ['penalidades', 'W'], a: (r) => ({ p_penalidade: r.penalidade, p_motivo: 'Intrusa', p_versao: r.versao_penalidade, p_operacao: randomUUID() }),
+    inofensivo: { p_penalidade: 0, p_motivo: 'x', p_versao: 1, p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  admin_devolver_banimento: {
+    portao: ['penalidades', 'W'], a: (r) => ({ p_problema: r.devolver, p_caso: r.caso, p_motivo: 'Intrusa', p_estado: r.estado_caso, p_operacao: randomUUID() }),
+    inofensivo: { p_problema: NADA, p_caso: NADA, p_motivo: 'x', p_estado: 'x', p_operacao: randomUUID() }, responde: 'nao_encontrado',
+  },
+  // Por área, logo abaixo; sem portão próprio: admin_sessao, admin_resumo, admin_equipe_vincular.
+  admin_registrar_acesso: { portao: 'por_area' },
+  admin_mapa_bairros: { portao: 'por_area' },
+  admin_exportar: { portao: 'por_area' },
+  admin_exportacao_registrar: { portao: 'por_area' },
+  admin_sessao: { portao: 'aberta' },
+  admin_resumo: { portao: 'aberta', anon: true },
+  admin_equipe_vincular: { portao: 'aberta' },
+}
+
+// As RPCs que recebem a área: um portão por combinação. A linha por ocorrência ('all') exige também lista R.
+const POR_AREA = PRONTAS.flatMap((area) => [
+  { nome: 'admin_mapa_bairros', rotulo: area, portoes: [[area, 'R']], args: () => ({ p_filtros: {}, p_area: area }), responde: 'ok' },
+  ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => {
+    const portoes = [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])]
+    return [
+      { nome: 'admin_exportacao_registrar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: randomUUID(), p_area: area, p_tipo: tipo, p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null }), responde: 'ok' },
+      { nome: 'admin_exportar', rotulo: `${area}, ${tipo}`, portoes, args: () => ({ p_operacao: NADA, p_area: area, p_tipo: tipo, p_pagina: 1, p_tamanho: 10 }), responde: 'exportacao_nao_registrada' },
+    ]
+  }),
+])
+
+// Quem é quem: a conta, o nível da sessão e o código que o portão devolve a quem não passa.
+const SESSOES = [
+  { id: 'visitante', conta: null, estado: 'visitante', titulo: 'Administração', codigo: 'nao_autenticado' },
+  { id: 'cidadão', conta: 'cidadao_teste', nivel: 'aal1', estado: 'cidadao', texto: 'Esta página é só para administradores.', codigo: 'sem_permissao', sessao: 'nula' },
+  { id: 'aal1', conta: 'gestao_teste', nivel: 'aal1', estado: 'segunda_etapa', codigo: 'mfa_necessario', sessao: 'precisa_mfa' },
+  { id: 'desativado', conta: 'desativado_teste', nivel: 'aal2', estado: 'desativado', texto: 'Seu acesso à administração foi desativado.', codigo: 'membro_inativo', sessao: 'nula' },
+  ...['moderacao_teste', 'analise_teste', 'consulta_teste', 'gestao_teste', 'personalizado_teste'].map((conta) => (
+    { id: FIXTURE.contas_teste[conta].perfil, conta, nivel: 'aal2', estado: 'pronto', codigo: 'sem_permissao', sessao: 'membro' })),
+  { id: 'dono', conta: 'dono_teste', nivel: 'aal2', estado: 'pronto', dono: true, codigo: 'sem_permissao', sessao: 'membro' },
+]
+
+// ===== resultado =====
+const contador = criarConferencia()
+const { conferir, igual, falhas, porParte, em } = contador
+
+// ===== banco =====
+const alvosReais = () => JSON.parse(sqlDescartavel(`select json_build_object(
+  'observada', (select id from public.perfis where em_observacao and not banido order by id limit 1),
+  'analise', (select id from public.problemas where em_analise order by id limit 1),
+  'denunciado', (select relato_id from public.denuncias where decisao is null order by relato_id limit 1),
+  'membro', (select id from app.admin_equipe where email = 'consulta_teste@teste.local'),
+  'versao', (select versao from app.admin_equipe where email = 'consulta_teste@teste.local'),
+  'auditoria', (select max(id) from app.admin_auditoria)) :: jsonb
+  || (select jsonb_build_object('publicacao', p.id, 'estado_publicacao', app.problema_estado(p)) from public.problemas p
+       where p.protocolo > ${ULTIMO_PROTOCOLO} and p.analise_motivo = 'publicacao' and p.em_analise order by p.protocolo limit 1)
+  || (select jsonb_build_object('suspeita', c.id, 'item', 'conta:' || c.id, 'estado_conta', app.conta_estado(c),
+        'sinais', (select jsonb_agg(s.sinal_id) from app.sinais_pendentes() s where s.usuario_id = c.id)) from public.perfis c where c.id = '${idDaConta('mao_dupla')}')
+  || (select jsonb_build_object('relato', d.relato_id, 'denuncias', jsonb_agg(d.id)) from public.denuncias d join public.relatos r on r.id = d.relato_id join public.problemas p on p.id = r.problema_id
+       where d.decisao is null and p.protocolo > ${ULTIMO_PROTOCOLO} group by d.relato_id order by d.relato_id limit 1)
+  || (select jsonb_build_object('penalidade', x.id, 'versao_penalidade', x.versao) from app.penalidades x where x.usuario_id = '${idDaConta('segunda_vez')}' and x.encerrada_em is null)
+  || (select jsonb_build_object('devolver', p.id, 'caso', app.devolucao_caso(p.id, x.caso), 'estado_caso', app.devolucao_estado(p.id, x.id)) from app.penalidades x
+        join public.sorteios s on s.usuario_id = x.usuario_id join public.problemas p on p.id = s.problema_id where x.usuario_id = '${idDaConta('sem_rastro')}')`))
+// O que uma negativa não pode mudar (sem o que o pg_cron da pilha mexe sozinho).
+const digital = () => sqlDescartavel(`select json_build_object(
+  'config', (select md5(string_agg(chave || '=' || valor, ',' order by chave)) from public.config),
+  'historico', (select count(*) from public.config_historico),
+  'banidos', (select count(*) from public.perfis where banido),
+  'admins', (select count(*) from public.perfis where admin),
+  'em_analise', (select count(*) from public.problemas where em_analise),
+  'ocultos', (select count(*) from public.relatos where oculto),
+  'decididas', (select count(*) from public.denuncias where decisao is not null),
+  'equipe', (select md5(string_agg(e::text, ',' order by id)) from app.admin_equipe e),
+  'permissoes', (select md5(string_agg(p::text, ',' order by membro_id, area)) from app.admin_permissoes p),
+  'observadas', (select count(*) from public.perfis where em_observacao),
+  'publicados', (select count(*) from public.problemas where status in ('aberto', 'resolvido')),
+  'pontos', (select sum(pontos) from public.pontos_lancamentos),
+  'revisoes', (select count(*) from app.sinais_revisao),
+  'penalidades', (select md5(string_agg(x::text, ',' order by id)) from app.penalidades x),
+  'quedas', (select count(*) from app.penalidade_quedas),
+  'notas', (select count(*) from app.admin_notas),
+  'acompanhamentos', (select count(*) from app.admin_acompanhamentos),
+  'operacoes', (select count(*) from app.admin_operacoes),
+  'auditoria', (select count(*) from app.admin_auditoria))`)
+
+// ===== página =====
+const lerTela = (page) => page.evaluate(() => ({
+  menu: [...document.querySelectorAll('aside nav a')].map((a) => a.getAttribute('href').slice(1)),
+  ativo: document.querySelector('aside nav a.active')?.getAttribute('href').slice(1) ?? null,
+  pessoa: document.querySelector('.person').hidden ? null : document.querySelector('.person-nome').textContent,
+  h1: document.querySelector('main header h1').textContent,
+  titulo: document.title,
+  hash: location.hash,
+  toast: document.querySelector('#toast').textContent,
+  work: document.querySelector('#work').textContent.trim(),
+  estado: [...(document.querySelector('#work > .estado')?.classList ?? [])].find((c) => c.startsWith('estado-'))?.slice(7)
+    ?? (document.querySelector('#work > .segunda-etapa') ? 'segunda_etapa' : null),
+  equipe: Boolean(document.querySelector('#team')),
+}))
+
+const letrasDe = (s) => (s.dono ? FIXTURE.perfis.gestao : s.estado === 'pronto' ? matrizDe(s.conta) : {})
+const areasDe = (s) => AREAS.filter((a) => (letrasDe(s)[a] ?? '').includes('R'))
+const menuDe = (s) => [...areasDe(s), ...(s.dono ? ['administradores'] : [])]
+const passa = (s, portao) => s.estado === 'pronto' && (portao === 'dono' ? Boolean(s.dono) : (letrasDe(s)[portao[0]] ?? '').includes(portao[1]))
+
+// Os números do banco no recorte padrão, e só os caminhos que a pessoa pode seguir. A lista conta as recusadas (D13).
+const totalDaLista = () => Number(sqlDescartavel("select count(*) from app.admin_recorte_base(app.admin_filtros('{}'))"))
+const totalPadrao = () => Number(sqlDescartavel("select count(*) from app.admin_recorte(app.admin_filtros('{}'))"))
+// A fila inteira, com ou sem os controles conforme a letra W; o que cada papel vê na ficha é do E4.
+async function conteudoDaModeracao(s, page) {
+  await page.locator('.qtable tbody tr').first().waitFor()
+  const total = Number(sqlDescartavel('select count(*) from app.fila_itens()'))
+  const n = (t) => Number(t.replace(/\D/g, ''))
+  igual('#moderacao: todas as pendências do banco, na tela, nos cartões e no menu', [
+    n(await page.locator('.qcount span').textContent()),
+    (await page.locator('.qcard strong').allTextContents()).reduce((t, x) => t + n(x), 0),
+    n(await page.locator('nav em').textContent()),
+  ], [total, total, total])
+  igual('#moderacao: sem exportar', await page.locator('#export').isVisible(), false)
+  await page.locator('.qtable .btn').first().click()
+  await page.locator('#sheet .casebody:not([aria-busy]) .signal').first().waitFor()
+  igual('#moderacao: decidir só com Alterar', await page.locator('#review-box .decide').count() > 0, (letrasDe(s).moderacao ?? '').includes('W'))
+}
+
+// As penalidades do banco, com ou sem Reverter conforme a letra W. As sanções e a reversão são do E3.
+async function conteudoDasPenalidades(s, page) {
+  await page.locator('.central > div:last-child > :is(.scroll, .empty:not([role=status]))').first().waitFor()
+  const ativas = Number(sqlDescartavel('select count(*) from app.penalidades p join public.perfis pf on pf.id = p.usuario_id and not pf.excluido where p.encerrada_em is null and (p.termina_em is null or p.termina_em > app.agora())'))
+  igual('#penalidades: as ativas do banco na aba', Number((await page.locator('[data-aba=ativas] b').textContent()).replace(/\D/g, '')), ativas)
+  igual('#penalidades: sem período, bairro, categoria nem exportar', await page.locator('#date:visible, #export:visible, .filter:visible').count(), 0)
+  const linhas = await page.locator('.penalties tbody tr').count()
+  igual('#penalidades: reverter só com Alterar', await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), (letrasDe(s).penalidades ?? '').includes('W') ? linhas : 0)
+}
+
+async function conteudoDaArea(s, page, tela) {
+  const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
+  igual(`#${tela}: o total do banco na tela`, await totalDaTela(page, tela), tela === 'lista' ? totalDaLista() : totalPadrao())
+  igual(`#${tela}: exportar só com a letra`, await page.locator('#export').isVisible(), tem(tela, 'X'))
+  if (tela === 'lista') {
+    igual('#lista: dez linhas', await page.locator('tr[data-record]').count(), 10)
+    igual('#lista: acompanhar só com Alterar', await page.locator('.cases .mark').count(), tem('lista', 'W') ? 10 : 0)
+    await page.waitForFunction(() => document.querySelector('[data-filter=b]')?.options.length > 1)
+    igual('#lista: o seletor de bairro tem todos os nomes', await page.locator('[data-filter=b] option').count() - 1, Number(sqlDescartavel('select count(*) from public.bairros')))
+    return
+  }
+  if (tela === 'geral') {
+    igual('#geral: caminhos para o mapa só com o Mapa', await page.locator('.mapLinks button').count(), tem('mapa', 'R') ? 2 : 0)
+    igual('#geral: cartões abrem a lista só com a Lista', await page.locator('.metric:not([disabled])').count(), tem('lista', 'R') ? 4 : 0)
+  } else {
+    igual('#mapa: exportar a tabela só com a letra', await page.locator('#export-matrix').count(), tem('mapa', 'X') ? 1 : 0)
+    igual('#mapa: a matriz soma o total', Number((await page.locator('table.matrix tr').last().locator('th').last().textContent()).replaceAll('.', '')), totalPadrao())
+  }
+}
+
+async function telasDaSessao(s, page, base) {
+  const menu = menuDe(s)
+  for (const alvo of [...TELAS, 'historico']) {
+    await abrir(page, base, alvo)
+    const tela = alvo === 'historico' ? 'administradores' : alvo
+    if (menu.includes(tela)) {
+      if (tela === 'administradores') await page.locator(alvo === 'historico' ? '#au-events .au-item' : '#tm-list [data-user]').first().waitFor()
+      const v = await lerTela(page)
+      igual(`#${alvo}: abre`, [v.hash, v.ativo, v.h1, v.menu], ['#' + alvo, tela, TITULOS[alvo], menu])
+      if (menu.includes('moderacao')) await page.locator('nav em').waitFor() // chega depois da tela
+      igual(`#${alvo}: contagem no menu só com a Moderação`, await page.locator('nav em').count(), menu.includes('moderacao') ? 1 : 0)
+      if (tela === 'moderacao') await conteudoDaModeracao(s, page)
+      else if (tela === 'penalidades') await conteudoDasPenalidades(s, page)
+      else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
+      else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
+    } else if (s.estado === 'pronto') {
+      const v = await lerTela(page)
+      igual(`#${alvo}: negada, vai para a primeira permitida`, [v.hash, v.ativo, v.h1, v.menu, v.toast], ['#' + menu[0], menu[0], TITULOS[menu[0]], menu, AVISO])
+      conferir(`#${alvo}: nada da área negada`, !v.equipe)
+    } else {
+      const v = await lerTela(page)
+      igual(`#${alvo}: sem painel`, [v.estado, v.menu, v.pessoa, v.h1, v.equipe], [s.estado, [], null, 'Administração', false])
+      if (s.texto) conferir(`#${alvo}: texto verdadeiro`, v.work.includes(s.texto), v.work)
+    }
+  }
+  if (s.conta && s.estado === 'pronto') {
+    const nome = sqlDescartavel(`select nome from app.admin_equipe where email = ${lit(s.conta + '@teste.local')}`)
+    igual('bloco da pessoa vem da sessão', (await lerTela(page)).pessoa, nome)
+  }
+}
+
+// Sem execute para anon: quem nega é o banco, antes do portão, e diz qual função. Só o código 42501 não basta:
+// uma tabela sem grant dentro da função responde o mesmo.
+const semExecute = (r) => ({ codigo: r.codigo, erro: r.erro })
+const negadaAoVisitante = (nome) => ({ codigo: '42501', erro: `permission denied for function ${nome}` })
+function conferirNegada(s, nome, def, r) {
+  if (s.id === 'visitante' && !def.anon) igual(`${nome}: negada (sem execute)`, semExecute(r), negadaAoVisitante(nome.replace(/\(.*/, '')))
+  else igual(`${nome}: negada no serviço`, r.erro ?? 'PASSOU', s.codigo)
+}
+
+async function rpcsDaSessao(s, page) {
+  const reais = alvosReais()
+  if (!Object.hasOwn(reais ?? {}, 'caso') || Object.values(reais).some((v) => v == null)) throw new ErroCurto('Faltam alvos reais: aplique a semente (admin-v1:semear -- --aplicar).')
+  const antes = digital()
+  for (const [nome, def] of Object.entries(RPCS)) {
+    if (!Array.isArray(def.portao) && def.portao !== 'dono') continue
+    if (passa(s, def.portao)) continue
+    conferirNegada(s, nome, def, await rpc(page, nome, def.a?.(reais) ?? {}))
+  }
+  for (const area of [...AREAS, 'equipe', 'auditoria']) {
+    if (AREAS.includes(area) ? passa(s, [area, 'R']) : passa(s, 'dono')) continue
+    conferirNegada(s, `admin_registrar_acesso(${area})`, {}, await rpc(page, 'admin_registrar_acesso', { p_area: area, p_objeto_tipo: null, p_objeto_id: null }))
+  }
+  for (const c of POR_AREA) {
+    if (c.portoes.every((p) => passa(s, p))) continue
+    conferirNegada(s, `${c.nome}(${c.rotulo})`, {}, await rpc(page, c.nome, c.args()))
+  }
+  igual('as negativas não mudaram nada no banco', digital(), antes)
+
+  // Sem portão próprio: contam só a própria situação.
+  const sessao = await rpc(page, 'admin_sessao')
+  const resumo = await rpc(page, 'admin_resumo')
+  const vinculo = await rpc(page, 'admin_equipe_vincular')
+  if (s.id === 'visitante') {
+    igual('admin_sessao: negada (sem execute)', semExecute(sessao), negadaAoVisitante('admin_sessao'))
+    igual('admin_resumo: nulo', resumo, { data: null })
+    igual('admin_equipe_vincular: negada (sem execute)', semExecute(vinculo), negadaAoVisitante('admin_equipe_vincular'))
+  } else {
+    if (s.sessao === 'nula') igual('admin_sessao: nulo', sessao, { data: null })
+    if (s.sessao === 'precisa_mfa') igual('admin_sessao: só pede a segunda etapa', sessao, { data: { precisa_mfa: true } })
+    if (s.sessao === 'membro') {
+      const letras = letrasDe(s)
+      const esperado = Object.fromEntries(AREAS.map((a) => [a, { r: (letras[a] ?? '').includes('R'), w: (letras[a] ?? '').includes('W'), x: (letras[a] ?? '').includes('X') }]))
+      const ordenar = (o) => Object.fromEntries(AREAS.map((a) => [a, o?.[a] && { r: o[a].r, w: o[a].w, x: o[a].x }]))
+      igual('admin_sessao: as letras da fixture', ordenar(sessao.data?.permissoes), esperado)
+      igual('admin_sessao: dono só quem é', sessao.data?.membro?.proprietario, Boolean(s.dono))
+    }
+    igual('admin_resumo: por pertencimento', resumo.data === null ? 'nulo' : resumo.data?.precisa_mfa, s.sessao === 'nula' ? 'nulo' : s.sessao === 'precisa_mfa')
+    igual('admin_equipe_vincular: só diz se há vínculo', vinculo, { data: { vinculado: s.id !== 'cidadão' } })
+  }
+  igual('as chamadas abertas não mudaram nada no banco', digital(), antes)
+
+  // Permitidas: passam do portão; as que escrevem levam um alvo que não existe e param na regra.
+  for (const [nome, def] of Object.entries(RPCS)) {
+    if ((!Array.isArray(def.portao) && def.portao !== 'dono') || !passa(s, def.portao)) continue
+    const r = await rpc(page, nome, def.inofensivo ?? def.a?.(reais) ?? {})
+    igual(`${nome}: passa do portão`, r.erro ?? 'ok', def.responde)
+  }
+  for (const c of POR_AREA) {
+    if (!c.portoes.every((p) => passa(s, p))) continue
+    igual(`${c.nome}(${c.rotulo}): passa do portão`, (await rpc(page, c.nome, c.args())).erro ?? 'ok', c.responde)
+  }
+  const permitidas = [...areasDe(s), ...(s.dono ? ['equipe', 'auditoria'] : [])]
+  const consultas = () => Number(sqlDescartavel("select count(*) from app.admin_auditoria where acao = 'consulta'"))
+  const c0 = consultas()
+  for (const area of permitidas) igual(`admin_registrar_acesso(${area}): passa`, (await rpc(page, 'admin_registrar_acesso', { p_area: area, p_objeto_tipo: null, p_objeto_id: null })).erro ?? 'ok', 'ok')
+  igual('cada acesso permitido deixou uma consulta', consultas() - c0, permitidas.length)
+}
+
+// ===== execução =====
+// Com a hora real, o cron mexeria nas penalidades no meio da prova, e a impressão digital mudaria sozinha: o que ele faria
+// (encerrar o que vence na próxima hora e a revisão única dos banimentos) é feito antes.
+const CASOS = {
+  criar() {
+    criarCasosModeracao()
+    sqlDescartavel(`begin; select set_config('app.agora_teste', (now() + interval '1 hour')::text, true); select app.encerrar_penalidades(); commit;
+select app.revisar_banimentos();`)
+  },
+  apagar: CENARIO.apagar,
+}
+export async function e1() {
+  await comBancoDeVolta(contador, CASOS, percorrer)
+  return { total: contador.total, falhas, porParte }
+}
+async function percorrer({ contas, aoAbrir }) {
+  em('preparo')
+  // A tabela cobre todas as admin_* do catálogo: uma função nova sem linha aqui reprova.
+  const catalogo = sqlDescartavel("select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\\_%'").split(',')
+  igual('todas as admin_* do catálogo estão na prova', catalogo, Object.keys(RPCS).sort())
+  igual('as 8 contas de teste existem', Object.keys(contas).sort(), [...CONTAS].sort())
+
+  const previa = await subirPrevia()
+  let navegador
+  await comLimpeza(async () => {
+    navegador = await abrirNavegador('chrome', [], { handleSIGINT: false })
+    aoAbrir(navegador)
+    const problemas = []
+    const contexto = async (sessao) => {
+      const ctx = await navegador.newContext({
+        locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block',
+        storageState: armazenamentoCom(previa.base, sessao),
+      })
+      const page = await ctx.newPage()
+      page.setDefaultTimeout(15000)
+      page.on('pageerror', (e) => problemas.push(`${contador.parte}: ${e.message}`))
+      page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) problemas.push(`${contador.parte}: CSP`) })
+      return { ctx, page }
+    }
+
+    for (const s of SESSOES) {
+      em(s.id)
+      const { ctx, page } = await contexto(s.conta ? await entrar(contas[s.conta], s.nivel) : null)
+      await telasDaSessao(s, page, previa.base)
+      await rpcsDaSessao(s, page)
+      await ctx.close()
+      console.log(`${s.id}: ${porParte[contador.parte]} conferências`)
+    }
+
+    await sessaoAberta({ contas, contexto, base: previa.base })
+    await formularioAberto({ contas, contexto, base: previa.base })
+    await semOMapa({ contas, contexto, base: previa.base })
+    await outrosCaminhos({ contas, contexto, base: previa.base })
+    em('página')
+    igual('sem erro de página nem violação de CSP', problemas, [])
+  }, () => navegador?.close(), () => previa.parar())
+}
+
+const irPara = (page, hash) => page.evaluate((h) => { location.hash = h }, hash)
+const semMembroNaTela = (v) => !v.menu.length && v.pessoa === null && v.h1 === 'Administração' && v.titulo === 'Administração · Juntos de Olho'
+
+async function sessaoAberta({ contas, contexto, base }) {
+  em('sessão aberta')
+  const dono = await contexto(await entrar(contas.dono_teste))
+  const membro = await contexto(await entrar(contas.moderacao_teste))
+  const idMembro = sqlDescartavel("select id from app.admin_equipe where email = 'moderacao_teste@teste.local'")
+  await abrir(membro.page, base, 'lista')
+  await abrir(dono.page, base, 'administradores')
+  const editar = async () => { await dono.page.locator(`[data-user="${idMembro}"]`).click(); await dono.page.locator('#tm-save').waitFor() }
+  const alternar = async (texto) => {
+    await editar()
+    await dono.page.locator('#tm-toggle').click()
+    await dono.page.locator('dialog[open]').getByRole('button', { name: `${texto} acesso` }).click()
+    await dono.page.waitForFunction((t) => document.querySelector('#tm-toggle')?.textContent === t, texto === 'Desativar' ? 'Reativar' : 'Desativar')
+  }
+  const depoisDe = (estado) => membro.page.locator(`#work > .estado-${estado}`).waitFor()
+
+  igual('antes: o membro lê a moderação', (await rpc(membro.page, 'admin_listar_em_analise')).erro ?? 'ok', 'ok')
+
+  // 1. O dono tira a área Moderação pela tela; a sessão do membro continua aberta.
+  await editar()
+  await dono.page.locator('[data-area="moderacao"][data-perm="r"]').uncheck()
+  await dono.page.locator('#tm-save').click()
+  await dono.page.waitForFunction(() => document.querySelector('#toast').textContent === 'Cadastro atualizado')
+  igual('sem a área: o serviço nega na chamada seguinte', (await rpc(membro.page, 'admin_listar_em_analise')).erro ?? 'PASSOU', 'sem_permissao')
+  igual('sem a área: as outras continuam', (await rpc(membro.page, 'admin_distribuicao_emblemas')).erro ?? 'ok', 'ok')
+  await irPara(membro.page, 'moderacao')
+  await membro.page.waitForFunction((a) => document.querySelector('#toast').textContent === a, AVISO)
+  let v = await lerTela(membro.page)
+  igual('sem a área: a tela aberta sai dela e o menu a perde', [v.hash, v.menu], ['#geral', ['geral', 'mapa', 'lista', 'penalidades', 'comunidade']])
+
+  // 2. O dono desativa o membro.
+  await alternar('Desativar')
+  igual('desativado: o serviço nega na chamada seguinte', (await rpc(membro.page, 'admin_distribuicao_emblemas')).erro ?? 'PASSOU', 'membro_inativo')
+  await irPara(membro.page, 'comunidade')
+  await depoisDe('desativado')
+  v = await lerTela(membro.page)
+  conferir('desativado: menu, nome e título do membro somem', semMembroNaTela(v), JSON.stringify(v))
+  conferir('desativado: a tela diz a verdade', v.work.includes('Seu acesso à administração foi desativado.'), v.work)
+  await irPara(membro.page, 'mapa')
+  conferir('desativado: mudar o endereço não traz o painel de volta', semMembroNaTela(await lerTela(membro.page)))
+
+  // 3. Reativa e devolve o perfil Moderação: a conta volta ao que a fixture diz.
+  await alternar('Reativar')
+  await dono.page.locator('[name=role]').selectOption('moderacao')
+  await dono.page.locator('#tm-save').click()
+  await dono.page.waitForFunction(() => document.querySelector('#toast').textContent === 'Cadastro atualizado')
+  igual('reativado: o serviço volta a responder', (await rpc(membro.page, 'admin_listar_em_analise')).erro ?? 'ok', 'ok')
+  igual('auditoria das mudanças da equipe', sqlDescartavel(`select string_agg(contexto->>'rotulo', ',' order by id) from (select * from app.admin_auditoria where acao = 'equipe' and objeto_id = ${lit(idMembro)} order by id desc limit 4) x`),
+    'Cadastro atualizado,Acesso desativado,Acesso reativado,Cadastro atualizado')
+  await dono.ctx.close()
+  await membro.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// O dono tira só a letra Alterar com o formulário já preenchido na tela do membro: o envio é recusado, a tela diz, nada é
+// gravado, e quem só ficou com Ver continua vendo. As mesmas chamadas diretas, com alvos reais, também são negadas.
+async function formularioAberto({ contas, contexto, base }) {
+  em('formulário aberto')
+  const dono = await contexto(await entrar(contas.dono_teste))
+  await abrir(dono.page, base, 'administradores')
+  const quem = { moderacao: 'moderacao_teste', penalidades: 'gestao_teste' }
+  const idDe = (conta) => sqlDescartavel(`select id from app.admin_equipe where email = ${lit(conta + '@teste.local')}`)
+  const letras = (conta) => sqlDescartavel(`select e.perfil || ' ' || string_agg(area || ler || alterar || exportar, ',' order by area) from app.admin_permissoes p join app.admin_equipe e on e.id = p.membro_id where e.id = '${idDe(conta)}' group by e.perfil`)
+  const marcar = async (conta, area, marcado) => {
+    await dono.page.locator(`[data-user="${idDe(conta)}"]`).click()
+    await dono.page.locator('#tm-save').waitFor()
+    // Tirar a letra muda o perfil para Personalizado; devolver é escolher o perfil outra vez, que traz a letra.
+    if (marcado) await dono.page.locator('[name=role]').selectOption(FIXTURE.contas_teste[conta].perfil)
+    else await dono.page.locator(`[data-area="${area}"][data-perm="w"]`).uncheck()
+    const gravou = dono.page.waitForResponse((r) => r.url().endsWith('/rpc/admin_equipe_salvar') && r.request().method() === 'POST')
+    await dono.page.locator('#tm-save').click()
+    if (!(await gravou).ok()) throw new ErroCurto('admin_equipe_salvar recusou a mudança de permissão.')
+  }
+  const naFila = async (page, apelido) => { await abrir(page, base, 'moderacao'); await abrirDaFila(page, 'conta:' + idDaConta(apelido), apelido) }
+  const recusada = async (page, area, rpcName, enviar) => {
+    const antes = letras(quem[area])
+    await marcar(quem[area], area, false)
+    try {
+      const d = digital()
+      const veio = page.waitForResponse((r) => r.url().endsWith('/rpc/' + rpcName))
+      await enviar()
+      igual(`${rpcName}: o envio da tela é recusado`, [(await veio).ok(), (await (await veio).json()).message], [false, 'sem_permissao'])
+      await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Seu acesso mudou, e esta ação foi recusada. O painel foi atualizado.')
+      igual(`${rpcName}: nenhum diálogo aberto`, await page.locator('dialog[open]').count(), 0)
+      await page.waitForFunction(() => !document.querySelector('dialog, textarea')) // sai da página no evento close, logo depois
+      conferir(`${rpcName}: a ficha e o motivo saem da página`, true)
+      const reais = alvosReais()
+      for (const [nome, def] of Object.entries(RPCS)) {
+        if (Array.isArray(def.portao) && def.portao[0] === area) igual(`${nome}: ${def.portao[1] === 'W' ? 'negada' : 'segue'} sem Alterar`, (await rpc(page, nome, (def.portao[1] === 'W' ? def.a : def.inofensivo ? () => def.inofensivo : def.a)?.(reais) ?? {})).erro ?? 'ok', def.portao[1] === 'W' ? 'sem_permissao' : def.responde)
+      }
+      igual(`${rpcName}: nada foi gravado`, { ...JSON.parse(digital()), auditoria: 0 }, { ...JSON.parse(d), auditoria: 0 })
+      await abrir(page, base, area)
+      await page.locator(area === 'moderacao' ? '.qtable tbody tr' : '.penalties tbody tr').first().waitFor()
+      if (area === 'penalidades') igual('#penalidades: sem Reverter', await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), 0)
+      else {
+        await page.locator('.qtable .btn').first().click()
+        await page.locator('#sheet .casebody:not([aria-busy]) .signal').first().waitFor()
+        igual('#moderacao: sem decidir', await page.locator('#review-box .decide').count(), 0)
+      }
+    } finally { await marcar(quem[area], area, true) }
+    igual(`${quem[area]}: o perfil e as permissões voltaram`, letras(quem[area]), antes)
+  }
+
+  const m = await contexto(await entrar(contas.moderacao_teste))
+  await naFila(m.page, 'mao_dupla')
+  await m.page.locator('#review-box [data-escolha=manter]').click()
+  await m.page.locator('#decision textarea').fill('Motivo escrito antes da mudança.')
+  await recusada(m.page, 'moderacao', 'admin_decidir_conta', () => m.page.locator('#decision [type=submit]:not([aria-disabled])').click())
+  await m.ctx.close()
+
+  const g = await contexto(await entrar(contas.gestao_teste))
+  await naFila(g.page, 'mao_dupla')
+  await g.page.locator('.pause-user').click()
+  await g.page.locator('#decision textarea').fill('Motivo escrito antes da mudança.')
+  await g.page.locator('#decision [type=submit]:not([aria-disabled])').click()
+  await recusada(g.page, 'penalidades', 'admin_penalidade_aplicar', () => g.page.locator('#decision [type=submit]:not([aria-disabled])', { hasText: 'Confirmar' }).click())
+  await abrir(g.page, base, 'penalidades')
+  await g.page.locator('.penalties .btn', { hasText: 'Reverter' }).first().click()
+  await g.page.locator('#revoke-form textarea').fill('Motivo escrito antes da mudança.')
+  await recusada(g.page, 'penalidades', 'admin_penalidade_reverter', () => g.page.locator('#revoke-form [type=submit]:not([aria-disabled])').click())
+  // A devolução aos moradores, pela ficha da ocorrência.
+  await abrir(g.page, base, 'lista?protocolo=' + sqlDescartavel(`select protocolo from public.problemas where id = '${alvosReais().devolver}'`))
+  await g.page.locator('#devolucao .btn', { hasText: 'Devolver aos moradores' }).click()
+  await g.page.locator('#devolucao form textarea').fill('Motivo escrito antes da mudança.')
+  await g.page.locator('#devolucao form [type=submit]:not([aria-disabled])').click()
+  await recusada(g.page, 'penalidades', 'admin_devolver_banimento', () => g.page.locator('#devolucao form [type=submit]:not([aria-disabled])', { hasText: 'Confirmar' }).click())
+  await g.ctx.close()
+  await dono.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// Nenhuma chave de coordenada em lugar nenhum da resposta, salvo o centro do bairro (bolha agregada, público).
+const chavesDePonto = (v, caminho = '') => {
+  if (v === null || typeof v !== 'object') return []
+  return Object.entries(v).flatMap(([k, x]) => (k === 'centro' ? []
+    : [...(/^(lat|lng|lon|latitude|longitude|ponto|geom|geometry|coordinates)$/i.test(k) ? [`${caminho}.${k}`] : []), ...chavesDePonto(x, `${caminho}.${k}`)]))
+}
+
+// personalizado_teste tem Visão geral e Lista, sem o Mapa. O dono libera a exportação da Visão geral.
+async function semOMapa({ contas, contexto, base }) {
+  em('sem o Mapa')
+  const dono = await contexto(await entrar(contas.dono_teste))
+  const id = sqlDescartavel("select id from app.admin_equipe where email = 'personalizado_teste@teste.local'")
+  const permissoes = () => sqlDescartavel(`select string_agg(area || ler || alterar || exportar, ',' order by area) from app.admin_permissoes where membro_id = '${id}'`)
+  const antes = permissoes()
+  const marcarExportar = async (marcado) => {
+    await dono.page.locator(`[data-user="${id}"]`).click()
+    await dono.page.locator('#tm-save').waitFor()
+    await dono.page.locator('[data-area="geral"][data-perm="x"]').setChecked(marcado)
+    // A resposta do serviço, não o aviso: o da gravação anterior pode ainda estar na tela.
+    const gravou = dono.page.waitForResponse((r) => r.url().endsWith('/rpc/admin_equipe_salvar') && r.request().method() === 'POST')
+    await dono.page.locator('#tm-save').click()
+    if (!(await gravou).ok()) throw new ErroCurto('admin_equipe_salvar recusou a mudança de permissão.')
+    await dono.page.waitForFunction(() => document.querySelector('#toast').textContent === 'Cadastro atualizado')
+  }
+  await abrir(dono.page, base, 'administradores')
+  await marcarExportar(true)
+  try {
+    const membro = await contexto(await entrar(contas.personalizado_teste))
+    const respostas = []
+    membro.page.on('response', (r) => {
+      const nome = /\/rpc\/(\w+)$/.exec(new URL(r.url()).pathname)?.[1]
+      if (nome && r.request().method() === 'POST') respostas.push(r.json().catch(() => null).then((corpo) => ({ nome, corpo })))
+    })
+    await abrir(membro.page, base, 'geral')
+    const total = await totalDaTela(membro.page, 'geral')
+    const csv = await baixarPelaTela(membro.page, { tipo: 'all', formato: 'csv' })
+    const json = await baixarPelaTela(membro.page, { tipo: 'all', formato: 'json' })
+    const [cabecalho, ...linhas] = lerCSV(csv.bytes)
+    const dados = JSON.parse(json.bytes.toString('utf8')).dados
+    igual('CSV: colunas sem latitude nem longitude', cabecalho, ['Protocolo', 'Registro', 'Categoria', 'Bairro', 'Situação', 'Data de resolução', 'Dias até a resolução', 'Em análise'])
+    igual('JSON: as mesmas colunas', Object.keys(dados[0]), cabecalho)
+    igual('os arquivos trazem o recorte inteiro', [linhas.length, dados.length], [total, total])
+    conferir('nenhum texto com cara de coordenada nos arquivos', !/-2[23][.,]\d{3,}|-4[67][.,]\d{3,}/.test(csv.bytes.toString('utf8') + json.bytes.toString('utf8')))
+    const lidas = await Promise.all(respostas)
+    const nomes = new Set(lidas.map((r) => r.nome))
+    igual('a página leu a exportação e o minimapa', ['admin_exportar', 'admin_mapa_bairros', 'admin_painel_ultimas'].filter((n) => !nomes.has(n)), [])
+    igual('a página não pede pontos, contornos nem matriz', ['admin_mapa_pontos', 'admin_bairros_contornos', 'admin_matriz_bairro_categoria'].filter((n) => nomes.has(n)), [])
+    igual('nenhuma resposta do serviço traz ponto', lidas.flatMap((r) => chavesDePonto(r.corpo, r.nome)).slice(0, 5), [])
+    igual('os pontos do mapa: negados', (await rpc(membro.page, 'admin_mapa_pontos', { p_filtros: {} })).erro ?? 'PASSOU', 'sem_permissao')
+    igual('exportar pelo Mapa: negado', (await rpc(membro.page, 'admin_exportacao_registrar', { p_operacao: randomUUID(), p_area: 'mapa', p_tipo: 'all', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })).erro ?? 'PASSOU', 'sem_permissao')
+    // A mesma busca acha o ponto em quem vê o Mapa: a prova acima não passa por olhar para o lugar errado.
+    const comMapa = await rpc(dono.page, 'admin_mapa_pontos', { p_filtros: {} })
+    conferir('controle: com o Mapa, a resposta traz ponto', chavesDePonto(comMapa.data).length > 0)
+    await marcarExportar(false)
+    igual('sem a letra outra vez: o serviço nega na chamada seguinte', (await rpc(membro.page, 'admin_exportacao_registrar', { p_operacao: randomUUID(), p_area: 'geral', p_tipo: 'd', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })).erro ?? 'PASSOU', 'sem_permissao')
+    await membro.ctx.close()
+  } finally {
+    if (permissoes() !== antes) await marcarExportar(false)
+  }
+  igual('as permissões voltaram ao que a fixture diz', permissoes(), antes)
+  await dono.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+async function outrosCaminhos({ contas, contexto, base }) {
+  em('segunda etapa')
+  const etapa = await contexto(await entrar(contas.gestao_teste, 'aal1'))
+  await abrir(etapa.page, base, 'mapa')
+  await etapa.page.fill('#mfa-codigo', codigoDe(contas.gestao_teste))
+  await etapa.page.locator('.mfa-form button').click()
+  await etapa.page.locator('aside nav a.active').waitFor()
+  let v = await lerTela(etapa.page)
+  igual('o código certo abre a tela pedida', [v.hash, v.h1, v.menu], ['#mapa', TITULOS.mapa, AREAS])
+  await etapa.ctx.close()
+
+  // A outra conta entra nesta mesma página, com admin_sessao preso: nada da conta anterior pode sobrar.
+  em('troca de conta')
+  const troca = await contexto(await entrar(contas.dono_teste))
+  await abrir(troca.page, base, 'administradores')
+  await troca.page.locator('#tm-list [data-user]').first().waitFor()
+  await rpc(troca.page, 'admin_sessao')
+  const outra = await entrar(contas.cidadao_teste, 'aal1')
+  let soltar
+  const preso = new Promise((ok) => { soltar = ok })
+  let pedido
+  const pediu = new Promise((ok) => { pedido = ok })
+  await troca.page.route('**/rest/v1/rpc/admin_sessao', async (rota) => { pedido(); await preso; await rota.continue() })
+  await troca.page.evaluate(({ access_token, refresh_token }) => { window.__clienteDaPagina.auth.setSession({ access_token, refresh_token }) }, outra)
+  await pediu
+  v = await lerTela(troca.page)
+  conferir('menu, nome e título somem antes da resposta do servidor', semMembroNaTela(v) && !v.equipe, JSON.stringify(v))
+  soltar()
+  await troca.page.locator('#work > .estado-cidadao').waitFor()
+  conferir('a conta nova vê só o que é dela', semMembroNaTela(await lerTela(troca.page)))
+  await troca.ctx.close()
+
+  // Outra conta com painel na mesma aba: o Voltar não traz os filtros que a anterior deixou no endereço.
+  em('troca de conta')
+  const volta = await contexto(await entrar(contas.dono_teste))
+  await abrir(volta.page, base, 'geral?bairro=9001&categoria=buraco')
+  await totalDaTela(volta.page, 'geral')
+  await irPara(volta.page, 'mapa?categoria=arvore')
+  await totalDaTela(volta.page, 'mapa')
+  await rpc(volta.page, 'admin_sessao')
+  const seguinte = await entrar(contas.consulta_teste)
+  await volta.page.evaluate(({ access_token, refresh_token }) => window.__clienteDaPagina.auth.setSession({ access_token, refresh_token }).then(() => {}), seguinte)
+  const nomeSeguinte = sqlDescartavel("select nome from app.admin_equipe where email = 'consulta_teste@teste.local'")
+  await volta.page.waitForFunction((n) => document.querySelector('.person-nome').textContent === n, nomeSeguinte)
+  await volta.page.goBack()
+  await volta.page.waitForFunction(() => location.hash.startsWith('#geral'))
+  igual('Voltar depois da troca: tela sem os filtros da conta anterior', [await totalDaTela(volta.page, 'geral'), await volta.page.evaluate(() => location.hash)], [totalPadrao(), '#geral'])
+  await volta.ctx.close()
+
+  // Um token que o servidor não aceita (assinatura trocada) leva ao login do app.
+  em('sessão expirada')
+  const boa = await entrar(contas.consulta_teste)
+  const [cab, corpo] = boa.access_token.split('.')
+  const velha = await contexto({ ...boa, access_token: `${cab}.${corpo}.${'A'.repeat(43)}` })
+  await abrir(velha.page, base, 'geral')
+  await velha.page.locator('#work > .estado-sessao_expirada').waitFor()
+  conferir('a tela diz que a sessão expirou, sem painel', semMembroNaTela(await lerTela(velha.page)))
+  await velha.page.locator('#work > .estado a').click()
+  await velha.page.locator('input[type=email]').first().waitFor()
+  igual('"Entrar" chega ao login do app', await velha.page.evaluate(() => location.hash), '#/entrar')
+  await velha.ctx.close()
+
+  em('admin antigo')
+  const antigo = await contexto(await entrar(contas.gestao_teste))
+  await antigo.page.route('**/assets/legado-*', (rota) => rota.abort())
+  await antigo.page.goto(`${base}#/admin`)
+  await antigo.page.waitForURL('**/admin.html#geral')
+  await antigo.page.locator('nav .active').waitFor()
+  igual('#/admin leva ao painel novo, com a mesma sessão', await antigo.page.locator('.person-nome').textContent(), sqlDescartavel("select nome from app.admin_equipe where email = 'gestao_teste@teste.local'"))
+  const metricas = (page) => page.getByRole('link', { name: 'Métricas das perguntas (tela anterior)' })
+  await antigo.page.goto(`${base}admin.html#configuracoes`)
+  await metricas(antigo.page).click()
+  await antigo.page.waitForURL((u) => u.hash === '#/admin?antigo')
+  await antigo.page.locator('#tela [role=alert]').waitFor()
+  conferir('sem o pedaço: aviso, não tela em branco', (await antigo.page.locator('#tela').textContent()).includes('Não foi possível abrir a administração.'))
+  await antigo.page.unroute('**/assets/legado-*')
+  await antigo.page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await antigo.page.getByText('Contas em observação').first().waitFor()
+  conferir('"Tentar de novo" abre a administração', true)
+  const numeros = antigo.page.locator('.detalhe-secao', { hasText: 'Perguntas (30 dias)' })
+  await numeros.filter({ hasNotText: 'Carregando' }).waitFor()
+  conferir('o link leva às métricas das perguntas', /Geradas: \d/.test(await numeros.textContent()), await numeros.textContent())
+  await antigo.ctx.close()
+
+  const semArea = await contexto(await entrar(contas.moderacao_teste))
+  await abrir(semArea.page, base, 'configuracoes')
+  await semArea.page.locator('nav .active').waitFor()
+  igual('quem não tem Configurações não chega ao link', [await metricas(semArea.page).count(), new URL(semArea.page.url()).hash === '#configuracoes'], [0, false])
+  await irPara(semArea.page, 'comunidade')
+  await semArea.page.waitForFunction(() => document.querySelector('nav .active')?.getAttribute('href') === '#comunidade')
+  igual('sem Configurações, a Comunidade também não tem o link nem outro para a tela anterior', [await metricas(semArea.page).count(), await semArea.page.locator('a[href*="antigo"]').count()], [0, 0])
+  await semArea.ctx.close()
+  const visita = await contexto(null)
+  await visita.page.goto(`${base}#/admin`)
+  await visita.page.waitForURL('**/admin.html#geral')
+  await visita.page.locator('#work > .estado-visitante a').click()
+  await visita.page.locator('input[type=email]').first().waitFor()
+  igual('#/admin sem sessão: a entrada, e dela ao login do app', new URL(visita.page.url()).hash, '#/entrar')
+  await visita.ctx.close()
+}
+
+if (ehPrincipal(import.meta.url)) {
+  rodar(async () => {
+    const r = await e1()
+    console.log(`E1: ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    if (r.falhas.length) throw new ErroCurto('E1 reprovou.')
+  })
+}

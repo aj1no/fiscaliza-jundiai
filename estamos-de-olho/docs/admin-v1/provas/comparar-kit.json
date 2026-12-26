@@ -1,0 +1,311 @@
+[
+  {
+    "arquivo": "01-geral.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1651
+    ],
+    "atual": [
+      1440,
+      1672
+    ]
+  },
+  {
+    "arquivo": "02-exportar.png",
+    "pixels_alterados": 124904,
+    "percentual": 8.673889,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
+  },
+  {
+    "arquivo": "03-mapa.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
+  },
+  {
+    "arquivo": "04-calor.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
+  },
+  {
+    "arquivo": "05-bairros.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
+  },
+  {
+    "arquivo": "06-resolucao.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1716
+    ],
+    "atual": [
+      1440,
+      1742
+    ]
+  },
+  {
+    "arquivo": "07-ocorrencias.png",
+    "pixels_alterados": 108972,
+    "percentual": 6.402284,
+    "regiao": [
+      15,
+      28,
+      1397,
+      1124
+    ]
+  },
+  {
+    "arquivo": "08-ficha.png",
+    "pixels_alterados": 184414,
+    "percentual": 12.806528,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
+  },
+  {
+    "arquivo": "09-revisao.png",
+    "pixels_alterados": 372140,
+    "percentual": 25.843056,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
+  },
+  {
+    "arquivo": "10-moderacao.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1373
+    ],
+    "atual": [
+      1440,
+      1408
+    ]
+  },
+  {
+    "arquivo": "11-contas.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1513
+    ],
+    "atual": [
+      1440,
+      1423
+    ]
+  },
+  {
+    "arquivo": "12-trecho.png",
+    "pixels_alterados": 522442,
+    "percentual": 36.280694,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
+  },
+  {
+    "arquivo": "13-suspender.png",
+    "pixels_alterados": 194572,
+    "percentual": 13.511944,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
+  },
+  {
+    "arquivo": "14-penalidades.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1000
+    ],
+    "atual": [
+      1440,
+      1050
+    ]
+  },
+  {
+    "arquivo": "15-reverter.png",
+    "pixels_alterados": 321932,
+    "percentual": 22.356389,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
+  },
+  {
+    "arquivo": "16-comunidade.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "17-perfil.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "18-emblemas.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "19-ficha-perfil.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "20-estatisticas.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "21-categorias.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "22-horarios.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "23-recorrencias.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "24-relatorios.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "25-pagina-2.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "26-validacao.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "27-metas.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "28-revisar.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "29-equipe.png",
+    "pixels_alterados": 39795,
+    "percentual": 2.422035,
+    "regiao": [
+      16,
+      28,
+      1397,
+      1085
+    ]
+  },
+  {
+    "arquivo": "30-cadastrar.png",
+    "pixels_alterados": 40090,
+    "percentual": 2.439989,
+    "regiao": [
+      16,
+      28,
+      1397,
+      1085
+    ]
+  },
+  {
+    "arquivo": "31-ver-como.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "32-historico.png",
+    "pixels_alterados": 49221,
+    "percentual": 2.645608,
+    "regiao": [
+      16,
+      28,
+      1397,
+      1214
+    ]
+  },
+  {
+    "arquivo": "33-aprovacao.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "34-recusa.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "35-geral-escuro.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1651
+    ],
+    "atual": [
+      1440,
+      1672
+    ]
+  },
+  {
+    "arquivo": "36-calor-escuro.png",
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1695
+    ],
+    "atual": [
+      1440,
+      1721
+    ]
+  },
+  {
+    "arquivo": "37-metas-escuro.png",
+    "erro": "ausente"
+  },
+  {
+    "arquivo": "38-historico-escuro.png",
+    "pixels_alterados": 57024,
+    "percentual": 3.065015,
+    "regiao": [
+      16,
+      28,
+      1397,
+      1214
+    ]
+  }
+]

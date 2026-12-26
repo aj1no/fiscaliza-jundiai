@@ -1,0 +1,106 @@
+/* Acréscimos do produto ao CSS do kit: o que o protótipo não tinha (atributo hidden diante de
+   button{display:inline-flex}, estados de carregamento/erro/acesso, o nome da pessoa e o botão Sair). */
+[hidden]{display:none!important}
+.estado{border-radius:24px;background:var(--card);border:1px solid var(--edge);padding:34px 28px;margin-top:26px;display:flex;flex-direction:column;align-items:flex-start;gap:12px;max-width:620px}
+.estado h2{font-size:27px}
+.estado p{line-height:1.6;color:var(--mute)}
+.estado a.primary{background:#04594c;color:#fff;border-color:transparent;padding-inline:21px}
+.dark .estado a.primary{background:var(--mint);color:#063e36}
+.tm-editor>.estado,.au-detail>.estado,#tm-list>.estado,#au-events>.estado{border:0;margin:0;max-width:none;padding:30px 24px}
+/* No kit esta linha tem uma etiqueta que o produto não leva; a altura dela fica, para o título não subir. */
+.eyebrow{min-height:25px}
+/* O mesmo no cabeçalho do detalhe do histórico: a etiqueta só aparece quando a atividade tem fase. */
+.au-head .row{min-height:25px}
+.person .person-nome{display:block;overflow-wrap:anywhere}
+#tm-save[aria-busy=true],#tm-confirm[aria-busy=true]{opacity:.6}
+.au-indisponivel{color:var(--mute)}
+
+/* ===== Visão geral e Mapa (lote 03) ===== */
+/* Os nomes reais são mais longos que os 12 do kit: os seletores ficam na largura dele e crescem com a escolha. */
+.filter select{field-sizing:content;max-width:300px;text-overflow:ellipsis}
+.filter [data-filter=b]{min-width:190px}.filter [data-filter=c]{min-width:207px}.filter [data-filter=s]{min-width:199px}
+[aria-busy=true]{transition:opacity .15s .25s;opacity:.6}
+.metric:disabled,.rank button:disabled,.matrix .sem-filtro:disabled{opacity:1}
+.metric:disabled:hover,.rank button:disabled:hover{filter:none;text-decoration:none}
+.metrics+.grid,.estado+.grid{margin-top:0}
+.legend .ver-tabela{margin-left:auto;color:var(--line)}
+.serie-tabela{max-height:300px}
+.serie-tabela th{position:sticky;top:0}
+.box .estado{border:0;margin:0;max-width:none;padding:22px 6px}
+.graph .estado{height:auto}
+.pill.expirado{background:var(--soft);color:var(--mute)}
+.sem-contorno{grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:12px 26px}
+.sem-contorno .group-line{padding:8px 5px;border-radius:12px}.sem-contorno .group-line:hover{background:var(--soft)}
+.exp-erro:not(:empty){margin:12px 0 0;line-height:1.6;color:#a03b22}.dark .exp-erro{color:#ffb39e}
+/* A altura da etiqueta de variação, também em "Sem comparação": os quatro números ficam na mesma linha. */
+.metric small{min-height:23px}
+.loading-geo[role=alert]{display:flex;flex-direction:column;align-items:center;gap:12px;width:min(320px,86%);padding:16px;text-align:center;line-height:1.5;pointer-events:auto}
+.parcial{margin:10px 0 0}
+
+/* ===== Ocorrências e ficha (lote 04) ===== */
+/* De comunidade.css do kit, só o que a ficha aberta a partir de outra tela usa. */
+#sheet.from-member::backdrop{background:#052c275c}
+#back-member{color:var(--line);padding-block:8px;font-size:13px}
+.activity-source{display:flex;align-items:center;gap:12px;padding:12px 14px;background:var(--soft);border-radius:16px;margin-bottom:18px;font-size:13px}
+.activity-source>svg{color:var(--line);width:21px;height:21px}
+.activity-source small{margin-top:3px;font-size:12px}
+@media(max-width:540px){.from-member .shead{padding-inline:15px}}
+/* A aba que o kit não tem (D13), e a foto inteira na ampliação: as reais não são quadradas. */
+.st.expirado{background:var(--mute)}
+.fullpic .photo img{object-fit:contain}
+.ficha-aviso{margin:0;padding:10px 0 0;font-size:13px;line-height:1.5;color:#a03b22}.dark .ficha-aviso{color:#ffb39e}
+.casebody .descricao{white-space:pre-wrap;overflow-wrap:anywhere}
+.casebody .relato+.relato{border-top:1px solid var(--edge);margin-top:20px;padding-top:16px}
+.casebody .absent+.btn{margin-top:10px}
+.maplabel button{color:var(--line)}
+#smallmap{position:relative;overflow:hidden}
+.duplicata{display:flex;width:100%;justify-content:flex-start;text-align:left;gap:10px;flex-wrap:wrap;padding:11px 4px;border-bottom:1px solid var(--edge);font-size:13px}
+.duplicata small{margin:0 0 0 auto}
+.empty.protocolo{line-height:1.7}
+.emblema{display:contents}
+#case-title{outline-offset:4px}
+.sheetfoot .lugar{display:flex;flex-direction:column;align-items:center;gap:2px}
+#retry-place{color:var(--ink);font-weight:700;font-size:12px}
+.cases small span:not(:has(.lucide-flag)){display:inline-flex}
+
+/* ===== Moderação (lote 05) ===== */
+/* Duas ações à direita da contagem (o kit tem uma), conta sem ocorrência e itens com mais de um sinal ou conta. */
+.qacoes{display:flex;flex-wrap:wrap;gap:20px}.qacoes button svg{width:15px}
+.opencase .act-icon{width:43px;height:43px}
+.da-conta{padding-bottom:18px}.da-conta .act-icon{width:70px;height:70px}.da-conta .act-icon svg{width:32px;height:32px}
+#review-box>.decide+div:empty{display:none}
+#review-box>*+.signal{margin-top:18px}
+#review-box>.last-review:first-child{margin-top:0}
+/* A devolução aos moradores não existe no kit: a caixa dela se separa do relato como a da revisão. */
+#devolucao:has(.signal,.last-review){margin-bottom:21px;padding-bottom:18px;border-bottom:1px solid var(--edge)}
+/* O formulário dela é o da sanção, com id próprio (o da Moderação pode estar aberto na mesma ficha): as regras de #decision,
+   uma a uma, daqui e de central.css. */
+#devolucao form{padding:16px;background:var(--soft);border-radius:18px;margin-top:12px;scroll-margin-top:8px}
+#devolucao form label{display:block;font-size:13px;font-weight:700;margin:12px 0 0}
+#devolucao form textarea{display:block;width:100%;background:var(--paper);border:1px solid var(--edge);border-radius:12px;color:var(--ink);font:500 14px M,sans-serif;margin:6px 0 0;padding:12px;resize:vertical}
+#devolucao form .decide{margin-top:17px}
+#devolucao form button:disabled,#devolucao form [aria-disabled=true]{opacity:.5;cursor:not-allowed}
+#devolucao form p{font-size:13px;margin:6px 0}
+#devolucao form small{font-size:12px}#devolucao form small.row{display:flex;margin-top:7px}
+#devolucao form .row{align-items:center}
+#devolucao form .exp-erro:empty{display:none}
+.signal b.conta{margin-top:12px}
+.evidencia{border-top:1px solid var(--edge);margin-top:11px;padding-top:11px}
+.evidencia b{color:var(--ink);font-size:13px}.casebody .evidencia p{margin-top:4px}
+#decision .row{align-items:center}#decision small.row{display:flex;margin-top:7px}
+#decision .exp-erro:empty{display:none}
+.motivo-da-decisao{white-space:pre-wrap;overflow-wrap:anywhere;color:var(--ink)}
+.ficha-aviso.certo{color:var(--ink)}
+/* Atividade da conta: antes de o mapa abrir, o aviso dele fica no lugar; o botão da conta, dentro de um texto. */
+#point-map{position:relative;overflow:hidden}
+/* no celular a grade encolhia e a lista de pontos cobria "Atividade A" e "Atividade B" (também no kit) */
+@media(max-width:680px){.point-grid{flex:1 0 auto}}
+.signal .account-link{font-size:inherit}
+/* Sanção e Penalidades (lote 05 C2B) */
+.penalidade .btn{margin-top:9px}
+.ban-info svg{flex:none}
+.in-penalidades .central .estado{padding:22px 23px}
+/* O botão que espera a troca de etapa: o desligado do kit (dash.css e central.css), sem o atributo disabled, que perderia o foco. */
+#revoke-form [aria-disabled=true]{opacity:.45;cursor:default}#decision [aria-disabled=true]{opacity:.5;cursor:not-allowed}
+/* No kit, .row>button dá a cor dos links ao texto: verde sobre verde, ilegível com o botão ligado. */
+#revoke-form .row .primary{color:#fff}.dark #revoke-form .row .primary{color:#063e36}

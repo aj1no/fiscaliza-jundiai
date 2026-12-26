@@ -1,0 +1,18 @@
+{
+  "noite": {
+    "texto": "Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca \"Juntos de Olho\" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. Mais, de propósito (referência final aprovada de 18/12, P1): o botão \"Relatar um problema\" do painel (linhas 129–144 da imagem) troca o \"+\" pela seta, que a prévia da v5 não tem.",
+    "teto": 0.5
+  },
+  "dia": {
+    "texto": "Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca \"Juntos de Olho\" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico. Mais, de propósito (referência final aprovada de 18/12, P1): o botão \"Relatar um problema\" do painel (linhas 129–144 da imagem) troca o \"+\" pela seta, que a prévia da v5 não tem.",
+    "teto": 0.35
+  },
+  "telefone": {
+    "texto": "Só o contorno de foco (3 px de --foco com 6 px de papel) em volta da marca \"Juntos de Olho\" (#inicio). Ele aparece porque o app mantém o foco que a v5 também põe em #inicio ao abrir o mapa (navegar() do main.js). Na página da v5 esse foco se perde logo depois, por causa não identificada (um focusout sem pilha de script), e a prévia sai sem contorno. O resto da tela é idêntico.",
+    "teto": 1.35
+  },
+  "municipio": {
+    "texto": "Só o botão \"Relatar um problema\" do painel (linhas 129–144): na referência final aprovada de 18/12 (P1) o \"+\" deu lugar à seta, que a prévia da v5 não tem. O resto da tela é idêntico.",
+    "teto": 0.15
+  }
+}

@@ -3,28 +3,28 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
-    <meta name="theme-color" content="#141414" />
-    <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" type="image/png" href="/icons/icon-192.png" />
-    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
-    <title>Estamos de olho</title>
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f9f8f4" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#092f2a" />
+    <link rel="manifest" href="./manifest.webmanifest" />
+    <link rel="icon" type="image/png" href="./icons/icon-192.png" />
+    <link rel="apple-touch-icon" href="./icons/icon-192.png" />
+    <title>Juntos de Olho • Jundiaí, SP</title>
   </head>
   <body>
     <div id="app">
       <header class="topo">
-        <a class="marca" href="#/mapa"><span class="marca-ponto" aria-hidden="true"></span>Estamos de olho</a>
-        <a class="link-sobre" href="#/sobre">Sobre</a>
-        <a id="btn-conta" class="btn-conta" href="#/entrar">Entrar</a>
+        <a class="marca" href="#/" title="Voltar ao início" aria-label="Juntos de Olho: voltar ao início"><img src="juntos/olho.svg" width="48" height="42" alt="">Juntos de Olho</a>
+        <a id="btn-conta" class="btn-conta-icone" href="#/eu" aria-label="Minha conta"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></a>
       </header>
-      <main id="tela"></main>
+      <div id="tela" role="main"></div>
       <nav class="abas" aria-label="Navegação principal">
         <a data-aba="mapa" href="#/mapa">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.5C5 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg>
           <span>Mapa</span>
         </a>
-        <a data-aba="ranking" href="#/ranking">
-          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 20V11M12 20V4M18 20v-6"/></svg>
-          <span>Ranking</span>
+        <a data-aba="e-agora" href="#/e-agora">
+          <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.5 9.5a2.5 2.5 0 1 1 3.5 2.3c-.7.4-1 .9-1 1.7M12 17h.01"/></svg>
+          <span>E agora?</span>
         </a>
         <a data-aba="eu" href="#/eu">
           <svg viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg>
@@ -32,6 +32,462 @@
         </a>
       </nav>
     </div>
+    <!-- Markup da home e da página do projeto copiado de juntos-verde/index.html (v5).
+         Ajustes: caminhos das imagens (./olho.svg e ./bairro.svg -> juntos/…, relativos à base) e sem `hidden`.
+         Na home, a seção dos atalhos (#atalhos) deu lugar aos "Números da cidade" (#cidade), como na
+         prévia das 10:13 de 17/12 aprovada pelo dono. -->
+    <template id="v5-inicio">
+      <main id="capa">
+        <div class="abertura">
+          <nav class="cabecalho largura" aria-label="Navegação principal">
+            <div class="assinatura">
+              <img alt="" src="juntos/olho.svg" width="56" height="48" />Fiscaliza
+              Jundiaí
+            </div>
+            <div class="acoesHome">
+              <button class="pilula" id="perto">
+                <span data-i="locate"></span> Perto de mim
+              </button>
+              <a class="eu-home" id="eu-home" href="#/eu" aria-label="Eu — Meu perfil"><svg viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/></svg></a>
+            </div>
+          </nav>
+          <div class="destaque largura">
+            <div class="chamada">
+              <h1 tabindex="-1" id="nome">
+                Juntos<br />de Olho<span aria-hidden="true" class="pingo">.</span>
+              </h1>
+              <p class="lema">A gente fiscaliza</p>
+              <p class="apoio">
+                Viu um problema em Jundiaí? Marque no mapa e acompanhe com seus
+                vizinhos até a solução.
+              </p>
+              <div class="botoes-capa">
+                <button class="pilula abrir" id="relatar-capa">
+                  Relatar um problema <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+                </button>
+              </div>
+            </div>
+            <img
+              src="juntos/bairro.svg"
+              class="arte"
+              width="700"
+              height="600"
+              alt="Um marcador de mapa e uma flor caminham de mãos dadas por Jundiaí."
+            />
+          </div>
+          <svg
+            class="onda"
+            viewBox="0 0 1440 82"
+            preserveAspectRatio="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M0 38C196 -23 383 20 568 46S877 77 1095 34Q1292 -4 1440 32V82H0Z"
+            />
+          </svg>
+        </div>
+        <section id="cidade" aria-labelledby="titulo-cidade" class="largura">
+          <h2 id="titulo-cidade">Números da cidade</h2>
+          <p class="periodo-cidade">Últimos 30 dias</p>
+          <p id="aviso-cidade" class="aviso-cidade" role="status"></p>
+          <div id="resumo-cidade"></div>
+          <button type="button" id="ver-numeros" aria-controls="detalhes-cidade" aria-expanded="false" disabled><span>Ver detalhes</span><svg width="19" height="19" viewBox="0 0 24 24" stroke="currentColor" fill="none" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 9 7 7 7-7"/></svg></button>
+          <div id="detalhes-cidade" role="region" aria-label="Detalhes dos números da cidade" hidden><div class="conteudo-local"></div><button type="button" id="fim-detalhes">Recolher detalhes ↑</button></div>
+        </section>
+        <nav class="rodape largura" aria-label="Rodapé">
+          <span
+            >Juntos de Olho · Uma iniciativa independente do Fiscaliza
+            Jundiaí.</span
+          >
+          <a href="#sobre" id="projeto"
+            >Sobre o projeto <span data-i="link"></span
+          ></a>
+        </nav>
+      </main>
+    </template>
+    <template id="v5-projeto">
+      <main id="pagina-projeto" aria-labelledby="titulo-projeto">
+        <nav class="cabecalho largura" aria-label="Navegação do projeto">
+          <a
+            class="assinatura"
+            href="#inicio-site"
+            aria-label="Fiscaliza Jundiaí — voltar ao início"
+            title="Voltar ao início"
+          >
+            <img alt="" src="juntos/olho.svg" width="56" height="48" />Fiscaliza
+            Jundiaí
+          </a>
+        </nav>
+        <section class="historia largura">
+          <div>
+            <h1 id="titulo-projeto" tabindex="-1">
+              Sobre o<br /><span>projeto</span>
+            </h1>
+            <p>
+              Quem passa todo dia pela mesma rua sabe quando um poste se apaga ou
+              um buraco volta a abrir.
+            </p>
+            <p>
+              O <strong>Juntos de Olho</strong> nasceu para que os moradores de
+              Jundiaí possam registrar esses problemas e acompanhar a solução
+              juntos.
+            </p>
+          </div>
+          <img
+            class="parceria"
+            src="juntos/bairro.svg"
+            alt=""
+            width="700"
+            height="600"
+          />
+        </section>
+        <section class="etapas" aria-labelledby="passos">
+          <div class="largura">
+            <h2 id="passos">Como funciona</h2>
+            <ol>
+              <li>
+                <span data-i="pin"></span>
+                <h3>Você aponta</h3>
+                <p>
+                  No local do problema, permita o acesso à localização. Confira o
+                  pino, escolha a categoria e indique uma referência. Se quiser,
+                  inclua uma foto sem rostos nem placas.
+                </p>
+              </li>
+              <li>
+                <span data-i="check"></span>
+                <h3>Os vizinhos conferem</h3>
+                <p>
+                  Se já houver um relato do mesmo problema, abra a ocorrência e
+                  toque em “Eu também vi”. Isso registra que você viu o problema; não conta para publicar nem para resolver. A
+                  validação é uma etapa separada.
+                </p>
+              </li>
+              <li>
+                <span data-i="flag"></span>
+                <h3>Todos acompanham</h3>
+                <p>
+                  Guarde o número do protocolo que a Prefeitura informar. Confira o
+                  conserto no local. Se o problema voltar pouco depois do conserto,
+                  reabra a ocorrência sem perder o histórico.
+                </p>
+              </li>
+            </ol>
+          </div>
+        </section>
+        <section class="transparencia largura" aria-labelledby="titulo-previa">
+          <h2 id="titulo-previa">O que já dá para fazer?</h2>
+          <div>
+            <p>
+              O Juntos de Olho é uma iniciativa independente do Fiscaliza Jundiaí. Para relatar e confirmar, você entra com sua conta. Depois que o problema é publicado, os relatos e as fotos aparecem para qualquer pessoa no mapa. Nada é enviado à Prefeitura.
+            </p>
+            <p>
+              O projeto não é um canal oficial da Prefeitura. Para solicitar
+              atendimento, copie o texto do relato e encaminhe pelo canal
+              municipal. Salvar no mapa não gera protocolo.
+            </p>
+            <a class="pilula" href="#mapa"
+              >Ver ocorrências <span data-i="link"></span
+            ></a>
+          </div>
+        </section>
+        <section class="largura creditos-app" aria-labelledby="tit-creditos">
+          <details id="licencas-app">
+            <summary><h2 id="tit-creditos">Licenças e créditos</h2></summary>
+            <p>Conheça as fontes do mapa e os projetos de código aberto que ajudam a construir o Juntos de Olho.</p>
+            <details class="lic-grupo"><summary>Dados da cidade e transporte</summary>
+              <p>Ruas, bairros, áreas verdes e equipamentos públicos vêm do <a href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/" target="_blank" rel="noopener">GeoJundiaí</a>, da Prefeitura de Jundiaí. As linhas por terminal foram consultadas no <a href="https://situ.jundiai.sp.gov.br/" target="_blank" rel="noopener">SITU</a>. Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.</p>
+              <p>Paradas de ônibus © <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">colaboradores do OpenStreetMap</a>, sob a <a href="https://opendatacommons.org/licenses/odbl/1-0/" target="_blank" rel="noopener">ODbL 1.0</a>. Extração via <a href="https://download.geofabrik.de/south-america/brazil.html" target="_blank" rel="noopener">Geofabrik</a>.</p>
+            </details>
+            <div id="lista-creditos"></div>
+            <p class="nota-creditos">A lista inclui as dependências do projeto e as ferramentas de teste. Cada licença se aplica ao componente indicado. Os textos originais estão em inglês.</p>
+            <a class="baixar-creditos" href="licencas.txt" download="Juntos-de-Olho-licencas.txt">Baixar licenças e créditos (TXT) <span aria-hidden="true">↓</span></a>
+          </details>
+        </section>
+        <small class="autor-app">by: <b>Aj1no</b> · <span lang="en">since 2026</span></small>
+      </main>
+    </template>
+    <!-- Mapa e diálogo "Dados do mapa" copiados de juntos-verde/index.html (v5): div#atlas e dialog#info.
+         Ajustes: caminho da imagem (./olho.svg -> juntos/olho.svg, relativo à base), sem o `inert` do #atlas e,
+         em "Sua localização", a frase da prévia ("fica neste navegador") trocada pela do serviço conectado. -->
+    <template id="v5-atlas">
+      <div id="atlas">
+        <main id="mapa" aria-label="Mapa interativo de Jundiaí"></main>
+        <div role="status" id="aguarde">Carregando Jundiaí…</div>
+        <section class="painel caixa" id="painel" aria-label="Explorar o mapa">
+          <header>
+            <button class="marca" id="inicio" title="Voltar ao centro de Jundiaí">
+              <img src="juntos/olho.svg" alt="" width="44" height="44" />
+              <span>
+                <strong>Juntos de Olho</strong>
+                <small>A gente fiscaliza</small>
+              </span>
+            </button>
+            <button
+              class="icone"
+              id="salvos"
+              data-i="star"
+              title="Locais salvos"
+              aria-label="Locais salvos"
+            ></button>
+          </header>
+          <div id="explorar">
+            <div id="resumo">
+              <button class="pilula" id="relatar-painel">
+                Relatar um problema <svg aria-hidden="true" viewBox="0 0 24 24" width="24" height="24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12h16m-7-7 7 7-7 7"/></svg>
+              </button>
+            </div>
+          </div>
+          <div id="lista" hidden></div>
+        </section>
+        <div class="direita" id="topo">
+          <button
+            class="caixa ferramenta"
+            id="voltar"
+            aria-label="Voltar à página inicial"
+            title="Voltar à página inicial"
+            data-i="home"
+          ></button>
+          <button
+            title="Camadas do mapa"
+            aria-label="Camadas do mapa"
+            class="caixa ferramenta"
+            id="camadas"
+            data-i="layers"
+          ></button>
+          <button
+            title="Ver toda Jundiaí"
+            aria-label="Ver toda Jundiaí"
+            class="caixa ferramenta"
+            id="ver-cidade"
+            data-i="expand"
+          ></button>
+        </div>
+        <section id="opcoes" class="caixa" hidden aria-label="Camadas do mapa">
+          <div class="titulo">
+            <h2>Camadas do mapa</h2>
+            <button
+              class="icone"
+              id="sairCamadas"
+              data-i="x"
+              aria-label="Fechar camadas"
+            ></button>
+          </div>
+          <label
+            ><input type="checkbox" id="compartilhar-gps" />Mostrar minha
+            localização</label
+          >
+          <label><input type="checkbox" id="divisas" />Limites dos bairros</label>
+          <label><input type="checkbox" id="nomes" checked />Nomes no mapa</label>
+          <p>
+            Aproxime o mapa para ver praças, escolas e outros locais. As paradas
+            de ônibus aparecem de perto e têm cobertura parcial.
+          </p>
+          <button id="fontes">Fontes e privacidade</button>
+        </section>
+        <aside
+          class="caixa"
+          id="ficha"
+          aria-label="Detalhes do local"
+          hidden
+        ></aside>
+        <div class="direita" id="baixo">
+          <div class="caixa zoom">
+            <button
+              class="ferramenta"
+              id="mais"
+              title="Aproximar"
+              aria-label="Aproximar"
+              data-i="plus"
+            ></button>
+            <button
+              class="ferramenta"
+              id="menos"
+              title="Afastar"
+              aria-label="Afastar"
+              data-i="minus"
+            ></button>
+          </div>
+          <button class="caixa" id="gps" aria-label="Minha localização">
+            <span data-i="locate"></span><b>Minha localização</b>
+          </button>
+        </div>
+        <div id="barra-fiscal">
+          <button class="pilula" id="relatar-mapa">
+            <span data-i="plus"></span>Relatar problema
+          </button>
+        </div>
+        <div id="alvejo" hidden aria-hidden="true"></div>
+        <section
+          class="caixa"
+          id="escolher"
+          aria-label="Local do problema"
+          hidden
+        >
+          <div class="titulo">
+            <h2>Confirme o local</h2>
+            <button
+              id="cancelar-ponto"
+              class="icone"
+              data-i="x"
+              aria-label="Cancelar marcação"
+            ></button>
+          </div>
+          <p id="orientacao" role="status">Buscando sua localização…</p>
+          <button id="retomar-gps" class="pilula" hidden>
+            Usar minha localização
+          </button>
+          <button class="pilula" id="usar-ponto" disabled>
+            Confirmar este ponto <span data-i="next"></span>
+          </button>
+        </section>
+        <div id="mensagem" role="status" hidden></div>
+        <footer>
+          <button id="dados-mapa">Dados do mapa</button> ·
+          <a
+            href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/"
+            target="_blank"
+            rel="noopener"
+            >GeoJundiaí</a
+          >
+          ·
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >© OpenStreetMap</a
+          >
+        </footer>
+      </div>
+    </template>
+    <template id="v5-info">
+      <dialog id="info" aria-labelledby="info-titulo">
+        <div class="titulo">
+          <h2 id="info-titulo">Dados do mapa</h2>
+          <button
+            class="icone"
+            id="sairSobre"
+            data-i="x"
+            aria-label="Fechar"
+          ></button>
+        </div>
+        <p>
+          Uma iniciativa independente do Fiscaliza Jundiaí. Este mapa não é um
+          serviço oficial da Prefeitura.
+        </p>
+        <h3>Cartografia</h3>
+        <p>
+          Ruas, bairros, vegetação, água e equipamentos do
+          <a
+            href="https://jundiai.sp.gov.br/planejamento-e-meio-ambiente/geoinformacao/"
+            target="_blank"
+            rel="noopener"
+            >GeoJundiaí</a
+          >, Prefeitura de Jundiaí. Camadas de anos diferentes consultadas em
+          dezembro de 2026. Os pinos indicam áreas de referência, sem garantia de
+          localizar a entrada.
+        </p>
+        <h3>Ônibus</h3>
+        <p>
+          Linhas por terminal consultadas no
+          <a href="https://situ.jundiai.sp.gov.br/" target="_blank" rel="noopener"
+            >SITU</a
+          >. Paradas colaborativas de
+          <a
+            href="https://www.openstreetmap.org/copyright"
+            target="_blank"
+            rel="noopener"
+            >© colaboradores do OpenStreetMap, ODbL</a
+          >, via Geofabrik. A cobertura é parcial e pode incluir outros serviços.
+          Sem previsão em tempo real ou vínculo confirmado de linha por parada.
+        </p>
+        <h3>Sua localização</h3>
+        <p>
+          Ao abrir o mapa, o navegador pede acesso à sua localização para mostrar
+          onde você está. Para relatar, você precisa estar a até
+          <span data-limite="raio">150</span> m do problema, com margem de erro do
+          GPS de até <span data-limite="precisao">100</span> m. A localização é
+          conferida novamente ao salvar. O ponto do relato pode coincidir com sua
+          posição e fica público. Sua localização não é guardada com o relato, e
+          enquanto o problema está pendente quem está longe vê só uma área
+          aproximada. Com a localização ligada, o mapa envia sua posição ao
+          servidor enquanto você navega, para mostrar o ponto exato dos
+          problemas pendentes perto de você e sortear perguntas. Essa posição
+          não fica guardada. Fica registrado perto de quais problemas você
+          passou, com data e hora, e, quando há pergunta, a sua resposta. Desative a localização em Camadas do mapa.
+        </p>
+      </dialog>
+    </template>
+    <!-- Página Eu (conta/perfil.html do kit da referência final, de 18/12): só o <main> e o diálogo da
+         ficha, sem o cabeçalho da prévia (marca, Eu/Perfil público, tema e menu), sem o rodapé da prévia e sem
+         "Ajustes de demonstração". Os ícones, os relatos, os emblemas e os textos dinâmicos entram por
+         src/telas/eu.js (DOM e textContent); o selo #verificada é recriado por eu.js (seloVerificado), por isso não está no markup. "Sobre" é o link da página Sobre e "Sair"/"Excluir" funcionam. -->
+    <template id="conta-publico">
+      <div class="conta-v5 conta-pagina">
+<main>
+<div class="cabeca">
+<div><h1><span id="nome"></span></h1>
+<div id="impacto"></div></div>
+</div>
+<section id="colecaoPessoal" aria-labelledby="titulo">
+<div class="linha"><h2 id="titulo" tabindex="-1">Emblemas conquistados</h2></div>
+<p id="aviso" class="sr" role="status"></p>
+<div id="lista" class="publico"></div>
+</section>
+</main>
+<dialog id="ficha" aria-labelledby="tituloFicha"><button id="fechar" type="button" aria-label="Fechar" autofocus></button><div id="conteudo"></div></dialog>
+      </div>
+    </template>
+    <template id="conta-eu">
+      <div class="conta-v5 conta-pagina">
+<main>
+<div class="cabeca">
+<div><h1><span id="nome"></span></h1>
+<div id="impacto"></div></div>
+</div>
+<div id="painelEu">
+<div class="dupla">
+<section class="bloco relatos" aria-labelledby="meus">
+<div class="cabBloco"><h2 id="meus">Meus relatos</h2>
+<label class="seletor"><span class="sr">Filtrar meus relatos</span><select id="situacao"><option value="todos">Todos</option><option value="pendente">Em validação</option><option value="aberto">Em aberto</option><option value="resolvido">Resolvidos</option></select><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3 6 5 5 5-5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></label>
+</div>
+<p class="sr" role="status" id="infoRelatos"></p>
+<div id="historico"></div>
+<div id="rodapeRelatos" class="mais"><button id="maisRelatos" type="button" aria-controls="historico"></button><button id="recolher" type="button" hidden>Recolher</button></div>
+</section>
+<section class="bloco vitrine" aria-labelledby="resumoSelos">
+<div class="cabBloco"><h2 id="resumoSelos">Meus emblemas</h2><span id="qtd"></span></div>
+<div id="destaques"></div>
+<div id="caminho"></div>
+<div class="mais"><a href="#/eu?emblemas" id="todosSelos">Ver todos os emblemas</a></div>
+</section>
+</div>
+<details id="ajustesEu"><summary><span id="engrenagem"></span>Minha conta<span id="expandir"></span></summary>
+<div class="opcoes">
+<button id="mudar" type="button">Mudar meu apelido</button>
+<form id="editar" hidden><label for="apelido">Apelido</label><input id="apelido" minlength="3" maxlength="20" required autocomplete="nickname" autocapitalize="none" spellcheck="false" pattern="[\p{L}0-9_.\-]{3,20}" title="Use de 3 a 20 letras, números, ponto, traço ou sublinhado"><button type="submit">Salvar</button><button type="button" id="cancelar">Cancelar</button><small class="erro" id="erroApelido" role="alert"></small></form>
+<a id="admin" href="#/admin" hidden>Administração</a>
+<a id="sobre" href="#/sobre">Sobre o Juntos de Olho</a>
+<button id="sair" type="button">Sair</button>
+<p class="sr" role="status" id="avisoConta"></p>
+<button id="excluir" type="button">Excluir minha conta</button>
+<form id="formExcluir" hidden><small id="avisoExcluir">Isso apaga seu e-mail, seu apelido e seus emblemas. Seus relatos e descrições continuam no mapa, sem identificação, e suas fotos deixam de aparecer. Não dá para desfazer.</small><label for="confirmaExcluir" id="rotuloExcluir"></label><input id="confirmaExcluir" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="avisoExcluir"><button type="submit" id="excluirSim" disabled>Excluir definitivamente</button><button type="button" id="cancelarExcluir">Cancelar</button><small class="erro" id="erroExcluir" role="alert"></small></form>
+</div>
+</details>
+</div>
+<section id="colecaoPessoal" aria-labelledby="titulo" hidden>
+<a id="retorno" href="#/eu">Voltar ao meu perfil</a>
+<div class="linha"><h2 id="titulo" tabindex="-1">Meus emblemas</h2><div id="filtros" role="group" aria-label="Filtrar emblemas"></div></div>
+<p id="aviso" class="sr" role="status"></p>
+<div id="lista"></div>
+</section>
+<div id="atalhoPub"><a class="linkVisita" id="verPublico" href="#/eu">Ver perfil público</a><a class="linkVisita" href="#/sobre">Sobre o projeto</a></div></main>
+<dialog id="ficha" aria-labelledby="tituloFicha"><button id="fechar" type="button" aria-label="Fechar" autofocus></button><div id="conteudo"></div></dialog>
+      </div>
+    </template>
+    <!-- Camada dos diálogos da conta (a festa das conquistas, telas/festa.js): fica fora de #tela, para valer em
+         qualquer página, e é .conta-v5 para usar o CSS da página Eu. -->
+    <div id="camada-conta" class="conta-v5"></div>
     <script type="module" src="/src/main.js"></script>
   </body>
 </html>

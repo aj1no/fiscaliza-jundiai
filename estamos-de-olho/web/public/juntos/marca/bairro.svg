@@ -1,0 +1,42 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="564" height="200" viewBox="0 0 564 200" fill="none">
+<defs>
+<g id="arvore"><path d="M0-55C18-55 23-12 0-12S-18-55 0-55" fill="#31b77d"/><path d="M0-33V0m0-21 6-6" stroke="#03594d" stroke-width="3" stroke-linecap="round"/></g>
+<g id="casa"><path d="M0 0V-30l25-21 25 21V0" fill="#f9f8f4"/><path d="M-4-28l29-25 29 25" stroke="#fb906d" stroke-linejoin="round" stroke-linecap="round" stroke-width="7"/><path d="M19 0v-19a6 6 0 0112 0V0" fill="#03594d"/></g>
+<g id="predio"><path fill="#f9f8f4" d="M0 0v-80h35V0z"/><path stroke="#03594d" stroke-width="5" stroke-dasharray="7 6" d="M11-69V0m13-69V0"/></g>
+<g id="flash"><path d="M0-12Q1 0 10 0Q1 1 0 12Q-1 1-10 0Q-1-1 0-12" fill="#fffefa"/></g>
+</defs>
+<circle cx="274" cy="85" r="45" fill="#ffdc74"/>
+<path d="M121 63q5-14 21-11c5-26 45-23 46 3q17-3 23 8zM454 46q6-12 18-10c5-20 34-20 40 1q16-3 21 9z" fill="#f9f8f4" opacity=".78"/>
+<path d="M0 200Q163 51 290 91T471 91Q532 69 564 66V200" fill="#56d591"/>
+<path d="M109 200Q300 73 564 126V200" fill="#31b77d"/>
+<path d="M240 33q6-3 11 5 3-8 11-8m43 23q6-3 11 5 3-8 11-8" stroke="#03594d" stroke-width="3" stroke-linecap="round"/>
+<use href="#predio" transform="translate(212 167) scale(1 .9)"/>
+<use href="#predio" transform="translate(251 172) scale(.8 .72)"/>
+<path d="M287 173V102h40v71" fill="#ffdc74"/><path d="M297 112h20m-20 11h20m-20 11h20" stroke="#03594d" stroke-width="4"/>
+<use href="#arvore" transform="translate(338 154) scale(.95 1.25)"/>
+<use href="#arvore" transform="translate(99 174) scale(.9)"/>
+<use href="#arvore" transform="translate(119 177) scale(.8 1.3)"/>
+<use href="#casa" transform="translate(134 171) scale(1.12)"/>
+<use href="#casa" transform="translate(191 171) scale(.87)"/>
+<use href="#arvore" transform="translate(257 172)"/>
+<path d="M3 200Q163 113 375 176L564 155V200" fill="#178466"/>
+<use href="#casa" transform="translate(495 153) scale(.88)"/>
+<use href="#arvore" transform="translate(549 147) scale(1.3 1.65)"/>
+<use href="#arvore" transform="translate(483 159) scale(.95 1.15)"/>
+<path d="M158 200Q305 154 407 158Q492 158 564 119V200" fill="#03594d"/>
+<path d="M280 200Q361 134 451 144Q512 150 564 170V200" fill="#086452"/>
+<g transform="translate(386 155) rotate(-10)" stroke="#03594d" stroke-width="4.6" stroke-linejoin="round">
+<path d="M0 0V-126" stroke-width="8" stroke-linecap="round"/>
+<circle cy="-126" r="6" fill="#ffdc74"/>
+<path d="M1-114C42-134 68-83 114-101L101-71 112-44C63-22 41-81 1-58Z" fill="#ffdc74"/>
+<path d="M1-114C32-129 57-102 88-98L75-43C50-49 31-74 1-58Z" fill="#f9f8f4" stroke="none"/>
+<path d="M1-114C42-134 68-83 114-101L101-71 112-44C63-22 41-81 1-58Z"/>
+<g transform="translate(43 -90) rotate(15) scale(.88)" stroke-width="3.5">
+<ellipse cx="-12" rx="12" ry="16" fill="white"/><ellipse cx="12" rx="12" ry="16" fill="white"/>
+<g fill="#03594d" stroke="none"><ellipse cx="-15" rx="6" ry="10"/><ellipse cx="9" rx="6" ry="10"/></g>
+<g stroke="none" fill="white"><circle cx="-13" cy="-5" r="2"/><circle cx="11" cy="-5" r="2"/></g>
+<path d="M-10 21Q0 31 10 21" stroke-linecap="round"/>
+</g></g>
+<use href="#flash" transform="translate(332 78) scale(.75)"/><use href="#flash" transform="translate(463 54) scale(.6)"/>
+<path d="M485 181l-4-7m13 7 4-10m-190 13-5-7m14 6 2-9M87 188l-5-6m15 4 1-7" stroke="#82eda6" stroke-width="3" stroke-linecap="round"/>
+</svg>

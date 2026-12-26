@@ -1,0 +1,9 @@
+# Cabeçalhos de segurança para hospedagens que leem este arquivo (Cloudflare Pages, Netlify).
+# Em outra hospedagem, configure os mesmos cabeçalhos no painel dela.
+/*
+  X-Frame-Options: DENY
+  Content-Security-Policy: frame-ancestors 'none'; worker-src 'self' blob:; child-src 'self' blob:
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: geolocation=(self), camera=(self), microphone=(), payment=()
+  Strict-Transport-Security: max-age=31536000; includeSubDomains

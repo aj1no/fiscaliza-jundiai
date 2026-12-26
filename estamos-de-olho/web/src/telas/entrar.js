@@ -1,21 +1,33 @@
 import { supabase } from '../supabase.js'
 import { mensagemDe } from '../erros.js'
+import { mensagemSenha } from '../senha.js'
 import { montarCaptcha } from '../captcha.js'
-import { emRecuperacaoDeSenha, encerrarRecuperacao } from '../sessao.js'
+import { emRecuperacaoDeSenha, encerrarRecuperacao, marcarOAuth } from '../sessao.js'
 
 export function mensagemAuth(error) {
   switch (error?.code) {
     case 'invalid_credentials': return 'E-mail ou senha incorretos.'
     case 'email_not_confirmed': return mensagemDe('email_nao_confirmado')
-    case 'weak_password': return 'Senha muito fraca. Use pelo menos 6 caracteres.'
+    case 'weak_password': return mensagemSenha('')
     case 'over_email_send_rate_limit':
     case 'over_request_rate_limit': return 'Muitas tentativas. Espere um pouco e tente de novo.'
     case 'signup_disabled': return 'Novos cadastros estão desativados no momento.'
     case 'captcha_failed':
     case 'captcha_indisponivel': return mensagemDe('captcha_indisponivel')
     case 'same_password': return 'A nova senha precisa ser diferente da atual.'
+    case 'reauthentication_needed':
+    case 'reauthentication_not_valid': return 'Por segurança, peça um novo link em "Esqueci a senha" e troque a senha por ele.'
     default: return mensagemDe('desconhecido')
   }
+}
+
+// Login com Google: o navegador sai para o Google e volta para a origem do app.
+export function entrarComGoogle() {
+  marcarOAuth()
+  return supabase.auth.signInWithOAuth({
+    provider: 'google',
+    options: { redirectTo: location.origin },
+  })
 }
 
 const campoEmail = `
@@ -23,7 +35,7 @@ const campoEmail = `
   <input id="email" name="email" type="email" autocomplete="email" required>`
 const campoSenha = (auto) => `
   <label for="senha">Senha</label>
-  <input id="senha" name="senha" type="password" minlength="6" autocomplete="${auto}" required>`
+  <input id="senha" name="senha" type="password" minlength="8" autocomplete="${auto}" required>`
 
 export function montar(el) {
   let ativo = true
@@ -46,7 +58,7 @@ export function montar(el) {
       <h1>Nova senha</h1>
       <form novalidate>
         <label for="senha">Nova senha</label>
-        <input id="senha" type="password" minlength="6" autocomplete="new-password" required>
+        <input id="senha" type="password" minlength="8" autocomplete="new-password" required>
         <p id="msg"></p>
         <button type="submit">Salvar nova senha</button>
         <button type="button" id="cancelar" class="secundario">Cancelar</button>
@@ -58,7 +70,8 @@ export function montar(el) {
     raiz.querySelector('form').addEventListener('submit', async (e) => {
       e.preventDefault()
       const senha = raiz.querySelector('#senha').value
-      if (senha.length < 6) return msg('Use pelo menos 6 caracteres.')
+      const fraca = mensagemSenha(senha)
+      if (fraca) return msg(fraca)
       const { error } = await supabase.auth.updateUser({ password: senha })
       if (!ativo) return
       if (error) return msg(mensagemAuth(error))
@@ -74,11 +87,11 @@ export function montar(el) {
       <h1>${criar ? 'Criar conta' : 'Entrar'}</h1>
       <button type="button" id="google" class="secundario">Entrar com Google</button>
       <p class="separador">ou use seu e-mail</p>
-      <div class="abas-form" role="tablist">
-        <button type="button" role="tab" id="aba-entrar" aria-selected="${!criar}" class="${criar ? 'secundario' : ''}">Entrar</button>
-        <button type="button" role="tab" id="aba-criar" aria-selected="${criar}" class="${criar ? '' : 'secundario'}">Criar conta</button>
+      <div class="abas-form" role="tablist" aria-label="Acesso à conta">
+        <button type="button" role="tab" id="aba-entrar" aria-controls="campos" tabindex="${criar ? -1 : 0}" aria-selected="${!criar}" class="${criar ? 'secundario' : ''}">Entrar</button>
+        <button type="button" role="tab" id="aba-criar" aria-controls="campos" tabindex="${criar ? 0 : -1}" aria-selected="${criar}" class="${criar ? '' : 'secundario'}">Criar conta</button>
       </div>
-      <form novalidate>
+      <form id="campos" role="tabpanel" aria-labelledby="aba-${aba}" novalidate>
         ${campoEmail}
         ${campoSenha(criar ? 'new-password' : 'current-password')}
         <div id="captcha"></div>
@@ -102,14 +115,25 @@ export function montar(el) {
       }
     }
 
-    raiz.querySelector('#aba-entrar').addEventListener('click', () => { aba = 'entrar'; telaPrincipal() })
-    raiz.querySelector('#aba-criar').addEventListener('click', () => { aba = 'criar'; telaPrincipal() })
+    const mudarAba = (proxima) => {
+      if (aba === proxima) return
+      const email = raiz.querySelector('input[type=email]')?.value
+      aba = proxima
+      telaPrincipal()
+      if (email) raiz.querySelector('input[type=email]').value = email
+      raiz.querySelector('#aba-' + aba).focus()
+    }
+    for (const nome of ['entrar', 'criar']) {
+      raiz.querySelector('#aba-' + nome).onclick = () => mudarAba(nome)
+    }
+    raiz.querySelector('.abas-form').onkeydown = e => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return
+      e.preventDefault()
+      mudarAba(e.key === 'Home' ? 'entrar' : e.key === 'End' ? 'criar' : criar ? 'entrar' : 'criar')
+    }
 
     raiz.querySelector('#google').addEventListener('click', async () => {
-      const { error } = await supabase.auth.signInWithOAuth({
-        provider: 'google',
-        options: { redirectTo: location.origin },
-      })
+      const { error } = await entrarComGoogle()
       if (ativo && error) msg(mensagemAuth(error))
     })
 
@@ -117,7 +141,8 @@ export function montar(el) {
       e.preventDefault()
       const email = raiz.querySelector('#email').value.trim()
       const senha = raiz.querySelector('#senha').value
-      if (!email || senha.length < 6) return msg('Informe o e-mail e uma senha de pelo menos 6 caracteres.')
+      if (!email || !senha) return msg('Informe o e-mail e a senha.')
+      if (criar && mensagemSenha(senha)) return msg(mensagemSenha(senha))
       const botao = raiz.querySelector('#enviar')
       botao.disabled = true
       msg('')

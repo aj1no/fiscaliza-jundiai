@@ -1,0 +1,360 @@
+// Tela K · Histórico de atividades (kit: historico.js, captura 32). Só o dono. Filtros (pessoa, tipo,
+// período, busca), cabeçalhos por dia, paginação de 10 e o detalhe da atividade, tudo do servidor
+// (admin_auditoria_listar e admin_auditoria_item). Uma aprovação ou recusa de ocorrência abre a ficha por cima,
+// com a decisão no topo (captura 33). A própria leitura do histórico não é registrada.
+import { no } from '../../dom.js'
+import { ESTADOS } from '../../v5/pinos.js'
+import { icone } from '../icones.js'
+import { modelo } from '../shell.js'
+import { montarEstado } from '../estados.js'
+import { mensagemDe } from '../erros.js'
+import { dataHora, diaDe, hora, iniciais, numero, rotuloDia, rotuloSituacao, somarDias } from '../formato.js'
+import { paginaCerta } from '../pecas.js'
+import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
+import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
+import { abrirFicha } from './ficha.js'
+
+// Os 12 tipos da tela K (historico.js:10-23) e o fim de uma suspensão no prazo, pela ação gravada no servidor:
+// rótulo do filtro, rótulo da linha, ícone e cor.
+export const TIPOS = {
+  aprovacao: ['Aprovações', 'Relato aprovado', 'check', 'mint'],
+  recusa: ['Recusas', 'Relato recusado', 'x', 'rose'],
+  decisao: ['Outras decisões', 'Status alterado', 'clipboard-check', 'blue'],
+  suspensao: ['Suspensões', 'Conta suspensa', 'pause', 'amber'],
+  banimento: ['Banimentos', 'Conta banida', 'ban', 'rose'],
+  reversao: ['Reversões', 'Penalidade revertida', 'undo-2', 'blue'],
+  expiracao: ['Fim no prazo', 'Suspensão encerrada', 'clock-3', 'gray'],
+  configuracao: ['Configurações', 'Regras alteradas', 'sliders-horizontal', 'purple'],
+  equipe: ['Equipe', 'Equipe atualizada', 'users-round', 'blue'],
+  migracao_equipe: ['Equipe', 'Equipe migrada', 'users-round', 'blue'],
+  nota: ['Notas', 'Nota registrada', 'notebook-pen', 'amber'],
+  acompanhamento: ['Acompanhamentos', 'Acompanhamento alterado', 'bookmark', 'blue'],
+  exportacao: ['Exportações', 'Exportação solicitada', 'download', 'mint'],
+  consulta: ['Consultas', 'Consulta', 'eye', 'gray'],
+}
+const TAMANHO = 10
+// Valores de app.admin_auditoria.fase que ganham etiqueta; tentativa e concluida não.
+export const FASES = { solicitada: 'Solicitada', falhou: 'Falhou' }
+
+// Como no kit, só a aprovação e a recusa abrem a ficha; o id é o que a auditoria gravou.
+const decide = (e) => e.acao === 'aprovacao' || e.acao === 'recusa'
+export const abreFicha = (e) => decide(e) && e.objeto_tipo === 'problema' && Boolean(e.objeto_id)
+
+// As decisões com ficha dentro dos filtros, em todas as páginas e na ordem da lista: por onde Anterior e Próxima
+// andam. O servidor conta também as que não têm ficha; para a posição e o total saírem certos, a lista é lida
+// inteira, uma vez por abertura, em páginas grandes. É um retrato: uma decisão nova no meio não desloca ninguém.
+const DECISOES_POR_PAGINA = 100
+export function sequenciaDeDecisoes({ dados, filtros }) {
+  const { acao } = filtros
+  const p_filtros = { ...filtros, acao: acao ? [acao].flat() : ['aprovacao', 'recusa'] }
+  const itemDe = (e) => (e ? { id: e.objeto_id, protocolo: e.protocolo, decisao: e } : null)
+  let lidas = null
+  let ultimo = 0
+  async function ler(sinal) {
+    const vistas = new Map()
+    for (let p = 1; ; p++) {
+      const { itens } = await dados.rpc('admin_auditoria_listar', { p_filtros, p_pagina: p, p_tamanho: DECISOES_POR_PAGINA }, { sinal })
+      for (const e of itens) vistas.set(e.id, e)
+      if (itens.length < DECISOES_POR_PAGINA) return [...vistas.values()].filter(abreFicha)
+    }
+  }
+  return {
+    itemDe,
+    async lugar({ decisao }, sinal) {
+      lidas ??= await ler(sinal)
+      const i = decisao ? lidas.findIndex((e) => e.id === decisao.id) : -1
+      // Uma possível duplicata não é decisão: como no kit fora do filtro, Próxima volta para a decisão de onde veio.
+      if (i < 0) return { anterior: itemDe(lidas[ultimo - 1]), proxima: itemDe(lidas[ultimo]), fora: true, rotulo: 'Fora do histórico' }
+      ultimo = i
+      return { anterior: itemDe(lidas[i - 1]), proxima: itemDe(lidas[i + 1]), fora: false, rotulo: `Ficha ${numero(i + 1)} de ${numero(lidas.length)}` }
+    },
+  }
+}
+
+export const quemDe = (e) => (e.ator == null ? 'Sistema' : e.ator_nome || 'Administrador anterior')
+export const rotuloDaAtividade = (e) => e.rotulo || TIPOS[e.acao]?.[1] || 'Atividade'
+export function alvoDe(e) {
+  if (e.alvo) return e.alvo
+  if (e.protocolo_texto) return e.protocolo_texto
+  if (e.area === 'equipe') return 'Administradores'
+  if (e.area === 'auditoria') return 'Histórico de atividades'
+  if (e.area && TELAS.includes(e.area)) return tituloDe(e.area)
+  if (e.objeto_tipo === 'conta' && e.objeto_id) return 'Conta #' + e.objeto_id.slice(0, 8)
+  return e.objeto_id || '—'
+}
+
+const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso', acompanhando: 'Acompanhando',
+  // a devolução aos moradores (admin_devolver_banimento)
+  situacao: 'Situação', ocorrencias_mudaram: 'Ocorrências que mudaram de situação', pessoas: 'Pessoas que receberam pontos', pontos: 'Pontos recebidos' }
+const valor = (k, v) => {
+  if (v == null) return '—'
+  if (k === 'status') return ESTADOS[v] ?? String(v)
+  if (k === 'situacao') return rotuloSituacao(v)
+  if (k === 'perfil') return NOMES_PERFIS[v] ?? String(v)
+  if (k === 'ativo') return v ? 'Ativo' : 'Desativado'
+  if (k === 'convite') return v === 'vinculado' ? 'Feito' : v === 'pendente' ? 'Aguardando' : String(v)
+  if (k === 'acompanhando') return v ? 'Sim' : 'Não'
+  if (typeof v === 'number') return numero(v)
+  return typeof v === 'object' ? JSON.stringify(v) : String(v)
+}
+// Antes → Depois, só com os campos gravados (antes/depois do servidor). A matriz vira uma linha por área.
+export function mudancasDe(antes, depois) {
+  const a = antes ?? {}
+  const d = depois ?? {}
+  const chaves = [...new Set([...Object.keys(a), ...Object.keys(d)])]
+  const r = []
+  for (const k of chaves.filter((x) => x !== 'permissoes')) {
+    if (JSON.stringify(a[k]) !== JSON.stringify(d[k])) r.push([CAMPOS[k] ?? k, valor(k, a[k]), valor(k, d[k])])
+  }
+  if (chaves.includes('permissoes')) {
+    for (const area of AREAS) {
+      const x = a.permissoes?.[area] ?? ''
+      const y = d.permissoes?.[area] ?? ''
+      if (x !== y) r.push([rotuloDe(area), descreverLetras(x), descreverLetras(y)])
+    }
+  }
+  return r
+}
+
+export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, sessao, rota }) {
+  const controle = new AbortController()
+  const hoje = diaDe(sessao.agora ?? Date.now())
+  let consulta = null
+  let detalhe = null
+  let pagina = 1
+  let itens = []
+  let total = 0
+  let listados = {} // os filtros de `itens`
+  let escolhido = null
+  let espera
+
+  const voltar = no('a', 'btn au-back')
+  voltar.href = '#administradores'
+  voltar.append(icone('arrow-left'), document.createTextNode('Administradores'))
+  cabecalho.append(voltar)
+
+  raiz.replaceChildren(modelo('tpl-historico'))
+  const $ = (s) => raiz.querySelector(s)
+  const pessoa = $('#au-person')
+  const tipo = $('#au-kind')
+  const periodo = $('#au-period')
+  const busca = $('#au-query')
+  const de = $('#au-start')
+  const ate = $('#au-end')
+  const eventos = $('#au-events')
+  const painel = $('.au-detail')
+  de.value = somarDias(hoje, -29)
+  ate.value = hoje
+  for (const i of [de, ate]) i.max = hoje
+  eventos.replaceChildren(montarEstado('carregando'))
+  painel.replaceChildren(no('p', 'au-empty', 'Os detalhes da atividade aparecerão aqui.'))
+
+  const opcao = (v, t) => { const o = no('option', null, t); o.value = v; return o }
+  function pessoas(membros) {
+    const atual = pessoa.value
+    pessoa.replaceChildren(opcao('', 'Toda a equipe'), ...membros.map((m) => opcao(m.id, m.nome)))
+    pessoa.value = [...pessoa.options].some((o) => o.value === atual) ? atual : ''
+  }
+
+  function filtros() {
+    const f = { periodo: periodo.value }
+    if (pessoa.value) f.ator = pessoa.value
+    if (tipo.value) f.acao = tipo.value === 'equipe' ? ['equipe', 'migracao_equipe'] : tipo.value
+    if (periodo.value === 'livre') { f.de = de.value; f.ate = ate.value }
+    if (busca.value.trim()) f.busca = busca.value.trim()
+    return f
+  }
+
+  async function listar() {
+    consulta?.abort()
+    consulta = new AbortController()
+    const sinal = AbortSignal.any([controle.signal, consulta.signal])
+    $('#au-dates').hidden = periodo.value !== 'livre'
+    if (periodo.value === 'livre' && (!de.value || !ate.value || de.value > ate.value)) {
+      eventos.replaceChildren(no('div', 'au-empty', 'A data inicial deve ser anterior ou igual à final.'))
+      return
+    }
+    try {
+      const f = filtros()
+      const r = await dados.rpc('admin_auditoria_listar', { p_filtros: f, p_pagina: pagina, p_tamanho: TAMANHO }, { sinal })
+      itens = r?.itens ?? []
+      total = r?.total ?? 0
+      listados = f
+      if (!itens.some((e) => e.id === escolhido?.id)) escolhido = itens[0] ?? null
+      pintar()
+    } catch (e) {
+      if (sinal.aborted || e.codigo === 'abortado') return
+      eventos.replaceChildren(montarEstado(e.codigo === 'rede' ? 'offline' : 'erro', { texto: e.message, aoTentar: listar }))
+    }
+  }
+
+  function pintar() {
+    $('#au-count').textContent = numero(total)
+    const nos = []
+    let ultimo = ''
+    itens.forEach((e, i) => {
+      if (e.dia !== ultimo) { ultimo = e.dia; nos.push(no('div', 'au-date', rotuloDia(e.dia, hoje))) }
+      const [, , ic, cor] = TIPOS[e.acao] ?? TIPOS.consulta
+      const b = no('button', 'au-item')
+      b.type = 'button'
+      b.dataset.audit = String(i)
+      b.setAttribute('aria-pressed', String(e === escolhido))
+      if (abreFicha(e)) { b.setAttribute('aria-haspopup', 'dialog'); b.title = 'Abrir ficha da ocorrência ' + alvoDe(e) }
+      const glifo = no('span', 'au-glyph ' + cor)
+      glifo.append(icone(ic))
+      const texto = no('span')
+      texto.append(no('strong', null, rotuloDaAtividade(e)), no('small', null, `${quemDe(e)} · ${alvoDe(e)}`))
+      const quando = no('time', null, hora(e.criado_em))
+      quando.dateTime = e.criado_em
+      b.append(glifo, texto)
+      if (FASES[e.fase]) b.append(no('span', 'au-tag', FASES[e.fase]))
+      b.append(quando, icone('chevron-right'))
+      nos.push(b)
+    })
+    if (!nos.length) {
+      const vazio = no('div', 'au-empty', 'Nenhuma atividade com esses filtros.')
+      const limpar = no('button', 'btn', 'Limpar filtros')
+      limpar.type = 'button'
+      limpar.id = 'au-clear'
+      vazio.append(no('br'), limpar)
+      nos.push(vazio)
+    }
+    eventos.replaceChildren(...nos)
+    const nav = $('.au-nav')
+    if (total > TAMANHO) {
+      const paginas = Math.ceil(total / TAMANHO)
+      const ant = no('button', 'btn', 'Anterior')
+      ant.type = 'button'; ant.id = 'au-prev'; ant.disabled = pagina === 1
+      const prox = no('button', 'btn', 'Próxima')
+      prox.type = 'button'; prox.id = 'au-next'; prox.disabled = pagina >= paginas
+      nav.replaceChildren(ant, document.createTextNode(`Página ${numero(pagina)} de ${numero(paginas)}`), prox)
+    } else nav.replaceChildren()
+    mostrarDetalhe()
+  }
+
+  async function mostrarDetalhe() {
+    detalhe?.abort()
+    const e = escolhido
+    if (!e) { painel.replaceChildren(no('p', 'au-empty', 'Os detalhes da atividade aparecerão aqui.')); return }
+    const f = modelo('tpl-detalhe')
+    const q = (s) => f.querySelector(s)
+    if (FASES[e.fase]) q('.au-head .row').append(no('span', 'au-tag', FASES[e.fase]))
+    q('.au-head h2').textContent = rotuloDaAtividade(e)
+    q('.au-alvo').textContent = alvoDe(e)
+    q('#au-actor b').textContent = iniciais(quemDe(e))
+    q('.au-ator-nome').textContent = quemDe(e)
+    q('#au-actor small').textContent = dataHora(e.criado_em)
+    q('.au-filter-texto').textContent = 'Histórico de ' + quemDe(e)
+    const mudancas = q('.au-mudancas')
+    const extra = q('.au-extra')
+    if (e.motivo) extra.append(no('h3', null, 'Motivo'), no('p', null, e.motivo))
+    if (abreFicha(e)) {
+      const abrir = no('button', 'primary')
+      abrir.type = 'button'
+      abrir.id = 'au-open'
+      abrir.append(icone('file-text'), 'Abrir ficha da ocorrência')
+      q('#au-filter').before(abrir)
+    } else if (decide(e) && e.protocolo_texto) q('#au-filter').before(no('p', null, 'Ficha indisponível para este protocolo.'))
+    painel.replaceChildren(f)
+    detalhe = new AbortController()
+    const sinal = AbortSignal.any([controle.signal, detalhe.signal])
+    try {
+      const item = await dados.rpc('admin_auditoria_item', { p_id: e.id }, { sinal })
+      for (const [titulo, a, d] of mudancasDe(item.antes, item.depois)) {
+        const bloco = no('div', 'au-change')
+        const linha = no('div')
+        const antes = no('span'); antes.append(no('small', null, 'Antes'), document.createTextNode(a))
+        const depois = no('span'); depois.append(no('small', null, 'Depois'), document.createTextNode(d))
+        linha.append(antes, icone('arrow-right'), depois)
+        bloco.append(no('strong', null, titulo), linha)
+        mudancas.append(bloco)
+      }
+      if (e.acao === 'nota' && typeof item.contexto?.texto === 'string') extra.append(no('h3', null, 'Nota interna'), no('p', null, item.contexto.texto))
+      if (typeof item.contexto?.detalhe === 'string') extra.append(no('h3', null, 'Contexto'), no('p', null, item.contexto.detalhe))
+    } catch (err) {
+      if (sinal.aborted || err.codigo === 'abortado') return
+      mudancas.append(no('p', 'au-indisponivel', mensagemDe(err.codigo)))
+    }
+  }
+
+  // A ficha por cima do histórico: a página, os filtros, a escolha e a rolagem ficam como estavam, mesmo que a
+  // pessoa ande até decisões de outras páginas.
+  function abrirEscolhida() {
+    if (!escolhido || !abreFicha(escolhido)) return
+    const sequencia = sequenciaDeDecisoes({ dados, filtros: listados })
+    abrirFicha(sequencia.itemDe(escolhido), {
+      modo: 'historico', dados, cliente, can, avisar, sequencia,
+      contexto: ({ decisao }) => decisaoNoTopo(decisao),
+      reserva: () => busca,
+    })
+  }
+  function decisaoNoTopo(e) {
+    if (!e) return null // uma possível duplicata aberta a partir da ficha: a decisão não é dela
+    const caixa = no('div', 'activity-source au-decision' + (e.acao === 'recusa' ? ' au-refused' : ''))
+    const texto = no('div')
+    texto.append(no('b', null, rotuloDaAtividade(e)), no('small', null, `${quemDe(e)} · ${dataHora(e.criado_em)}`))
+    if (e.motivo) texto.append(no('p', null, e.motivo))
+    caixa.append(icone(e.acao === 'recusa' ? 'circle-x' : 'circle-check'), texto)
+    return caixa
+  }
+
+  // Filtrar por quem fez: o servidor aceita o id do membro ou o da conta (o ator gravado).
+  function filtrarPor(e) {
+    const valorAtor = e.ator == null ? 'sistema' : e.ator
+    if (![...pessoa.options].some((o) => o.value === valorAtor)) pessoa.append(opcao(valorAtor, quemDe(e)))
+    limpar(valorAtor)
+    window.scrollTo?.(0, 0)
+  }
+
+  function limpar(ator = '') {
+    pessoa.value = ator
+    tipo.value = ''
+    periodo.value = 'tudo'
+    busca.value = ''
+    pagina = 1
+    escolhido = null
+    listar()
+  }
+
+  const refazer = () => { pagina = 1; escolhido = null; listar() }
+  for (const s of [pessoa, tipo, periodo, de, ate]) s.addEventListener('change', refazer)
+  busca.addEventListener('input', () => { clearTimeout(espera); espera = setTimeout(refazer, 300) })
+  raiz.addEventListener('click', (ev) => {
+    const b = ev.target.closest?.('button')
+    if (!b || !raiz.contains(b)) return
+    if (b.dataset.audit != null) {
+      escolhido = itens[Number(b.dataset.audit)]
+      for (const x of raiz.querySelectorAll('.au-item')) x.setAttribute('aria-pressed', String(x === b))
+      mostrarDetalhe()
+      if (abreFicha(escolhido)) { b.focus({ preventScroll: true }); abrirEscolhida(); return }
+      if (innerWidth < 970) painel.scrollIntoView({ block: 'start' })
+    }
+    if (b.id === 'au-open') abrirEscolhida()
+    if (b.id === 'au-refresh') carregar()
+    if (b.id === 'au-prev' || b.id === 'au-next') { pagina = paginaCerta(pagina + (b.id === 'au-next' ? 1 : -1), Math.ceil(total / TAMANHO)); escolhido = null; listar(); raiz.scrollIntoView() }
+    if ((b.id === 'au-actor' || b.id === 'au-filter') && escolhido) filtrarPor(escolhido)
+    if (b.id === 'au-clear') limpar()
+  })
+
+  async function carregar() {
+    try {
+      const r = await dados.rpc('admin_equipe_listar', {}, { sinal: controle.signal })
+      pessoas(r?.membros ?? [])
+    } catch (e) {
+      if (controle.signal.aborted || e.codigo === 'abortado') return
+    }
+    const alvo = rota.params.admin
+    if (alvo && [...pessoa.options].some((o) => o.value === alvo)) pessoa.value = alvo
+    rota = { ...rota, params: {} }
+    listar()
+  }
+  carregar()
+
+  return {
+    dispose() {
+      clearTimeout(espera)
+      controle.abort()
+      voltar.remove()
+    },
+  }
+}

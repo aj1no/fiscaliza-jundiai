@@ -1,0 +1,34 @@
+{
+  "02": {
+    "teto": { "390": 15.7, "1440": 11.3 },
+    "explicacao": "Detalhes dos números com os dados do banco local (teste:criar), não os dados de exemplo da prévia: outros tipos na ordem de 'O que mais é relatado' e 'O que mais foi consertado' (o app lista 7 tipos consertados, o kit 5), outros bairros. Com mais linhas, a página fica ~107 px mais alta e tudo abaixo das listas se desloca. Valores, barras e nomes dos bairros estão mascarados; ondas, cores, tipografia e mascotes coincidem no lado a lado. Também mudaram, por texto aprovado na auditoria de veracidade (22/12): o rótulo \"Tempo médio do relato ao conserto\" (I-11), a linha \"N moradores tiveram relatos ou confirmações validados nos últimos 30 dias\" (I-25), \"Bairros com mais problemas abertos agora\" (I-26) e a ressalva dos bairros, que ficou mais longa (I-13). Esses textos ocupam linhas a mais e deslocam o que vem abaixo (mesmo desenho, deslocado)."
+  },
+  "05": {
+    "teto": { "390": 1.5, "1440": 0.8 },
+    "explicacao": "Só os controles do mapa são comparados. O que sobra é o mapa vivo (tiles e pinos) aparecendo nos cantos arredondados do painel e da barra de relatar, que a máscara retangular não cobre."
+  },
+  "07": {
+    "teto": { "390": 3.5, "1440": 1.2 },
+    "explicacao": "Desvio aceito: a vitrine mostra os destaques na ordem real das conquistas (rua_limpa, cacador_buracos, olho_no_mato); a captura do kit mostra o caçador primeiro. Os três emblemas são os mesmos, a ordem é forçada pelos dados sintéticos de Rodolfo. Tempos relativos e a faixa do menu Explorar estão mascarados."
+  },
+  "09": {
+    "teto": { "390": 0.8 },
+    "explicacao": "A captura do kit foi feita com o cartão 'Olho no mato' sob o ponteiro (estado :hover, borda menta). Na prova do app o ponteiro não está sobre nenhum cartão. Textos, barras e artes são iguais."
+  },
+  "17": {
+    "teto": { "390": 7.5, "1440": 8.0 },
+    "explicacao": "As listas da administração são dados vivos (teste:criar): no banco local há mais problemas em análise e nenhuma denúncia, e o app tem a seção 'Perguntas (30 dias)'. O conteúdo das listas é mascarado, mas a altura dos cartões muda e desloca 'Denúncias'. Título, cartões, títulos das seções e 'Nada para revisar agora.' coincidem."
+  },
+  "03": {
+    "teto": { "390": 13.4, "1440": 5.3 },
+    "explicacao": "Texto aprovado na auditoria de veracidade (22/12): \"Todos acompanham\" (I-10) e o parágrafo de \"O que já dá para fazer?\" (I-31) mudaram de palavras. No celular o primeiro ganha uma linha e tudo abaixo da seção verde se desloca (mesmo desenho, deslocado); no computador a diferença são só as letras dos dois parágrafos. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho."
+  },
+  "04": {
+    "teto": { "390": 14.2, "1440": 5.7 },
+    "explicacao": "Mesmo motivo de 03 (I-10 e I-31), mais a frase acrescentada em \"Licenças e créditos\" (I-14): \"Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.\" No celular o deslocamento é o da seção verde, como em 03. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho."
+  },
+  "13": {
+    "teto": { "390": 14.3 },
+    "explicacao": "Texto aprovado na auditoria de veracidade (22/12): o título da situação (\"N dias sem conserto\", I-06) e a linha \"N relatos · marcado como visto por N pessoas\" (I-24) ficam mais longos e o bloco da situação, que é mascarado, ganha uma linha; os botões abaixo descem 25 px. Mesmo desenho, deslocado. A 1440 continua idêntico."
+  }
+}

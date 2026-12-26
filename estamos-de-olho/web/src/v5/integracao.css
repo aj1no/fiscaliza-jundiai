@@ -1,0 +1,32 @@
+/* Encaixe das telas da v5 no app (não vem da v5). Escrito à mão com o mesmo escopo de
+   v5/escopo/*.css: todo seletor começa em :where(.v5), que não soma especificidade e só vale
+   com a classe `v5` no <html>. Carrega depois de projeto.css. */
+
+/* Casca antiga: o cabeçalho e a barra de abas não aparecem nas telas da v5. */
+:where(.v5) #app > .topo,
+:where(.v5) #app > .abas {
+  display: none;
+}
+
+/* Mapa: o aviso (#mensagem) não pega toques, mas o link para os canais e o fechar dentro dele,
+   sim. */
+:where(.v5) #atlas #mensagem :is(a, button) {
+  pointer-events: auto;
+  color: inherit;
+}
+:where(.v5) #atlas #mensagem a {
+  text-decoration: underline;
+}
+:where(.v5) #atlas #mensagem button {
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  margin-left: var(--s2);
+  vertical-align: middle;
+  border-radius: var(--capsula);
+}
+:where(.v5) #atlas #mensagem button svg {
+  width: 18px;
+  height: 18px;
+}

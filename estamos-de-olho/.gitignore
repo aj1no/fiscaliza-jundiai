@@ -1,0 +1,23 @@
+# Senha das contas de teste locais (gerada por npm run teste:criar)
+scripts/teste/.contas.json
+scripts/teste/.config-original.json
+
+# Provas do painel (Kit V1): contas, ambiente e semente da pilha descartável (scripts/admin-v1)
+scripts/admin-v1/.contas.json
+scripts/admin-v1/.ambiente.json
+scripts/admin-v1/semente.sql
+scripts/admin-v1/semente.sql.sha256
+
+# Mapa-base feito com dados do GeoJundiaí e imagens em que ele aparece: ficam só no computador até haver
+# permissão por escrito da Prefeitura para redistribuir (README, "Mapa-base")
+web/public/juntos/jundiai.pmtiles
+web/public/juntos/busca.json
+web/public/juntos/linhas.json
+web/public/juntos/locais.json
+docs/admin-v1/provas/*/0[1-68]-*.png
+docs/admin-v1/provas/*/1[23]-*.png
+docs/admin-v1/provas/*/3[56]-*.png
+docs/v5/depois/escolha-*.png
+docs/v5/etapa2/**/*.png
+docs/v5/final/*/*-05.png
+docs/v5/final/invertido/*-06.png

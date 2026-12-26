@@ -5,7 +5,7 @@ export function montar(el) {
   el.innerHTML = `
     <section class="cartao-form">
       <h1>Escolha seu apelido</h1>
-      <p class="aviso">Seu apelido é público: aparece nos rankings e nos relatos que você enviar. Não use seu nome completo nem dados pessoais.</p>
+      <p class="aviso">Seu apelido é público: aparece no seu perfil e nos relatos que você enviar. Não use seu nome completo nem dados pessoais.</p>
       <form novalidate>
         <label for="apelido">Apelido</label>
         <input id="apelido" name="apelido" type="text" minlength="3" maxlength="20"

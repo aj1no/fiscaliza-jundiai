@@ -1,0 +1,538 @@
+/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/fiscalizacao.css (cópia byte a byte da v5).
+   Não edite: rode `npm run v5:escopo`. Técnica: cada seletor ganha o prefixo :where(.v5), que não
+   soma especificidade, e só vale com a classe `v5` no <html> (telas da v5). :root/html recebem
+   :where(.v5) no próprio composto; .noite (tema, no <html>) vira :where(:root.v5).noite. */
+:where(.v5) .botoes-capa,
+:where(.v5) .texto-mapa,
+:where(.v5) .f-ver,
+:where(.v5) .f-linha,
+:where(.v5) .acao,
+:where(.v5) #barra-fiscal {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+:where(.v5) .botoes-capa {
+  gap: var(--s6);
+  flex-wrap: wrap;
+}
+:where(.v5) #relatar-capa {
+  gap: var(--s2);
+  padding-inline: var(--s6);
+}
+:where(.v5) .texto-mapa {
+  color: var(--floresta);
+  text-decoration: none;
+  font-weight: 800;
+  gap: var(--passo);
+  min-height: 44px;
+}
+:where(.v5) .texto-mapa:hover,
+:where(.v5) .f-ver:hover {
+  text-decoration: underline;
+}
+:where(.v5) #atlas #resumo .pilula,
+:where(.v5) #relatos .pilula,
+:where(.v5) #escolher .pilula {
+  width: 100%;
+  min-height: 48px;
+  font-size: var(--md);
+  padding: var(--s3) var(--s4);
+}
+:where(:root.v5).noite :is(#resumo, #escolher, #ficha, #relatos, #barra-fiscal) .pilula {
+  background: var(--menta);
+  color: var(--floresta);
+}
+:where(.v5) .f-ver {
+  min-height: 44px;
+  font-size: var(--md);
+  padding-block: var(--s2);
+  gap: var(--s2);
+}
+:where(.v5) .f-vazio {
+  border-radius: var(--s4);
+  background: var(--soft);
+  padding: var(--s4);
+  font-size: var(--md);
+}
+:where(.v5) .aviso-local {
+  display: block;
+  line-height: 1.5;
+  color: var(--muted);
+  font-size: var(--sm);
+  font-weight: 650;
+}
+:where(.v5) #barra-fiscal,
+:where(.v5) #escolher {
+  position: fixed;
+  left: 50%;
+  transform: translateX(-50%);
+  bottom: calc(44px + env(safe-area-inset-bottom));
+  z-index: 3;
+}
+:where(.v5) #barra-fiscal {
+  display: none;
+}
+:where(.v5) #escolher {
+  width: min(420px, calc(100vw - 40px));
+  padding: var(--s5);
+  border-radius: var(--bloco);
+}
+:where(.v5) #escolher h2 {
+  font: 750 var(--lg)/1 var(--titulo);
+  letter-spacing: -0.03em;
+}
+:where(.v5) #escolher p {
+  margin: var(--passo) 0 var(--s3);
+  font-size: var(--md);
+}
+:where(.v5) #alvejo {
+  pointer-events: none;
+  position: fixed;
+  left: 50%;
+  top: 50%;
+  z-index: 1;
+  width: 36px;
+  height: 36px;
+  transform: translate(-50%, -100%) rotate(-45deg);
+  background: var(--floresta);
+  border: 3px solid white;
+  border-radius: 50% 50% 50% 0;
+  box-shadow: 0 3px 12px #001e2844;
+}
+:where(.v5) #alvejo:before {
+  position: absolute;
+  content: '';
+  inset: 8px;
+  border-radius: 50%;
+  background: var(--menta);
+}
+:where(.v5) #atlas.marcando #explorar,
+:where(.v5) #atlas.marcando #barra-fiscal,
+:where(.v5) #atlas.marcando #mapa:after,
+:where(.v5) #atlas.marcando #topo,
+:where(.v5) #atlas.marcando:has(#lista:not([hidden])) #escolher,
+:where(.v5) #atlas.marcando:has(#lista:not([hidden])) #alvejo {
+  display: none;
+}
+:where(.v5) #atlas.marcando #mapa canvas {
+  cursor: crosshair !important;
+}
+:where(.v5) #atlas.marcando #mensagem {
+  bottom: auto;
+  top: 26%;
+  pointer-events: none;
+}
+:where(.v5) #relatos {
+  width: min(456px, calc(100% - 24px));
+  border-radius: var(--bloco);
+  max-height: 88dvh;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  overflow-wrap: anywhere;
+}
+:where(.v5) #relatos .titulo {
+  gap: var(--s3);
+  margin-bottom: var(--s4);
+}
+:where(.v5) #relatos h2 {
+  flex: 1;
+}
+:where(.v5) #relatos .f-corpo,
+:where(.v5) .f-campo,
+:where(.v5) #relatos details[open] > * + * {
+  display: grid;
+  gap: var(--s3);
+}
+:where(.v5) #relatos details[open] > * + * {
+  margin-top: var(--s3);
+}
+:where(.v5) .f-campo {
+  gap: var(--s2);
+  font-size: var(--md);
+  font-weight: 750;
+  min-width: 0;
+}
+:where(.v5) #relatos :is(select, textarea, input) {
+  appearance: auto;
+  font: 550 var(--campo)/1.45 var(--leitura);
+  background: var(--fundo);
+  color: var(--ink);
+  border-radius: var(--s3);
+  padding: var(--s3);
+  border: 1px solid var(--muted);
+  min-width: 0;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+}
+:where(.v5) #relatos :is(textarea, select, input):focus-visible,
+:where(.v5) #relatos summary:focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--papel);
+}
+:where(.v5) #relatos textarea {
+  resize: vertical;
+}
+:where(.v5) #relatos img {
+  display: block;
+  width: 100%;
+  max-height: 220px;
+  object-fit: contain;
+  border-radius: var(--s3);
+}
+:where(.v5) #relatos .f-foto:empty,
+:where(.v5) #relatos .f-erro:empty {
+  display: none;
+}
+:where(.v5) .f-erro,
+:where(.v5) .remover {
+  color: #973441;
+  font-weight: 800;
+  margin-top: var(--s3);
+}
+:where(:root.v5).noite .f-erro,
+:where(:root.v5).noite .remover {
+  color: #ffbfc2;
+}
+:where(.v5) .remover {
+  min-height: 44px;
+  text-decoration: underline;
+}
+:where(.v5) .f-ok,
+:where(.v5) .acao,
+:where(.v5) #relatos details {
+  padding: var(--s3) var(--s4);
+  background: var(--soft);
+  border-radius: var(--s4);
+}
+:where(.v5) #relatos summary {
+  cursor: pointer;
+  font-weight: 800;
+  min-height: 28px;
+  line-height: 1.8;
+}
+:where(.v5) #relatos details .acao {
+  background: var(--fundo);
+}
+:where(.v5) #relatos .acao {
+  justify-content: center;
+  width: 100%;
+  min-height: 44px;
+  border: 1px solid var(--muted);
+}
+:where(.v5) #relatos .acao:hover {
+  background: var(--menta);
+  color: var(--floresta);
+}
+:where(.v5) .f-linha {
+  border-top: 1px solid var(--borda);
+  padding: var(--s3) var(--passo);
+  width: 100%;
+  text-align: left;
+}
+:where(.v5) .f-linha:hover {
+  background: var(--soft);
+}
+:where(.v5) .f-linha span:nth-child(2) {
+  flex: 1;
+  min-width: 0;
+}
+:where(.v5) .f-linha small,
+:where(.v5) .historico small {
+  display: block;
+  color: var(--muted);
+  margin-block: var(--passo);
+  font-size: var(--sm);
+  font-weight: 600;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+:where(.v5) .f-icon,
+:where(.v5) .pino-relato {
+  width: 40px;
+  height: 40px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  flex: none;
+  background: var(--tom);
+  color: white;
+}
+:where(.v5) .pino-relato {
+  border: 3px solid white;
+  box-shadow: 0 2px 9px #002b2466;
+  cursor: pointer;
+  border-radius: 50% 50% 50% 12%;
+}
+:where(.v5) .pino-relato:hover {
+  border-color: var(--menta);
+}
+:where(.v5) .pendente {
+  --tom: #835009;
+}
+:where(.v5) .aberto {
+  --tom: #963441;
+}
+:where(.v5) .resolvido {
+  --tom: #036143;
+}
+:where(.v5) .situacao {
+  display: block;
+  width: fit-content;
+  background: var(--tom);
+  color: white;
+  font-size: var(--sm);
+  font-weight: 750;
+  padding: var(--passo) var(--s3);
+  border-radius: var(--capsula);
+}
+:where(.v5) .historico p {
+  border-left: 3px solid var(--menta);
+  padding-left: var(--s3);
+  margin-block: var(--s3);
+}
+:root:where(.v5) #relatos button:disabled {
+  cursor: not-allowed;
+  color: var(--muted);
+  background: var(--soft);
+}
+@media (max-width: 1050px) {
+  :where(.v5) .botoes-capa {
+    gap: var(--s2);
+  }
+  :where(.v5) #relatar-capa {
+    padding-inline: var(--s4);
+    font-size: var(--md);
+  }
+}
+@media (max-width: 780px) {
+  :where(.v5) .botoes-capa {
+    justify-content: center;
+    gap: var(--s3);
+  }
+  :where(.v5) .botoes-capa .abrir {
+    margin: 0;
+  }
+  :where(.v5) #relatar-capa {
+    font-size: var(--md);
+    padding-inline: var(--s4);
+  }
+  :where(.v5) .texto-mapa {
+    font-size: var(--sm);
+  }
+  :where(.v5) .texto-mapa svg {
+    width: var(--s4);
+  }
+}
+@media (max-width: 740px) {
+  :where(.v5) #resumo {
+    display: none;
+  }
+  :where(.v5) #barra-fiscal {
+    display: flex;
+    left: var(--s3);
+    transform: none;
+    bottom: calc(52px + env(safe-area-inset-bottom));
+    gap: var(--s2);
+  }
+  :where(.v5) #barra-fiscal button {
+    font-size: var(--sm);
+    min-height: 52px;
+    border-radius: var(--capsula);
+    padding: var(--s3);
+    gap: var(--passo);
+    box-shadow: var(--sombra);
+  }
+  :where(.v5) #barra-fiscal svg {
+    width: var(--s4);
+    height: var(--s4);
+  }
+  :where(.v5) #atlas:has(#lista:not([hidden])) #barra-fiscal,
+  :where(.v5) #atlas:has(#ficha:not([hidden])) #barra-fiscal,
+  :where(.v5) #atlas:has(#opcoes:not([hidden])) #barra-fiscal {
+    display: none;
+  }
+  :where(.v5) #atlas.marcando #baixo {
+    bottom: auto;
+    top: calc(88px + env(safe-area-inset-top));
+  }
+  :where(.v5) #atlas.marcando .zoom {
+    display: none;
+  }
+  :where(.v5) #escolher {
+    padding: var(--s4);
+    bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  :where(.v5) #escolher p {
+    font-size: var(--sm);
+  }
+  :where(.v5) #escolher h2 {
+    font-size: 20px;
+  }
+  :where(.v5) #relatos {
+    padding: var(--s4);
+  }
+  :where(.v5) #relatos :is(form, .f-corpo, details) {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+@media (max-width: 365px) {
+  :where(.v5) #barra-fiscal button {
+    font-size: var(--sm);
+    padding: var(--s2);
+  }
+  :where(.v5) #barra-fiscal {
+    gap: var(--passo);
+  }
+}
+@media (max-height: 565px) {
+  :where(.v5) #atlas.marcando .painel:not(:focus-within) {
+    display: none;
+  }
+  :where(.v5) #atlas.marcando #escolher {
+    left: var(--s2);
+    transform: none;
+    bottom: var(--s8);
+    max-width: 42vw;
+    padding: var(--s2);
+  }
+  :where(.v5) #atlas.marcando #escolher p {
+    display: none;
+  }
+  :where(.v5) #atlas.marcando #baixo {
+    top: var(--s3);
+  }
+  :where(.v5) #atlas #barra-fiscal {
+    bottom: var(--s8);
+  }
+}
+
+:where(.v5) #relatos #foto-relato {
+  position: absolute;
+  clip-path: inset(50%);
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  padding: 0;
+}
+:where(.v5) .anexar-foto {
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: var(--s2);
+  padding: var(--s3);
+  border-radius: var(--s3);
+  border: 1px dashed var(--muted);
+  background: var(--soft);
+}
+:where(.v5) .anexar-foto svg {
+  width: 20px;
+  height: 20px;
+}
+:where(.v5) #foto-relato:focus-visible + .anexar-foto {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+}
+:where(.v5) #relatos .f-foto .acao {
+  margin-top: var(--s2);
+}
+:where(.v5) #relatos .f-foto:not(:empty) {
+  margin-bottom: var(--s2);
+}
+:where(.v5) #relatos .f-foto:empty {
+  display: none;
+}
+:where(.v5) #relatos .f-campo:has(+ .f-foto:empty) {
+  margin-bottom: -12px;
+}
+:where(.v5) #atlas.marcando #gps.ativo {
+  background: var(--menta);
+}
+@media (min-width: 741px) and (max-width: 960px) {
+  :where(.v5) #atlas.marcando .painel {
+    max-width: 42vw;
+    padding: var(--s3);
+  }
+  :where(.v5) #atlas.marcando .marca strong {
+    font-size: var(--leitura-lg);
+  }
+  :where(.v5) #atlas.marcando .marca img {
+    width: 36px;
+  }
+  :where(.v5) #atlas.marcando #escolher {
+    bottom: var(--s12);
+  }
+}
+@media (max-width: 740px) {
+  :where(.v5) #atlas .maplibregl-ctrl-bottom-left {
+    bottom: 100px;
+  }
+}
+
+:where(.v5) #atlas #resumo {
+  margin-top: var(--s4);
+}
+
+:where(.v5) #atlas .painel header {
+  margin-bottom: 0;
+}
+:where(.v5) #atlas.marcando .painel {
+  display: none;
+}
+:where(.v5) #atlas .me {
+  pointer-events: none;
+}
+:where(.v5) #atlas #mensagem {
+  pointer-events: none;
+}
+:where(.v5) #atlas #alvejo.invalido {
+  background: var(--muted);
+}
+:where(.v5) #atlas #alvejo.invalido:before {
+  background: var(--papel);
+}
+:where(.v5) #atlas #escolher #usar-ponto:disabled {
+  background: var(--soft);
+  color: var(--muted);
+}
+:where(.v5) #relatos .f-checando {
+  font-size: var(--md);
+  font-weight: 700;
+  margin-top: var(--s3);
+}
+@media (max-width: 740px) {
+  :where(.v5) #atlas #barra-fiscal {
+    right: calc(76px + var(--s2));
+  }
+  :where(.v5) #atlas #relatar-mapa {
+    width: 100%;
+    max-width: 340px;
+    font-size: var(--md);
+    gap: var(--s2);
+  }
+  :where(.v5) #atlas.marcando #baixo {
+    top: calc(var(--s3) + env(safe-area-inset-top));
+  }
+}
+@media (max-height: 565px) {
+  :where(.v5) #atlas.marcando #escolher p {
+    display: block;
+    font-size: var(--sm);
+  }
+  :where(.v5) #atlas.marcando #escolher h2 {
+    font-size: var(--campo);
+  }
+  :where(.v5) #atlas.marcando #escolher {
+    max-height: calc(100dvh - 44px);
+    overflow: auto;
+  }
+}
+
+@media (max-width: 740px) {
+  :where(.v5) #atlas:not(.marcando) #mensagem {
+    bottom: calc(120px + env(safe-area-inset-bottom));
+  }
+}

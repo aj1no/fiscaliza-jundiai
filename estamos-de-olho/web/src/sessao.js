@@ -1,5 +1,5 @@
 import { rotear } from './router.js'
-import { proximaRota } from './rotas.js'
+import { proximaRota, decidirRetorno } from './rotas.js'
 import { supabase } from './supabase.js'
 import { meuPerfil } from './api.js'
 
@@ -28,7 +28,30 @@ export function guardaDeRota(hash) {
     if (rotear(hash).tela === 'entrar') return hash
     recuperando = false
   }
-  return proximaRota(atual, hash)
+  const destino = proximaRota(atual, hash)
+  return comRetorno(hash, destino)
+}
+
+// Borda do retorno pos-login: so { hash, ts } em sessionStorage; a decisao e de rotas.js.
+const CHAVE_RETORNO = 'jdo:retorno'
+const CHAVE_OAUTH = 'jdo:oauth'
+// Chamado ao iniciar o login com Google: so entao o retorno vale ao reabrir na home.
+export function marcarOAuth() {
+  try { globalThis.sessionStorage?.setItem(CHAVE_OAUTH, '1') } catch { /* sem armazenamento */ }
+}
+function comRetorno(hash, destino) {
+  let armazem
+  try { armazem = globalThis.sessionStorage } catch { return destino }
+  if (!armazem) return destino
+  try {
+    let guardado = null
+    try { guardado = JSON.parse(armazem.getItem(CHAVE_RETORNO)) } catch { guardado = null }
+    const r = decidirRetorno(atual, hash, destino, guardado, Date.now(), armazem.getItem(CHAVE_OAUTH) === '1')
+    if (r.consumirOAuth) armazem.removeItem(CHAVE_OAUTH)
+    if (r.limpar) armazem.removeItem(CHAVE_RETORNO)
+    if (r.guardar) armazem.setItem(CHAVE_RETORNO, JSON.stringify(r.guardar))
+    return r.destino
+  } catch { return destino }
 }
 
 // Assine ANTES de qualquer await: o auth-js entrega PASSWORD_RECOVERY logo apos o initialize().

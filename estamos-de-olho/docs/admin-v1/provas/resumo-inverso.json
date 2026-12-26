@@ -1,0 +1,604 @@
+[
+  {
+    "id": "07-ocorrencias-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 11,
+    "altura": 1182,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 71521,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "bolinha-expiradas",
+      "pct": 0.008460236886632826
+    },
+    "ok": true,
+    "erros": [],
+    "total": 60,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.0035250987027636775,
+    "pct_fora": 0,
+    "pct_livre": 0.008460236886632826,
+    "regioes": [
+      {
+        "id": "bolinha-expiradas",
+        "tipo": "cor",
+        "pixels": 60
+      }
+    ],
+    "falta": null
+  },
+  {
+    "id": "08-ficha-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 15,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 138325,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "falta": null
+  },
+  {
+    "id": "09-revisao-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 18,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "contador",
+      "pct": 0.024305555555555556
+    },
+    "ok": true,
+    "erros": [],
+    "total": 253,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.017569444444444443,
+    "pct_fora": 0,
+    "pct_livre": 0.024305555555555556,
+    "regioes": [
+      {
+        "id": "contador",
+        "tipo": "texto",
+        "pixels": 253
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "10-moderacao-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1408,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "11-contas-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1423,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "em-observacao",
+      "pct": 0.23131881002576715
+    },
+    "ok": true,
+    "erros": [],
+    "total": 1504,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.07339736081830249,
+    "pct_fora": 0,
+    "pct_livre": 0.23131881002576715,
+    "regioes": [
+      {
+        "id": "em-observacao",
+        "tipo": "texto",
+        "pixels": 1504
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "12-trecho-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 19,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "13-suspender-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 20,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "contador",
+      "pct": 0.024305555555555556
+    },
+    "ok": true,
+    "erros": [],
+    "total": 253,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.017569444444444443,
+    "pct_fora": 0,
+    "pct_livre": 0.024305555555555556,
+    "regioes": [
+      {
+        "id": "contador",
+        "tipo": "texto",
+        "pixels": 253
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "14-penalidades-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 11,
+    "altura": 1050,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "15-reverter-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "29-equipe-inverso",
+    "referencia": "kit",
+    "navegador": "159.0.4402.78",
+    "ajustes": 0,
+    "altura": 1141,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 19747,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "nota-acesso",
+      "pct": 0.919332456909144
+    },
+    "ok": true,
+    "erros": [],
+    "total": 19747,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 1.2018575323790048,
+    "pct_fora": 0,
+    "pct_livre": 2.1813224267211995,
+    "regioes": [
+      {
+        "id": "dados-simulados",
+        "tipo": "vazio",
+        "pixels": 2642
+      },
+      {
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
+      },
+      {
+        "id": "menu-de-baixo",
+        "tipo": "do_kit",
+        "pixels": 1893
+      },
+      {
+        "id": "sair",
+        "tipo": "texto",
+        "pixels": 748
+      },
+      {
+        "id": "pessoa-nome",
+        "tipo": "texto",
+        "pixels": 583
+      },
+      {
+        "id": "pessoa-papel",
+        "tipo": "texto",
+        "pixels": 633
+      },
+      {
+        "id": "pessoa-inicial",
+        "tipo": "texto",
+        "pixels": 107
+      },
+      {
+        "id": "nome-do-dono",
+        "tipo": "texto",
+        "pixels": 988
+      },
+      {
+        "id": "inicial-do-dono",
+        "tipo": "texto",
+        "pixels": 227
+      },
+      {
+        "id": "nota-acesso",
+        "tipo": "texto",
+        "pixels": 2396
+      },
+      {
+        "id": "nota-borda-esquerda",
+        "tipo": "do_kit",
+        "pixels": 2
+      },
+      {
+        "id": "nota-borda-direita",
+        "tipo": "do_kit",
+        "pixels": 2
+      },
+      {
+        "id": "nota-fim-do-cartao",
+        "tipo": "do_kit",
+        "pixels": 6970
+      },
+      {
+        "id": "email-cabecalho",
+        "tipo": "texto",
+        "pixels": 662
+      },
+      {
+        "id": "email-campo",
+        "tipo": "texto",
+        "pixels": 679
+      },
+      {
+        "id": "ver-como",
+        "tipo": "texto",
+        "pixels": 923
+      }
+    ],
+    "falta": null
+  },
+  {
+    "id": "30-cadastrar-inverso",
+    "referencia": "kit",
+    "navegador": "159.0.4402.78",
+    "ajustes": 0,
+    "altura": 1141,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 20971,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "nota-acesso",
+      "pct": 0.919332456909144
+    },
+    "ok": true,
+    "erros": [],
+    "total": 20971,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 1.276353588470153,
+    "pct_fora": 0,
+    "pct_livre": 2.358554873892297,
+    "regioes": [
+      {
+        "id": "dados-simulados",
+        "tipo": "vazio",
+        "pixels": 2642
+      },
+      {
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
+      },
+      {
+        "id": "menu-de-baixo",
+        "tipo": "do_kit",
+        "pixels": 1893
+      },
+      {
+        "id": "sair",
+        "tipo": "texto",
+        "pixels": 748
+      },
+      {
+        "id": "pessoa-nome",
+        "tipo": "texto",
+        "pixels": 583
+      },
+      {
+        "id": "pessoa-papel",
+        "tipo": "texto",
+        "pixels": 633
+      },
+      {
+        "id": "pessoa-inicial",
+        "tipo": "texto",
+        "pixels": 107
+      },
+      {
+        "id": "nome-do-dono",
+        "tipo": "texto",
+        "pixels": 988
+      },
+      {
+        "id": "inicial-do-dono",
+        "tipo": "texto",
+        "pixels": 227
+      },
+      {
+        "id": "nota-acesso",
+        "tipo": "texto",
+        "pixels": 2396
+      },
+      {
+        "id": "nota-borda-esquerda",
+        "tipo": "do_kit",
+        "pixels": 2
+      },
+      {
+        "id": "nota-borda-direita",
+        "tipo": "do_kit",
+        "pixels": 2
+      },
+      {
+        "id": "nota-fim-do-cartao",
+        "tipo": "do_kit",
+        "pixels": 6970
+      },
+      {
+        "id": "subtitulo",
+        "tipo": "texto",
+        "pixels": 2559
+      },
+      {
+        "id": "ver-como",
+        "tipo": "texto",
+        "pixels": 929
+      }
+    ],
+    "falta": null
+  }
+]

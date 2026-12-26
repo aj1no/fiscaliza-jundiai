@@ -1,0 +1,314 @@
+/* Componentes do mapa */
+#atlas .marca strong,
+#atlas h2,
+dialog h2 {
+  font: 780 var(--lg)/1.08 var(--titulo);
+  letter-spacing: -0.035em;
+}
+#atlas .marca small {
+  font-size: var(--md);
+  margin-top: 0;
+}
+#atlas .marca img {
+  width: 56px;
+  height: 48px;
+}
+#atlas .painel,
+#atlas #ficha,
+dialog,
+#opcoes {
+  border-radius: var(--bloco);
+  padding: var(--s6);
+}
+#atlas header {
+  gap: var(--passo);
+  margin-bottom: var(--s5);
+}
+.ferramenta,
+#gps,
+.zoom,
+.actions button,
+.simbolo,
+#ficha .simbolo,
+#mensagem,
+#aguarde {
+  border-radius: var(--capsula);
+}
+.item:hover,
+.ferramenta:hover,
+.icone:hover,
+.actions button:hover {
+  color: var(--floresta);
+  background: var(--menta);
+}
+#atlas .icone {
+  width: 40px;
+  height: 40px;
+}
+#atlas .ferramenta {
+  width: 48px;
+  height: 48px;
+}
+#atlas .zoom button {
+  border-radius: 0;
+}
+#atlas .zoom button:first-child {
+  border-radius: 50% 50% 0 0;
+}
+#atlas .zoom button:last-child {
+  border-radius: 0 0 50% 50%;
+}
+#atlas #gps {
+  background: var(--floresta);
+  color: var(--papel);
+  gap: var(--s3);
+  padding: 0 var(--s6);
+  height: 56px;
+  border: 2px solid var(--papel);
+}
+#atlas #gps svg {
+  color: var(--menta);
+}
+#atlas #gps:is(:hover, .ativo) {
+  background: var(--menta);
+  border-color: var(--floresta);
+  color: var(--floresta);
+}
+#atlas #gps:is(:hover, .ativo) svg {
+  color: var(--floresta);
+}
+#atlas .actions button:first-child,
+.ferramenta[aria-expanded='true'] {
+  color: var(--floresta);
+  background: var(--menta);
+}
+#atlas .actions button {
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+#ficha .titulo {
+  flex-wrap: wrap;
+}
+#atlas #ficha h2,
+.item span,
+#lista h2 {
+  overflow-wrap: anywhere;
+}
+#atlas #ficha h2 {
+  font-size: var(--lg);
+}
+#atlas #opcoes {
+  max-height: calc(100dvh - 72px);
+  overflow: auto;
+}
+#fontes,
+#ficha a,
+dialog a {
+  color: var(--link);
+  text-decoration: underline;
+}
+#atlas footer {
+  font-size: var(--sm);
+  background: var(--fundo);
+  padding-block: 0 env(safe-area-inset-bottom);
+}
+footer :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  text-decoration: underline;
+}
+.noite input[type='checkbox'] {
+  accent-color: var(--menta);
+}
+#atlas .item,
+#atlas .actions,
+#atlas .linha {
+  gap: var(--s2);
+}
+#atlas .item strong,
+#atlas #ficha p,
+dialog p {
+  font-size: var(--md);
+}
+#atlas .item {
+  padding: var(--s3) var(--s2);
+}
+#atlas .item:focus-visible {
+  outline-offset: -3px;
+}
+#mensagem,
+#aguarde {
+  background: var(--floresta);
+  color: var(--papel);
+  border: 2px solid var(--papel);
+}
+:root :is(button, a, [tabindex], input[type='checkbox']):focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--papel);
+}
+:root #atlas :is(.zoom button, .item, .maplibregl-canvas):focus-visible {
+  outline-offset: -4px;
+}
+:root.noite #atlas .item:focus-visible {
+  outline-color: var(--menta);
+}
+:root .maplibregl-canvas:focus-visible {
+  outline: 4px solid var(--foco);
+  outline-offset: -4px;
+}
+#mapa:has(canvas:focus-visible)::after {
+  content: '+';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font: 800 var(--xl)/1 var(--leitura);
+  color: var(--floresta);
+  text-shadow: 0 0 4px var(--papel);
+}
+:root :is(button, a):active {
+  opacity: 0.84;
+}
+:root :is(button, a):is(:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+  color: var(--muted);
+  background: var(--soft);
+}
+:root [aria-busy='true'] {
+  cursor: progress;
+}
+:root [aria-invalid='true'] {
+  border: 2px dashed currentColor;
+}
+#atlas #opcoes label {
+  min-height: 44px;
+}
+@media (max-width: 1150px) {
+  #atlas #ficha {
+    max-height: min(52dvh, calc(100dvh - 270px));
+  }
+}
+@media (max-width: 740px) {
+  :root {
+    --gap: 12px;
+  }
+  #atlas .painel,
+  #atlas #ficha,
+  #atlas #opcoes {
+    padding: var(--s3);
+    border-radius: var(--s5);
+  }
+  #atlas .marca strong {
+    font-size: 20px;
+  }
+  #atlas .marca small {
+    font-size: var(--sm);
+  }
+  #atlas .marca img {
+    width: 40px;
+    height: 36px;
+    border-radius: 0;
+  }
+  #atlas header {
+    margin-bottom: var(--s2);
+    gap: 0;
+  }
+  #atlas #gps {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+  }
+  #atlas #topo {
+    top: calc(88px + env(safe-area-inset-top));
+  }
+  #atlas .ferramenta {
+    width: 44px;
+    height: 44px;
+  }
+  #atlas #opcoes {
+    top: calc(88px + env(safe-area-inset-top));
+    max-height: calc(100dvh - 228px);
+  }
+  #atlas #ficha {
+    max-height: 40dvh;
+    bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  #atlas:has(#opcoes:not([hidden])) #baixo {
+    display: none;
+  }
+  #atlas footer {
+    font-size: var(--sm);
+    padding-inline: var(--passo);
+  }
+  .maplibregl-ctrl-bottom-left {
+    bottom: 28px;
+  }
+}
+@media (max-width: 370px) {
+  #atlas .marca img {
+    width: 32px;
+  }
+  #atlas .marca strong {
+    font-size: var(--leitura-lg);
+  }
+  #atlas .icone {
+    width: 36px;
+  }
+  #atlas footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    left: 0;
+  }
+  #atlas .actions {
+    flex-wrap: wrap;
+  }
+  #atlas .actions button {
+    flex-basis: 100%;
+  }
+}
+@media (max-height: 670px) and (max-width: 740px) {
+  #atlas .zoom {
+    display: none;
+  }
+  #atlas .direita {
+    gap: var(--passo);
+  }
+}
+@media (max-height: 565px) {
+  #atlas #topo {
+    display: flex;
+    top: var(--gap);
+  }
+  #atlas .painel {
+    width: min(calc(100vw - 88px), var(--larg));
+    right: auto;
+  }
+  #atlas #opcoes {
+    top: var(--gap);
+    max-height: 85dvh;
+  }
+  #atlas:has(#ficha:not([hidden])) .painel {
+    display: none;
+  }
+  #atlas #ficha {
+    max-height: 76dvh;
+    right: 76px;
+    width: min(var(--larg), calc(100vw - 88px));
+  }
+  #atlas .zoom {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}
