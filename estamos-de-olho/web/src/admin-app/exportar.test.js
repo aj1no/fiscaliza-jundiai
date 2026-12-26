@@ -236,6 +236,29 @@ describe('baixarCSV e a URL blob:', () => {
   })
 })
 
+describe('diretório da Comunidade', () => {
+  const colunas = [{ chave: 'conta', rotulo: 'Conta', tipo: 'texto' }, { chave: 'apelido', rotulo: 'Apelido', tipo: 'texto' }, { chave: 'emblemas', rotulo: 'Emblemas', tipo: 'inteiro' }, { chave: 'situacao', rotulo: 'Situação', tipo: 'situacao_conta' }]
+  const linhas = [{ conta: 'abc', apelido: '=ana', emblemas: null, situacao: 'em_observacao' }, { conta: 'def', apelido: null, emblemas: 0, situacao: 'banida' }]
+  const base = { area: 'comunidade', tipo: 'diretorio', recorte: { ...RECORTE, de: '2025-12-23' }, filtros: { busca: 'ana', bairro: 7, situacao: 'em_observacao' }, nomeBairro: 'Vila Rio', colunas, linhas }
+  it('situação da conta com o rótulo da tela, apelido que parece fórmula neutralizado e banida sem número de emblemas', () => {
+    const { texto, nome } = montarArquivo({ ...base, formato: 'csv' })
+    expect(texto.split('\r\n').slice(1)).toEqual(['"abc";"\'=ana";"";"Em observação"', '"def";"";"0";"Banida"'])
+    expect(nome).toBe('juntos-comunidade-diretorio-2025-12-23_2026-12-22.csv')
+  })
+  it('o JSON diz os filtros da tela, e não os do recorte das outras', () => {
+    const j = JSON.parse(montarArquivo({ ...base, formato: 'json' }).texto)
+    expect(Object.keys(j)).toEqual(['bairro', 'situacao', 'busca', 'tela', 'dados'])
+    expect(j).toMatchObject({ bairro: 'Vila Rio', situacao: 'Em observação', busca: 'ana', tela: 'comunidade' })
+    expect(j.dados[1]).toEqual({ Conta: 'def', Apelido: null, Emblemas: 0, 'Situação': 'Banida' })
+  })
+  it('um conteúdo só, com a letra Exportar, sem precisar da lista', () => {
+    const can = (l) => (a, x) => a === 'comunidade' && l.includes(x)
+    expect(tiposPermitidos('comunidade', can('rx')).map(([t]) => t)).toEqual(['diretorio'])
+    expect(tiposPermitidos('comunidade', can('r'))).toEqual([])
+    expect(tiposPermitidos('geral', () => true).map(([t]) => t)).not.toContain('diretorio')
+  })
+})
+
 describe('o que a pessoa pode exportar', () => {
   const can = (letras) => (area, l) => (letras[area] ?? '').includes(l)
   it('sem X, nada; sem lista R, sem o detalhado', () => {

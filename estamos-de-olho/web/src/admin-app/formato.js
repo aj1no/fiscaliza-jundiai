@@ -61,6 +61,8 @@ export function duracao(min, situacao) {
 // Um código novo aparece como veio, nunca como outra coisa.
 const SITUACAO = { aberto: ESTADOS.aberto, validacao: ESTADOS.pendente, resolvido: ESTADOS.resolvido, expirado: ROTULOS_STATUS.expirado, recusado: 'Recusado' }
 export const rotuloSituacao = (s) => (Object.hasOwn(SITUACAO, s) ? SITUACAO[s] : String(s))
+const SITUACAO_CONTA = { regular: 'Regular', em_analise: 'Em análise', em_observacao: 'Em observação', suspensa: 'Suspensa', banida: 'Banida' }
+export const rotuloSituacaoConta = (s) => SITUACAO_CONTA[s] ?? String(s)
 export const rotuloCategoria = (id) => categoria(id)?.rotulo ?? String(id)
 export const SEM_BAIRRO = 'Sem bairro'
 // O mesmo texto de app.protocolo_texto, para as respostas que trazem só o número.
