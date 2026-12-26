@@ -467,12 +467,12 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é d
 - **Sem os textos de demonstração do kit.**
 - **Atividades do perfil em páginas de 20,** com rodapé e setas. O kit mostra todas de uma vez.
 - **"Sem atividade", no diretório, numa linha só.** O kit escreve "Sem bairro" embaixo.
-- **Alerta, na aba Moderação:** linhas separadas, com a data do alerta, a explicação e a última decisão com o motivo. No kit é uma linha só.
+- **Alerta, na aba Moderação:** linhas separadas, com a data do alerta, a explicação e a última revisão da conta com o motivo. No kit é uma linha só.
 - **Penalidade encerrada** ganha a linha que diz quando e como acabou.
 - **Sem o atalho "Mapa" no Resumo:** saiu com "Participação por bairro". A aba Mapa continua.
 - **O filtro de bairro é só por relato.** No kit, vale qualquer atividade.
-- **O JSON leva o bairro, a situação e a busca** usados. O do kit não leva filtros.
-- **Enquanto uma lista nova é lida,** as linhas da anterior não abrem o perfil, porque a posição delas já não vale.
+- **O JSON leva o bairro, a situação e a busca** usados. O do kit não leva filtros. Se o nome do bairro não for conhecido, vai o número dele, no campo `bairro_id`.
+- **Enquanto uma lista nova é lida,** as linhas da anterior não abrem o perfil, porque a posição delas já não vale. O leitor de tela recebe os botões como indisponíveis, e o foco fica onde está.
 - **Celular:** o botão de fechar o perfil fica ao lado do nome. No kit ele cai para outra linha.
 
 ### Textos novos
@@ -488,10 +488,14 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é d
 | Perfil de conta banida | "Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam a ser calculados." |
 | Perfil, Resumo, sem acesso a Penalidades | "Sem revisão pendente" |
 | Perfil, Resumo, com alerta sem revisão e sem item na fila | "Alerta ainda sem revisão" |
-| Perfil, Moderação | "Alerta ainda sem revisão."; "Nenhuma penalidade registrada."; sem acesso a Penalidades, "Penalidades só aparecem para quem tem acesso a Penalidades." |
+| Perfil, Moderação, alerta sem caso na fila | "Alerta ainda sem revisão. Não há caso aberto na fila para este alerta." |
+| Perfil, Moderação, e revisão da conta na ficha (também no lote 05) | "Última revisão da conta: <decisão>, em <data>. Motivo: <motivo>". Antes, "Última decisão": suspensão e banimento não entram nessa leitura. Nenhum par visual aprovado mostra a frase |
+| Perfil, Moderação | "Nenhuma penalidade registrada."; sem acesso a Penalidades, "Penalidades só aparecem para quem tem acesso a Penalidades." |
 | Perfil, Mapa, tipo com atividade só fora das N mais recentes | "Nenhuma atividade deste tipo entre as N mais recentes." |
 | Exportar | "N perfis de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta." (o do kit, sem "simulados"); sem o total, "Perfis de todas as páginas do filtro atual. …" |
 | Exportar | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8 separado por ponto e vírgula." |
-| Filtro de bairro, quando o nome do escolhido não está na lista; também no JSON | "Bairro selecionado" |
+| Filtro de bairro, quando o nome do escolhido não está na lista (só na tela) | "Bairro selecionado" |
 | Perfil, Mapa, em Tudo, com a lista cortada (mais de 500 atividades) | "A lista de datas vem das N atividades mais recentes de M e dos alertas. Apoios não têm ponto no mapa." |
-| Exportar, no diálogo e no campo `nota` do JSON | "Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data." |
+| Perfil, Mapa, em Relatos e Consertos, com a lista cortada | "A lista de datas vem das N atividades mais recentes de M, de todos os tipos." |
+| Mapa do perfil e do histórico da conta, com a lista cortada e sem nenhuma com local | "Nenhuma atividade com local entre as N mais recentes." |
+| Exportar, no diálogo e no campo `nota` do JSON | "Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas." |
