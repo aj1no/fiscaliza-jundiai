@@ -80,7 +80,7 @@ describe('resumo', () => {
     await abrir()
     for (const x of ['conta_1', 'Conta #00000001 · Cadastro em 02/01/2026', 'Regular', '20Relatos', '3Apoios', '22Consertos confirmados', '1Emblemas', 'Atividades recentes', 'Hoje · 14:49', 'JO-40001', 'Sem bairro', 'Confirmador', 'Sem penalidades', '1 de 25 perfis']) expect(texto()).toContain(x)
     expect(dlg().querySelectorAll('.member-event')).toHaveLength(5)
-    expect(texto()).toMatch(/recusadas ou ocultas.*confirmações anuladas/)
+    expect(texto()).toMatch(/relatos ocultos, ações em ocorrências recusadas e confirmações anuladas/)
     expect(texto()).not.toMatch(/simulad|undefined|null|Participação por bairro|mais frequente/i)
     for (const t of ['Atividades', 'Emblemas', 'Moderação', 'Resumo', 'Atividades', 'Resumo']) await aba(t)
     expect([lidas('admin_perfil').length, lidas('admin_perfil_atividades').length, lidas('admin_perfil_emblemas').length]).toEqual([1, 1, 1])
@@ -99,7 +99,10 @@ describe('resumo', () => {
     await abrir()
     expect(texto()).toContain('—Emblemas')
     expect(texto()).not.toContain('Aguardando a primeira conquista')
+    const frase = 'Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam a ser calculados.'
+    expect(corpo()).toContain(frase)
     await aba('Emblemas')
+    expect(corpo()).toContain(frase)
     expect(corpo()).not.toMatch(/\d de 13|Em progresso|0 de|Nível|Concluído|null/)
     expect(dlg().querySelectorAll('article')).toHaveLength(4)
   })
@@ -152,15 +155,17 @@ describe('anterior e próximo', () => {
     expect([comTexto(dlg(), 'button', 'Anterior').disabled, comTexto(dlg(), 'button', 'Próximo').disabled]).toEqual([false, true])
   })
   it('a resposta atrasada de um perfil nunca pinta outro, em nenhuma aba', async () => {
-    const lentas = { admin_perfil: adiada(), admin_perfil_atividades: adiada() }
+    const lentas = Object.fromEntries(['admin_perfil', 'admin_perfil_atividades', 'admin_perfil_emblemas', 'admin_conta_atividade'].map((n) => [n, adiada()]))
     const certo = responder
     responder = (n, a) => (a.p_usuario === id(1) && lentas[n] ? lentas[n].promessa : certo(n, a))
     await abrir()
-    await aba('Atividades')
+    for (const t of ['Atividades', 'Emblemas', 'Mapa']) await aba(t)
     await acionar(comTexto(dlg(), 'button', 'Próximo'))
     lentas.admin_perfil.ok(perfil(1, { apelido: 'intrusa', situacao: 'banida' })); lentas.admin_perfil_atividades.ok({ ...atividades({ p_tipo: 'apoios', p_pagina: 1 }), itens: [atividade(999)] })
+    lentas.admin_perfil_emblemas.ok(EMBLEMAS.slice(0, 1)); lentas.admin_conta_atividade.ok({ ...ATIVIDADE, contagens: { relatos: 777, confirmacoes: 0, apoios: 0, alertas: 0 } })
     await assentar(); await assentar()
-    expect(texto()).not.toMatch(/intrusa|Banida|40999/)
+    for (const t of ['Mapa', 'Emblemas', 'Atividades']) { await aba(t); expect(texto()).not.toMatch(/intrusa|Banida|40999|777|de 1 emblema/) }
+    expect(lidas('admin_conta_atividade').map((c) => c.args.p_usuario)).toEqual([id(1), id(2)])
     await aba('Resumo')
     expect(texto()).toContain('conta_2')
   })
@@ -289,6 +294,48 @@ describe('mapa e moderação', () => {
     expect(pedidos.find(([n]) => n === 'admin_fila_listar')[1]).toMatchObject({ p_tipo: 'fraude', p_filtros: { busca: 'JO-40004' } })
     tela.dispose()
   })
+  it('lista do mapa cortada: o tipo com atividade fora da lista não é "sem atividades"', async () => {
+    const certo = responder
+    responder = (n, a) => (n === 'admin_conta_atividade' ? { ...ATIVIDADE, contagens: { relatos: 5, confirmacoes: 0, apoios: 501, alertas: 0 }, alertas: [], total: 506, itens: [EVENTOS[0]] } : certo(n, a))
+    await abrir(); await aba('Mapa'); await grupo('relatos')
+    expect(corpo()).toContain('Relatos · 5')
+    expect(corpo()).toContain('Nenhuma atividade deste tipo entre as 1 mais recentes.')
+    expect(corpo()).not.toMatch(/Sem atividades|No mapa, as/)
+    await grupo('consertos')
+    expect(corpo()).toContain('Sem atividades deste tipo nos últimos 365 dias.')
+  })
+  it.each([['com', TUDO, {}], ['sem', { comunidade: 'R', moderacao: 'R' }, { penalidades: undefined }]])('Resumo, alerta sem revisão e sem item na fila, %s Penalidades: a tela diz o alerta', async (_n, letras, extra) => {
+    comAlerta({ item_fila: null })
+    const certo = responder
+    responder = async (n, a) => (n === 'admin_perfil' ? { ...(await certo(n, a)), ...extra } : certo(n, a))
+    await abrir({ letras })
+    expect(corpo()).toContain('Alerta ainda sem revisão')
+    expect(corpo()).not.toMatch(/Sem revisão pendente|Sem penalidades/)
+  })
+  it('sem Penalidades: a tela diz quem as vê, e não que nada foi revisto', async () => {
+    responder = () => perfil(1, { penalidades: undefined, situacao: 'banida' })
+    await abrir({ letras: { comunidade: 'R', moderacao: 'R' } })
+    expect(corpo()).toContain('Sem revisão pendente')
+    await aba('Moderação')
+    expect(corpo()).toContain('Penalidades só aparecem para quem tem acesso a Penalidades.')
+    expect(corpo()).not.toContain('Nenhuma revisão registrada')
+  })
+  it('fraude sem ocorrência para buscar: não oferece a fila inteira como se fosse a da conta', async () => {
+    comAlerta({ alertas: [{ ...ALERTA, ocorrencias: [] }], item_fila: { item: 'fraude:p4', tipo: 'fraude', causa: 'grupinho', causa_rotulo: 'x', pendente: true } })
+    await abrir(); await aba('Moderação')
+    expect(corpo()).toContain('Aguardando análise')
+    expect(dlg().querySelector('button#go-queue')).toBe(null)
+  })
+  it('o que resta da suspensão anda com o relógio ao reabrir a aba', async () => {
+    let local = 1_000_000
+    vi.spyOn(Date, 'now').mockImplementation(() => local)
+    const pena = { penalidade_id: 1, tipo: 'suspensao', dias: 7, inicio: '2026-12-15T19:30:00Z', termina_em: '2026-12-22T19:30:00Z', motivo: 'Abuso', situacao: 'ativa', aplicada_por_nome: 'Bia' }
+    responder = (n) => (n === 'admin_perfil' ? perfil(1, { penalidades: { total: 1, em_vigor: 1, itens: [pena] } }) : EMBLEMAS)
+    await abrir(); await aba('Moderação')
+    expect(corpo()).toContain('Restam 1 h')
+    await aba('Emblemas'); local += 20 * 60_000; await aba('Moderação')
+    expect(corpo()).toContain('Restam 40 min')
+  })
   it('alerta sem item na fila: aparece, sem "Analisar"; mantida em observação: nada a analisar', async () => {
     comAlerta({ item_fila: null })
     await abrir(); await aba('Moderação')
@@ -342,6 +389,20 @@ describe('fechar e perder o acesso', () => {
     expect(dlg()).toBe(null)
     expect(document.activeElement).toBe(origem)
     expect(mapas.every((m) => m.removido)).toBe(true)
+  })
+  it('o servidor pede o código de novo com o perfil aberto: o painel é avisado, e nada fica na tela', async () => {
+    const codigos = []
+    await abrir()
+    fecharTodos(); await assentar()
+    const cliente = op.cliente
+    abrirPerfil(conta(1), { ...op, dados: criarDados({ cliente, aoPerderAcesso: (c) => { codigos.push(c); desmontarTudo() } }) })
+    await assentar(); await assentar()
+    const d = dlg()
+    expect(d.textContent).toContain('conta_1')
+    responder = () => { throw new Error('mfa_necessario') }
+    await aba('Emblemas')
+    expect(codigos).toEqual(['mfa_necessario'])
+    expect(d.textContent).toBe('')
   })
   it('perda de acesso ou troca de conta: some na hora, e a resposta que chega depois não pinta', async () => {
     const lenta = adiada()

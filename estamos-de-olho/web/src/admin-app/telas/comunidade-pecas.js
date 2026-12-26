@@ -30,7 +30,7 @@ export function medalha({ codigo, nivel }, comNome = true) {
   const img = no('img')
   const nome = nomeDoEmblema(codigo)
   img.src = arteDe(codigo, nivel ?? 0)
-  img.alt = comNome ? nome : ''
   img.title = nome + (nivel && !SELOS[codigo]?.unica ? ' · Nível ' + nivel : '')
+  img.alt = comNome ? img.title : ''
   return img
 }

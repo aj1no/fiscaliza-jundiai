@@ -71,5 +71,7 @@ div.member-event:hover{background:none}
 .member-content .signal p{margin:7px 0 0;font-size:13px;color:var(--ink)}
 .member-content .signal .btn{margin-top:12px}
 .member-content[aria-busy=true]{opacity:.6}
+/* Enquanto a lista nova é lida, as linhas da anterior não respondem ao toque; as setas da página, sim. */
+#directory[aria-busy=true] .members{pointer-events:none}
 /* No celular, o fechar fica ao lado do nome, e não numa linha só dele (também no kit). */
 @media(max-width:590px){.member-top>.row{flex-wrap:nowrap;align-items:flex-start}.member-top .member-name{gap:6px}.member-top .pill{margin-left:0}.member-metrics button:nth-child(odd){border-left:0}}

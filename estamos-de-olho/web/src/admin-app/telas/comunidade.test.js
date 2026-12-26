@@ -16,7 +16,7 @@ const conta = (n, extra = {}) => ({ conta_id: id(n), apelido: 'conta_' + n, cria
   top3: [{ codigo: 'confirmador', nivel: 2 }, { codigo: 'pioneiro', nivel: 1 }, { codigo: 'primeiro_relato', nivel: 1 }], ultima_atividade: { em: '2026-12-22T17:49:00Z', bairro: 'Centro' }, ...extra })
 const BAIRROS = [{ bairro_id: 7, bairro: 'Vila Rio', autores: 3, relatos: 4, media: 1.3 }, { bairro_id: 3, bairro: 'Centro', autores: 1, relatos: 2, media: 2 }, { bairro_id: null, bairro: null, autores: 1, relatos: 1, media: 1 }]
 
-let pedidos, responder, lista, raiz, barra, tela, exportado
+let avisos, pedidos, responder, lista, raiz, barra, tela, exportado
 const listas = () => pedidos.filter((p) => p.nome === 'admin_comunidade_listar').map((p) => p.args)
 const ultima = () => listas().at(-1)
 const texto = () => raiz.textContent
@@ -28,14 +28,14 @@ async function abrir(letras = { comunidade: 'RX' }) {
   raiz = document.createElement('div')
   document.body.append(raiz)
   tela = montarComunidade({
-    raiz, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), cliente: {}, navegar() {}, avisar() {}, recorte: { hoje: () => '2026-12-22' },
+    raiz, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), cliente: {}, navegar() {}, avisar: (t) => avisos.push(t), recorte: { hoje: () => '2026-12-22' },
     dados: { rpc: async (nome, args, o = {}) => { pedidos.push({ nome, args, ...o }); return responder(nome, args) } },
     personalizarFiltros: (b) => { barra = b; return () => { barra = null } }, exportarDados: (e) => { exportado = e },
   })
   await assentar(); await assentar()
 }
 beforeEach(() => {
-  pedidos = []; perfis.length = 0; exportado = null
+  avisos = []; pedidos = []; perfis.length = 0; exportado = null
   lista = (a) => ({ itens: Array.from({ length: 10 }, (_, i) => conta((a.p_pagina - 1) * 10 + i + 1)), total: 25, agora: AGORA })
   responder = (n, a) => (n === 'admin_comunidade_listar' ? lista(a) : n === 'admin_comunidade_bairros' ? BAIRROS : { contas: 1856, ativos_30d: 1286, confirmacoes_365d: 6879, com_emblemas: 0 })
   instalarDom()
@@ -53,7 +53,7 @@ describe('indicadores e diretório', () => {
   })
   it('a tela diz o que as contagens incluem, e nada do kit que seria falso', async () => {
     await abrir()
-    expect(raiz.querySelector('.info').textContent).toMatch(/365 dias.*recusadas ou ocultas.*confirmações anuladas/)
+    expect(raiz.querySelector('.info').textContent).toBe('Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data. “Com emblemas” não conta as contas banidas.')
     expect(texto()).not.toMatch(/simulad|fictíci|prévia|mais frequente/i)
   })
   it('sem apelido, só o número; banida, sem número de emblemas; sem atividade; sem bairro', async () => {
@@ -142,6 +142,17 @@ describe('por bairro', () => {
     expect(ultima().p_filtros).toEqual({ busca: null, bairro: 7, situacao: null })
     expect(bairro().value).toBe('7')
   })
+  it('diz o que entra nos números; sem nenhum relato, também', async () => {
+    await abrir()
+    porBairro().click(); await assentar()
+    expect(document.querySelector('dialog').textContent).toContain('Autores de relatos nos últimos 365 dias, incluindo relatos ocultos e em ocorrências recusadas. Selecione um bairro para ver essas contas.')
+    fecharTodos(); tela.dispose()
+    const certo = responder
+    responder = (n, a) => (n === 'admin_comunidade_bairros' ? [] : certo(n, a))
+    await abrir()
+    porBairro().click(); await assentar()
+    expect(document.querySelector('dialog').textContent).toContain('Nenhum relato das contas cadastradas nos últimos 365 dias.')
+  })
   it('a lista de bairros falhou: o diálogo diz e tenta de novo', async () => {
     const certo = responder
     responder = (n, a) => { if (n === 'admin_comunidade_bairros') throw new ErroPainel('rede'); return certo(n, a) }
@@ -155,7 +166,84 @@ describe('por bairro', () => {
   })
 })
 
+// Enquanto a lista nova não chega, as linhas à vista são da anterior: a posição e as vizinhas delas já não valem.
+describe('enquanto a lista é lida', () => {
+  const casos = [
+    ['a próxima página', () => comDado(raiz, 'foco', 'proxima').click()],
+    ['outro filtro', () => { situacao().value = 'suspensa'; situacao().disparar('change') }],
+    ['outra ordem', () => comTexto(raiz, 'button', 'Mais emblemas').click()],
+    ['a busca, antes mesmo do pedido', () => { campo().value = 'ana'; campo().disparar('input') }],
+  ]
+  it.each(casos)('%s: a linha velha não abre, nem pelo botão', async (_nome, agir) => {
+    await abrir()
+    const lenta = adiada()
+    lista = () => lenta.promessa
+    agir()
+    linhas()[2].disparar('click')
+    comDado(raiz, 'foco', 'abrir-' + id(3)).click()
+    expect(perfis).toHaveLength(0)
+    expect(raiz.querySelector('section#directory').getAttribute('aria-busy')).toBe('true')
+  })
+  it('chegou: a linha abre na posição da página nova', async () => {
+    await abrir()
+    const lenta = adiada(); const outra = lista
+    lista = () => lenta.promessa
+    comDado(raiz, 'foco', 'proxima').click()
+    lenta.ok(outra({ p_pagina: 2 })); await assentar()
+    linhas()[2].disparar('click')
+    expect([perfis[0].item.conta_id, perfis[0].n]).toEqual([id(13), 13])
+  })
+  it('quem usa as setas ou digita na busca não perde o foco', async () => {
+    await abrir()
+    const lenta = adiada(); const outra = lista
+    lista = () => lenta.promessa
+    const seta = comDado(raiz, 'foco', 'proxima')
+    seta.focus(); seta.click()
+    expect(document.activeElement).toBe(seta)
+    for (let e = seta; e; e = e.parentNode) expect(e.inert).not.toBe(true)
+    lenta.ok(outra({ p_pagina: 2 })); await assentar()
+    expect(document.activeElement).toBe(comDado(raiz, 'foco', 'proxima'))
+    campo().focus()
+    campo().value = 'a'; campo().disparar('keydown', { key: 'Enter', preventDefault() {} }); await assentar()
+    expect(document.activeElement).toBe(campo())
+  })
+  it('exportar: o total só vale para os filtros com que foi contado', async () => {
+    await abrir()
+    const lenta = adiada()
+    lista = () => lenta.promessa
+    comDado(raiz, 'foco', 'proxima').click(); await tela.exportar()
+    expect(exportado.total).toBe(25)
+    campo().value = 'ana'; campo().disparar('input'); await tela.exportar()
+    expect(exportado).toMatchObject({ total: null, filtros: { busca: 'ana' } })
+    await mudar(situacao(), 'suspensa'); await tela.exportar()
+    expect(exportado.total).toBe(null)
+    lenta.ok({ itens: [], total: 0, agora: AGORA }); await assentar(); await tela.exportar()
+    expect(exportado.total).toBe(0)
+  })
+})
+
 describe('falhas, perfil e exportação', () => {
+  it('sem os nomes dos bairros, exportar lê de novo; se falhar, diz, e o número interno nunca vai no lugar do nome', async () => {
+    await abrir()
+    await mudar(bairro(), '7')
+    tela.dispose()
+    const certo = responder
+    responder = (n, a) => { if (n === 'admin_comunidade_bairros') throw new ErroPainel('rede'); return certo(n, a) }
+    await abrir()
+    await tela.exportar()
+    expect(exportado).toBe(null)
+    expect(avisos).toEqual([new ErroPainel('rede').message])
+    responder = certo
+    await tela.exportar()
+    expect(exportado.nomeBairro).toBe('Vila Rio')
+    responder = (n, a) => (n === 'admin_comunidade_bairros' ? [] : certo(n, a))
+    tela.dispose(); await abrir(); await tela.exportar()
+    expect(exportado.nomeBairro).toBe('Bairro selecionado')
+  })
+  it('o nível do emblema está no nome da imagem, e não só na dica', async () => {
+    await abrir()
+    expect(linhas()[0].querySelectorAll('img').map((i) => i.alt)).toEqual(['Confirmador · Nível 2', 'Pioneiro · Nível 1', 'Primeiro relato'])
+  })
   it('cada bloco falha sozinho e tenta de novo', async () => {
     const certo = responder
     responder = (n, a) => { if (n === 'admin_comunidade_resumo') throw new ErroPainel('rede'); return certo(n, a) }
@@ -193,7 +281,7 @@ describe('falhas, perfil e exportação', () => {
   it('exporta o filtro da tela, com o nome do bairro', async () => {
     await abrir()
     await mudar(bairro(), '7')
-    tela.exportar()
+    await tela.exportar()
     expect(exportado).toMatchObject({ total: 25, tipo: 'diretorio', filtros: { busca: null, bairro: 7, situacao: null }, nomeBairro: 'Vila Rio', recorte: { de: '2025-12-23', ate: '2026-12-22' } })
   })
 })

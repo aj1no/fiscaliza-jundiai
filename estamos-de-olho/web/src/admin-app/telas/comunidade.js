@@ -1,6 +1,6 @@
 // Tela F · Comunidade (kit: people, wirePeople e directory, dash.js:1373-1420; capturas 16 a 19). Indicadores, diretório,
 // contagens, ordem e páginas são do servidor. As contagens dizem o que a pessoa fez, inclusive no que depois foi recusado,
-// ocultado ou contestado, e a tela avisa. O que a pessoa escolheu aqui continua ao voltar, até a troca de conta.
+// ocultado ou contestado, e a tela avisa. Enquanto uma lista nova é lida, as linhas da anterior não abrem o perfil. O que a pessoa escolheu aqui continua ao voltar, até a troca de conta.
 import { no } from '../../dom.js'
 import { criarBloco } from '../bloco.js'
 import { abrirDialogo } from '../dialogo.js'
@@ -24,7 +24,8 @@ const CARTOES = [
   ['com_emblemas', 'award', 'Com emblemas', 'Ao menos uma conquista'],
 ]
 const COLUNAS = ['Participante', 'Situação', 'Relatos', 'Consertos', 'Emblemas', 'Última atividade']
-const NOTA = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo os de ocorrências recusadas ou ocultas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data.'
+const NOTA = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data. “Com emblemas” não conta as contas banidas.'
+const ESCOLHIDO = 'Bairro selecionado'
 
 const PADRAO = { busca: '', bairro: null, situacao: null, ordem: 'recente' }
 const escolhas = registrarCache({ ...PADRAO, clear() { Object.assign(this, PADRAO) } })
@@ -36,7 +37,7 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
   const sinal = controle.signal
   let pagina = 1
   let espera
-  let atual = null // a página à vista: { r, p }
+  let atual = null // a página à vista: { r, p, f }, com os filtros com que foi pedida
   let bairros = null
 
   // ===== barra de filtros =====
@@ -61,7 +62,7 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
 
   const recomecar = () => { clearTimeout(espera); pagina = 1; return bloco.carregar() }
   const escolher = (mudanca) => { Object.assign(escolhas, mudanca); pintarEscolhas(); recomecar() }
-  campo.addEventListener('input', () => { escolhas.busca = campo.value; clearTimeout(espera); espera = setTimeout(recomecar, ESPERA_BUSCA) })
+  campo.addEventListener('input', () => { escolhas.busca = campo.value; caixa.setAttribute('aria-busy', 'true'); clearTimeout(espera); espera = setTimeout(recomecar, ESPERA_BUSCA) })
   campo.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); escolhas.busca = campo.value; recomecar() } })
   sBairro.addEventListener('change', () => escolher({ bairro: sBairro.value ? Number(sBairro.value) : null }))
   sSituacao.addEventListener('change', () => escolher({ situacao: sSituacao.value || null }))
@@ -74,7 +75,7 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
     const comNome = (bairros ?? []).filter((b) => b.bairro_id != null).sort((a, b) => a.bairro.localeCompare(b.bairro, 'pt-BR'))
     // O escolhido antes pode não ter chegado ainda, ou não ter mais relatos no período.
     const falta = escolhas.bairro != null && !comNome.some((b) => b.bairro_id === escolhas.bairro)
-    sBairro.replaceChildren(opcao('', 'Todos os bairros'), ...comNome.map((b) => opcao(String(b.bairro_id), b.bairro)), ...(falta ? [opcao(String(escolhas.bairro), 'Bairro selecionado')] : []))
+    sBairro.replaceChildren(opcao('', 'Todos os bairros'), ...comNome.map((b) => opcao(String(b.bairro_id), b.bairro)), ...(falta ? [opcao(String(escolhas.bairro), ESCOLHIDO)] : []))
     sBairro.value = escolhas.bairro == null ? '' : String(escolhas.bairro)
   }
   async function lerBairros() {
@@ -135,12 +136,12 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
   const bloco = criarBloco({
     alvos: [caixa],
     sinal,
-    async pedir(s) { const p = pagina; return { p, r: await listar(p, s) } },
-    pintar({ p, r }) {
+    async pedir(s) { const p = pagina; const f = filtros(); return { p, f, r: await listar(p, s) } },
+    pintar({ p, f, r }) {
       const paginas = Math.max(1, Math.ceil(r.total / PAGINA))
       // A lista encolheu enquanto a pessoa estava no fim dela.
       if (p > paginas) { pagina = paginas; bloco.carregar(); return }
-      pintar(p, r)
+      pintar(p, r, f)
     },
     aoFalhar(e, tentar) { atual = null; area.replaceChildren(estadoDoErro(e, tentar)) },
   })
@@ -149,9 +150,9 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
   const comFoco = (el, chave) => { el.dataset.foco = chave; return el }
   const acharFoco = (chave) => [...area.querySelectorAll('button')].find((b) => b.dataset.foco === chave)
 
-  function pintar(p, r) {
+  function pintar(p, r, f = filtros()) {
     pagina = p
-    atual = { p, r }
+    atual = { p, r, f }
     const chave = area.contains(document.activeElement) ? document.activeElement.dataset.foco : null
     area.replaceChildren(...(r.itens.length ? [pintarTabela(r), pintarPe(r.total)] : [pintarVazio()]))
     if (!chave) return
@@ -175,7 +176,8 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
     return rolagem
   }
   function linhaDe(c, i, agora) {
-    const abrir = (e) => { e.stopPropagation?.(); abrirDaLista(c, (pagina - 1) * PAGINA + i + 1) }
+    const n = (pagina - 1) * PAGINA + i + 1
+    const abrir = (e) => { e.stopPropagation?.(); if (caixa.getAttribute('aria-busy') !== 'true') abrirDaLista(c, n) }
     const nome = nomeNaTela(c)
     const texto = no('span', null, nome)
     if (c.apelido) texto.append(no('small', null, nomeDoAutor(c)))
@@ -229,10 +231,10 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
   // ===== por bairro =====
   function abrirBairros() {
     const area = no('div')
-    const texto = no('p', null, 'Autores de relatos nos últimos 365 dias. Selecione um bairro para ver essas contas.')
+    const texto = no('p', null, 'Autores de relatos nos últimos 365 dias, incluindo relatos ocultos e em ocorrências recusadas. Selecione um bairro para ver essas contas.')
     const { fechar, conteudo } = abrirDialogo({ titulo: 'Participação por bairro', corpo: [texto, area], foco: () => porBairro })
     const pintarLista = () => {
-      if (!bairros.length) return area.replaceChildren(vazio('Nenhum relato nos últimos 365 dias.'))
+      if (!bairros.length) return area.replaceChildren(vazio('Nenhum relato das contas cadastradas nos últimos 365 dias.'))
       const topo = no('tr')
       for (const n of ['Bairro', 'Autores', 'Relatos', 'Média']) { const th = no('th', null, n); th.scope = 'col'; topo.append(th) }
       const thead = no('thead')
@@ -291,10 +293,15 @@ export function montarComunidade({ raiz, dados, cliente, can, recorte, navegar, 
   lerTudo()
   return {
     aoDecidir: lerTudo,
-    exportar() {
+    async exportar() {
+      // O arquivo diz o nome do bairro: sem os nomes, eles são lidos agora.
+      if (escolhas.bairro != null && !bairros) {
+        try { await lerBairros() } catch (e) { if (!sinal.aborted) avisar(e.message); return }
+        if (sinal.aborted) return
+      }
       const hoje = recorte.hoje()
       const f = filtros()
-      exportarDados({ total: atual?.r.total ?? null, tipo: 'diretorio', filtros: f, nomeBairro: nomeDoBairro(), recorte: { de: somarDias(hoje, -364), ate: hoje, bairro: f.bairro, situacao: f.situacao } })
+      exportarDados({ total: atual && JSON.stringify(atual.f) === JSON.stringify(f) ? atual.r.total : null, tipo: 'diretorio', filtros: f, nomeBairro: f.bairro == null ? null : nomeDoBairro() ?? ESCOLHIDO, recorte: { de: somarDias(hoje, -364), ate: hoje, bairro: f.bairro, situacao: f.situacao } })
     },
     dispose() { clearTimeout(espera); controle.abort(); desfazer() },
   }

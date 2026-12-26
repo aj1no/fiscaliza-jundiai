@@ -26,10 +26,11 @@ const TIPO = {
   confirmacao: { nome: 'Conserto confirmado', fez: 'confirmou o conserto', icone: 'circle-check', tom: 2 },
 }
 const GRUPOS = [['tudo', 'Tudo', () => true], ['relatos', 'Relatos', (e) => e.tipo === 'relato'], ['apoios', 'Apoios', (e) => e.tipo === 'apoio'], ['consertos', 'Consertos', (e) => e.tipo === 'confirmacao']]
-const NOTA = 'Contagens dos últimos 365 dias, incluindo ações em ocorrências recusadas ou ocultas e confirmações anuladas. Emblemas têm regras próprias.'
+const NOTA = 'Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.'
 const SEM_LISTA = 'A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências.'
 const LIVRO = 'Progresso desde o cadastro da conta, com as mesmas regras do aplicativo.'
-const LIVRO_BANIDA = 'Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam.'
+const LIVRO_BANIDA = 'Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam a ser calculados.'
+const SEM_PENALIDADES = 'Penalidades só aparecem para quem tem acesso a Penalidades.'
 
 // Troca de conta ou perda de acesso: o conteúdo some na hora, antes do evento do diálogo.
 let aberto = null
@@ -163,7 +164,7 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     return lidas.get(chave).promessa
   }
   const p_usuario = () => conta.conta_id
-  const lerPerfil = () => ler('perfil', (sinal) => dados.rpc('admin_perfil', { p_usuario: p_usuario() }, { sinal }))
+  const lerPerfil = () => ler('perfil', (sinal) => dados.rpc('admin_perfil', { p_usuario: p_usuario() }, { sinal }).then((p) => ({ ...p, relogio: noAr(p.agora) })))
   const lerPagina = (tipo, p) => ler(`atividades:${tipo}:${p}`, (sinal) => dados.rpc('admin_perfil_atividades', { p_usuario: p_usuario(), p_tipo: tipo, p_pagina: p }, { sinal }))
 
   // ===== desenho =====
@@ -247,7 +248,7 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
   }
   function botaoDaModeracao({ moderacao: m, penalidades: pen }) {
     if (!m && !pen) return null
-    const texto = pen?.total ? contagem(pen.total, 'penalidade', 'penalidades') : m?.item_fila?.pendente ? 'Revisão pendente' : pen ? 'Sem penalidades' : 'Sem revisão pendente'
+    const texto = pen?.total ? contagem(pen.total, 'penalidade', 'penalidades') : m?.item_fila?.pendente ? 'Revisão pendente' : m?.alertas.length ? 'Alerta ainda sem revisão' : pen ? 'Sem penalidades' : 'Sem revisão pendente'
     const b = botao('member-pen', icone('shield-check'), texto, icone('chevron-right'))
     b.addEventListener('click', () => irPara('moderacao'))
     return b
@@ -381,9 +382,11 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     const filtro = GRUPOS.find(([g]) => g === grupo)[2]
     const itens = r.itens.filter(filtro)
     const lugar = no('div', 'member-items')
-    lugar.append(...(itens.length ? dela.geo.pintar(itens, filtro, grupo === 'tudo') : [vazio(grupo === 'tudo' ? 'Sem atividades nos últimos 365 dias.' : 'Sem atividades deste tipo nos últimos 365 dias.')]))
-    const cortou = r.total > r.itens.length ? no('p', 'member-note', `No mapa, as ${numero(r.itens.length)} atividades mais recentes de ${numero(r.total)}.`) : null
-    return [pintarGrupos({ tudo: relatos + confirmacoes + apoios, relatos, apoios, consertos: confirmacoes }), lugar, cortou]
+    // O servidor manda só as mais recentes: as deste tipo podem ter ficado de fora.
+    const contagens = { tudo: relatos + confirmacoes + apoios, relatos, apoios, consertos: confirmacoes }
+    const nada = () => (grupo === 'tudo' ? 'Sem atividades nos últimos 365 dias.' : contagens[grupo] ? `Nenhuma atividade deste tipo entre as ${numero(r.itens.length)} mais recentes.` : 'Sem atividades deste tipo nos últimos 365 dias.')
+    lugar.append(...(itens.length ? dela.geo.pintar(itens, filtro, grupo === 'tudo') : [vazio(nada())]))
+    return [pintarGrupos(contagens), lugar]
   }
 
   // ===== emblemas =====
@@ -411,22 +414,22 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
   }
 
   // ===== moderação =====
-  function pintarModeracao({ moderacao: m, penalidades: pen, agora }) {
+  function pintarModeracao({ moderacao: m, penalidades: pen, relogio }) {
     const partes = [no('h3', null, 'Histórico de moderação')]
     if (pen) partes.push(no('p', null, `${contagem(pen.total, 'penalidade registrada', 'penalidades registradas')} · ${numero(pen.em_vigor)} em vigor`))
     const sinal = m && pintarSinal(m)
     if (sinal) partes.push(sinal)
     if (pen?.itens.length) {
-      const relogio = noAr(agora)()
-      partes.push(...pen.itens.map((x) => pintarPenalidade(x, relogio)))
+      partes.push(...pen.itens.map((x) => pintarPenalidade(x, relogio())))
       const b = botao('btn manage-pen', 'Consultar penalidades', icone('arrow-up-right'))
       const dono = conta.conta_id
       b.addEventListener('click', () => { fechar(); verPenalidades(dono, pen.em_vigor ? 'ativas' : 'encerradas') })
       partes.push(b)
     }
-    if (!sinal && !pen?.itens.length) {
+    if (!pen) partes.push(no('p', 'member-note', SEM_PENALIDADES))
+    else if (!sinal && !pen.itens.length) {
       const nada = no('div', 'automatic')
-      nada.append(icone('shield-check'), m && pen ? 'Nenhuma penalidade ou revisão registrada.' : pen ? 'Nenhuma penalidade registrada.' : 'Nenhuma revisão registrada.')
+      nada.append(icone('shield-check'), m ? 'Nenhuma penalidade ou revisão registrada.' : 'Nenhuma penalidade registrada.')
       partes.push(nada)
     }
     return partes
@@ -443,10 +446,11 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     if (item?.pendente) caixa.append(no('p', null, 'Aguardando análise'))
     else if (alertas.length) caixa.append(no('p', null, 'Alerta ainda sem revisão.'))
     if (u) caixa.append(no('p', null, `Última decisão: ${rotuloDaRevisao(u)}, em ${quando(u.criado_em)}.${u.motivo ? ' Motivo: ' + u.motivo : ''}`))
-    if (item?.pendente) {
+    const busca = item?.pendente && buscaNaFila(item, alertas)
+    if (busca) {
       const b = botao('btn', 'Analisar na moderação', icone('arrow-up-right'))
       b.id = 'go-queue'
-      b.addEventListener('click', () => analisar(item, alertas))
+      b.addEventListener('click', () => analisar(item.tipo, busca))
       caixa.append(b)
     }
     const t = item?.deslocamento
@@ -459,10 +463,14 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     return caixa
   }
   // O caso de fraude é da ocorrência, não da conta: a fila só o encontra pelo protocolo.
-  function analisar(item, alertas) {
-    const daFraude = () => alertas.flatMap((a) => a.ocorrencias).find((o) => item.item === 'fraude:' + o.problema_id)
-    const o = item.tipo === 'fraude' ? daFraude() : null
-    prepararFila({ tipo: item.tipo, busca: item.tipo === 'conta' ? nomeDoAutor(conta) : o ? protocoloTexto(o.protocolo) : '' })
+  // Sem o que buscar, a fila abriria inteira, como se fosse a desta conta: o botão não aparece.
+  function buscaNaFila(item, alertas) {
+    if (item.tipo === 'conta') return nomeDoAutor(conta)
+    const o = alertas.flatMap((a) => a.ocorrencias).find((x) => item.item === 'fraude:' + x.problema_id)
+    return o ? protocoloTexto(o.protocolo) : null
+  }
+  function analisar(tipo, busca) {
+    prepararFila({ tipo, busca })
     fechar()
     navegar('moderacao', { bairro: null, categoria: null })
   }
