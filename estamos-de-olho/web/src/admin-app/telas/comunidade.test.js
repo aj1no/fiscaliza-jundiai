@@ -279,12 +279,14 @@ describe('falhas, perfil e exportação', () => {
     lista = (a) => ({ itens: a.p_pagina > 1 ? [] : [conta(1), conta(2)], total: 2, agora: AGORA })
     expect(await perfis[0].contaNa(11)).toMatchObject({ n: 2, total: 2, item: { conta_id: id(2) } })
   })
-  it('o diálogo de exportar diz o que as contagens incluem; o das outras áreas, não', () => {
+  it('o diálogo de exportar diz o que as contagens incluem; o das outras áreas, não', async () => {
     const op = { dados: {}, can: () => true, recorte: { de: '2025-12-23', ate: '2026-12-22' }, filtros: {}, total: 3, avisar() {} }
     abrirExportacao({ ...op, area: 'comunidade', tipo: 'diretorio' })
     expect(document.querySelector('dialog').textContent).toContain('Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data.')
-    fecharTodos()
+    fecharTodos(); await assentar()
+    expect(document.querySelector('dialog')).toBe(null)
     abrirExportacao({ ...op, area: 'geral' })
+    expect(document.querySelector('dialog').textContent).toContain('Exportar dados')
     expect(document.querySelector('dialog').textContent).not.toContain('desde o cadastro')
   })
   it('exporta o filtro da tela, com o nome do bairro', async () => {
