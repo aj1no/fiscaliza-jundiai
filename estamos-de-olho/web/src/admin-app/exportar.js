@@ -62,9 +62,10 @@ function valorDe(coluna, linha) {
 export const EXIBICOES = { acompanhadas: 'Acompanhando', sinalizadas: 'Sinalizadas para revisão', com_foto: 'Com foto' }
 const soDaLista = ({ busca, dias_sem_resolucao, exibir }) => ({ busca, dias_sem_resolucao, exibir: EXIBICOES[exibir] ?? null })
 
-// O diretório tem filtros próprios e nenhum período: as contagens são sempre dos últimos 365 dias.
+// O diretório tem filtros próprios e nenhum período escolhido: a nota diz de quando é cada contagem, no diálogo e no JSON.
+const NOTA_DO_DIRETORIO = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data.'
 const doRecorte = (area, recorte, filtros, bairro) => (area === 'comunidade'
-  ? { bairro, situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca }
+  ? { bairro, situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
   : {
     de: recorte.de,
     ate: recorte.ate,
@@ -189,7 +190,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
   salvar.append(icone('download'), texto)
   salvar.disabled = total === 0
   let gerando = false
-  const { fechar } = abrirDialogo({ titulo: 'Exportar dados', corpo: [p, ...(tipos.length > 1 ? [lTipo] : []), lFormato, nota, erro, salvar], aoFechar: () => controle.abort() })
+  const { fechar } = abrirDialogo({ titulo: 'Exportar dados', corpo: [p, ...(pessoas ? [no('p', null, NOTA_DO_DIRETORIO)] : []), ...(tipos.length > 1 ? [lTipo] : []), lFormato, nota, erro, salvar], aoFechar: () => controle.abort() })
 
   salvar.addEventListener('click', async () => {
     if (gerando) return

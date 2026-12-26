@@ -493,8 +493,5 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é d
 | Exportar | "N perfis de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta." (o do kit, sem "simulados"); sem o total, "Perfis de todas as páginas do filtro atual. …" |
 | Exportar | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8 separado por ponto e vírgula." |
 | Filtro de bairro, quando o nome do escolhido não está na lista; também no JSON | "Bairro selecionado" |
-
-**Duas notas ainda sem texto,** porque a proposta não era verdadeira em todos os casos:
-
-- **Mapa com a lista cortada (mais de 500 atividades).** O servidor manda as 500 mais recentes, mas a lista de datas inclui os dias de alerta mais velhos, e cada dia mostra todas as atividades com local daquele dia. Dizer que o mapa usa só as 500 seria falso. Por ora a tela não diz que a lista foi cortada.
-- **Exportação.** Relatos, Apoios e Consertos são dos últimos 365 dias. Emblemas contam desde o cadastro, e Penalidades são de qualquer data. Dizer que "as contagens são dos últimos 365 dias" seria falso. Por ora nem o diálogo nem o arquivo dizem o período.
+| Perfil, Mapa, em Tudo, com a lista cortada (mais de 500 atividades) | "A lista de datas vem das N atividades mais recentes de M e dos alertas. Apoios não têm ponto no mapa." |
+| Exportar, no diálogo e no campo `nota` do JSON | "Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data." |

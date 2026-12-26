@@ -386,7 +386,9 @@ export function abrirPerfil(primeiro, { n, total, contaNa, dados, cliente, can, 
     const contagens = { tudo: relatos + confirmacoes + apoios, relatos, apoios, consertos: confirmacoes }
     const nada = () => (grupo === 'tudo' ? 'Sem atividades nos últimos 365 dias.' : contagens[grupo] ? `Nenhuma atividade deste tipo entre as ${numero(r.itens.length)} mais recentes.` : 'Sem atividades deste tipo nos últimos 365 dias.')
     lugar.append(...(itens.length ? dela.geo.pintar(itens, filtro, grupo === 'tudo') : [vazio(nada())]))
-    return [pintarGrupos(contagens), lugar]
+    // Só em Tudo os dias de alerta entram na lista de datas.
+    const cortou = grupo === 'tudo' && r.total > r.itens.length ? no('p', 'member-note', `A lista de datas vem das ${numero(r.itens.length)} atividades mais recentes de ${numero(r.total)} e dos alertas. Apoios não têm ponto no mapa.`) : null
+    return [pintarGrupos(contagens), lugar, cortou]
   }
 
   // ===== emblemas =====

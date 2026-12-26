@@ -280,6 +280,7 @@ async function diretorio({ page, base, quem }) {
     const o = ultimaExportacao()
     igual(`${nome}: auditoria`, [o.fases, o.atores, o.linhas, o.area, o.tipo], [['solicitada', 'concluida'], [quem], esperadas.length, 'comunidade', 'diretorio'])
     const j = JSON.parse((await baixarPelaTela(page, { formato: 'json' })).bytes.toString('utf8'))
+    conferir(`${nome}: no JSON, a nota do que as contagens incluem`, /365 dias.*relatos ocultos.*desde o cadastro.*qualquer data/.test(j.nota))
     igual(`${nome}: no JSON, os filtros da tela e as mesmas linhas`, [j.tela, j.bairro, j.situacao, j.busca, j.dados.length], ['comunidade', f.bairro ? bairro[1] : null, f.situacao ? 'Banida' : null, null, esperadas.length])
     igual(`${nome}: CSV e JSON iguais`, j.dados.map((l) => Object.values(l).map((v) => String(comoCelula(v)))), dados)
   }

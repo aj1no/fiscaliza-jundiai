@@ -260,6 +260,7 @@ describe('mapa e moderação', () => {
   const comAlerta = (extra = {}) => { const certo = responder; responder = (n, a) => (n === 'admin_perfil' ? perfil(1, { situacao: 'em_analise', moderacao: { alertas: [ALERTA], item_fila: { item: 'conta:' + id(1), tipo: 'conta', causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico', pendente: true, deslocamento: DESLOCAMENTO }, ultima_revisao: null, ...extra } }) : certo(n, a)) }
   it('o mapa é por dia, uma leitura por abertura; apoio não tem local; trocar de aba solta o mapa', async () => {
     await abrir(); await aba('Mapa')
+    expect(corpo()).not.toContain('A lista de datas')
     expect(dlg().querySelector('select#point-day').children.map((o) => o.textContent)).toEqual(['21/12/2026', '20/12/2026 · Dia do alerta'])
     await grupo('apoios')
     expect(corpo()).toContain('Nenhuma atividade com local neste grupo.')
@@ -297,7 +298,12 @@ describe('mapa e moderação', () => {
   it('lista do mapa cortada: o tipo com atividade fora da lista não é "sem atividades"', async () => {
     const certo = responder
     responder = (n, a) => (n === 'admin_conta_atividade' ? { ...ATIVIDADE, contagens: { relatos: 5, confirmacoes: 0, apoios: 501, alertas: 0 }, alertas: [], total: 506, itens: [EVENTOS[0]] } : certo(n, a))
-    await abrir(); await aba('Mapa'); await grupo('relatos')
+    const nota = 'A lista de datas vem das 1 atividades mais recentes de 506 e dos alertas. Apoios não têm ponto no mapa.'
+    await abrir(); await aba('Mapa')
+    expect(corpo()).toContain(nota)
+    await grupo('relatos')
+    // Num tipo só, os dias de alerta não entram na lista de datas: a nota não valeria.
+    expect(corpo()).not.toContain('A lista de datas')
     expect(corpo()).toContain('Relatos · 5')
     expect(corpo()).toContain('Nenhuma atividade deste tipo entre as 1 mais recentes.')
     expect(corpo()).not.toMatch(/Sem atividades|No mapa, as/)

@@ -9,6 +9,7 @@ const perfis = vi.hoisted(() => [])
 vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
 vi.mock('./perfil.js', () => ({ abrirPerfil: (item, op) => perfis.push({ item, ...op }) }))
 const { montarComunidade } = await import('./comunidade.js')
+const { abrirExportacao } = await import('../exportar.js')
 
 const AGORA = '2026-12-22T18:30:00Z'
 const id = (n) => String(n).padStart(8, '0') + '-0000-4000-8000-000000000000'
@@ -277,6 +278,14 @@ describe('falhas, perfil e exportação', () => {
     linhas()[9].disparar('click')
     lista = (a) => ({ itens: a.p_pagina > 1 ? [] : [conta(1), conta(2)], total: 2, agora: AGORA })
     expect(await perfis[0].contaNa(11)).toMatchObject({ n: 2, total: 2, item: { conta_id: id(2) } })
+  })
+  it('o diálogo de exportar diz o que as contagens incluem; o das outras áreas, não', () => {
+    const op = { dados: {}, can: () => true, recorte: { de: '2025-12-23', ate: '2026-12-22' }, filtros: {}, total: 3, avisar() {} }
+    abrirExportacao({ ...op, area: 'comunidade', tipo: 'diretorio' })
+    expect(document.querySelector('dialog').textContent).toContain('Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data.')
+    fecharTodos()
+    abrirExportacao({ ...op, area: 'geral' })
+    expect(document.querySelector('dialog').textContent).not.toContain('desde o cadastro')
   })
   it('exporta o filtro da tela, com o nome do bairro', async () => {
     await abrir()
