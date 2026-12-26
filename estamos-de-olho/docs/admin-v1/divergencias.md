@@ -146,8 +146,8 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 | `sem-icones-depois-do-clique` | estado | 06 | sai a chamada que desenha ícones depois do clique em "Taxa de resolução"; a referência fica no estado da imagem oficial |
 | `aba-expiradas` | dado | 07, 08 | "Expiradas" entra na lista de abas do kit (D13) |
 | `sem-rua` | dado e layout | 07, 08 | sai a linha da rua (D7) |
-| `apoios-do-banco` | dado | 07, 08 | nos registros mais novos, só os apoios que já aconteceram, como na semente (item 4) |
-| `foto-da-semente` | dado | 08 | a folha de fotos do kit dá lugar às fotos sintéticas do banco |
+| `apoios-do-banco` | dado | 07, 08, 19 | nos registros mais novos, só os apoios que já aconteceram, como na semente (item 4) |
+| `foto-da-semente` | dado | 08, 17, 19 | a folha de fotos do kit dá lugar às fotos sintéticas do banco |
 | `localizacao-sem-rua` | dado | 08 | sai a rua da linha de localização (D7) |
 
 Os três ajustes de contornos fazem a referência ler o mesmo banco que o produto, então a imagem sozinha não provaria um contorno errado. Isso é provado à parte: `scripts/admin-v1/contornos.test.js` compara o que o servidor entrega com o `bairros.json` do kit, nos 74 bairros, com limite de 0,00005°.
