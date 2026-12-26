@@ -9,10 +9,12 @@
 // 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela, e o protocolo de fora do período.
 // 8. Comunidade: o diretório inteiro e o filtrado, sem e-mail nem bairro; quem não tem a letra não exporta.
 // 9. Estatísticas: cada tipo contra o que o serviço responde à tela com os mesmos filtros e a mesma referência; quem só vê não exporta.
-// As datas são fixas, dentro da semente (o relógio não precisa ser fixado). O que a prova muda no banco volta.
+// As datas são fixas, dentro da semente. O relógio só é fixado entre o CSV e o JSON de "Ocorrências detalhadas" da lista: a
+// "Duração em dias" das que estão em aberto corre até agora. O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from '../previa.mjs'
+import { AGORA_FIXA, porRelogio, relogioFixado } from '../relogio.mjs'
 import { abrir, baixarPelaTela, contasDeTeste, criarConferencia, lerCSV, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
 import { comTrava } from './falhas.mjs'
 
@@ -164,10 +166,16 @@ async function todosOsTipos({ page, base, total, quem }, areas) {
       const paginas = []
       const ouvir = (r) => { if (r.url().endsWith('/rpc/admin_exportar')) paginas.push(r.postDataJSON().p_pagina) }
       page.on('request', ouvir)
-      const csv = await exportarEConferir(page, { area, tipo, formato: 'csv', total, quem })
-      page.off('request', ouvir)
+      const hora = area === 'lista' && tipo === 'all' ? relogioFixado() : null
+      let csv
+      let json
+      try {
+        if (hora) await porRelogio(AGORA_FIXA)
+        csv = await exportarEConferir(page, { area, tipo, formato: 'csv', total, quem })
+        page.off('request', ouvir)
+        json = await exportarEConferir(page, { area, tipo, formato: 'json', total, quem })
+      } finally { if (hora) await porRelogio(hora) }
       igual(`${area}/${tipo}: páginas pedidas`, paginas, tipo === 'all' ? Array.from({ length: Math.ceil(total / PAGINA) }, (_, i) => i + 1) : [1])
-      const json = await exportarEConferir(page, { area, tipo, formato: 'json', total, quem })
       igual(`${area}/${tipo}: CSV e JSON com as mesmas colunas`, csv.cabecalho, json.cabecalho)
       igual(`${area}/${tipo}: CSV e JSON com as mesmas linhas`, csv.dados, json.dados)
       operacoes.add(csv.operacao).add(json.operacao)
