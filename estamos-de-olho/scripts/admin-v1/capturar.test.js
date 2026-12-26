@@ -105,6 +105,26 @@ it('09 a 15: nada espera o proprietário, e o que ele aprovou em 25/12/2026 est�
   expect(COM_CENARIO).toHaveLength(6)
 })
 
+it('16 a 19: só os textos à espera do proprietário, cada um com a frase conferida, e nenhuma região livre', () => {
+  const e = lerExplicacoes()
+  const telas = ['16-comunidade', '17-perfil', '18-emblemas', '19-ficha-perfil']
+  const ids = (inverso) => telas.map((id) => pendentesDe(e, id, inverso).map((p) => p.id))
+  expect(ids(false)).toEqual([['busca-da-comunidade', 'nota-do-diretorio'], ['nota-do-resumo'], ['texto-do-livro'], []])
+  expect(ids(true)).toEqual(ids(false))
+  for (const id of telas) {
+    for (const inverso of [false, true]) {
+      expect(regioesDe(e, id, inverso)).toEqual([])
+      for (const p of pendentesDe(e, id, inverso)) expect([typeof p.texto, p.sem, p.fora_da_imagem], p.id).toEqual(['string', undefined, undefined])
+    }
+    expect(PAR_DEPOIS[id]).toBeUndefined()
+  }
+  // O espaço vazio que compensa uma nota aponta para a pendência dela: sai junto, quando o proprietário decidir.
+  for (const [id, ajuste, pendencia] of [['16-comunidade', 'lugar-da-nota-do-diretorio', 'nota-do-diretorio'], ['17-perfil', 'lugar-da-nota-do-resumo', 'nota-do-resumo']]) {
+    expect(ajustesDe(e, id).find((a) => a.id === ajuste).motivo).toContain(pendencia)
+    expect(pendentesDe(e, id).find((p) => p.id === pendencia).motivo).toContain(ajuste)
+  }
+})
+
 // Quem declara ajustes ou regiões para uma tela tem de tirá-la de PAR_DEPOIS: senão a execução completa a pularia.
 const comPar = (e) => Object.keys(PAR_DEPOIS).filter((id) => ajustesDe(e, id) || e.telas[id] || e.telas[id + '-inverso'])
 it('tela que fica para depois não tem ajuste nem região', () => {

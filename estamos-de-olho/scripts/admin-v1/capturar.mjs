@@ -28,6 +28,7 @@ import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from './previa.
 import { decodificar, lerPng } from './png.mjs'
 import { ajustarArquivo, errosDosAjustes, FOLHA, semTransicaoNosNomes } from './referencia.mjs'
 import { maisTipica } from './regioes.mjs'
+import { comunidadeDoBanco } from './comunidade-kit.mjs'
 import { moderacaoDoBanco } from './moderacao-kit.mjs'
 import { AGORA_FIXA_ISO, comRelogioFixo } from './relogio.mjs'
 import { CATEGORIAS, servirKit } from './semear.mjs'
@@ -73,7 +74,7 @@ function lerTextos(regioes) {
       if (c.width && !cortada(no.parentElement, x, y)) palavras.push({ texto: m[0], x: x + rolX, y: y + rolY })
     }
   }
-  const campos = [...document.querySelectorAll('input:not([type=checkbox])')].filter((i) => i.value).map((i) => ({ texto: i.value, c: i.getBoundingClientRect() }))
+  const campos = [...document.querySelectorAll('input:not([type=checkbox])')].map((i) => ({ texto: i.value || i.placeholder, c: i.getBoundingClientRect() })).filter((i) => i.texto)
   return Object.fromEntries(regioes.map((r) => {
     const aqui = palavras.filter((p) => p.x >= r.x && p.x < r.x + r.w && p.y >= r.y && p.y < r.y + r.h).map((p) => p.texto)
     const valores = campos.filter(({ c }) => r.x >= c.x && r.y >= c.y && r.x + r.w <= c.right && r.y + r.h <= c.bottom).map((i) => i.texto)
@@ -111,10 +112,6 @@ class TelaAusente extends Error {}
 // Telas que o painel já abre, mas cujo par com o kit é de um lote seguinte: sem ids, contam como ausentes, com o
 // motivo. Pedidas pelo id, são capturadas e comparadas.
 export const PAR_DEPOIS = {
-  '16-comunidade': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
-  '17-perfil': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
-  '18-emblemas': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
-  '19-ficha-perfil': 'a tela existe (lote 06B); o par com o kit é do lote 06C',
   '33-aprovacao': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
   '34-recusa': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
 }
@@ -131,6 +128,8 @@ const PASSOS_DO_PRODUTO = {
   '12-trecho': { steps: ['.travel-link'] },
   '13-suspender': { steps: ['[data-review] .btn:not(.travel-link)', '.pause-user'] },
   '15-reverter': { steps: ['[data-foco^="acao-"]'] },
+  '18-emblemas': { steps: ['[data-member] .member-name', '[data-mtab=emblemas]'] },
+  '19-ficha-perfil': { steps: ['[data-member] .member-name', '[data-mtab=atividades]', '[data-event]'] },
 }
 // O caminho da 09 rola a página até a linha: a referência ajustada vai pelo mesmo.
 const NOS_DOIS = ['09-revisao']
@@ -145,6 +144,8 @@ const contornosDoBanco = () => sqlDescartavel(`select jsonb_build_object('type',
 
 let folha // as fotos das provas na folha do kit, montada uma vez
 let fila // os dados do cenário, lidos uma vez por execução
+let comunidade // as contas da semente, lidas uma vez, com o relógio fixo
+const usaComunidade = (ajustes) => ajustes.some((x) => x.id === 'dados-da-comunidade')
 // Na memória da página: o MapLibre sem a transição dos nomes e, no kit ajustado, os textos declarados.
 async function prepararPagina(page, caso, alvo) {
   const ajustes = alvo === 'kit-ajustado' ? ajustesDe(lerExplicacoes(), caso.id) : []
@@ -158,6 +159,7 @@ async function prepararPagina(page, caso, alvo) {
   })
   if (alvo === 'kit-ajustado') await page.route('**/contornos-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: contornosDoBanco() }))
   if (ajustes.some((x) => x.id === 'dados-do-servidor')) await page.route('**/moderacao-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: (fila ??= moderacaoDoBanco()) }))
+  if (usaComunidade(ajustes)) await page.route('**/comunidade-do-banco.json', (rota) => rota.fulfill({ contentType: 'application/json', body: comunidade }))
   if (ajustes.some((x) => x.arquivo === FOLHA)) {
     const body = await (folha ??= folhaDoKit(CATEGORIAS))
     let pedida = false
@@ -372,8 +374,10 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso, ve
       throw new ErroCurto(`${caso.id}: o passo ${passo} falhou no kit`)
     }
   }
-  // No produto a ficha é lida do servidor, a foto é assinada e o mapa é baixado só então.
-  if (caso.dialog === 'sheet') {
+  // O perfil também: cada aba é lida ao abrir.
+  if (caso.dialog === 'member') await page.waitForSelector('#member .member-content:not([aria-busy])', { timeout: 20000 })
+  // No produto a ficha é lida do servidor, a foto é assinada e o mapa é baixado só então. A do perfil abre por cima dele.
+  if (await page.locator('#sheet[open]').count()) {
     await page.waitForSelector('#sheet .casebody:not([aria-busy])', { timeout: 20000 })
     if (await page.locator('#sheet #smallmap').count()) await page.waitForSelector('#sheet .maplibregl-canvas', { timeout: 20000 })
     await page.waitForSelector('#sheet .photo[aria-busy]', { state: 'detached', timeout: 20000 })
@@ -394,7 +398,7 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso, ve
   if (info.title !== caso.title) throw new ErroCurto(`${caso.id}: abriu "${info.title}", esperado "${caso.title}"`)
   if (info.segredo) throw new ErroCurto(`${caso.id}: a segunda etapa está na tela; não gravo`)
   if (alvo === 'produto' && info.emails.some((e) => !e.endsWith('@teste.local'))) throw new ErroCurto(`${caso.id}: há e-mail fora de @teste.local; não gravo`)
-  const textos = alvo === 'produto' ? await page.evaluate(lerTextos, regioesDe(lerExplicacoes(), caso.id, inverso).filter((r) => r.texto !== undefined)) : undefined
+  const textos = alvo === 'produto' ? await page.evaluate(lerTextos, [...regioesDe(lerExplicacoes(), caso.id, inverso), ...pendentesDe(lerExplicacoes(), caso.id, inverso)].filter((r) => r.texto !== undefined)) : undefined
   const fullPage = !await page.locator('dialog[open]').count()
   if (!conferirPreparo().mapa && await page.locator('.maplibregl-map').count()) throw new ErroCurto(`${caso.id}: há mapa, e a transição dos nomes não foi achada no MapLibre`)
   await fotografar(page, arquivo, fullPage)
@@ -508,7 +512,13 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
         semearEquipeDoKit()
         browser = await comRelogioFixo(() => tirar(servidor.url, sessao, daSemente, () => semearAtividadesDoKit(), aoAbrir))
       }, { refazerContas: true })
-    } else if (daSemente.length) browser = await tirar(servidor.url, null, daSemente)
+    } else if (daSemente.length) {
+      // As contas são lidas como o painel as lê: com as contas de teste no lugar e na hora das capturas.
+      if (daSemente.some((c) => alvo === 'kit-ajustado' && usaComunidade(ajustesDe(lerExplicacoes(), c.id)))) {
+        await devolvendo(null, () => comRelogioFixo(() => { comunidade = comunidadeDoBanco() }))
+      }
+      browser = await tirar(servidor.url, null, daSemente)
+    }
   } finally { servidor.stop() }
   for (const { id } of results) {
     const arquivos = [join(destino, id + '.png'), ...Array.from({ length: vezes - 1 }, (_, i) => join(destino, 'rep', `${id}.${i + 1}.png`))]

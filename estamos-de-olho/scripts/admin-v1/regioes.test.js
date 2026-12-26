@@ -205,6 +205,18 @@ describe('comparar', () => {
     expect(de({ '22,12': 1 }, imagem({ '22,12': 0 }))).toMatchObject({ so: false, erros: ['pendência botao: 1 pixels não são os do kit sem #botao'] })
     expect(de({ '22,12': 0 }, null)).toMatchObject({ so: false, erros: ['pendência botao: falta a captura do kit sem #botao'] })
   })
+  it('pendência com texto: a frase, o fundo e a tinta também são conferidos, e uma diferença nova ali dentro não se esconde', () => {
+    const p = [{ id: 'nota', motivo: 'm', x: 10, y: 10, w: 10, h: 5, texto: 'nova' }]
+    const kit = imagem({ '12,12': 0, '13,12': 0 })
+    const de = (pontos, texto = 'nova', q = p) => { const i = imagem(pontos); return esperaDoDono(comparar(i, kit), q, i, [], {}, kit, { nota: texto }) }
+    expect(de({ '15,12': 0, '16,12': 0 })).toMatchObject({ pixels: 4, so: true, erros: [] })
+    expect(de({ '15,12': 0, '16,12': 0 }, 'outra')).toMatchObject({ so: false, erros: ['pendência nota: texto "outra", esperado "nova"'] })
+    expect(de({ '15,12': 90, '16,12': 90 }).erros[0]).toMatch(/^pendência nota: cores do texto/)
+    // Onde o kit não tem nada, a tinta é declarada.
+    const vazio = (q) => { const i = imagem({ '15,12': 0, '16,12': 0 }); return esperaDoDono(comparar(i, imagem()), q, i, [], {}, imagem(), { nota: 'nova' }).erros }
+    expect(vazio([{ ...p[0], tinta: [0, 0, 0] }])).toEqual([])
+    expect(vazio([{ ...p[0], tinta: [9, 9, 9] }])[0]).toMatch(/cores do texto/)
+  })
   it('tela que falta só numa repetição é falha intermitente, não tela ausente', () => {
     expect(ausenciaDe('01-geral', 'área em preparação', 0)).toEqual({ ausente: { id: '01-geral', motivo: 'área em preparação' } })
     expect(ausenciaDe('01-geral', 'área em preparação', 3)).toEqual({ erro: ['01-geral', 'falha intermitente: a captura principal saiu, e a repetição 3 não (área em preparação)'] })

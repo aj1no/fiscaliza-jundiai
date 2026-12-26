@@ -91,7 +91,7 @@ export function compararTudo({ ids = [], inverso = false, gravar = false } = {})
     const daPasta = (d) => { const f = join(d, id + '.png'); return existsSync(f) ? lerPng(f) : null }
     const pendentes = pendentesDe(explicacoes, id, inverso)
     const kitSem = Object.fromEntries(pendentes.filter((x) => x.sem).map((x) => [x.id, daPasta(join(ajustado, 'sem', x.id))]))
-    const { mapa, ...resto } = comPendentes(r, pendentes, p, ajustes ?? [], kitSem)
+    const { mapa, ...resto } = comPendentes(r, pendentes, p, ajustes ?? [], kitSem, k, captura.results.find((x) => x.id === id)?.textos)
     const oficial = inverso ? null : daPasta(oficiais)
     const simples = daPasta(kitDaqui)
     const entre = (a, b) => (a && b ? quantoDifere(a, b) : null)

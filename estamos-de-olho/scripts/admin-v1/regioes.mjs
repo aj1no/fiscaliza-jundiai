@@ -209,9 +209,11 @@ export function caixaDoQueFalta({ mapa }, largura) {
 // - x, y, w, h, ou `caixas: [[x, y, w, h], …]`: cada retângulo tem de ter diferença, senão é erro, dito com o nome;
 // - com `sem: '#botao'` (o painel não tem esse elemento do kit): o painel ali tem de ser igual, pixel a pixel, à captura do kit
 //   sem ele (`kitSem[id]`, tirada à parte). Assim se confere o que foi para o lugar dele;
+// - com `texto`, também a conferência de uma região de texto: o painel mostra ali essa frase, com o fundo e a tinta do kit (ou a
+//   `tinta` declarada). Assim uma diferença nova não se esconde embaixo da que espera resposta;
 // - ou `fora_da_imagem: true` e `ajuste`: a diferença não aparece na captura, e o ajuste com esse id a compensa no kit.
 // `so`: além delas, nada falta explicar.
-export function esperaDoDono(r, pendentes, produto, ajustes = [], kitSem = {}) {
+export function esperaDoDono(r, pendentes, produto, ajustes = [], kitSem = {}, kitDele = null, textos = {}) {
   if (!pendentes.length || !r.mapa) return null
   const { largura } = produto
   const erros = []
@@ -229,6 +231,10 @@ export function esperaDoDono(r, pendentes, produto, ajustes = [], kitSem = {}) {
     const aqui = partes.find((c) => dentro(c, p % largura, Math.floor(p / largura)))
     if (aqui) { dentroDelas++; aqui.n++ }
   })
+  for (const p of pendentes.filter((x) => x.texto !== undefined)) {
+    const errada = conferirRegiao(p, produto, kitDele, textos[p.id])
+    if (errada) erros.push(`pendência ${p.id}: ${errada}`)
+  }
   for (const c of partes) {
     if (!c.n) erros.push(`pendência sem diferença: ${c.id} (${c.x},${c.y})`)
     if (!c.sem) continue

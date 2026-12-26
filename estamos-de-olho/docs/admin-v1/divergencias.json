@@ -40,11 +40,9 @@
         {"id": "busca", "tipo": "texto", "motivo": "D7: a busca é por protocolo, bairro ou descrição; não há rua.", "arquivo": "dash.js", "de": "placeholder=\"Protocolo, rua ou bairro\"", "para": "placeholder=\"Protocolo, bairro ou descrição\""},
         {"id": "aba-expiradas", "tipo": "dado", "motivo": "D13: aba \"Expiradas\", que o kit não tem. Entra na lista de abas dele; a cor da bolinha é a região \"bolinha-expiradas\".", "arquivo": "dash.js", "de": "'Resolvidas','Recusadas'].map((label,j)", "para": "'Resolvidas','Recusadas','Expiradas'].map((label,j)"},
         {"id": "sem-rua", "tipo": ["dado", "layout"], "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "dash.js", "de": "bairros[x.b]+'</b><small class=\"street\" title=\"'+street(x)+'\">'+street(x)+'</small></td>", "para": "bairros[x.b]+'</b></td>"},
-        {"id": "apoios-do-banco", "tipo": "dado", "motivo": "Dado: na semente cada apoio fica 97 minutos depois do anterior (divergencias.md, item 4), e os que cairiam depois de agora não existem.", "arquivo": "dash.js", "de": "const seen=x=>(reportId(x)*7%13)+(x.initial.s===1?0:1)", "para": "const seen=x=>Math.min((reportId(x)*7%13)+(x.initial.s===1?0:1),Math.ceil((x.i*1440+minutesNow-regMinutes(x))/97)-1)"},
         {"id": "nota-lista", "tipo": "texto", "motivo": "Nota do plano: sai \"Fotos, endereços e relatos são ilustrativos\"; entram a recusa e a expiração.", "arquivo": "dash.js", "de": "'Duração até a resolução ou até hoje para casos pendentes. Apoios são registros de “Eu também vi”. Fotos, endereços e relatos são ilustrativos.'", "para": "'Duração até a resolução, a recusa ou a expiração, ou até agora para casos pendentes. Apoios são registros de “Eu também vi”.'"}
       ],
       "ficha": [
-        {"id": "foto-da-semente", "tipo": "dado", "motivo": "Dado: no lugar das fotos ilustrativas do kit, as fotos sintéticas que a semente pôs no banco.", "arquivo": "exemplos.png"},
         {"id": "etiqueta-da-foto", "tipo": "texto", "motivo": "\"Ilustrativa · IA\" é rótulo de simulação: a foto é a do relato.", "arquivo": "dash.js", "de": "'Foto ilustrativa · IA</span></button>'", "para": "'Foto do relato</span></button>'"}
       ],
       "sem-rua-na-ficha": [
@@ -104,6 +102,34 @@
       "reverter": [
         {"id": "autor-da-penalidade", "tipo": "dado", "motivo": "Nome real de quem aplicou, no lugar do nome fixo do kit.", "arquivo": "dash.js", "de": "definitivo')+'</b><small>Rodolfo · '+sanctionEnd(e.stamp)", "para": "definitivo')+'</b><small>'+e.autor+' · '+sanctionEnd(e.stamp)"},
         {"id": "efeito-da-reversao", "tipo": "texto", "motivo": "Texto da reversão aprovado pelo proprietário em 25/12/2026.", "arquivo": "dash.js", "de": "'<form id=\"revoke-form\"><p>A conta voltará a ter acesso imediatamente na simulação. O histórico será preservado.</p><label>Motivo da reversão<textarea required rows=\"3\" maxlength=\"500\" placeholder=\"Explique o que mudou após a revisão…\"></textarea></label><p role=\"alert\"></p><div class=\"row\"><button type=\"button\" class=\"btn\">Cancelar</button><button type=\"submit\" class=\"primary\" disabled>Confirmar reversão</button></div></form>'", "para": "'<form id=\"revoke-form\"><p>A conta volta a poder relatar, confirmar e responder perguntas na hora. O histórico é preservado.</p><label>Motivo da reversão<textarea required rows=\"3\" maxlength=\"500\" placeholder=\"Explique o que mudou após a revisão…\"></textarea></label><p role=\"alert\"></p><div class=\"row\"><button type=\"button\" class=\"btn\">Cancelar</button><button type=\"submit\" class=\"primary\" disabled>Confirmar reversão</button></div></form>'"}
+      ],
+      "apoios": [
+        {"id": "apoios-do-banco", "tipo": "dado", "motivo": "Dado: na semente cada apoio fica 97 minutos depois do anterior (divergencias.md, item 4), e os que cairiam depois de agora não existem.", "arquivo": "dash.js", "de": "const seen=x=>(reportId(x)*7%13)+(x.initial.s===1?0:1)", "para": "const seen=x=>Math.min((reportId(x)*7%13)+(x.initial.s===1?0:1),Math.ceil((x.i*1440+minutesNow-regMinutes(x))/97)-1)"}
+      ],
+      "fotos": [
+        {"id": "foto-da-semente", "tipo": "dado", "motivo": "Dado: no lugar das fotos ilustrativas do kit, as fotos sintéticas que a semente pôs no banco.", "arquivo": "exemplos.png"}
+      ],
+      "comunidade": [
+        {"id": "dados-da-comunidade", "tipo": "dado", "motivo": "Mesmas contas dos dois lados: as que o servidor entrega na primeira página, com a semente (scripts/admin-v1/comunidade-kit.mjs), no lugar dos nomes fictícios do kit. Quem desenha continua sendo o código do kit.", "arquivo": "dash.js", "de": "const community={q:'',district:-1,filter:'',sort:'last',members:[]}", "para": "const community={q:'',district:-1,filter:'',sort:'last',members:[]},doServidor=await (await fetch('comunidade-do-banco.json')).json()"},
+        {"id": "contas-do-servidor", "tipo": "dado", "motivo": "Dado: de cada conta vêm o número, o apelido (D9), a situação, o que ela fez e o progresso nos emblemas. A ocorrência de cada atividade é a do kit, achada pelo protocolo; as metas, os nomes e a ordem dos emblemas também são os do kit.", "arquivo": "dash.js", "de": "community.members=membersData()", "para": "community.members=doServidor.contas.map(u=>{const events=u.events.map(e=>({...e,y:db.find(x=>x.id===e.id)})),reports=events.filter(e=>!e.type),fixed=events.filter(e=>e.type===2).length,badges=u.badges.map(b=>{const rule=especialidades[b.codigo];return {...b,rule,title:catalogo.selos.find(s=>s.codigo===b.codigo).nome,src:rule.unica?'primeiro_relato.svg':'niveis/'+b.codigo+'-'+Math.max(1,b.nivel)+'.svg'}}).sort((a,b)=>b.nivel-a.nivel||b.count-a.count);return {...u,events,reports,fixed,supports:events.length-reports.length-fixed,penalties:Array(u.penalties).fill({}),badges,earned:badges.filter(b=>b.nivel),last:events[0]}});community.members.length=doServidor.total"},
+        {"id": "indicadores-do-servidor", "tipo": "dado", "motivo": "Dado: os quatro números são os do servidor, que conta todas as contas do banco.", "arquivo": "dash.js", "de": "all.length,'Todas as contas'],['activity','Participantes ativos',all.filter(u=>u.last?.i<30).length,'Últimos 30 dias'],['badge-check','Confirmações',all.reduce((v,u)=>v+u.fixed,0),'De consertos em 365 dias'],['award','Com emblemas',all.filter(u=>u.earned.length).length,", "para": "doServidor.resumo.contas,'Todas as contas'],['activity','Participantes ativos',doServidor.resumo.ativos_30d,'Últimos 30 dias'],['badge-check','Confirmações',doServidor.resumo.confirmacoes_365d,'De consertos em 365 dias'],['award','Com emblemas',doServidor.resumo.com_emblemas,"},
+        {"id": "ordem-da-comunidade", "tipo": "dado", "motivo": "Dado: a ordem e o total são os do servidor. Só a primeira página tem contas; o resto só conta no rodapé.", "arquivo": "dash.js", "de": "rows.sort((u,v)=>score(v)-score(u)||v.events.length-u.events.length||u.user-v.user)\r\n const lines=rows.slice(page*10", "para": "rows=members\r\n const lines=rows.slice(page*10"},
+        {"id": "avatar-da-conta", "tipo": "dado", "motivo": "Dado: a cor do avatar sai do número da conta, pela mesma conta do kit (resto por 5), e a inicial é a do apelido.", "arquivo": "dash.js", "de": "function avatar(u){", "para": "function avatar(u){\r\n u={...u,user:u.cor,name:u.iniciais}"}
+      ],
+      "nota-do-diretorio": [
+        {"id": "lugar-da-nota-do-diretorio", "tipo": "layout", "motivo": "A nota que espera o proprietário (pendência \"nota-do-diretorio\") ocupa mais linhas. No kit entra um espaço vazio com a altura dela, para a página ter o mesmo tamanho.", "arquivo": "dash.js", "de": "info('Perfis fictícios · Atividades dos últimos 365 dias. O filtro de bairro inclui quem participou na região. A tabela mostra o bairro da última atividade.')", "para": "info('Perfis fictícios · Atividades dos últimos 365 dias. O filtro de bairro inclui quem participou na região. A tabela mostra o bairro da última atividade.<svg width=\"0\" height=\"41\"></svg>')"}
+      ],
+      "perfil": [
+        {"id": "rodape-do-perfil", "tipo": "dado", "motivo": "Sai \"Dados simulados\": rótulo de simulação.", "arquivo": "dash.js", "de": "' perfis · Dados simulados</small><button class=\"btn\" data-move=\"1\" '", "para": "' perfis</small><button class=\"btn\" data-move=\"1\" '"},
+        {"id": "sem-foto-ia", "tipo": "dado", "motivo": "Sai \"Foto IA\": a foto é a do relato.", "arquivo": "dash.js", "de": "bairros[y.b]+' · '+y.id+(withPhoto(y)?' · Foto IA':'')+'</small>", "para": "bairros[y.b]+' · '+y.id+'</small>"},
+        {"id": "sem-participacao-por-bairro", "tipo": ["layout", "dado"], "motivo": "D8: o perfil não diz em que bairros a pessoa mais participa. Sai o quadro inteiro, e o que vem embaixo sobe.", "arquivo": "dash.js", "de": "'</section><section class=\"member-places\"><div class=\"row\"><h3>Participação por bairro</h3><button data-mtab=\"2\">Mapa '+icon('map')+'</button></div>'+dist.slice(0,3).map(d=>'<div class=\"row\"><span>'+d.name+'</span><b>'+d.q+'</b></div><progress max=\"'+dist[0].q+'\" value=\"'+d.q+'\"></progress>').join('')+(!dist.length?'<p>Sem registros.</p>':'')+'</section><button class=\"member-pen\" data-mtab=\"4\">'", "para": "'</section><button class=\"member-pen\" data-mtab=\"4\">'"}
+      ],
+      "nota-do-resumo": [
+        {"id": "lugar-da-nota-do-resumo", "tipo": "layout", "motivo": "A nota que espera o proprietário (pendência \"nota-do-resumo\") empurra o que vem embaixo. No kit entra um espaço vazio com a altura dela, para o resto ser comparado a 0 px.", "arquivo": "dash.js", "de": "'</div><div class=\"profile-grid\"><section>", "para": "'</div><svg width=\"0\" height=\"25.2\"></svg><div class=\"profile-grid\"><section>"}
+      ],
+      "ficha-do-perfil": [
+        {"id": "autor-do-relato", "tipo": "dado", "motivo": "Dado: o número da conta que fez o relato é o do servidor.", "arquivo": "dash.js", "de": "'Relato original · Conta #'+x.user", "para": "'Relato original · Conta #'+doServidor.autores[x.id]"},
+        {"id": "ponto-do-relato", "tipo": "texto", "motivo": "Sai \"Ponto simulado\": rótulo de simulação. O ponto é o do relato.", "arquivo": "dash.js", "de": "'</p><div id=\"smallmap\"></div><small>GeoJundiaí · © OpenStreetMap · Ponto simulado</small>'", "para": "'</p><div id=\"smallmap\"></div><small>GeoJundiaí · © OpenStreetMap</small>'"}
       ]
     },
     "telas": {
@@ -113,15 +139,19 @@
       "04-calor": ["menu", "contagem", "mapa", "pontos"],
       "05-bairros": ["menu", "contagem", "mapa", "pontos", "bairros"],
       "06-resolucao": ["menu", "contagem", "mapa", "pontos", "bairros", "taxa"],
-      "07-ocorrencias": ["menu", "contagem", "lista"],
-      "08-ficha": ["menu", "contagem", "lista", "pontos", "ficha", "sem-rua-na-ficha"],
-      "09-revisao": ["menu", "contagem", "lista", "pontos", "ficha", "sem-rua-na-ficha", "recusa"],
+      "07-ocorrencias": ["menu", "contagem", "lista", "apoios"],
+      "08-ficha": ["menu", "contagem", "lista", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha"],
+      "09-revisao": ["menu", "contagem", "lista", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha", "recusa"],
       "10-moderacao": ["menu", "do-servidor", "sem-exportar", "fila"],
       "11-contas": ["menu", "do-servidor", "sem-exportar", "fila"],
       "12-trecho": ["menu", "do-servidor", "sem-exportar", "fila", "conta"],
       "13-suspender": ["menu", "do-servidor", "fila", "ficha-do-servidor", "sem-rua-na-ficha"],
       "14-penalidades": ["menu", "do-servidor", "sem-exportar", "penalidades"],
       "15-reverter": ["menu", "do-servidor", "sem-exportar", "penalidades", "reverter"],
+      "16-comunidade": ["menu", "contagem", "comunidade", "nota-do-diretorio"],
+      "17-perfil": ["menu", "contagem", "fotos", "comunidade", "perfil", "nota-do-resumo"],
+      "18-emblemas": ["menu", "contagem", "comunidade", "perfil"],
+      "19-ficha-perfil": ["menu", "contagem", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha", "comunidade", "perfil", "ficha-do-perfil"],
       "35-geral-escuro": ["menu", "contagem", "geral"],
       "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"]
     }
@@ -221,5 +251,19 @@
     ],
     "15-reverter-inverso": []
   },
-  "pendentes": {}
+  "pendentes": {
+    "16-comunidade": [
+      {"id": "busca-da-comunidade", "motivo": "Texto da busca (lista do lote 06B, texto 1), à espera do proprietário. No kit: \"Buscar nome ou número da conta\".", "x": 357, "y": 155, "w": 172, "h": 15, "texto": "Buscar apelido ou número da conta"},
+      {"id": "nota-do-diretorio", "motivo": "Nota sob o diretório (lista do lote 06B, texto 2), à espera do proprietário. É mais longa que a do kit e ocupa duas linhas; o ajuste \"lugar-da-nota-do-diretorio\" põe no kit um espaço vazio da mesma altura.", "x": 297, "y": 1220, "w": 1063, "h": 34, "texto": "Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data. “Com emblemas” não conta as contas banidas."}
+    ],
+    "17-perfil": [
+      {"id": "nota-do-resumo", "motivo": "Texto novo sob as contagens (lista do lote 06B, texto 6), à espera do proprietário. O kit não tem frase ali; ela desce o resto do resumo, e o ajuste \"lugar-da-nota-do-resumo\" põe no kit um espaço vazio da mesma altura.", "x": 232, "y": 370, "w": 848, "h": 13, "texto": "Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.", "tinta": [83, 111, 103]}
+    ],
+    "17-perfil-inverso": [
+      {"id": "nota-do-resumo", "motivo": "Texto novo sob as contagens (lista do lote 06B, texto 6), à espera do proprietário. O kit não tem frase ali; ela desce o resto do resumo, e o ajuste \"lugar-da-nota-do-resumo\" põe no kit um espaço vazio da mesma altura.", "x": 232, "y": 370, "w": 848, "h": 13, "texto": "Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.", "tinta": [178, 207, 195]}
+    ],
+    "18-emblemas": [
+      {"id": "texto-do-livro", "motivo": "Frase do livro de emblemas (lista do lote 06B, texto 10), à espera do proprietário. No kit: \"Progresso simulado com as atividades dos últimos 365 dias.\" A primeira palavra é a mesma nos dois, e fica fora do retângulo.", "x": 301, "y": 305, "w": 425, "h": 16, "texto": "desde o cadastro da conta, com as mesmas regras do aplicativo."}
+    ]
+  }
 }
