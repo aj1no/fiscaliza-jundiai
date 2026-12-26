@@ -451,3 +451,33 @@ Nenhuma.
 Quando houver, ficam em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
 Uma pendência pode pedir a captura do kit sem um elemento (pasta `sem/`, na área temporária). Essa captura é auxiliar: serve só para conferir o que foi para o lugar do elemento, e não é referência aprovada.
+
+## Lote 06, parte B (telas da Comunidade)
+
+As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit é do lote 06C. **Os textos novos abaixo são propostas: esperam a confirmação do proprietário.**
+
+### O que muda na imagem
+
+- **"Participação por bairro" não aparece no perfil** (D8), nem o bairro mais frequente. O filtro por bairro e o quadro "Por bairro" ficam.
+- **Mapa do perfil:** é o mapa por dia e por trecho já usado na Moderação, com a autoria só dos trechos (D3). Só aparece para quem lê Moderação.
+- **Apelido:** quem não tem aparece só como "Conta #número". Sem bairro, "Sem bairro".
+- **Conta banida:** emblemas com "—", porque o servidor não os calcula durante o banimento.
+- **Ficha aberta pelo perfil:** sem a caixa de revisão, com "Voltar ao perfil". Anterior e Próxima seguem as atividades filtradas, também de uma página para a outra.
+- **Exportar:** um conteúdo só, o diretório com os filtros da tela. Vai o número da conta; não vão bairro, e-mail nem telefone.
+- **Sem os textos de demonstração do kit.**
+
+### Textos novos
+
+| Onde | Texto |
+|---|---|
+| Busca | "Buscar apelido ou número da conta" |
+| Embaixo do diretório | "Relatos, consertos e apoios dos últimos 365 dias, incluindo os de ocorrências recusadas ou ocultas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data." |
+| "Por bairro" | "Autores de relatos nos últimos 365 dias. Selecione um bairro para ver essas contas."; vazio: "Nenhum relato nos últimos 365 dias." |
+| Perfil, Resumo | "Contagens dos últimos 365 dias, incluindo ações em ocorrências recusadas ou ocultas e confirmações anuladas. Emblemas têm regras próprias." |
+| Perfil, sem acesso a Ocorrências | "A ficha de cada ocorrência só abre para quem tem acesso a Ocorrências." |
+| Perfil, Emblemas | "Progresso desde o cadastro da conta, com as mesmas regras do aplicativo." |
+| Perfil de conta banida | "Os emblemas não são calculados enquanto a conta está banida. Se o banimento for revertido, eles voltam." |
+| Perfil, Resumo, sem acesso a Penalidades | "Sem revisão pendente" |
+| Perfil, Moderação | "Alerta ainda sem revisão."; "Nenhuma revisão registrada."; "Nenhuma penalidade registrada." |
+| Perfil, Mapa, com a lista cortada | "No mapa, as N atividades mais recentes de M." |
+| Exportar | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8 separado por ponto e vírgula." |
