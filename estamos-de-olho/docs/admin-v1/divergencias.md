@@ -527,3 +527,51 @@ Valem também os ajustes já usados nas outras telas (menu, contagem, apoios, po
 **Consertado:** a miniatura da foto, na lista de atividades, não tinha o contorno de 1 px do kit, e o recorte dela mudava a suavização das letras da lista inteira. Agora a foto é o fundo do quadro, como no kit.
 
 **Livro de emblemas e página Eu:** o `admin-v1:e4` (parte `emblemas`) abre as duas telas da mesma conta e compara nível e progresso dos 13 emblemas.
+
+## Lote 07, parte B (telas das Estatísticas e das recorrências)
+
+Os pares 20 a 23 são da parte C. Os textos abaixo esperam o proprietário.
+
+### O que muda na imagem
+
+| Onde | O que muda | Por quê |
+|---|---|---|
+| 20 a 23 | "Ocorrências recebidas", "Evolução das ocorrências", "Ver ocorrências", "Quando chegam as ocorrências?" no lugar de "relatos" | D24 |
+| 20 a 23 | saem "Dados simulados" e "Pontos simulados" | seriam falsos |
+| 20, 21 | a fatia e a linha "Expiradas" só aparecem quando há alguma num dos períodos | D13; sem elas a soma das situações não fecharia |
+| 20 | em 7 e 30 dias, os intervalos contam do fim do período; no kit, do começo | é a regra da Visão geral: o intervalo incompleto é o mais antigo, e a tela diz |
+| 20 a 22 | a nota do rodapé diz o que são participantes, que contas excluídas não entram e que recusadas ficam fora | é o que o servidor conta |
+| 23 | 622, 580 e 1.202 pares; no kit, 621, 584 e 1.205 | distância geodésica e ocorrências da semente, e não a conta aproximada do kit |
+| 23 | os lados do par mostram só o bairro, e sai "Repetições por rua" | D7 e D15: nenhum nome de rua |
+| 23 | sem acesso a Mapa, uma frase no lugar do mapa; sem acesso a Ocorrências, os lados do par não são botões | permissões |
+
+### O que o comportamento tem de diferente
+
+- **Período anterior sem registros:** o kit impede "Aplicar". Aqui a análise abre com "Sem comparação" e o motivo do servidor.
+- **Nenhum par no raio:** a tela passa sozinha para "Todos os pares" e avisa. A escolha da pessoa continua "Dentro", e trocar o raio volta a ela.
+- **Trocar raio, escopo ou filtro** mantém o par escolhido só se ele estiver no primeiro bloco da lista nova.
+- **Arquivo:** leva sempre o par automático, como no kit. Com outro conserto na tela, o diálogo diz isso. "Pontos e prazos" só é oferecido na aba Recorrências, onde o raio, o escopo e a ordem estão à vista.
+- **CSV:** a variação ("+30,9%", "-1 d") sai sem o apóstrofo que protege as outras células que começam por sinal. Só esse formato exato passa.
+
+### Textos novos
+
+| Onde | Texto |
+|---|---|
+| Rodapé das quatro abas | "Participantes são as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número. Recusadas não entram." |
+| Comparação, motivo | "O período anterior começa antes do primeiro registro (data)." ; no diálogo, com " A análise fica sem comparação." |
+| Comparação, motivo | "A referência começa antes do primeiro registro (data)." ; no diálogo, com " Escolha outra data ou selecione “Sem comparação”." |
+| Comparação, motivo | "A referência precisa terminar antes do período principal." e "A referência precisa ter a mesma duração do período principal." |
+| Dica sobre "Sem comparação" | "Este indicador é zero na referência." e "Este indicador não tem valor em um dos períodos." |
+| Recorrências, troca automática | "Nenhum par até R m; mostrando todos até 100 m." |
+| Recorrências, sem par nenhum | "Nenhum par neste recorte. Tente outro período." |
+| Recorrências, sem par nenhum | "Isso não quer dizer que nenhum problema voltou: um relato perto de um conserto recente costuma reabrir a mesma ocorrência, e aí não há par." |
+| "Como os pontos são comparados?" | o texto do kit, com "ocorrência" no lugar de "relato" e mais: "Uma ocorrência reaberta não forma par com ela mesma. Recusadas não entram." |
+| Recorrências, sem acesso a Mapa | "O mapa das recorrências só aparece para quem tem acesso a Mapa." |
+| Recorrências, falha nos outros consertos | "Os outros consertos não carregaram." e o motivo |
+| Ficha aberta por uma possível duplicata do par | "Fora do par" |
+| Ficha, sem acesso a Mapa | "Voltar às recorrências" |
+| Exportar | "O arquivo leva o par automático de cada ocorrência, e não o outro conserto escolhido na tela." |
+| Exportar, antes da hora | "Espere a análise carregar para exportar." e "A análise não carregou. Tente de novo antes de exportar." |
+| Erro, em todo o painel | "O servidor demorou demais para responder. Tente de novo." |
+
+**Provas no navegador:** `admin-v1:e5` (os números contra as tabelas, a comparação, o par, os atrasos e as permissões), e as partes novas do `admin-v1:e1` e do `admin-v1:e7`.
