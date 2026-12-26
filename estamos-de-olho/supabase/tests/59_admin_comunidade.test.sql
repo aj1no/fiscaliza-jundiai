@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(219);
+select plan(255);
 
 -- Comunidade (lote 06): indicadores, diretório, bairros, perfil, atividades, emblemas e exportação. Do cidadão, só apelido e número
 -- interno (D9), nunca o bairro mais frequente (D8).
@@ -162,8 +162,10 @@ select is(tests.erro_como('so59', $$ select admin_exportar(gen_random_uuid(), 'c
 select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname ~ '^admin_(comunidade|perfil)' and p.prosecdef
               and not has_function_privilege('anon', p.oid, 'execute') and has_function_privilege('authenticated', p.oid, 'execute')
               and p.proconfig @> array['search_path=public, app, extensions, pg_temp']), 6, 'as seis: security definer, search_path fixo, sem visitante');
-select is((select array_agg(p.proname::text) from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname ~ 'comunidade|perfil_(item|emblemas|moderacao|penalidades)|situacao_da_conta'
-              and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), null, 'funções internas: nenhum cliente executa');
+select is((select array_agg(p.proname::text || case when has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') then ' aberta' else '' end order by p.proname::text collate "C")
+             from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname ~ 'comunidade|exportacao_filtros|limpar_exportacoes'),
+          array['comunidade_atividades', 'comunidade_banida', 'comunidade_contas', 'comunidade_desde', 'comunidade_emblemas', 'comunidade_eventos', 'comunidade_exportar', 'comunidade_filtros', 'comunidade_moderacao',
+                'comunidade_top3', 'exportacao_filtros', 'exportacao_filtros_guardados', 'limpar_exportacoes'], 'funções internas: todas as do lote, e nenhum cliente executa');
 
 select tests.ator('tudo59');
 -- ===== indicadores: contados à parte, direto nas tabelas =====
@@ -182,6 +184,17 @@ select is(tests.chaves(tests.item('João_Ção')), array['apelido','apoios','con
 select is(tests.item('João_Ção') - array['conta_id', 'criado_em'], jsonb_build_object('apelido', 'João_Ção', 'situacao', 'regular', 'relatos', 3, 'apoios', 2, 'consertos', 1, 'emblemas', 1, 'penalidades', 0,
   'top3', '[{"codigo":"primeiro_relato","nivel":1}]'::jsonb,
   'ultima_atividade', jsonb_build_object('em', '2026-12-22 14:49-03'::timestamptz, 'bairro', (select nome from bairros where id = 2))), 'item: os valores');
+-- o que a pessoa fez conta mesmo quando a ação deixou de valer (R71)
+select tests.perfil('João_Ção')->'contagens' as fez, admin_comunidade_bairros() as bairros_antes, admin_comunidade_resumo() as resumo_antes \gset
+savepoint r71;
+update relatos set oculto = true where problema_id = tests.p(2);
+update confirmacoes_resolucao set zerada_em = app.agora() where usuario_id = tests.id('João_Ção');
+update problemas set status = 'expirado', analise_recusada_em = app.agora() where id = tests.p(4);
+select is(jsonb_build_array(tests.perfil('João_Ção')->'contagens', admin_comunidade_bairros(), admin_comunidade_resumo(), tests.item('João_Ção')->'relatos', tests.item('João_Ção')->'consertos'),
+          jsonb_build_array(:'fez'::jsonb, :'bairros_antes'::jsonb, :'resumo_antes'::jsonb, 3, 1), 'relato oculto, ocorrência recusada e confirmação anulada continuam contando');
+insert into confirmacoes_resolucao (problema_id, ciclo, usuario_id, criado_em) values (tests.p(5), 1, tests.id('João_Ção'), '2026-12-01 10:00-03');
+select is((tests.item('João_Ção')->>'consertos')::int, 2, 'confirmar de novo depois da contestação soma mais uma');
+rollback to savepoint r71;
 select is((tests.item('joao.b')->>'relatos')::int, 1, 'janela de 365 dias: o primeiro dia entra, o anterior não');
 select is(array[tests.item('Antiga')->>'relatos', to_jsonb((tests.item('Antiga')->'ultima_atividade'->>'em')::timestamptz) #>> '{}'], array['0', to_jsonb('2025-10-02 12:00-03'::timestamptz) #>> '{}'], 'última atividade: a de verdade, mesmo com mais de um ano');
 select is(tests.item('sub_x59')->'ultima_atividade', 'null'::jsonb, 'sem atividade: nula');
@@ -228,13 +241,20 @@ select is(tests.erro(format('select admin_comunidade_listar(%L, %L, %L)', f, o, 
 select is((tests.nomes())[1], 'João_Ção', 'recente: a última atividade primeiro');
 select is((tests.nomes('{}', 'participativos'))[1], 'João_Ção', 'participativos: mais relatos, apoios e consertos primeiro');
 select is((tests.nomes('{}', 'emblemas'))[1:2], array['Emblemas', 'João_Ção'], 'emblemas: quem tem mais primeiro');
+select is((tests.nomes('{}', 'emblemas'))[25:26], array['Banida', 'BanidaSemLinha'], 'emblemas: as banidas, sem número, depois das outras; entre elas, o total de atividades');
 select is((tests.nomes('{}', 'penalidades'))[1], 'Banida', 'penalidades: quem tem mais primeiro');
 -- 40 contas iguais em tudo: só o número interno desempata
 insert into perfis (id, apelido, criado_em) select ('59aaaaaa-0000-4000-8000-' || lpad(i::text, 12, '0'))::uuid, 'igual' || i, '2026-03-01' from generate_series(1, 40) i order by random();
 select is(tests.nomes('{"busca":"igual"}', o), (select array_agg('igual' || i order by i) from generate_series(1, 40) i), 'empate em quatro páginas, sem repetir nem faltar: ' || o)
   from unnest(array['recente', 'participativos', 'emblemas', 'penalidades']) o;
+-- três com a mesma última atividade e totais diferentes: o total desempata antes do número
+insert into vistos (problema_id, usuario_id, dia, criado_em)
+select tests.p(20 + k), tests.id('igual' || c), '2026-11-01', '2026-11-01 12:00-03' from (values (3, 1), (7, 2), (20, 3)) v(c, n) cross join lateral generate_series(1, n) k;
+select is(tests.nomes('{"busca":"igual"}', o), array['igual20', 'igual7', 'igual3'] || (select array_agg('igual' || i order by i) from generate_series(1, 40) i where i not in (3, 7, 20)), 'o total de atividades desempata antes do número: ' || o)
+  from unnest(array['recente', 'participativos', 'emblemas', 'penalidades']) o;
 select is(jsonb_array_length(tests.lista('{"busca":"igual"}', 'recente', p)->'itens'), n, 'página ' || p) from (values (1, 10), (4, 10), (5, 0), (2147483647, 0)) v(p, n);
 select is((tests.lista('{"busca":"igual"}', 'recente', 5)->>'total')::int, 40, 'além do fim: vazia, com o total');
+delete from vistos where usuario_id in (select id from perfis where apelido::text like 'igual%');
 delete from perfis where apelido::text like 'igual%';
 
 -- ===== por bairro =====
@@ -261,7 +281,17 @@ select is(((a).acao, (a).area, (a).objeto_tipo, (a).objeto_id, (a).contexto)::te
   from (select a from app.admin_auditoria a order by a.id desc limit 1) x;
 select is(tests.erro(format(c, u)), 'nao_encontrado', n || ': ' || q) from (values ('perfil', 'select admin_perfil(%L)'), ('atividades', 'select admin_perfil_atividades(%L, ''tudo'', 1)'), ('emblemas', 'select admin_perfil_emblemas(%L)')) f(n, c),
   (values ('conta excluída', :'u_exc'), ('conta que não existe', '59ffffff-0000-4000-8000-000000000000'), ('número nulo', null)) v(q, u);
-select is((select count(*)::int from app.admin_auditoria where objeto_id = :'u_exc'), 0, 'a tentativa de abrir a conta excluída não grava o número dela');
+create function tests.erro_inteiro(p_sql text) returns text language plpgsql as $$
+declare m text; d text; h text; c text; g text;
+begin
+  execute p_sql;
+  return 'ok';
+exception when others then
+  get stacked diagnostics m = message_text, d = pg_exception_detail, h = pg_exception_hint, c = column_name, g = constraint_name;
+  return concat_ws('|', sqlstate, m, d, h, c, g);
+end; $$;
+select is(tests.erro_inteiro(format(c, :'u_exc')), 'P0001|nao_encontrado||||', 'conta excluída: o erro inteiro não diz o número nem que ela existiu: ' || c)
+  from unnest(array['select admin_perfil(%L)', 'select admin_perfil_atividades(%L, ''tudo'', 1)', 'select admin_perfil_emblemas(%L)']) c;
 
 -- os blocos de cada permissão
 select is(tests.chaves(tests.perfil('Analisada')) && array['moderacao', 'penalidades'], false, 'só comunidade R: sem moderação nem penalidades') from tests.ator('so59');
@@ -305,6 +335,9 @@ select is((select count(distinct x->>'evento')::int from generate_series(1, 3) p
 select is(tests.erro(format('select tests.ativ(%L, %L, %L)', 'joao.b', t, p)), 'parametros_invalidos', 'atividades: recusa ' || n) from (values ('tipo', 'vistos', 1), ('tipo nulo', null, 1), ('página zero', 'tudo', 0), ('página nula', 'tudo', null)) v(n, t, p);
 delete from vistos where usuario_id = tests.id('sub_x59');
 
+select is((select array_agg(pf.apelido::text) from perfis pf join vivos v on v.id = pf.id cross join lateral (select admin_conta_atividade(v.id, 'tudo')->'contagens' as m, admin_perfil_atividades(v.id, 'tudo', 1)->'contagens' as c) x
+            where (x.m->'relatos', x.m->'apoios', x.m->'confirmacoes') is distinct from (x.c->'relatos', x.c->'apoios', x.c->'consertos')), null, 'a atividade da conta, na Moderação, conta a mesma janela em todas as contas');
+
 -- ===== emblemas =====
 create function tests.embl(p_apelido text, p_codigo text) returns jsonb language sql as $$ select x from jsonb_array_elements(admin_perfil_emblemas(tests.id(p_apelido))) x where x->>'codigo' = p_codigo $$;
 select is(jsonb_array_length(admin_perfil_emblemas(tests.id('sub_x59'))), 13, 'emblemas: os 13, também de quem não tem nenhum');
@@ -319,14 +352,32 @@ insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, cr
 select is(array[tests.embl('subax59', 'fiscal_do_bairro')->>'nivel', tests.embl('subax59', 'fiscal_do_bairro')->>'total'], array['0', '4'], 'fiscal do bairro: conta o bairro com mais, não a soma');
 insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em) select tests.id('subax59'), id, 1, 'relato', 10, '2026-05-01 12:00-03' from prob where n = 13;
 select is(array[tests.embl('subax59', 'fiscal_do_bairro')->>'nivel', tests.embl('subax59', 'fiscal_do_bairro')->>'total'], array['1', '5'], 'fiscal do bairro: cinco no mesmo bairro');
-select is((select count(*)::int from vivos v cross join lateral jsonb_array_elements(admin_perfil_emblemas(v.id)) x left join app.emblemas_nivel n on n.usuario_id = v.id and n.codigo = x->>'codigo'
+select is((select count(*)::int from vivos v join perfis pf on pf.id = v.id and not pf.banido cross join lateral jsonb_array_elements(admin_perfil_emblemas(v.id)) x left join app.emblemas_nivel n on n.usuario_id = v.id and n.codigo = x->>'codigo'
             where (x->>'nivel')::int <> coalesce(n.nivel, 0)), 0, 'níveis iguais a app.emblemas_nivel em todas as contas');
-select is((select count(*)::int from vivos v cross join lateral jsonb_array_elements(admin_perfil_emblemas(v.id)) x join app.emblemas_de(v.id) d on d.codigo = x->>'codigo'
+select is((select count(*)::int from vivos v join perfis pf on pf.id = v.id and not pf.banido cross join lateral jsonb_array_elements(admin_perfil_emblemas(v.id)) x join app.emblemas_de(v.id) d on d.codigo = x->>'codigo'
             where ((x->>'nivel')::int, (x->>'total')::int, (x->>'variedade')::int, (x->'proxima'->>'q')::int, (x->'proxima'->>'v')::int)
                   is distinct from (d.nivel, d.total, d.variedade, d.prox_quantidade, d.prox_variedade)), 0, 'e o livro é o da página Eu (app.emblemas_de)');
 select is(tests.item('Emblemas')->'top3', (select jsonb_agg(jsonb_build_object('codigo', x->'codigo', 'nivel', x->'nivel') order by o) from jsonb_array_elements(admin_perfil_emblemas(tests.id('Emblemas'))) with ordinality t(x, o) where o <= 3 and (x->>'nivel')::int > 0), 'top3: os primeiros do livro, só os conquistados');
 insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em) values (tests.id('BanidaSemLinha'), tests.p(1), 1, 'relato', 10, '2026-05-01 12:00-03');
-select is((select sum((x->>'nivel')::int)::int from jsonb_array_elements(admin_perfil_emblemas(tests.id('BanidaSemLinha'))) x), 0, 'conta banida: nenhum emblema guardado, como no aplicativo');
+-- a banida (R70): nulo, e não zero, em toda leitura; a reversão traz tudo de volta
+create function tests.sem_valor(p_apelido text) returns jsonb language sql as $$
+  select jsonb_build_object('lista', jsonb_build_array(i->'emblemas', i->'top3'), 'perfil', jsonb_build_array(p->'contagens'->'emblemas', p->'conquistas'), 'livro', admin_perfil_emblemas(tests.id(p_apelido)))
+    from (select tests.item(p_apelido) as i, tests.perfil(p_apelido) as p) x
+$$;
+create function tests.nulo() returns jsonb language sql as $$
+  select jsonb_build_object('lista', '[null,null]'::jsonb, 'perfil', '[null,null]'::jsonb, 'livro',
+    (select jsonb_agg(jsonb_build_object('codigo', e.codigo, 'nivel', null, 'total', null, 'variedade', null, 'proxima', null) order by e.ordem) from app.especialidades e))
+$$;
+select is(tests.sem_valor('BanidaSemLinha'), tests.nulo(), 'conta banida com pontos: emblemas, níveis, totais e metas nulos, com as chaves');
+select is((tests.perfil('BanidaSemLinha')->'contagens') ? 'emblemas' and tests.item('BanidaSemLinha') ? 'top3', true, 'conta banida: as chaves continuam no retorno');
+select tests.sem_valor('Emblemas') as emb_antes, admin_comunidade_resumo()->>'com_emblemas' as com_antes \gset
+select ok((:'emb_antes'::jsonb)->'lista'->>0 <> '0', 'antes do banimento, a conta tinha emblemas');
+select admin_penalidade_aplicar(tests.id('Emblemas'), 'banimento', null, 'Teste', gen_random_uuid());
+select is(tests.sem_valor('Emblemas'), tests.nulo(), 'banida agora: tudo nulo');
+select is((admin_comunidade_resumo()->>'com_emblemas')::int, :com_antes - 1, 'com_emblemas: a banida sai do indicador');
+select admin_penalidade_reverter(p.id, 'Teste', p.versao, gen_random_uuid()) from app.penalidade_ativa(tests.id('Emblemas')) p;
+select is(tests.sem_valor('Emblemas'), :'emb_antes'::jsonb, 'banimento revertido: os mesmos emblemas, níveis e totais de antes');
+select is((admin_comunidade_resumo()->>'com_emblemas')::int, :com_antes, 'com_emblemas: ela volta ao indicador');
 
 -- ===== a conta que se exclui no meio =====
 select tests.criar_usuario('SaiAgora', true, '2026-02-21 12:00-03') as u_sai \gset
@@ -362,6 +413,7 @@ select is((select count(distinct tests.exp('{}', p, 7)->>'impressao')::int from 
 select tests.exp()->>'impressao' as i0 \gset
 select tests.ev('sub_x59', 'v', 1, '2026-12-22 15:20-03');
 select isnt(tests.exp()->>'impressao', :'i0', 'exportação: uma atividade nova muda a impressão');
+select is((select l->'emblemas' from jsonb_array_elements(tests.exp()->'linhas') l where l->>'apelido' = 'BanidaSemLinha'), 'null'::jsonb, 'exportação: conta banida sem número de emblemas');
 select is((select array_agg(l->>'apelido' order by l->>'apelido' collate "C") from jsonb_array_elements(tests.exp('{"busca":"joao","situacao":"regular"}')->'linhas') l), array['João_Ção', 'joao.b'], 'exportação: segue os filtros');
 select is(tests.erro('select tests.exp(''{"situacao":"x"}'')'), 'parametros_invalidos', 'exportação: filtro inválido');
 select is(tests.erro(format('select admin_exportacao_registrar(gen_random_uuid(), %L, %L, %L, %L, %L, null)', a, t, 'csv', '{}', 'solicitada')), 'tipo_invalido', 'exportação: ' || a || ' não tem ' || t)
@@ -374,14 +426,59 @@ select tests.reg(:'o1', '{"busca":"fulano@exemplo.com","situacao":"regular"}');
 select tests.reg(:'o1', null, 'concluida', 0);
 select is((select array_agg(fase order by id) from app.admin_auditoria where operacao_id = :'o1'), array['solicitada', 'concluida'], 'exportação: as duas fases, sem duplicar');
 select is((select jsonb_agg(distinct contexto->'filtros') from app.admin_auditoria where operacao_id = :'o1'), '[{"conta":null,"bairro":null,"situacao":"regular","com_busca":true}]'::jsonb, 'exportação: a auditoria diz que houve busca, sem o texto');
-select ok(not exists (select 1 from app.admin_auditoria a where a::text ~ 'fulano') and not exists (select 1 from app.admin_operacoes o where o::text ~ 'fulano'), 'exportação: o texto da busca não fica em lugar nenhum');
+create function tests.com_texto() returns int language sql security definer as $$
+  select ((select count(*) from app.admin_auditoria a where a::text ~* 'fulano|joao') + (select count(*) from app.admin_operacoes o where o::text ~* 'fulano|joao'))::int
+$$;
+select is((select o.resultado - 'filtros' from app.admin_operacoes o where o.operacao_id = :'o1'), '{"area":"comunidade","tipo":"diretorio","formato":"csv","fim":"concluida"}'::jsonb, 'exportação: do pedido encerrado sai também a impressão do filtro');
+select tests.reg(:'o1', '{"busca":"fulano@exemplo.com","situacao":"regular"}');
+select is(tests.erro(format('select tests.reg(%L, %L)', :'o1', '{"situacao":"banida"}')), 'operacao_reutilizada', 'exportação: encerrada, ainda recusa outro pedido com o mesmo número');
+select is((select count(*)::int from app.admin_auditoria where operacao_id = :'o1'), 2, 'exportação: repetir a encerrada não grava de novo');
+-- a abandonada: a aba se fechou e ninguém disse que terminou
+select is((select schedule || ' | ' || command from cron.job where jobname = 'limpar-exportacoes'), '40 6 * * * | select app.limpar_exportacoes()', 'limpeza: cron de todo dia');
+select tests.em('2026-12-23 15:31-03');
+select gen_random_uuid() as o2, gen_random_uuid() as o3 \gset
+select tests.reg(:'o2', '{"busca":"joao"}');
+select admin_exportacao_registrar(:'o3', 'comunidade', 'diretorio', 'csv', '{"busca":"fulano"}', 'solicitada', null);
+insert into app.admin_operacoes (operacao_id, ator, acao, resultado, criado_em)
+select '59000000-0000-4000-8000-0000000000aa', auth.uid(), 'exportacao', '{"area":"lista","tipo":"all","formato":"csv","filtros":{"busca":"rua"},"pedido":"x"}', '2026-01-01';
+select tests.em('2026-12-24 15:30-03');
+select ok(tests.com_texto() >= 3, 'limpeza: antes dela, o texto das abandonadas está lá');
+select ok(app.limpar_exportacoes() >= 1, 'limpeza: encerra as de mais de um dia');
+select is((select count(*)::int from app.admin_operacoes o where o.criado_em < '2026-12-23 15:30-03' and o.resultado->>'area' = 'comunidade' and (not o.resultado ? 'fim' or o.resultado ? 'pedido' or o::text ~* 'fulano|joao')), 0, 'limpeza: nenhuma antiga fica aberta, com o texto ou com a impressão dele');
+select is((tests.pag(:'o2')->>'total')::int, 2, 'limpeza: a de 23h59 continua valendo, com a busca');
+select is(tests.erro(format('select tests.reg(%L, %L)', :'o2', '{"busca":"joao"}')), 'ok', 'limpeza: e repetir o pedido dela também');
+select tests.reg(:'o2', null, 'concluida', 2);
+select is((select array_agg(fase order by id) from app.admin_auditoria where operacao_id = :'o2'), array['solicitada', 'concluida'], 'limpeza: ela termina normalmente');
+select tests.em('2026-12-24 15:31-03');
+select is(app.limpar_exportacoes(), 1, 'limpeza: com um dia completo, a outra é encerrada');
+select is((select o.resultado->>'fim' from app.admin_operacoes o where o.operacao_id = :'o3'), 'abandonada', 'limpeza: fica como abandonada');
+select is(tests.com_texto(), 0, 'limpeza: o texto da busca não fica em lugar nenhum');
+select is(tests.erro(format('select tests.pag(%L)', :'o3')), 'exportacao_nao_registrada', 'limpeza: a encerrada não se lê, em vez de sair sem o filtro');
+select is(array(select fase from app.admin_auditoria where operacao_id = :'o3'), array['solicitada'], 'limpeza: a auditoria não ganha um fim que ninguém viu');
+select is(app.limpar_exportacoes(), 0, 'limpeza: repetir não faz nada');
+select is((select o.resultado from app.admin_operacoes o where o.operacao_id = '59000000-0000-4000-8000-0000000000aa'), '{"area":"lista","tipo":"all","formato":"csv","filtros":{"busca":"rua"},"pedido":"x"}'::jsonb, 'limpeza: as outras áreas não mudam');
+select tests.em('2026-12-22 15:30-03');
 select is(tests.erro(format('select tests.pag(%L)', :'o1')), 'exportacao_nao_registrada', 'exportação: concluída não se lê de novo');
 
 -- ===== nada além de apelido e número =====
 select tests.ator('tudo59');
 select ok(strpos(tests.lista()::text || tests.lista('{}', 'recente', 2)::text || tests.lista('{}', 'recente', 3)::text || (select string_agg(admin_perfil(id)::text || admin_perfil_atividades(id, 'tudo', 1)::text, '') from vivos), '@teste.local') = 0, 'nenhum e-mail na lista, nos perfis e nas atividades');
 select ok(not exists (select 1 from app.admin_auditoria a where a.area = 'comunidade' and (a::text ~ '@teste' or a::text ~* 'jo[ãa]o')), 'nenhum e-mail nem apelido na auditoria da Comunidade');
-select ok(strpos((select string_agg(admin_perfil(id)::text, '') from vivos), 'participacao_bairros') = 0, 'o bairro mais frequente não sai do servidor (D8)');
+-- D8: toda chave com "bairro", em qualquer nível da resposta, tem de ser uma destas
+create function tests.chaves_bairro(p jsonb) returns text[] language sql as $$
+  with recursive n(caminho, v) as (
+    select '', p
+    union all
+    select n.caminho || f.k, f.v from n cross join lateral (
+      select '.' || e.key as k, e.value as v from jsonb_each(case when jsonb_typeof(n.v) = 'object' then n.v else '{}' end) e
+      union all select '[]', a from jsonb_array_elements(case when jsonb_typeof(n.v) = 'array' then n.v else '[]' end) a) f
+  )
+  select coalesce(array_agg(distinct caminho order by caminho), '{}') from n where caminho ~* '(bairro|regi)[^.]*$'
+$$;
+select is(tests.chaves_bairro((select jsonb_agg(admin_perfil(id)) from vivos)), array['[].recentes[].bairro'], 'D8, perfil: só o bairro de cada atividade');
+select is(tests.chaves_bairro((select jsonb_agg(admin_perfil_atividades(id, 'tudo', 1)) from vivos)), array['[].itens[].bairro'], 'D8, atividades: só o bairro de cada uma');
+select is(tests.chaves_bairro((select jsonb_agg(tests.lista('{}', 'recente', p)) from generate_series(1, 3) p)), array['[].itens[].ultima_atividade.bairro'], 'D8, lista: só o bairro da última atividade');
+select is(tests.chaves_bairro((select jsonb_agg(admin_perfil_emblemas(id)) from vivos)), '{}', 'D8, emblemas: nenhum bairro, nem no Fiscal do bairro');
 
 select * from finish();
 rollback;

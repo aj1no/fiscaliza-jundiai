@@ -2,6 +2,10 @@
 -- do diretório. Do cidadão, só apelido e número interno, e a conta excluída não entra em nenhuma leitura (D9). O bairro em que a
 -- pessoa mais participa não existe em nenhuma resposta (D8).
 -- "Últimos N dias" são N dias inteiros de America/Sao_Paulo, contando hoje.
+-- As contagens são do que a pessoa fez (R71): entram o relato oculto, a ação em ocorrência recusada ou marcada como falsa e a confirmação
+-- depois anulada por contestação. Quem confirma, é contestado e confirma de novo soma duas confirmações.
+-- Conta banida (R70): emblemas, níveis, totais e metas vêm nulos, porque o cálculo do aplicativo pula a conta enquanto ela está banida.
+-- Os pontos seguem guardados, e tudo volta se o banimento for revertido: zero diria que ela nunca conquistou nada.
 -- Reversão: supabase/reversao/20261222000600_admin_comunidade.sql.
 
 -- ===== leitura comum =====
@@ -49,7 +53,7 @@ $$;
 
 -- Uma linha por conta que passa nos filtros. Lista, perfil e exportação leem daqui, para dizerem sempre o mesmo.
 -- Situação (R64): o banimento é o de perfis, que o aplicativo usa; a suspensão é a que vale nesta hora do servidor; "em análise" é ter
--- alerta sem revisão. Contagens dos últimos 365 dias; a última atividade é a de verdade, de qualquer data.
+-- alerta sem revisão. emblemas é nulo na conta banida (R70). Contagens dos últimos 365 dias; a última atividade é a de verdade, de qualquer data.
 create function app.comunidade_contas(p jsonb)
 returns table (conta_id uuid, apelido text, criado_em timestamptz, situacao text, relatos int, apoios int, consertos int, emblemas int,
                penalidades int, ultima_em timestamptz)
@@ -82,7 +86,7 @@ as $$
             or f.busca ~ '^[0-9a-f]{8}$' and starts_with(pf.id::text, f.busca) or f.busca = pf.id::text)
        and (f.bairro is null or pf.id in (select n.usuario_id from no_bairro n))
   )
-  select c.id, c.apelido, c.criado_em, c.situacao, r.n, v.n, k.n, c.emblemas, c.penalidades, greatest(r.em, v.em, k.em)
+  select c.id, c.apelido, c.criado_em, c.situacao, r.n, v.n, k.n, case when c.situacao <> 'banida' then c.emblemas end, c.penalidades, greatest(r.em, v.em, k.em)
     from c
     cross join lateral (select (count(*) filter (where x.criado_em >= c.desde))::int as n, max(x.criado_em) as em from public.relatos x where x.usuario_id = c.id) r
     cross join lateral (select (count(*) filter (where x.criado_em >= c.desde))::int as n, max(x.criado_em) as em from public.vistos x where x.usuario_id = c.id) v
@@ -90,26 +94,42 @@ as $$
    where (select f.situacao from f) is null or c.situacao = (select f.situacao from f)
 $$;
 
--- Os 13 emblemas de uma conta, dos mais altos para os mais baixos. O nível é o guardado (app.emblemas_nivel, sem linhas para a conta
--- banida); total e variedade são os da página Eu (app.emblemas_de), que contam o "Fiscal do bairro" num bairro só, e não dizem qual.
+-- A mesma regra de "banida" de app.comunidade_contas, para uma conta.
+create function app.comunidade_banida(p_usuario uuid) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select coalesce((select pf.banido from public.perfis pf where pf.id = p_usuario), false) or coalesce((app.penalidade_ativa(p_usuario)).tipo = 'banimento', false)
+$$;
+
+-- Os 13 emblemas de uma conta, dos mais altos para os mais baixos. O nível é o guardado (app.emblemas_nivel); total e variedade são os da
+-- página Eu (app.emblemas_de), que contam o "Fiscal do bairro" num bairro só, e não dizem qual. Conta banida: os 13 códigos, sem valores.
 create function app.comunidade_emblemas(p_usuario uuid)
 returns table (codigo text, nivel int, total int, variedade int, proxima jsonb, pos bigint)
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select d.codigo, coalesce(n.nivel, 0)::int, d.total, d.variedade,
-         (select jsonb_build_object('q', m.quantidade, 'v', m.variedade) from app.metas_especialidades m where m.codigo = d.codigo and m.nivel = coalesce(n.nivel, 0) + 1),
-         row_number() over (order by coalesce(n.nivel, 0) desc, d.total desc, e.ordem)
-    from app.emblemas_de(p_usuario) d
-    join app.especialidades e on e.codigo = d.codigo
-    left join app.emblemas_nivel n on n.usuario_id = p_usuario and n.codigo = d.codigo
+  with x as (
+    select d.codigo, e.ordem, coalesce(n.nivel, 0)::int as nivel, d.total, d.variedade
+      from app.emblemas_de(p_usuario) d
+      join app.especialidades e on e.codigo = d.codigo
+      left join app.emblemas_nivel n on n.usuario_id = p_usuario and n.codigo = d.codigo
+     where not app.comunidade_banida(p_usuario)
+    union all
+    select e.codigo, e.ordem, null, null, null from app.especialidades e where app.comunidade_banida(p_usuario)
+  )
+  select x.codigo, x.nivel, x.total, x.variedade,
+         (select jsonb_build_object('q', m.quantidade, 'v', m.variedade) from app.metas_especialidades m where m.codigo = x.codigo and m.nivel = x.nivel + 1),
+         row_number() over (order by x.nivel desc, x.total desc, x.ordem)
+    from x
 $$;
 
+-- Os três primeiros já conquistados; nulo na conta banida.
 create function app.comunidade_top3(p_usuario uuid) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select coalesce(jsonb_agg(jsonb_build_object('codigo', x.codigo, 'nivel', x.nivel) order by x.pos), '[]'::jsonb)
+  select case when not app.comunidade_banida(p_usuario) then coalesce(jsonb_agg(jsonb_build_object('codigo', x.codigo, 'nivel', x.nivel) order by x.pos), '[]'::jsonb) end
     from app.comunidade_emblemas(p_usuario) x where x.pos <= 3 and x.nivel > 0
 $$;
 
@@ -176,6 +196,8 @@ as $$
 $$;
 
 -- ===== o que a tela chama =====
+-- com_emblemas: contas com pelo menos um emblema agora. A banida fica fora, mesmo com pontos guardados: o cálculo a pula enquanto dura o
+-- banimento, e não se sabe quantos ela teria.
 create function public.admin_comunidade_resumo() returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -186,7 +208,8 @@ declare
 begin
   perform app.exigir_permissao('comunidade', 'r');
   return (
-    with vivos as materialized (select pf.id from public.perfis pf where not pf.excluido)
+    with vivos as materialized (select pf.id, pf.banido from public.perfis pf where not pf.excluido),
+    banidas as materialized (select distinct a.usuario_id from app.penalidades a where a.tipo = 'banimento' and app.comunidade_banida(a.usuario_id))
     select jsonb_build_object(
       'contas', (select count(*) from vivos),
       'ativos_30d', (select count(*) from vivos v
@@ -194,10 +217,11 @@ begin
                          or exists (select 1 from public.vistos s where s.usuario_id = v.id and s.criado_em >= v_30)
                          or exists (select 1 from public.confirmacoes_resolucao c where c.usuario_id = v.id and c.criado_em >= v_30)),
       'confirmacoes_365d', (select count(*) from public.confirmacoes_resolucao c join vivos v on v.id = c.usuario_id where c.criado_em >= v_365),
-      'com_emblemas', (select count(distinct e.usuario_id) from app.emblemas_nivel e join vivos v on v.id = e.usuario_id)));
+      'com_emblemas', (select count(distinct e.usuario_id) from app.emblemas_nivel e join vivos v on v.id = e.usuario_id where not v.banido and v.id not in (select b.usuario_id from banidas b))));
 end;
 $$;
 
+-- Na ordem por emblemas, a conta banida (sem número) vem depois das outras.
 create function public.admin_comunidade_listar(p_filtros jsonb, p_ordem text, p_pagina int) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -362,7 +386,26 @@ as $$
   select case when p_area = 'comunidade' then p_filtros - 'busca' || jsonb_build_object('com_busca', p_filtros->>'busca' is not null) else p_filtros end
 $$;
 
-revoke all on function app.comunidade_desde(int), app.comunidade_filtros(jsonb), app.comunidade_contas(jsonb), app.comunidade_emblemas(uuid),
+-- O pedido da Comunidade que ninguém terminou nem deu por falho (a aba foi fechada) guarda o texto da busca. Com p_idade, ele é encerrado
+-- como 'abandonada', sem o texto e sem a impressão dele: não se lê mais, e a auditoria continua só com "solicitada", que é o que se sabe.
+-- O mais novo que isso pode estar em andamento e não é tocado.
+create function app.limpar_exportacoes(p_idade interval default interval '1 day') returns int
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_n int;
+begin
+  update app.admin_operacoes o
+     set resultado = (o.resultado - 'pedido') || jsonb_build_object('fim', 'abandonada', 'filtros', app.exportacao_filtros_guardados('comunidade', o.resultado->'filtros'))
+   where o.acao = 'exportacao' and o.resultado @> '{"area":"comunidade"}' and not o.resultado ? 'fim' and o.criado_em <= app.agora() - p_idade;
+  get diagnostics v_n = row_count;
+  return v_n;
+end;
+$$;
+select cron.schedule('limpar-exportacoes', '40 6 * * *', 'select app.limpar_exportacoes()');
+
+revoke all on function app.comunidade_desde(int), app.comunidade_banida(uuid), app.limpar_exportacoes(interval), app.comunidade_filtros(jsonb), app.comunidade_contas(jsonb), app.comunidade_emblemas(uuid),
   app.comunidade_top3(uuid), app.comunidade_eventos(uuid, timestamptz), app.comunidade_atividades(uuid, text, bigint, int), app.comunidade_moderacao(uuid),
   app.comunidade_exportar(jsonb, int, int), app.exportacao_filtros_guardados(text, jsonb) from public, anon, authenticated;
 revoke all on function public.admin_comunidade_resumo(), public.admin_comunidade_listar(jsonb, text, int), public.admin_comunidade_bairros(),
@@ -490,7 +533,8 @@ begin
 end;
 $$;
 
--- Igual à do lote 04; a auditoria e o pedido encerrado guardam app.exportacao_filtros_guardados.
+-- Igual à do lote 04; a auditoria e o pedido encerrado guardam app.exportacao_filtros_guardados, e o da Comunidade perde também a impressão
+-- (md5) dos filtros, que confirmaria um palpite do texto. Para as outras áreas nada muda.
 create or replace function public.admin_exportacao_registrar(
   p_operacao uuid, p_area text, p_tipo text, p_formato text, p_filtros jsonb, p_fase text, p_linhas int
 ) returns void
@@ -522,7 +566,9 @@ begin
       raise exception 'operacao_reutilizada';
     end if;
     if p_fase = 'solicitada' then
-      if v_op->>'pedido' <> v_md5 and v_op->'filtros' <> app.exportacao_filtros(p_area, p_filtros) then
+      if v_op->>'pedido' is distinct from v_md5
+         and v_op->'filtros' <> (case when v_op ? 'fim' then app.exportacao_filtros_guardados(p_area, app.exportacao_filtros(p_area, p_filtros))
+                                     else app.exportacao_filtros(p_area, p_filtros) end) then
         raise exception 'operacao_reutilizada';
       end if;
       return;
@@ -531,7 +577,8 @@ begin
       return;
     end if;
     update app.admin_operacoes
-       set resultado = v_op || jsonb_build_object('fim', p_fase, 'filtros', app.exportacao_filtros_guardados(p_area, v_op->'filtros')) where operacao_id = p_operacao;
+       set resultado = case when p_area = 'comunidade' then v_op - 'pedido' else v_op end
+                       || jsonb_build_object('fim', p_fase, 'filtros', app.exportacao_filtros_guardados(p_area, v_op->'filtros')) where operacao_id = p_operacao;
   end if;
 
   perform app.auditar(p_operacao, 'exportacao', p_area, 'exportacao', p_tipo, null, null, null, null,
@@ -541,5 +588,69 @@ begin
                         'alvo', p_area || ' · ' || p_tipo || ' · ' || upper(p_formato),
                         'tipo', p_tipo, 'formato', p_formato, 'filtros', app.exportacao_filtros_guardados(p_area, v_op->'filtros'), 'linhas', p_linhas),
                       p_fase);
+end;
+$$;
+
+-- Igual à do lote 05, com o mesmo começo de dia da Comunidade: a aba Mapa do perfil e a lista contam a mesma janela.
+create or replace function public.admin_conta_atividade(p_usuario uuid, p_grupo text, p_dias int default 365) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_conta jsonb;
+  v_de timestamptz;
+  v jsonb;
+begin
+  perform app.exigir_permissao('moderacao', 'r');
+  if p_grupo is null or p_grupo not in ('tudo', 'relatos', 'confirmacoes', 'alerta') or p_dias is null or p_dias not between 1 and 365 then
+    raise exception 'parametros_invalidos';
+  end if;
+  v_conta := app.conta_do_painel(p_usuario);
+  if v_conta is null then
+    raise exception 'nao_encontrado';
+  end if;
+  v_de := app.comunidade_desde(p_dias);
+  with t as materialized (select * from app.trechos(p_usuario, v_de, 'infinity')),
+  e as materialized (
+    select x.*, exists (select 1 from t where t.alerta and x.evento in (t.de_evento, t.ate_evento)) as alerta from app.eventos_da_conta(p_usuario, v_de, 'infinity') x
+    union all
+    select 'apoio:' || v.id, 'apoio', pr.id, pr.protocolo, pr.categoria, b.nome, null, v.criado_em, false
+      from public.vistos v join public.problemas pr on pr.id = v.problema_id left join public.bairros b on b.id = pr.bairro_id
+     where v.usuario_id = p_usuario and v.criado_em >= v_de
+  ),
+  g as materialized (
+    select e.*, row_number() over (order by e.criado_em desc, e.evento desc) as pos from e
+     where case p_grupo when 'tudo' then true when 'relatos' then e.tipo = 'relato' when 'confirmacoes' then e.tipo = 'confirmacao' else e.alerta end
+  ),
+  -- só da página, e de uma vez: a ocorrência, o relato da própria conta e, nos outros tipos, o primeiro que está à vista
+  pg as materialized (
+    select g.*, pr.criado_em as registrado_em, pr as problema from g join public.problemas pr on pr.id = g.problema_id where g.pos <= 500
+  ),
+  primeiro as materialized (
+    select distinct on (r.problema_id) r.problema_id, r.descricao from public.relatos r
+     where not r.oculto and r.problema_id in (select pg.problema_id from pg where pg.tipo <> 'relato')
+     order by r.problema_id, r.criado_em, r.ordem
+  )
+  select jsonb_build_object(
+    'conta', v_conta, 'grupo', p_grupo, 'dias', p_dias, 'agora', app.agora(),
+    'contagens', (select jsonb_build_object('relatos', count(*) filter (where e.tipo = 'relato'), 'confirmacoes', count(*) filter (where e.tipo = 'confirmacao'),
+                                            'apoios', count(*) filter (where e.tipo = 'apoio'), 'alertas', (select count(*) from t where t.alerta)) from e),
+    'total', (select count(*) from g),
+    'itens', (select coalesce(jsonb_agg(jsonb_build_object('evento', g.evento, 'tipo', g.tipo, 'problema_id', g.problema_id, 'protocolo', g.protocolo, 'categoria', g.categoria,
+                                                           'bairro', g.bairro, 'criado_em', g.criado_em, 'dia', app.dia_local(g.criado_em), 'alerta', g.alerta,
+                                                           'ponto', case when g.ponto is not null then jsonb_build_object('lat', ST_Y(g.ponto::geometry), 'lng', ST_X(g.ponto::geometry)) end,
+                                                           'situacao', app.situacao_painel(g.problema), 'registrado_em', g.registrado_em,
+                                                           'descricao', case when g.tipo = 'relato' then r.descricao else p.descricao end)
+                                                        || case when g.tipo = 'relato' then jsonb_build_object('oculto', r.oculto) else '{}'::jsonb end
+                                        order by g.pos), '[]'::jsonb) from pg g left join public.relatos r on g.tipo = 'relato' and r.id = app.uuid_ou_nulo(split_part(g.evento, ':', 2))
+                      left join primeiro p on p.problema_id = g.problema_id),
+    'alertas', (select coalesce(jsonb_agg(jsonb_build_object('dia', app.dia_local(e.criado_em), 'de_evento', t.de_evento, 'ate_evento', t.ate_evento,
+                                                             'metros', round(t.metros), 'minutos', t.minutos, 'kmh_margem', app.velocidade_exibida(t.kmh_margem))
+                                          order by e.criado_em desc, e.evento desc), '[]'::jsonb)
+                  from t join e on e.evento = t.ate_evento where t.alerta))
+    into v;
+  perform app.auditar(null, 'consulta', 'moderacao', 'conta', p_usuario::text, null, null, null, null,
+                      jsonb_build_object('origem', 'painel', 'rotulo', 'Abriu a atividade da conta', 'grupo', p_grupo));
+  return v;
 end;
 $$;

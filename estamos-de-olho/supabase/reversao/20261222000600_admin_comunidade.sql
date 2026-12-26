@@ -1,5 +1,5 @@
 -- Reversão de migrations/20261222000600_admin_comunidade.sql (não é migração: roda à mão ou por
--- scripts/admin-v1/reversao.mjs, só na pilha descartável). Devolve as funções de exportação do lote 04 como eram e tira as da
+-- scripts/admin-v1/reversao.mjs, só na pilha descartável). Devolve as funções de exportação do lote 04 e admin_conta_atividade como eram e tira as da
 -- Comunidade. As consultas e exportações já registradas na auditoria e as operações delas ficam.
 
 create or replace function app.exportacoes_permitidas() returns table (area text, tipo text, detalhado boolean)
@@ -167,12 +167,80 @@ begin
 end;
 $$;
 
+create or replace function public.admin_conta_atividade(p_usuario uuid, p_grupo text, p_dias int default 365) returns jsonb
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_conta jsonb;
+  v_de timestamptz;
+  v jsonb;
+begin
+  perform app.exigir_permissao('moderacao', 'r');
+  if p_grupo is null or p_grupo not in ('tudo', 'relatos', 'confirmacoes', 'alerta') or p_dias is null or p_dias not between 1 and 365 then
+    raise exception 'parametros_invalidos';
+  end if;
+  v_conta := app.conta_do_painel(p_usuario);
+  if v_conta is null then
+    raise exception 'nao_encontrado';
+  end if;
+  v_de := app.agora() - make_interval(days => p_dias);
+  with t as materialized (select * from app.trechos(p_usuario, v_de, 'infinity')),
+  e as materialized (
+    select x.*, exists (select 1 from t where t.alerta and x.evento in (t.de_evento, t.ate_evento)) as alerta from app.eventos_da_conta(p_usuario, v_de, 'infinity') x
+    union all
+    select 'apoio:' || v.id, 'apoio', pr.id, pr.protocolo, pr.categoria, b.nome, null, v.criado_em, false
+      from public.vistos v join public.problemas pr on pr.id = v.problema_id left join public.bairros b on b.id = pr.bairro_id
+     where v.usuario_id = p_usuario and v.criado_em >= v_de
+  ),
+  g as materialized (
+    select e.*, row_number() over (order by e.criado_em desc, e.evento desc) as pos from e
+     where case p_grupo when 'tudo' then true when 'relatos' then e.tipo = 'relato' when 'confirmacoes' then e.tipo = 'confirmacao' else e.alerta end
+  ),
+  -- só da página, e de uma vez: a ocorrência, o relato da própria conta e, nos outros tipos, o primeiro que está à vista
+  pg as materialized (
+    select g.*, pr.criado_em as registrado_em, pr as problema from g join public.problemas pr on pr.id = g.problema_id where g.pos <= 500
+  ),
+  primeiro as materialized (
+    select distinct on (r.problema_id) r.problema_id, r.descricao from public.relatos r
+     where not r.oculto and r.problema_id in (select pg.problema_id from pg where pg.tipo <> 'relato')
+     order by r.problema_id, r.criado_em, r.ordem
+  )
+  select jsonb_build_object(
+    'conta', v_conta, 'grupo', p_grupo, 'dias', p_dias, 'agora', app.agora(),
+    'contagens', (select jsonb_build_object('relatos', count(*) filter (where e.tipo = 'relato'), 'confirmacoes', count(*) filter (where e.tipo = 'confirmacao'),
+                                            'apoios', count(*) filter (where e.tipo = 'apoio'), 'alertas', (select count(*) from t where t.alerta)) from e),
+    'total', (select count(*) from g),
+    'itens', (select coalesce(jsonb_agg(jsonb_build_object('evento', g.evento, 'tipo', g.tipo, 'problema_id', g.problema_id, 'protocolo', g.protocolo, 'categoria', g.categoria,
+                                                           'bairro', g.bairro, 'criado_em', g.criado_em, 'dia', app.dia_local(g.criado_em), 'alerta', g.alerta,
+                                                           'ponto', case when g.ponto is not null then jsonb_build_object('lat', ST_Y(g.ponto::geometry), 'lng', ST_X(g.ponto::geometry)) end,
+                                                           'situacao', app.situacao_painel(g.problema), 'registrado_em', g.registrado_em,
+                                                           'descricao', case when g.tipo = 'relato' then r.descricao else p.descricao end)
+                                                        || case when g.tipo = 'relato' then jsonb_build_object('oculto', r.oculto) else '{}'::jsonb end
+                                        order by g.pos), '[]'::jsonb) from pg g left join public.relatos r on g.tipo = 'relato' and r.id = app.uuid_ou_nulo(split_part(g.evento, ':', 2))
+                      left join primeiro p on p.problema_id = g.problema_id),
+    'alertas', (select coalesce(jsonb_agg(jsonb_build_object('dia', app.dia_local(e.criado_em), 'de_evento', t.de_evento, 'ate_evento', t.ate_evento,
+                                                             'metros', round(t.metros), 'minutos', t.minutos, 'kmh_margem', app.velocidade_exibida(t.kmh_margem))
+                                          order by e.criado_em desc, e.evento desc), '[]'::jsonb)
+                  from t join e on e.evento = t.ate_evento where t.alerta))
+    into v;
+  perform app.auditar(null, 'consulta', 'moderacao', 'conta', p_usuario::text, null, null, null, null,
+                      jsonb_build_object('origem', 'painel', 'rotulo', 'Abriu a atividade da conta', 'grupo', p_grupo));
+  return v;
+end;
+$$;
+
+select cron.unschedule('limpar-exportacoes');
+-- os pedidos abertos da Comunidade não poderiam mais ser encerrados: nenhum fica com o texto da busca
+select app.limpar_exportacoes(interval '0');
+
 drop function public.admin_perfil_emblemas(uuid);
 drop function public.admin_perfil_atividades(uuid, text, int);
 drop function public.admin_perfil(uuid);
 drop function public.admin_comunidade_bairros();
 drop function public.admin_comunidade_listar(jsonb, text, int);
 drop function public.admin_comunidade_resumo();
+drop function app.limpar_exportacoes(interval);
 drop function app.exportacao_filtros_guardados(text, jsonb);
 drop function app.comunidade_exportar(jsonb, int, int);
 drop function app.comunidade_moderacao(uuid);
@@ -180,6 +248,7 @@ drop function app.comunidade_atividades(uuid, text, bigint, int);
 drop function app.comunidade_eventos(uuid, timestamptz);
 drop function app.comunidade_top3(uuid);
 drop function app.comunidade_emblemas(uuid);
+drop function app.comunidade_banida(uuid);
 drop function app.comunidade_contas(jsonb);
 drop function app.comunidade_filtros(jsonb);
 drop function app.comunidade_desde(int);
