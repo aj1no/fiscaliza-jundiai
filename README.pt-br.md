@@ -5,75 +5,67 @@
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io/)
-[![Celery](https://img.shields.io/badge/Celery-Worker-37814A?style=flat-square&logo=celery&logoColor=white)](https://docs.celeryq.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![License MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/aj1no/fiscaliza-jundiai/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/aj1no/fiscaliza-jundiai/actions)
 
-Painel público de transparência e pipeline de dados para coletar, organizar, pesquisar e analisar dados oficiais de Jundiaí/SP (Brasil).
+[**Metodologia de análise**](docs/metodologia.md) · [Conferência das contas](docs/conferencia.md) · [Como preparar a versão estática](docs/pre-publicacao.md)
 
-> **Aviso**: Este é um projeto independente de interesse cidadão, sem vínculo institucional oficial com a Prefeitura ou a Câmara Municipal.
+Quanto de cada R$ 100 pagos pela Prefeitura vai para a saúde? Como dois vereadores votaram nos mesmos projetos? O Fiscaliza Jundiaí reúne registros públicos para responder a essas perguntas e mostrar onde conferir cada resposta. É uma iniciativa independente, sem vínculo com a Prefeitura ou a Câmara.
 
----
+![Fiscaliza Jundiaí com as abas Prefeitura, Entidades, Gestão e Câmara](docs/assets/painel.png)
 
-## O Problema que Resolvemos
+| Destino de cada R$ 100 | Gestão em modo escuro | Conferência das fontes |
+| --- | --- | --- |
+| ![Pagamentos por área e percentuais](docs/assets/pagamentos.png) | ![Promessas, planejamento e emendas](docs/assets/gestao.png) | ![Datas de consulta e cobertura](docs/assets/fontes.png) |
 
-Acessar contas públicas e publicações oficiais a nível municipal costuma ser um processo fragmentado e complexo:
-- Os diários oficiais (Imprensa Oficial) são distribuídos como PDFs brutos e não indexados para busca textual rápida.
-- Os números financeiros do Portal da Transparência estão divididos em portais diferentes, listas paginadas ou estruturas aninhadas que tornam a visualização consolidada complexa.
-- Calcular totais simples (como receita total arrecadada ou despesa total paga por secretaria) frequentemente induz a erros de dupla contagem devido a classificações orçamentárias hierárquicas.
+*Capturas da prévia local de 27/12/2026. Cada fonte cobre um período próprio. Consulte **Fontes** no rodapé para ver as datas e os documentos oficiais.*
 
-O **Fiscaliza Jundiaí** resolve isso por meio de um pipeline automatizado que ingere, limpa, valida e consolida documentos e dados financeiros municipais, exibindo-os de maneira clara em um painel analítico único.
+## Como ler os resultados
 
----
+- **Prefeitura** · O gráfico divide o que foi pago a cada área pelo total pago no período. [Como refazer o cálculo](docs/metodologia.md#para-onde-foi-o-dinheiro)
+- **Entidades** · Os pagamentos da administração indireta ficam separados das contas da Prefeitura. [Cobertura e meses disponíveis](docs/entidades.md)
+- **Gestão** · Acompanhe o plano de governo, as metas do orçamento e o caminho das emendas. O crédito em conta, por si só, não comprova a entrega. [Critérios de análise](docs/metodologia.md#como-seguimos-emendas-e-repasses)
+- **Câmara** · Compare projetos em que os dois vereadores votaram Sim ou Não e confira as fichas oficiais. [Autoria, comissões e votação](docs/vereadores.md)
 
-## Principais Funcionalidades
+## Duas formas de consultar os dados
 
-- **Coleta de Documentos**: Indexação automatizada e manual de diários oficiais, resumos de sessões plenárias da Câmara e registros do portal de transparência.
-- **Busca Textual Unificada**: Mecanismo de busca textual completa em registros extraídos de PDF, HTML, JSON e CSV.
-- **Níveis de Confiabilidade de Dados**: Regras estritas de classificação de dados (`consolidado`, `parcial`, `inseguro_para_soma`) para evitar exibir coletas parciais como se fossem totais consolidados oficiais.
-- **Reconciliação Financeira**: Job automatizado que valida se as somas mensais batem com o balanço anual oficial fornecido pela prefeitura.
-- **Pesquisa Cidadã & RAG**: Sistema de respostas contextuais integrado à API do Google Gemini, permitindo perguntas em linguagem natural sobre gastos públicos e temas municipais.
+A [API e o painel local](docs/arquitetura.md) usam o banco SQLite gerado pela coleta. A [prévia estática](docs/pre-publicacao.md) das imagens exige também um HTML de trabalho com os dados da consulta. O banco, o HTML local e as respostas brutas ficam fora do repositório. Clonar o código não reproduz automaticamente os valores históricos das capturas.
 
----
+Para testar as regras de análise na raiz do repositório, use Python 3.11 ou superior.
 
-## Demonstração do Painel
-
-Aqui estão alguns exemplos de telas do dashboard (referenciados na pasta [docs/assets/](docs/assets/)):
-
-| Visão Geral Financeira | Ranking de Secretarias | Status de Confiabilidade |
-| :---: | :---: | :---: |
-| ![Dashboard Financeiro](docs/assets/dashboard-financeiro.png) | ![Ranking Secretarias](docs/assets/ranking-secretarias.png) | ![Resumo de Confiabilidade](docs/assets/resumo-confiabilidade.png) |
-
----
-
-## Arquitetura de Dados
-
-O projeto organiza e audita o fluxo de dados em **camadas de dados estruturadas**:
-
+```bash
+python -m pip install -r backend/requirements.txt
+python -m unittest discover -s scripts
 ```
-[RAW / Bronze] ──► [Silver / Prata] ──► [Gold / Ouro] ──► [Reconciliação] ──► [Dashboard]
-```
-
-1. **Camada RAW / Bronze**: Armazena as respostas brutas das APIs oficiais e arquivos baixados na tabela `raw_portal_responses` com metadados originais (status HTTP, hash, caminho do arquivo). Isso garante rastreabilidade e auditabilidade total.
-2. **Camada Silver / Prata**: Realiza a limpeza, extração de texto e estruturação dos dados brutos em tabelas relacionais limpas (`despesas_normalizadas`, `receitas_normalizadas`).
-3. **Camada Gold / Ouro**: Gera indicadores financeiros mensais e anuais em `indicadores_financeiros_mensais`, separando o valor coletado acumulado do total oficial.
-4. **Camada de Reconciliação**: Job periódico que audita se os agregados mensais coincidem com os totais oficiais anuais, atribuindo status de reconciliação (`reconciliado`, `divergente`, `parcial`).
-
----
 
 ## Tecnologias Utilizadas
 
-- **Backend**: Python 3.11, FastAPI, SQLAlchemy, Alembic (migrações pendentes)
-- **Frontend**: HTML5 Vanilla, CSS3, JavaScript (servido estaticamente via Nginx)
-- **Banco de Dados**: PostgreSQL (Persistência), Redis (Broker de Filas & Cache)
-- **Processamento Assíncrono**: Celery (Worker & Agendador Celery Beat)
-- **IA Generativa**: Google GenAI (Pool dinâmico de modelos Gemini)
+- **Coleta e tratamento**: Python 3.11, linha de comando (`app.cli`), execução manual no GitHub Actions
+- **API**: FastAPI, SQLAlchemy
+- **Banco de Dados**: SQLite, com busca textual FTS5
+- **Frontend**: HTML5, CSS3 e JavaScript puros
 
 ---
 
-## Como Rodar
+## Coletar e Consultar os Dados
+
+Só precisa de Python 3.11+ (`pip install -r backend/requirements.txt`):
+```bash
+cd backend
+python -m app.cli atualizar                          # rotina diária: coleta, trata e gera o relatório
+python -m app.cli historico --desde 2025 --ate 2026  # anos anteriores; retoma de onde parou
+python -m app.cli buscar "merenda escolar"             # busca no texto, ignora acentos
+python -m app.cli buscar '"frase exata"' --mandato 2021-2024
+```
+
+O banco fica em `backend/data/fiscaliza.db` e o relatório de qualidade em `backend/data/relatorio.md`. O comando termina com código 2 quando há algo a avisar (fonte que falhou, reconciliação que piorou).
+
+O workflow [Coleta](.github/workflows/coleta.yml) faz isso no GitHub Actions e guarda o banco na Release `dados-latest`. Por enquanto só roda manualmente; o agendamento diário está comentado no arquivo.
+
+---
+
+## Como Rodar o Painel
 
 ### 1. Criar Arquivo de Ambiente
 Copie o arquivo de exemplo de ambiente:
@@ -85,7 +77,7 @@ Copie o arquivo de exemplo de ambiente:
   ```bash
   cp .env.example .env
   ```
-Configure as chaves necessárias dentro do `.env` (como o `ADMIN_TOKEN` e a `GEMINI_API_KEY`).
+Configure as chaves necessárias dentro do `.env` (como o `ADMIN_TOKEN`).
 
 ### 2. Subir Containers
 Compile e inicie os containers em segundo plano:
@@ -128,19 +120,13 @@ python -m unittest discover -s tests
 
 Os endpoints de administração requerem a inclusão do header `X-Admin-Token` com o token correspondente à variável `ADMIN_TOKEN` do seu arquivo `.env`.
 
-### 1. Coleta Manual
-Inicia o processo de raspagem ativa nas fontes oficiais:
-```bash
-curl -X POST http://localhost:8000/collect/manual -H "X-Admin-Token: SEU_TOKEN"
-```
-
-### 2. Normalização Silver
+### 1. Normalização Silver
 Processa os dados brutos da camada Bronze para a Silver:
 ```bash
 curl -X POST "http://localhost:8000/admin/normalizar/silver?limit=500" -H "X-Admin-Token: SEU_TOKEN"
 ```
 
-### 3. Geração Gold e Reconciliação
+### 2. Geração Gold e Reconciliação
 Gera os indicadores da camada Gold e executa a auditoria de consistência:
 ```bash
 # Gerar indicadores Gold mensais
@@ -150,7 +136,7 @@ curl -X POST "http://localhost:8000/admin/gerar/gold-mensal?ano=2026&mes=1" -H "
 curl -X POST "http://localhost:8000/admin/gerar/reconciliacao?ano=2026&mes=1&modulo=despesa_secretaria" -H "X-Admin-Token: SEU_TOKEN"
 ```
 
-### 4. Processando Novos Exercícios via CSV Ingestão
+### 3. Processando Novos Exercícios via CSV Ingestão
 Caso queira importar dados históricos por arquivo CSV (ex: receitas de 2025):
 ```bash
 # Importar CSV para a camada Bronze
@@ -179,8 +165,8 @@ Para dar total segurança à exibição de dados e evitar falsas conclusões:
 
 - [ ] Detalhamento de gastos da Câmara Municipal (SAPL) individualizado por vereador.
 - [ ] Exportação direta dos resultados de consultas em planilhas CSV.
-- [ ] Implementação de migrações de banco estruturadas usando Alembic.
-- [ ] Refinamentos na interpretação semântica e busca vetorial com a IA.
+- [ ] Painel estático publicado no GitHub Pages.
+- [ ] Correção pela inflação (IPCA) para comparar mandatos.
 
 ---
 
@@ -188,3 +174,5 @@ Para dar total segurança à exibição de dados e evitar falsas conclusões:
 
 Distribuído sob a licença **MIT**. Veja o arquivo `LICENSE` para mais detalhes.
 Copyright (c) 2026 Rodolfo Vinicius Cima Takemoto.
+
+A licença do código não abrange automaticamente as fotos da Câmara e o plano da candidatura obtido no TSE. Consulte as condições das fontes antes de reutilizar esses materiais.

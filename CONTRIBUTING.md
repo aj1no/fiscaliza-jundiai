@@ -16,7 +16,7 @@ cd fiscaliza-jundiai
 ```
 
 ### 2. Configurar o Ambiente de Desenvolvimento
-O projeto utiliza Docker e Docker Compose para orquestrar os serviços (Backend FastAPI, PostgreSQL, Redis, Celery Worker e Frontend Nginx).
+O projeto utiliza Docker e Docker Compose para orquestrar os serviços (API FastAPI e Frontend Nginx). O banco é um arquivo SQLite em `backend/data/`.
 
 1. Crie o arquivo de variáveis de ambiente a partir do exemplo:
    - **Bash**:
@@ -27,7 +27,7 @@ O projeto utiliza Docker e Docker Compose para orquestrar os serviços (Backend 
      ```powershell
      Copy-Item .env.example .env
      ```
-2. Abra o arquivo `.env` e configure as credenciais necessárias (ex: `ADMIN_TOKEN`, `GEMINI_API_KEY`).
+2. Abra o arquivo `.env` e configure as credenciais necessárias (ex: `ADMIN_TOKEN`).
 3. Inicie os containers com Docker Compose:
    ```bash
    docker compose up --build -d

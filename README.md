@@ -5,75 +5,67 @@
 [![Python](https://img.shields.io/badge/Python-3.11-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
 [![FastAPI](https://img.shields.io/badge/FastAPI-0.110.0-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
 [![Docker](https://img.shields.io/badge/Docker-compose-2496ED?style=flat-square&logo=docker&logoColor=white)](https://www.docker.com/)
-[![PostgreSQL](https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white)](https://www.postgresql.org/)
-[![Redis](https://img.shields.io/badge/Redis-Cache-DC382D?style=flat-square&logo=redis&logoColor=white)](https://redis.io/)
-[![Celery](https://img.shields.io/badge/Celery-Worker-37814A?style=flat-square&logo=celery&logoColor=white)](https://docs.celeryq.dev/)
+[![SQLite](https://img.shields.io/badge/SQLite-FTS5-003B57?style=flat-square&logo=sqlite&logoColor=white)](https://www.sqlite.org/)
 [![License MIT](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 [![CI](https://img.shields.io/github/actions/workflow/status/aj1no/fiscaliza-jundiai/ci.yml?branch=main&label=CI&style=flat-square)](https://github.com/aj1no/fiscaliza-jundiai/actions)
 
-A public transparency dashboard and data pipeline to collect, organize, search, and analyze official data from Jundiaí/SP (Brazil).
+[**Metodologia de análise em português**](docs/metodologia.md) · [Financial checks](docs/conferencia.md) · [Static build guide](docs/pre-publicacao.md)
 
-> **Disclaimer**: This is an independent citizen-interest project with no official institutional ties to the City Hall or City Council.
+How much of every R$ 100 paid by Jundiaí goes to health care? How did two council members vote on the same bills? This independent civic project connects municipal records to their official sources. It has no institutional affiliation with City Hall or the City Council.
 
----
+![Fiscaliza Jundiaí desktop dashboard with four sections](docs/assets/painel.png)
 
-## The Problem We Solve
+| Spending per R$ 100 | City plans in dark mode | Source checks |
+| --- | --- | --- |
+| ![Payments by department](docs/assets/pagamentos.png) | ![Campaign pledges, budgets and grants](docs/assets/gestao.png) | ![Check dates and coverage](docs/assets/fontes.png) |
 
-Accessing public accounts and official publications at the municipal level is often a fragmented and tedious process:
-- Official gazettes (Imprensa Oficial) are distributed as raw, unindexed PDFs.
-- Financial figures from the Transparency Portal are divided into separate portals, paginated lists, or nested structures that make overall aggregation highly complex.
-- Calculating simple totals (like total revenue vs. total department expenses) can lead to double-counting errors due to hierarchical budget classification codes.
+*Local preview captured on December 27, 2026. Open **Fontes** in the footer for each source’s reporting period and original documents.*
 
-**Fiscaliza Jundiaí** solves this by providing an automated pipeline that ingests, cleans, validates, and consolidates municipal documents and financial data, displaying them in a unified analytical dashboard.
+## Reading the analysis
 
----
+- **Prefeitura** · Each share divides payments to a department by total payments for the same period. [Worked example](docs/metodologia.md#para-onde-foi-o-dinheiro)
+- **Entidades** · [Municipal entities](docs/entidades.md) have separate accounts to avoid double counting.
+- **Gestão** · Track campaign pledges, budget targets and grants. A bank credit alone cannot establish project delivery. [Transfer checks](docs/metodologia.md#como-seguimos-emendas-e-repasses)
+- **Câmara** · Comparisons include bills where both members cast a yes or no vote. [Council data and coverage](docs/vereadores.md)
 
-## Core Features
+## Reproducing the analysis
 
-- **Document Collection**: Automated and manual indexing of official gazettes, plenary session summaries, and transparency records.
-- **Unified Text Search**: Full-text search engine across PDF, HTML, JSON, and CSV records.
-- **Reliability Checks**: Strict data classification rules (`consolidado`, `parcial`, `inseguro_para_soma`) to prevent displaying partial collections as consolidated annual totals.
-- **Financial Reconciliation**: Automated reconciliation job verifying monthly sum aggregates against official yearly balance statements.
-- **Citizen Search & RAG**: Contextual answering engine powered by Google Gemini API allowing users to ask natural language questions about public spending and municipal themes.
+The [local API and dashboard](docs/arquitetura.md) use a locally collected SQLite database. The [static preview](docs/pre-publicacao.md) also needs a working HTML snapshot. The database, raw responses and working snapshot are excluded from Git. A fresh clone cannot recreate the historical screenshot values on its own.
 
----
+Run the analysis tests from the repository root with Python 3.11 or later.
 
-## Dashboard Preview
-
-Here are some screenshots of the dashboard interface (available in [docs/assets/](docs/assets/)):
-
-| Financial Overview | Department Rankings | Data Reliability Status |
-| :---: | :---: | :---: |
-| ![Financial Dashboard](docs/assets/dashboard-financeiro.png) | ![Ranking Secretarias](docs/assets/ranking-secretarias.png) | ![Reliability Summary](docs/assets/resumo-confiabilidade.png) |
-
----
-
-## Data Architecture
-
-The system processes public records through a highly structured, auditable **Layered Data Architecture**:
-
+```bash
+python -m pip install -r backend/requirements.txt
+python -m unittest discover -s scripts
 ```
-[RAW / Bronze] ──► [Silver / Prata] ──► [Gold / Ouro] ──► [Reconciliation] ──► [Dashboard]
-```
-
-1. **RAW / Bronze Layer**: Stores raw API responses and downloaded documents in `raw_portal_responses` with metadata (HTTP status, hash, file path) before any modification. This ensures full auditing capabilities.
-2. **Silver / Prata Layer**: Cleans, parses, and normalizes raw structures into normalized relational tables (`despesas_normalizadas`, `receitas_normalizadas`).
-3. **Gold / Ouro Layer**: Computes monthly and annual financial metrics, keeping observed values separated from official total indicators.
-4. **Reconciliation**: Automatically compares monthly aggregated sums against official annual totals, computing accuracy statuses (`reconciliado`, `divergente`, `parcial`).
-
----
 
 ## Tech Stack
 
-- **Backend**: Python 3.11, FastAPI, SQLAlchemy, Alembic (migrations pending)
-- **Frontend**: Vanilla HTML5, CSS3, JavaScript (Nginx static serving)
-- **Database**: PostgreSQL (Persistence), Redis (Broker & Cache)
-- **Asynchronous Tasks**: Celery (Worker & Beat Scheduler)
-- **AI Integration**: Google GenAI (Gemini fallback model pool)
+- **Collection and processing**: Python 3.11 command line (`app.cli`), manual GitHub Actions workflow
+- **API**: FastAPI, SQLAlchemy
+- **Database**: SQLite with FTS5 full-text search
+- **Frontend**: Vanilla HTML5, CSS3, JavaScript
 
 ---
 
-## How to Run
+## Collecting and Querying Data
+
+Only Python 3.11+ is required (`pip install -r backend/requirements.txt`):
+```bash
+cd backend
+python -m app.cli atualizar                          # daily routine: collect, process, report
+python -m app.cli historico --desde 2025 --ate 2026  # past years; resumes where it stopped
+python -m app.cli buscar "merenda escolar"             # text search, accent-insensitive
+python -m app.cli buscar '"frase exata"' --mandato 2021-2024
+```
+
+The database lives in `backend/data/fiscaliza.db` and the quality report in `backend/data/relatorio.md`. Exit code 2 means there is something to look at.
+
+The [collection workflow](.github/workflows/coleta.yml) runs this on GitHub Actions and stores the database in the `dados-latest` Release. It is manual for now; the daily schedule is commented out in the file.
+
+---
+
+## Running the Dashboard
 
 ### 1. Environment Setup
 Copy the environment template file:
@@ -85,7 +77,7 @@ Copy the environment template file:
   ```bash
   cp .env.example .env
   ```
-Configure the variables inside `.env` (such as `ADMIN_TOKEN` and `GEMINI_API_KEY`).
+Configure the variables inside `.env` (such as `ADMIN_TOKEN`).
 
 ### 2. Start Services
 Build and launch the containers:
@@ -128,19 +120,13 @@ python -m unittest discover -s tests
 
 Administrative endpoints require the `X-Admin-Token` header containing your configured `ADMIN_TOKEN`.
 
-### 1. Manual Collection
-Trigger collection of official sources:
-```bash
-curl -X POST http://localhost:8000/collect/manual -H "X-Admin-Token: YOUR_TOKEN"
-```
-
-### 2. Silver Normalization
+### 1. Silver Normalization
 Run the normalization job to parse Bronze data into Silver tables:
 ```bash
 curl -X POST "http://localhost:8000/admin/normalizar/silver?limit=500" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-### 3. Gold Indicators & Reconciliation
+### 2. Gold Indicators & Reconciliation
 Compute Gold metrics and verify reconciliation status:
 ```bash
 # Generate monthly indicators
@@ -150,7 +136,7 @@ curl -X POST "http://localhost:8000/admin/gerar/gold-mensal?ano=2026&mes=1" -H "
 curl -X POST "http://localhost:8000/admin/gerar/reconciliacao?ano=2026&mes=1&modulo=despesa_secretaria" -H "X-Admin-Token: YOUR_TOKEN"
 ```
 
-### 4. Importing New Years via CSV Ingestion
+### 3. Importing New Years via CSV Ingestion
 If you have a downloaded classification CSV for a previous year (e.g. 2025):
 ```bash
 # Ingest raw CSV
@@ -179,8 +165,8 @@ To prevent misinterpreting incomplete datasets:
 
 - [ ] Interactive councilor expenditure detail tracker (Câmara Municipal).
 - [ ] Export query results directly to CSV format.
-- [ ] Database migration tracking using Alembic.
-- [ ] Refined natural language query parsing.
+- [ ] Static dashboard publication on GitHub Pages.
+- [ ] Inflation adjustment for comparisons across terms.
 
 ---
 
@@ -188,3 +174,5 @@ To prevent misinterpreting incomplete datasets:
 
 Distributed under the **MIT License**. See `LICENSE` for details.
 Copyright (c) 2026 Rodolfo Vinicius Cima Takemoto.
+
+The code license does not automatically cover City Council photographs or the candidate platform sourced from the electoral court. Check the original sources before reuse.

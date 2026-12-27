@@ -1,0 +1,329 @@
+/* Vereadores de Jundiaí */
+.council-menu,.member-menu { display:flex; align-items:center; gap:4px }
+.council-menu { margin-bottom:30px }
+.council-menu button { color:white; border:none; background:#ffffff12; padding:12px 24px }
+.council-menu button[aria-pressed=true],.council-menu button:hover:enabled { background:var(--rose); color:var(--grape) }
+.member-intro,.member-search,.member-search label,.member-group h3,.member-numbers,.member-more,#member-head,.project-selects { display:flex; align-items:center; gap:16px }
+.member-intro { justify-content:space-between; padding-bottom:34px }
+.member-intro p { margin-top:8px; color:#f5deef }
+.member-search label { background:var(--paper); color:var(--ink); padding:12px 16px; border-radius:18px; gap:10px; min-width:0 }
+.member-search label:focus-within { outline:3px solid var(--rose); outline-offset:4px }
+.member-search input { border:0; outline:none; background:none; width:200px }
+.member-search input::placeholder { color:var(--muted) }
+.how-count,.method-link { padding:8px 0; border:0; text-decoration:underline; text-underline-offset:4px; font-size:.93rem }
+.how-count:hover:enabled,.method-link:hover:enabled { color:var(--rose); background:transparent }
+.directory { background:var(--cream); color:var(--ink); padding:28px 0 48px }
+.member-period,.member-sources,#member-total { font-size:.92rem; color:var(--muted) }
+.board-header { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:12px; margin-top:22px }
+#board-title { font-size:clamp(1.6rem,2.6vw,2.25rem) }
+.board-switch { display:flex; gap:3px; padding:4px; border-radius:30px; background:var(--soft) }
+.board-switch button { border:0; padding:9px 17px; font-size:.91rem }
+.board-switch button[aria-pressed=false]:hover { background:var(--paper) }
+.board-switch button[aria-pressed=true] { background:var(--ink); color:var(--cream) }
+#board-note { margin-top:8px; color:var(--muted); font-size:.94rem }
+.member-group { margin-top:20px }
+.member-group+.member-group { margin-top:44px }
+.member-group h3 { font-size:clamp(1.7rem,2.6vw,2.25rem); gap:12px; margin-bottom:18px }
+.member-group h3 span { font:800 1rem/1 Manrope,sans-serif; letter-spacing:0; border-radius:24px; padding:8px 12px; background:var(--soft) }
+.member-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:18px }
+.member-card { display:grid; grid-template-columns:auto minmax(0,1fr); align-items:center; justify-content:start; border:1px solid var(--line); background:var(--paper); padding:22px; border-radius:26px; text-align:left; gap:18px 15px; font-weight:600 }
+.member-card:hover:enabled { background:var(--paper); box-shadow:0 0 0 2px var(--lilac); transform:translateY(-2px) }
+.member-photo { border-radius:50%; padding:4px; background:var(--lilac); flex-shrink:0 }
+.member-photo img { object-fit:cover; display:block; width:clamp(70px,6.4vw,94px); height:auto; aspect-ratio:1; border-radius:50% }
+.member-name { display:grid; gap:5px; align-content:center; justify-items:start; overflow-wrap:anywhere }
+.member-name strong { font:800 clamp(1.32rem,1.82vw,1.66rem)/1.02 var(--title); letter-spacing:-.03em }
+.member-role,.party { font-size:.84rem; font-weight:800; color:var(--muted) }
+.party { font-size:.76rem; background:var(--soft); color:var(--ink); border-radius:10px; padding:2px 9px }
+.member-numbers,.member-more { grid-column:1/-1 }
+.member-numbers { border-top:1px solid var(--line); padding-top:17px; font-size:.85rem; color:var(--muted); gap:0 }
+.member-numbers>span:first-child { padding-right:12%; min-width:38% }
+.member-numbers>span+span { padding-left:12%; border-left:1px solid var(--line) }
+.member-numbers b,.member-stats strong { display:block; color:var(--ink); font:800 2rem/1 var(--title); letter-spacing:-.04em }
+.member-more { justify-content:space-between; font-size:.92rem; font-weight:800 }
+.member-more span { font-size:1.5rem; line-height:1 }
+.president { grid-column:1/-1; grid-template-columns:auto 1fr 1.65fr 1.35fr auto; gap:22px; padding:23px 26px; background:#ecdcfe; border:none }
+.president .member-photo { background:#fff8 }
+.president-note { font-size:.9rem; line-height:1.4; text-wrap:pretty }
+.president-note b { display:block; margin-bottom:4px }
+.president .member-more,.president .member-numbers { grid-column:auto }
+.president .member-numbers { border:0; padding:0 }
+.president .member-numbers>span+span { border-color:#bca4cd }
+.president .member-more { border-radius:50px; background:var(--grape); color:white; padding:12px 18px; gap:12px }
+.president .party { background:#ffffff9e }
+.dark .president { background:#413357 }
+.dark .president .party { background:var(--band) }
+.dark .president .member-more { background:var(--rose); color:#30182e }
+.dark .president:hover:enabled { background:#483760 }
+#member-total:not(:empty) { margin-top:24px }
+.member-sources { margin-top:36px; padding-top:22px; border-top:1px solid var(--line); line-height:2 }
+.member-sources a { margin-right:16px; font-weight:800 }
+body:has(:is(#member-dialog,#member-method)[open]) { overflow:hidden }
+#member-dialog,#member-method { width:min(95vw,700px); max-height:91dvh; overscroll-behavior:contain; overflow-wrap:anywhere; padding:clamp(22px,2.4vw,36px) }
+#tab-camara dialog form button { font-size:1.5rem; margin-left:10px }
+#member-head { font-weight:750; font-size:.93rem }
+#member-head img { width:70px }
+#member-head h2,#member-method h2 { font-size:clamp(1.7rem,3vw,2.35rem); margin:4px 0 0 }
+#member-head small,.stats-note,#member-method p { color:var(--muted) }
+.member-menu { border-bottom:1px solid var(--line); margin:20px 0; gap:22px }
+#tab-camara dialog button:not(form button) { float:none; width:auto; height:auto; border-radius:0; border:none; padding:10px 0 }
+#tab-camara .member-menu button { color:var(--muted); font-size:.95rem }
+#tab-camara .member-menu button[aria-pressed=true] { box-shadow:0 3px var(--ink); color:var(--ink) }
+.member-stats { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; background:var(--soft); border-radius:19px; padding:8px }
+#tab-camara .member-stats button { display:block; font-size:.82rem }
+.member-stats button:hover strong,.bill-legend button:hover strong { text-decoration:underline }
+#member-content .stats-note { margin:12px 0; font-size:.86rem }
+#tab-camara dialog h3 { font-size:1.48rem; margin:24px 0 10px }
+.composition { display:flex; height:18px; border-radius:15px; overflow:hidden; margin:14px 0 }
+#member-dialog,#member-method { --v0:#8d4cbc; --v1:#dd6599; --v2:#d88d37; --v3:#32887b; --v4:#aaa0bc }
+.dark #tab-camara dialog { --v0:#bb90eb; --v1:#ff96c1; --v2:#f7c07c; --v3:#71d1b6; --v4:#948fa7 }
+.tone-0 { background:var(--v0) }
+.tone-1 { background:var(--v1) }
+.tone-2 { background:var(--v2) }
+.tone-3 { background:var(--v3) }
+.tone-4 { background:var(--v4) }
+.kind-dot { display:inline-block; width:12px; height:12px; border-radius:50%; margin-right:8px }
+.bill-legend { display:grid }
+#tab-camara .bill-legend :is(button,div) { display:grid; grid-template-columns:1fr 70px 70px 70px; text-align:left; font-size:.95rem; gap:5px; padding:7px 4px; border-radius:10px }
+.bill-legend :is(button,div)>:not(:first-child) { text-align:right; font-variant-numeric:tabular-nums }
+.bill-legend :is(button,div)>span:nth-child(3) { color:var(--muted); font-weight:600 }
+#tab-camara .bill-legend .bill-columns { font-size:.82rem; color:var(--muted); border-bottom:1px solid var(--line); border-radius:0 }
+.bill-legend button:disabled { opacity:1; font-weight:600; color:var(--muted) }
+#tab-camara .method-link { padding:2px 0; font-size:.88rem }
+#tab-camara .method-link:hover { color:var(--ink) }
+.bill-example { margin-top:20px; padding:20px; background:var(--soft); border-radius:18px }
+#member-dialog .bill-example h3 { margin:0 }
+.bill-example p { margin:7px 0 12px }
+#tab-camara dialog a { text-underline-offset:3px; margin-right:12px }
+#member-dialog ul { list-style:none; padding:0 }
+#member-dialog li,.member-bill { padding:14px 0; border-top:1px solid var(--line) }
+#member-dialog details { margin:20px 0 }
+.project-selects { gap:8px }
+.project-selects select { font-size:.88rem; flex:1; background:var(--paper); border-color:var(--line); padding:10px }
+.member-bill { display:grid; gap:6px; font-size:.9rem; color:var(--muted) }
+.member-bill strong { font-size:1.09rem; color:var(--ink) }
+.bill-brief { font-size:.98rem; line-height:1.5; color:var(--ink); font-weight:550 }
+#member-dialog .member-bill details { margin:0 0 5px; font-size:.86rem }
+#member-dialog .member-bill details p { margin:6px 0; line-height:1.55 }
+@media(max-width:500px) { .ledger-fields select { flex-basis:100% } }
+.member-bill a { color:var(--ink) }
+#member-dialog .bill-notes {
+    display:grid; gap:12px; margin-top:12px; border-top:1px solid var(--line);
+    padding:24px 0 calc(clamp(42px,9svh,92px) + env(safe-area-inset-bottom,0px));
+    font-size:.92rem; line-height:1.55; color:var(--muted)
+}
+.bill-notes strong { color:var(--ink); font-size:1.06rem }
+.bill-notes p { margin:0 }
+.bill-notes>div { display:flex; gap:10px; flex-wrap:wrap }
+#tab-camara #member-dialog .bill-notes button { flex:1 0 auto; min-height:44px; background:var(--soft); border-radius:24px; padding:10px 12px; color:var(--ink) }
+@media(max-width:700px) {
+    #member-dialog { max-height:min(88svh,88dvh); overflow-y:auto; scroll-padding-bottom:24px }
+}
+@media(max-width:1080px){
+    .member-grid { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .president { grid-template-columns:auto 1fr 1.3fr auto }
+    .president-note { display:none }
+    .member-intro { flex-wrap:wrap }
+}
+@media(max-width:760px){
+    .member-card,.president { grid-template-columns:auto minmax(0,1fr); padding:16px; gap:14px 10px }
+    .president .member-more,.president .member-numbers { grid-column:1/-1 }
+    .president .member-more { padding:8px 16px }
+    .member-grid { gap:12px }
+    .member-search { width:100%; justify-content:space-between; gap:10px }
+    .member-search input { width:100%; font-size:1rem }
+    .how-count { flex-shrink:0; font-size:.81rem }
+    .member-numbers>span+span { padding-left:8% }
+    .member-numbers>span:first-child { padding-right:8% }
+    .member-photo img { width:64px }
+    .member-numbers { font-size:.78rem }
+}
+@media(max-width:600px){
+    .board-switch { width:100% }
+    .board-switch button { flex:1; padding:10px 4px }
+    #board-note { font-size:.87rem }
+    .member-grid { grid-template-columns:1fr }
+    .member-card { gap:13px 18px; padding:18px 20px }
+    .member-name strong { font-size:1.55rem }
+    .member-photo img { width:75px }
+    .member-numbers { padding-top:14px; font-size:.85rem }
+    .member-numbers b { font-size:1.72rem }
+    .member-intro { padding-bottom:22px }
+    .member-intro h2 { font-size:1.91rem }
+    .member-intro p,.member-period { font-size:.86rem }
+    .member-search label { padding:9px 12px; gap:6px }
+    .member-search input { font-size:.86rem }
+    .council-menu { margin-bottom:22px }
+    .council-menu button { padding:10px 12px; font-size:.85rem }
+    .directory { padding-top:20px }
+    .member-group h3 { font-size:1.49rem }
+    .member-menu { gap:11px }
+    #tab-camara .member-menu button { font-size:.8rem }
+    #member-head { gap:10px; font-size:.8rem }
+    #member-head h2 { font-size:1.55rem }
+    #member-head img { width:50px }
+    #tab-camara dialog form button { width:32px; height:32px }
+    #tab-camara .member-stats button { font-size:.72rem; padding:5px 0 }
+    .member-stats strong { font-size:1.65rem }
+    #tab-camara .bill-legend :is(button,div) { grid-template-columns:minmax(0,1fr) 46px 49px 46px; font-size:.8rem; gap:3px; padding-inline:0 }
+    #tab-camara .bill-legend .bill-columns { font-size:.69rem }
+    .bill-legend .kind-dot { width:9px; height:9px; margin-right:5px }
+    .project-selects { flex-direction:column }
+    .project-selects select { width:100%; flex:auto }
+}
+
+.member-seats { grid-column:1/-1; font-weight:650; font-size:.88rem; color:var(--muted) }
+#member-dialog .bill-example details { margin:14px 0 0; font-size:.91rem }
+#member-dialog .bill-example details p:last-child { color:var(--muted); font-size:.86rem }
+/* Explorar a Câmara */
+.council-actions { display:flex; gap:10px; flex-wrap:wrap; padding-bottom:26px }
+.council-actions button { font-size:.91rem; color:white; border-color:#ffffff60; padding:11px 18px }
+.council-actions svg { width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linejoin:round; stroke-linecap:round }
+.council-actions button:first-child,.council-actions button:hover:enabled { background:var(--lilac); border-color:transparent; color:var(--grape) }
+.council-actions button:first-child:hover { background:var(--rose) }
+#council-tool { width:min(94vw,845px); max-height:91dvh; overscroll-behavior:contain; --v0:#8d4cbc; --v1:#dd6599; --v2:#d88d37; --v3:#32887b; --v4:#aaa0bc }
+body:has(#council-tool[open]) { overflow:hidden }
+#tool-title { font-size:clamp(1.7rem,3vw,2.45rem); margin:6px 0 10px }
+#tool-body h3 { font-size:1.48rem; margin:22px 0 10px }
+#member-dialog { width:min(95vw,775px) }
+#member-dialog .member-menu { flex-wrap:wrap; gap:0 18px; margin:20px 0 }
+#member-dialog .member-menu button { font-size:.9rem }
+#member-dialog .member-menu button:hover:enabled { color:var(--ink) }
+#member-dialog .member-menu button[aria-pressed=true] { box-shadow:inset 0 -3px var(--ink) }
+#member-dialog .member-menu button:focus-visible { outline-offset:1px }
+#member-dialog .member-stats button { padding:10px 3px }
+.mandate-top,.overview-top,.compare-picks { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px }
+#member-dialog .mandate-top button,.overview-top>div { display:flex; flex-direction:column; align-items:flex-start; justify-content:flex-start; text-align:left; gap:5px; border:1px solid var(--line); padding:14px; border-radius:18px; font-weight:700; font-size:.85rem }
+#member-dialog .mandate-top button:hover { background:var(--soft) }
+.overview-top>div { background:var(--soft); border:0 }
+.mandate-top strong,.overview-top strong { font:800 1.85rem/1 var(--title); letter-spacing:-.04em }
+.mandate-top span { color:var(--muted) }
+.mandate-top { margin-bottom:12px }
+.grape-tip { display:flex; gap:14px; align-items:center; font-size:.94rem; margin-top:16px; background:var(--soft); padding:15px; border-radius:18px }
+.grape-tip img { flex:none; border-radius:50%; background:#fff }
+.civic-line,.vote-top { display:flex; align-items:center; justify-content:space-between; gap:14px; font-size:.91rem; border-bottom:1px solid var(--line); padding:11px 0 }
+.civic-line b { text-align:right; font-variant-numeric:tabular-nums }
+#member-dialog summary { font-weight:800; cursor:pointer }
+.civic-meter { display:block; border-radius:6px; background:var(--line); height:6px; width:100%; overflow:hidden }
+.civic-meter i { display:block; height:100%; border-radius:6px; background:#9456be }
+.dark .civic-meter i { background:var(--lilac) }
+#tool-body .stats-note { font-size:.91rem; margin:12px 0 18px }
+.compare-picks label { font-size:.84rem; font-weight:800 }
+.compare-picks select,.ledger-fields :is(select,input) { background:var(--paper); color:var(--ink); font-weight:650; width:100%; font-size:.92rem; margin-top:5px; padding:11px 12px; border:1px solid var(--line); border-radius:14px; min-width:0 }
+.compare-start { display:grid; justify-items:center; text-align:center; gap:10px; background:var(--soft); margin-top:20px; border-radius:22px; padding:32px 15px }
+.compare-start b { font:800 1.45rem/1.1 var(--title) }
+.compare-start span { font-size:.9rem }
+.compare-picks { grid-template-columns:repeat(2,minmax(0,1fr)) }
+.compare-picks label { min-width:0 }
+.vote-pair { display:grid; grid-template-columns:1fr auto 1fr; align-items:center; gap:12px; margin:22px 0 8px; text-align:center }
+.vote-pair>div { display:grid; gap:5px; justify-items:center; align-self:start; overflow-wrap:anywhere }
+.vote-pair>span { font-size:1.6rem; color:var(--muted) }
+.vote-pair strong { font:800 1.26rem/1.05 var(--title) }
+.vote-pair .member-photo { width:68px; height:68px }
+.vote-pair .member-photo img { width:100%; height:100% }
+#tool-body:has(.vote-pair)>.stats-note { display:none }
+.pair-filter { border-bottom:1px solid var(--line); margin:14px 0; font-size:.93rem }
+.pair-filter summary { padding:10px 0; font-weight:750; overflow-wrap:anywhere }
+.pair-filter .ledger-fields { margin-top:0 }
+#comparison small,.pair-count { font-size:.88rem; color:var(--muted) }
+#comparison .ledger-fields { display:grid; grid-template-columns:minmax(0,1.5fr) minmax(145px,1fr) }
+#comparison .split-only { display:flex; align-items:center; gap:9px; cursor:pointer; font-size:.91rem; margin:14px 0 18px }
+#comparison .split-only input { width:19px; height:19px; flex-shrink:0; accent-color:var(--grape) }
+.pair-actions { display:grid; grid-template-columns:1fr 1fr; gap:8px; margin:10px 0 16px }
+#tab-camara #council-tool .pair-actions button { float:none; color:var(--ink); background:var(--soft); display:flex; flex-direction:column-reverse; gap:4px; align-items:center; justify-content:center; height:auto; width:100%; border-radius:18px; padding:14px 6px; font:750 .92rem/1.25 Manrope,sans-serif; border:none }
+#tab-camara #council-tool .pair-actions button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
+.pair-actions b { font:850 2.1rem/1 var(--title) }
+.pair-topic { border-top:1px solid var(--line); margin:0 }
+#comparison { --equal:#8346ad; --different:#e575a5 }
+.dark #comparison { --equal:#bc98ff; --different:#ed76a2 }
+#comparison .vote-pair { grid-template-columns:minmax(0,1fr) clamp(98px,26vw,146px) minmax(0,1fr); gap:6px; margin:16px 0 }
+#comparison .vote-pair>div { align-self:center }
+#comparison .pair-ring { aspect-ratio:1; border-radius:50%; width:100%; padding:11%; background:conic-gradient(var(--equal) var(--same),var(--different) 0); display:grid; place-items:stretch }
+#comparison .pair-ring.no-votes { background:var(--line) }
+.pair-ring>div { background:var(--paper); border-radius:50%; display:flex; align-items:center; flex-direction:column; justify-content:center; gap:2px }
+.pair-ring b { font:800 clamp(1.33rem,5.4vw,2.1rem)/1 var(--title); letter-spacing:-.04em }
+#comparison .pair-ring small { font-size:clamp(.64rem,2.5vw,.82rem); font-weight:750 }
+#comparison .pair-count { text-align:center }
+.scope-toggle { display:grid; grid-template-columns:1fr 1fr; background:var(--soft); border-radius:24px; padding:4px; margin:16px 0 8px }
+#tab-camara #council-tool .scope-toggle button { width:auto; height:auto; float:none; border:none; padding:11px 3px; border-radius:21px; font:750 .91rem/1.2 Manrope,sans-serif; color:var(--ink); background:transparent }
+#tab-camara #council-tool .scope-toggle button[aria-pressed=true] { background:var(--ink); color:var(--paper) }
+#comparison .pair-category select { color:var(--ink); background:var(--paper); border:1px solid var(--line); border-radius:14px; padding:11px; font:700 1rem Manrope,sans-serif; width:100%; min-width:0 }
+#comparison .pair-filter { margin:0 0 8px; color:var(--muted) }
+#comparison .pair-filter summary { text-decoration:none }
+#comparison .pair-filter summary::marker { color:var(--equal) }
+#comparison .pair-filter[open] { padding-bottom:10px }
+.pair-actions button b::before { content:""; display:inline-block; width:12px; height:12px; background:var(--equal); border-radius:50%; margin:0 7px 3px 0 }
+.pair-actions button+button b::before { background:var(--different) }
+#comparison .topic-help { display:block; margin-bottom:14px; line-height:1.5 }
+.pair-topic summary { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:7px 10px; padding:16px 0; font-weight:800; cursor:pointer; line-height:1.32; text-decoration:none }
+.pair-topic summary::-webkit-details-marker { display:none }
+.pair-topic summary b { color:var(--ink); font-size:1rem }
+.pair-topic summary i { grid-column:1/-1; background:linear-gradient(to right,var(--equal) var(--same),var(--different) 0); height:10px; border-radius:10px }
+.pair-topic summary small { grid-column:1/-1; font-weight:550 }
+.pair-topic summary::after { content:"+"; grid-row:1; grid-column:3; font-size:1.2rem }
+.pair-topic[open] summary::after { content:"−" }
+.pair-score { padding:10px; font-size:.9rem; line-height:1.5; background:var(--soft); border-radius:12px; margin:5px 0 10px }
+.pair-score b { margin-right:6px }
+@media(max-width:520px) {
+    #comparison .vote-pair strong { font-size:1.04rem }
+    #comparison .member-photo { width:56px; height:56px }
+    #comparison .vote-pair small { font-size:.76rem }
+    #comparison .pair-ring small { font-size:.63rem }
+    #comparison .pair-count { font-size:.82rem }
+}
+.pair-topic article { padding:16px; border-radius:16px; background:var(--cream); border:1px solid var(--line); margin-bottom:14px; overflow-wrap:anywhere; font-size:.96rem }
+.pair-topic article p { margin:11px 0; line-height:1.5 }
+.pair-vote,.pair-ref { display:flex; justify-content:space-between; gap:10px; align-items:center; flex-wrap:wrap }
+.pair-vote { border-top:1px solid var(--line); padding:9px 0; font-size:.92rem }
+.pair-vote strong { border-radius:20px; background:var(--soft); padding:4px 12px }
+.pair-method { padding:8px 0 calc(36px + env(safe-area-inset-bottom,0px)); border-top:1px solid var(--line) }
+.pair-method summary { font-weight:800; cursor:pointer; margin-bottom:12px }
+@media(max-width:520px) {
+    #comparison .ledger-fields { grid-template-columns:minmax(0,1fr) }
+    #tab-camara #council-tool .pair-actions button { font-size:.82rem }
+    .pair-topic summary { font-size:.95rem }
+    .pair-topic summary b { font-size:.78rem }
+}
+.ledger-fields { display:flex; gap:8px; margin-top:16px }
+.ledger-fields input { flex:1.6 }
+.ledger-fields select { flex:1 }
+.ledger-rows article { display:grid; gap:7px; padding:16px 0; border-top:1px solid var(--line); font-size:.94rem; overflow-wrap:anywhere }
+.ledger-rows article a { justify-self:start }
+.vote-top { padding:0; border:none; color:var(--muted) }
+.vote-top strong { padding:4px 11px; background:var(--soft); border-radius:12px; color:var(--ink) }
+.vote-top .vote-0 { background:#bef0dc; color:#134638 }
+.vote-top .vote-1 { background:#ffd5e3; color:#6c1644 }
+.vote-top .vote-2 { background:#ffe7af; color:#673800 }
+#tab-camara dialog .ledger-next { background:var(--soft); border-radius:22px; padding:10px 22px; margin:10px 0 }
+.district-map { display:grid; grid-template-columns:45% 1fr; align-items:center; gap:16px; background:var(--soft); border-radius:22px; padding:18px; font-size:.9rem }
+.district-map svg { width:100%; max-height:310px }
+.district-map path { fill:#76369d; stroke:var(--paper); stroke-width:1; cursor:pointer }
+.dark .district-map path { fill:var(--lilac); stroke:var(--band) }
+.district-map path:hover,.district-map path.chosen { fill-opacity:1; fill:#e3609b; stroke:var(--ink); stroke-width:2 }
+#tool-body .district-map h3 { margin:0 }
+@media(max-width:760px) {
+    .council-actions { gap:8px; padding-bottom:20px }
+    .council-actions button { padding:9px 12px; font-size:.81rem }
+    #member-dialog .member-menu { gap:0 14px; margin:13px 0 16px }
+    #member-dialog .member-menu button { font-size:.82rem; padding:8px 0 }
+    #council-tool,#member-dialog { padding:18px; border-radius:24px }
+    .ledger-fields { flex-wrap:wrap }
+    .ledger-fields input { flex-basis:100% }
+    .ledger-fields :is(input,select),.compare-picks select { font-size:1rem }
+    .compare-picks { grid-template-columns:1fr; gap:5px }
+    .compare-picks label { display:grid; grid-template-columns:30% 1fr; align-items:center; gap:8px; font-size:.76rem }
+    .compare-picks select { padding:8px; margin:0 }
+    .mandate-top,.overview-top { gap:5px }
+    #member-dialog .mandate-top button,.overview-top>div { padding:12px 7px; font-size:.74rem; overflow-wrap:anywhere }
+    .mandate-top strong,.overview-top strong { font-size:1.35rem }
+    .district-map { display:block; padding:14px }
+    .district-map svg { max-height:224px }
+    .district-map p { margin:7px 0; font-size:.84rem }
+    .civic-line { font-size:.85rem; gap:8px }
+}
+@media(max-width:430px) {
+    .council-actions { display:grid; grid-template-columns:1fr 1fr }
+    .council-actions button { padding:9px 5px; gap:5px; font-size:.77rem; line-height:1.2 }
+    .council-actions button:first-child { grid-column:1/-1; font-size:.87rem }
+    .council-actions svg { flex-shrink:0; width:17px }
+    #tool-body .stats-note { font-size:.85rem }
+}

@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="pt-BR">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Revisão de abreviações · Fiscaliza Jundiaí</title>
+<style>
+:root{--paper:#fdf8f4;--card:white;--ink:#42213f;--accent:#70347e;--tint:#f3e6f3;--line:#e6dbe4}
+@media(prefers-color-scheme:dark){:root{color-scheme:dark;--paper:#201922;--card:#2e2430;--ink:#fff0fc;--accent:#e8acff;--tint:#473149;--line:#56435b}}
+*{box-sizing:border-box}
+body{margin:32px auto;padding:0 16px;max-width:940px;background:var(--paper);color:var(--ink);font:16px/1.5 system-ui}
+h1{line-height:1.1;margin:12px 0;letter-spacing:-.04em}p{margin:8px 0 16px}
+small,a,strong{color:var(--accent);font-weight:650}
+nav,footer{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+button,select{font:600 14px system-ui;cursor:pointer;border:1px solid var(--line);border-radius:22px;padding:11px 16px;color:var(--ink);background:var(--card)}
+button[aria-pressed=true],#save{background:var(--accent);color:var(--card)}
+button:hover{outline:2px solid var(--accent)}
+article{background:var(--card);border:1px solid var(--line);padding:20px;margin:16px 0;border-radius:22px}
+section{display:grid;grid-template-columns:1fr 1fr;gap:20px;margin:12px 0 18px}
+b{display:block;margin:5px 0;font-size:17px}a{font-size:14px}
+aside{background:var(--tint);border-radius:14px;padding:10px 14px;margin-bottom:12px}
+@media(max-width:630px){section{grid-template-columns:1fr}article{padding:15px}button{padding:11px 12px}}
+</style>
+<header>
+<strong>Fiscaliza Jundiaí · Biblioteca local</strong>
+<h1>Revisão de abreviações</h1>
+<small id="date"></small>
+<p>Compare as grafias nas fontes indicadas. Aprovar uma grafia não confirma a identidade da empresa nem comprova um pagamento. As escolhas ficam neste navegador. Exporte uma cópia antes de editar a biblioteca manualmente.</p>
+<nav><select id="group" aria-label="Categoria"><option value="">Todas as categorias</option></select>
+<select id="filter" aria-label="Filtrar sugestões">
+<option>Todas</option><option>Pendente</option><option>Aprovada</option><option>Recusada</option><option>Com alternativas</option></select>
+<button id="save">Exportar revisão</button></nav>
+<p id="summary" role="status"></p>
+</header>
+<main></main>
+<script>
+const data=/*DATA*/;
+const get=s=>document.querySelector(s);
+const key='fiscaliza.orgao.'+data.dictionaryHash;
+let choices={}, stored=true;
+try{choices=JSON.parse(localStorage.getItem(key)||'{}')}catch{stored=false}
+const state=item=>choices[item.id]||'Pendente';
+for(const group of ['Órgãos','Fornecedores','Contratos','Empenhos','Administrativos']){
+  const total=data.items.filter(i=>i.group===group).length;
+  get('#group').add(new Option(group+' ('+total+')',group));
+}
+function add(parent,tag,text){
+  const el=document.createElement(tag);
+  el.textContent=text;
+  parent.append(el);
+  return el;
+}
+get('#date').textContent='Biblioteca v'+data.version+' · Consulta em '+new Date(data.created).toLocaleString('pt-BR');
+function render(){
+  const main=get('main');
+  main.replaceChildren();
+  const items=data.items.filter(i=>!get('#group').value||i.group===get('#group').value);
+  const pending=items.filter(i=>state(i)==='Pendente').length;
+  get('#summary').textContent=items.length+' sugestões · '+pending+' pendentes'+(stored?'':' · Armazenamento indisponível. Exporte antes de fechar.');
+  for(const item of items){
+    const filter=get('#filter').value;
+    if(filter==='Com alternativas'?!item.ambiguous:filter!=='Todas'&&filter!==state(item))continue;
+    const card=add(main,'article','');
+    add(card,'strong',item.group);
+    if(item.ambiguous)add(card,'aside','Há mais de uma grafia. Confira as alternativas antes de escolher uma.');
+    if(!item.full.page)add(card,'p','Somente Portal da Transparência · confira os registros no contrato indicado.');
+    else if(item.domain==='documento')add(card,'p','Sigla e nome aparecem juntos na mesma página da Imprensa Oficial.');
+    else if(item.domain==='fornecedor'){
+      add(card,'p',item.check?'CNPJ no TCESP para o contrato de origem · '+item.check.cnpj+'. A outra grafia ainda precisa de revisão.':'Sem CNPJ conciliado para este contrato no recorte analisado.');
+      if(data.hasAudit){
+        const link=add(card,'a','Conferir empenhos e CNPJs ↗');
+        link.href='../../tce/auditoria.html';
+        link.target='_blank';
+        link.rel='noopener';
+      }
+    }
+    const pair=add(card,'section','');
+    for(const [label,ref] of [['Forma abreviada',item.short],['Grafia para comparar',item.full]]){
+      const box=add(pair,'div','');
+      add(box,'small',label);
+      add(box,'b',ref.text);
+      const link=add(box,'a',ref.title.replace(/^Imprensa Oficial - /,'')+(ref.page?' · pág. '+ref.page:'')+' ↗');
+      link.href=ref.page?ref.url.split('#')[0]+'#page='+ref.page:ref.url;
+      link.target='_blank';
+      link.rel='noopener noreferrer';
+    }
+    const buttons=add(card,'footer','');
+    for(const [label,value] of [['Pendente','Pendente'],['Aprovar','Aprovada'],['Recusar','Recusada']]){
+      const button=add(buttons,'button',label);
+      button.setAttribute('aria-pressed',state(item)===value);
+      button.onclick=()=>{
+        if(value==='Aprovada'&&data.items.some(i=>i.domain===item.domain&&i.label===item.label&&i.id!==item.id&&state(i)==='Aprovada')){
+          alert('Já existe uma forma aprovada. Volte a outra para pendente antes de trocar.');
+          return;
+        }
+        choices[item.id]=value;
+        try{localStorage.setItem(key,JSON.stringify(choices))}catch{stored=false}
+        render();
+      };
+    }
+  }
+  if(!main.children.length)add(main,'p','Nenhuma sugestão neste filtro.');
+}
+get('#filter').onchange=render;
+get('#group').onchange=render;
+get('#save').onclick=()=>{
+  const review={...data,reviewedAt:new Date().toISOString(),items:data.items.map(i=>({...i,status:state(i)}))};
+  const a=document.createElement('a');
+  a.href=URL.createObjectURL(new Blob([JSON.stringify(review,null,2)],{type:'application/json'}));
+  a.download='revisao-equivalencias.json';
+  a.click();
+  setTimeout(()=>URL.revokeObjectURL(a.href),10000);
+};
+render();
+</script>
+</html>

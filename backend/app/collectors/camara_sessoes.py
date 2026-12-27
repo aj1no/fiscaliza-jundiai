@@ -1,22 +1,24 @@
 import hashlib
 import logging
-import os
 import re
-from datetime import datetime
+from datetime import date, datetime
 from urllib.parse import urljoin
 
-import requests
 from bs4 import BeautifulSoup
 
 from app.database.database import SessionLocal
+from app.ingestion.http import FonteBloqueada, SessaoEducada
+from app.ingestion.resultado import ResultadoColeta
 from app.models import models
+from app.processors.documentos import extrair_texto_html, salvar_paginas
 
 logger = logging.getLogger(__name__)
 
 
 class CamaraSessoesCollector:
     LIST_URL = "https://sapl.jundiai.sp.leg.br/consultas/sessao_plenaria/sessao_plenaria_index_html?iframe=1"
-    STORAGE_PATH = "storage/raw/camara_sessoes"
+    FONTE = "camara_sessoes"
+    # Limite da rotina diaria; a carga historica percorre as paginas ate a data pedida.
     MAX_SESSIONS = 10
     MONTHS_PT = {
         "janeiro": 1,
@@ -34,15 +36,8 @@ class CamaraSessoesCollector:
         "dezembro": 12,
     }
 
-    def __init__(self):
-        os.makedirs(self.STORAGE_PATH, exist_ok=True)
-        self.session = requests.Session()
-        self.session.headers.update({
-            "User-Agent": (
-                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-            )
-        })
+    def __init__(self, sessao=None):
+        self.sessao = sessao or SessaoEducada()
 
     def _parse_publication_date(self, text):
         match = re.search(r"(\d{1,2})\s+de\s+([a-zç]+)\s+de\s+(\d{4})", text, re.I)
@@ -95,117 +90,71 @@ class CamaraSessoesCollector:
                 return urljoin(self.LIST_URL, link["href"])
         return None
 
-    def _download_session_html(self, url):
-        response = self.session.get(url, timeout=30)
-        response.raise_for_status()
-        return response.text
+    def _listar(self, desde, ate):
+        """Sessoes da mais nova para a mais antiga, como o site lista."""
+        page_url, visitadas, vistas = self.LIST_URL, set(), set()
+        while page_url and page_url not in visitadas:
+            visitadas.add(page_url)
+            resposta = self.sessao.get(page_url)
+            resposta.raise_for_status()
+            sessoes = [s for s in self._extract_sessions(resposta.text) if s["url"] not in vistas]
+            for sessao in sessoes:
+                vistas.add(sessao["url"])
+                dia = sessao["date"].date() if sessao["date"] else None
+                if desde is None:
+                    yield sessao
+                    if len(vistas) >= self.MAX_SESSIONS:
+                        return
+                elif dia and desde <= dia <= ate:
+                    yield sessao
+            datas = [s["date"].date() for s in sessoes if s["date"]]
+            if desde and datas and max(datas) < desde:
+                return
+            page_url = self._next_page_url(resposta.text)
 
-    def _save_html(self, content_hash, html):
-        file_path = os.path.join(self.STORAGE_PATH, f"{content_hash}.html")
-        if not os.path.exists(file_path):
-            with open(file_path, "w", encoding="utf-8") as f:
-                f.write(html)
-        return file_path
-
-    def collect(self):
-        logger.info("Iniciando coleta real da Câmara (Sessões SAPL)...")
+    def collect(self, desde=None, ate=None) -> ResultadoColeta:
+        resultado = ResultadoColeta(self.FONTE)
         db = SessionLocal()
-        new_count = 0
-        log_entry = models.LogColeta(
-            fonte="Câmara Sessões",
-            status="iniciado",
-            mensagem="Coleta real de sessões plenárias iniciada",
-        )
-        db.add(log_entry)
-        db.commit()
-
         try:
-            sessions = []
-            page_url = self.LIST_URL
-            visited_pages = set()
-
-            while page_url and len(sessions) < self.MAX_SESSIONS and page_url not in visited_pages:
-                visited_pages.add(page_url)
-                logger.info("Acessando listagem de sessões: %s", page_url)
-                response = self.session.get(page_url, timeout=30)
-                response.raise_for_status()
-
-                for session_data in self._extract_sessions(response.text):
-                    if len(sessions) >= self.MAX_SESSIONS:
-                        break
-                    if any(existing["url"] == session_data["url"] for existing in sessions):
-                        continue
-                    sessions.append(session_data)
-
-                page_url = self._next_page_url(response.text)
-
-            logger.info("Sessões com página oficial encontradas no MVP: %s", len(sessions))
-
-            for session_data in sessions:
-                title = session_data["title"]
-                url = session_data["url"]
-                publication_date = session_data["date"]
-
-                existing = db.query(models.DocumentoBruto).filter(
-                    models.DocumentoBruto.url_origem == url
-                ).first()
-                if existing:
-                    logger.info("[PULANDO] Sessão já cadastrada: %s", title)
+            for sessao in self._listar(desde, ate or date.today()):
+                titulo, url = sessao["title"], sessao["url"]
+                if db.query(models.DocumentoBruto.id).filter_by(fonte=self.FONTE, url_origem=url).first():
                     continue
-
                 try:
-                    html = self._download_session_html(url)
-                    hash_source = html
-                except Exception as download_error:
-                    logger.warning(
-                        "Não foi possível baixar detalhe da sessão %s (%s). Salvando metadados mínimos.",
-                        url,
-                        download_error,
+                    resposta = self.sessao.get(url)
+                    resposta.raise_for_status()
+                    content_hash = hashlib.sha256(resposta.content).hexdigest()
+                    if db.query(models.DocumentoBruto.id).filter_by(hash_arquivo=content_hash).first():
+                        continue
+                    doc = models.DocumentoBruto(
+                        fonte=self.FONTE,
+                        tipo_documento="sessao_plenaria",
+                        titulo=titulo[:255],
+                        url_origem=url,
+                        data_publicacao=sessao["date"],
+                        formato="html",
+                        hash_arquivo=content_hash,
+                        tamanho_bytes=len(resposta.content),
+                        status_processamento="coletado",
                     )
-                    html = session_data["fallback_content"]
-                    hash_source = f"{url}|{title}|{publication_date or ''}"
-
-                content_hash = hashlib.sha256(hash_source.encode("utf-8")).hexdigest()
-                duplicate_hash = db.query(models.DocumentoBruto).filter(
-                    models.DocumentoBruto.hash_arquivo == content_hash
-                ).first()
-                if duplicate_hash:
-                    logger.info("[PULANDO] Hash já cadastrado para sessão: %s", title)
-                    continue
-
-                file_path = self._save_html(content_hash, html)
-                doc_bruto = models.DocumentoBruto(
-                    fonte="camara_sessoes",
-                    tipo_documento="sessao_plenaria",
-                    titulo=title,
-                    url_origem=url,
-                    data_publicacao=publication_date,
-                    formato="html",
-                    caminho_arquivo=file_path,
-                    hash_arquivo=content_hash,
-                    hash_texto=content_hash,
-                    status_processamento="coletado",
-                    data_coleta=datetime.utcnow(),
-                )
-                db.add(doc_bruto)
-                db.commit()
-                new_count += 1
-                logger.info("[SUCESSO] Sessão salva: %s (%s)", title, url)
-
-                from app.tasks.worker import process_document
-                process_document.delay(doc_bruto.id)
-
-            log_entry.status = "sucesso"
-            log_entry.mensagem = f"Coleta finalizada. {new_count} novas sessões salvas."
-            db.commit()
-            logger.info("Coleta da Câmara finalizada: %s novas sessões", new_count)
-            return new_count
-        except Exception as e:
-            logger.error("Erro na coleta da Câmara Sessões: %s", e)
+                    db.add(doc)
+                    salvar_paginas(db, doc, [extrair_texto_html(resposta.text)])
+                    db.commit()
+                    resultado.novos += 1
+                except FonteBloqueada:
+                    raise
+                except Exception as exc:
+                    # Nada e salvo: a proxima rodada tenta de novo.
+                    db.rollback()
+                    logger.error("Falha na sessao %s: %s", titulo, exc)
+                    resultado.falhou(f"{titulo}: {exc}")
+        except FonteBloqueada as exc:
             db.rollback()
-            log_entry.status = "erro"
-            log_entry.mensagem = f"Erro: {str(e)}"
-            db.commit()
-            return 0
+            resultado.falhou(exc, status="bloqueado")
+        except Exception as exc:
+            db.rollback()
+            logger.exception("Erro na coleta das sessoes da Camara")
+            resultado.falhou(exc, status="erro")
         finally:
             db.close()
+        return resultado

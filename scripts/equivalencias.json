@@ -1,0 +1,23 @@
+{
+  "versao": 1,
+  "fornecedor": {
+    "ESCOLA DE EDUCACAO INFANTIL": ["E.E.I.", "EEI", "ESCOLA DE EDUC INFANTIL"],
+    "CENTRO DE EDUCACAO INFANTIL": ["C.E.I.", "CEI"],
+    "LIMITADA": ["LTDA", "L.T.D.A."],
+    "SOCIEDADE ANONIMA": ["S.A.", "S/A"],
+    "EMPRESA DE PEQUENO PORTE": ["EPP", "E.P.P."],
+    "MICROEMPRESA": ["ME", "M.E."]
+  },
+  "orgao": {
+    "PREFEITURA MUNICIPAL DE JUNDIAI": ["PMJ", "P.M.J."],
+    "SECRETARIA MUNICIPAL": ["SECR. MUN.", "SEC. MUN."]
+  },
+  "documento": {
+    "EMPENHO": ["NOTA DE EMPENHO", "N.E.", "NE"],
+    "ADITIVO": ["TERMO ADITIVO", "T.A."],
+    "CONTRATO": ["TERMO DE CONTRATO", "CONTRATO"],
+    "PREGAO ELETRONICO": ["P.E.", "PREGAO ELETRONICO"],
+    "INEXIGIBILIDADE": ["INEXIGIBILIDADE DE LICITACAO", "INEXIGIBILIDADE"],
+    "DISPENSA": ["DISPENSA DE LICITACAO", "DISPENSA"]
+  }
+}
