@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(178);
+select plan(193);
 
 -- Exportação da Moderação e de Penalidades (lote 08, aprovada em 25/12/2026): as mesmas linhas da tela, em todas as páginas, só com a letra X, sem
 -- e-mail, nome do Google ou conta excluída, e sem guardar o texto da busca.
@@ -85,7 +85,8 @@ begin
       'bairro', case when coalesce(x->'problema', 'null') = 'null' then '' else x->'problema'->>'bairro' end,
       'conta', case when x->'conta'->>'excluida' = 'true' then 'Conta excluída' else x->'conta'->>'conta_id' end, 'apelido', x->'conta'->>'apelido',
       'causa', coalesce(x->>'causa_detalhe_rotulo', x->>'causa_rotulo'),
-      'decisao', case v_aba when 'pendentes' then 'Pendente' else x->>'rotulo' end, 'decidido_em', case v_aba when 'historico' then x->'criado_em' end)
+      -- o nome que a tela escreve quando a decisão não gravou o dela (ACOES, em moderacao.js)
+      'decisao', case v_aba when 'pendentes' then 'Pendente' else coalesce(x->>'rotulo', '{"aprovacao":"Aprovado","recusa":"Recusado","suspensao":"Conta suspensa","banimento":"Conta banida"}'::jsonb->>(x->>'acao'), 'Decisão da equipe') end, 'decidido_em', case v_aba when 'historico' then x->'criado_em' end)
       || case v_aba when 'pendentes' then jsonb_build_object('data_fila', app.dia_local((x->>'data_fila')::timestamptz)) else '{}' end order by o) from jsonb_array_elements(v->'itens') with ordinality t(x, o));
     i := i + 1;
   end loop;
@@ -165,6 +166,14 @@ select is((tests.exp('moderacao', '{"aba":"historico","de":"2026-12-20","ate":"2
 select is(tests.exp('moderacao', '{"aba":"historico","de":"2026-12-22"}')->'linhas', '[]'::jsonb, 'histórico: o período vale');
 select is((select jsonb_agg(c->'chave') from jsonb_array_elements(tests.exp('moderacao', '{"aba":"historico"}')->'colunas') c), '["protocolo","conta","apelido","categoria","bairro","situacao","causa","decisao","decidido_em"]'::jsonb, 'histórico: sem a data de entrada na fila, que não é gravada');
 select is((select l->>'causa' || ' | ' || (l->>'decisao') from jsonb_array_elements(tests.exp('moderacao', '{"aba":"historico"}')->'linhas') l where l->>'categoria' = 'buraco'), 'Só contas novas | ' || (select contexto->>'rotulo' from app.admin_auditoria where acao = 'recusa'), 'histórico: a causa e a decisão');
+
+savepoint sem_nome;
+insert into app.admin_auditoria (acao, area, objeto_tipo, objeto_id, protocolo, contexto, criado_em)
+select a, 'moderacao', 'conta', tests.id('Edu_69')::text, null, '{"origem":"painel","item":"conta:x","causa":"rajada"}', '2026-12-19 10:00-03'::timestamptz + interval '1 minute' * o from unnest(array['aprovacao', 'recusa', 'decisao', 'suspensao', 'banimento']) with ordinality t(a, o);
+select is((select jsonb_agg(l->'decisao' order by o) from jsonb_array_elements(tests.exp('moderacao', '{"aba":"historico","ordem":"antigas","de":"2026-12-19","ate":"2026-12-19"}')->'linhas') with ordinality t(l, o)),
+  '["Aprovado","Recusado","Decisão da equipe","Conta suspensa","Conta banida"]'::jsonb, 'histórico: a decisão sem nome gravado leva o nome que a tela dá');
+select is(tests.exp('moderacao', '{"aba":"historico"}')->'linhas', tests.tela_fila('{"aba":"historico"}'), 'histórico: também sem nome gravado, igual à tela');
+rollback to savepoint sem_nome;
 
 -- ===== penalidades =====
 select tests.em('2026-12-10 10:00-03');
@@ -250,6 +259,22 @@ select is(tests.erro(format('select tests.exp(%L, %L)', a, f)), 'parametros_inva
   ('penalidades', '[]'), ('penalidades', jsonb_build_object('busca', repeat('x', 101))::text)) v(a, f);
 select is(tests.erro('select admin_penalidades_listar(''{}'', 0)'), 'parametros_invalidos', 'a tela de penalidades continua recusando página zero');
 select is(tests.erro(format('select admin_exportacao_registrar(gen_random_uuid(), %L, %L, %L, %L, %L, null)', a, t, 'csv', '{}', 'solicitada')), 'tipo_invalido', a || ' não tem ' || t) from (values ('moderacao', 'all'), ('moderacao', 'penalidades'), ('penalidades', 'fila'), ('lista', 'fila')) v(a, t);
+
+-- "#" seguido de texto não é número de conta: não acha ninguém, e o texto também não fica guardado
+delete from app.admin_operacoes where acao = 'exportacao';
+select gen_random_uuid() as o5 \gset
+select gen_random_uuid() as o6 \gset
+select tests.reg(:'o5', 'penalidades', '{"busca":"#Bia_69"}'), tests.reg(:'o6', 'penalidades', '{"busca":"#Bia_69"}');
+select is((admin_exportar(:'o5', 'penalidades', 'penalidades', 1)->>'total')::int, 0, 'penalidades: "#" com apelido não acha ninguém, como na tela');
+select tests.reg(:'o5', 'penalidades', '{}', 'concluida', 0);
+select is((select count(*)::int from app.admin_auditoria where operacao_id in (:'o5', :'o6') and contexto::text ~* 'bia_69'), 0, 'penalidades: "#" com apelido não fica na auditoria');
+select is((select count(*)::int from app.admin_operacoes where operacao_id = :'o5' and resultado::text ~* 'bia_69'), 0, 'penalidades: nem no pedido concluído');
+update app.admin_operacoes set criado_em = app.agora() - interval '25 hours' where operacao_id = :'o6';
+select is(app.limpar_exportacoes(), 1, 'limpeza: o pedido com "#" entra');
+select is((select count(*)::int from app.admin_operacoes where resultado::text ~* 'bia_69'), 0, 'penalidades: nem no pedido abandonado');
+select is(app.penalidades_filtros(jsonb_build_object('busca', b))->'conta', to_jsonb(c), 'penalidades: número de conta em ' || b) from (values ('#ABCDEF12', 'abcdef12'), ('#abcdef12-3456-7890-abcd-ef1234567890', 'abcdef12-3456-7890-abcd-ef1234567890'),
+  ('#abcdef1', ''), ('#abcdef123', ''), ('#', ''), ('# abcdef12', '')) v(b, c);
+select is(tests.erro(format('select tests.exp(%L, %L, 1001)', a, '{}')), 'parametros_invalidos', a || ': até 1.000 linhas por página') from unnest(array['moderacao', 'penalidades']) a;
 
 -- ===== portão =====
 create temp table portoes as

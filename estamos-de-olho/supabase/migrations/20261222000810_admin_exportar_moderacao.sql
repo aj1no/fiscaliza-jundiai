@@ -24,6 +24,7 @@ end;
 $$;
 
 -- As linhas de admin_fila_listar, das mesmas fontes (app.fila_filtrada e app.fila_historico) e na mesma ordem; o pgTAP 69 compara as duas.
+-- Decisão sem nome gravado: o que a tela escreve pela ação (ACOES, em moderacao.js).
 -- bairro é nulo na ocorrência sem bairro e vazio quando não há ocorrência ligada.
 create function app.moderacao_linhas(p jsonb) returns table (ordem bigint, linha jsonb)
 language sql stable
@@ -42,7 +43,8 @@ as $$
     select case when p->>'ordem' = 'recentes' then row_number() over (order by h.criado_em desc, h.id desc)
                 else row_number() over (order by h.criado_em, h.id) end,
            pr.id, case when h.objeto_tipo = 'conta' then coalesce(h.conta::text, 'Conta excluída') end, h.apelido, h.causa,
-           '{}'::jsonb, coalesce(h.rotulo, 'Decisão da equipe'), h.criado_em
+           '{}'::jsonb,
+           coalesce(h.rotulo, case h.acao when 'aprovacao' then 'Aprovado' when 'recusa' then 'Recusado' when 'suspensao' then 'Conta suspensa' when 'banimento' then 'Conta banida' else 'Decisão da equipe' end), h.criado_em
       from app.fila_historico(p) h
       left join public.problemas pr on pr.protocolo = h.protocolo
      where p->>'aba' = 'historico' and (p->>'tipo' is null or h.tipo = p->>'tipo')
@@ -82,7 +84,7 @@ $$;
 
 -- ===== Penalidades =====
 -- {busca, conta, aba, ordem}, com as regras de admin_penalidades_listar: "#" e o número da conta como a tela mostra (os 8 primeiros) ou
--- inteiro procura só por ele; o resto é texto.
+-- inteiro procura só por ele; "#" e outra coisa não acha ninguém, e não se guarda (podia ser um apelido); o resto é texto.
 create function app.penalidades_filtros(p jsonb) returns jsonb
 language plpgsql stable
 set search_path = public, app, extensions, pg_temp
@@ -102,7 +104,8 @@ begin
   if v_aba not in ('ativas', 'suspensas', 'banidas', 'encerradas', 'expiram_24h', 'revertidas') or v_ordem not in ('recentes', 'vencimento') or char_length(v_busca) > 100 then
     raise exception 'parametros_invalidos';
   end if;
-  return jsonb_build_object('aba', v_aba, 'ordem', v_ordem, 'busca', case when v_busca !~ '^#' then v_busca end, 'conta', case when v_busca ~ '^#' then substr(v_busca, 2) end);
+  return jsonb_build_object('aba', v_aba, 'ordem', v_ordem, 'busca', case when v_busca !~ '^#' then v_busca end,
+    'conta', case when v_busca ~ '^#([0-9a-f]{8}|[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12})$' then substr(v_busca, 2) when v_busca ~ '^#' then '' end);
 end;
 $$;
 
