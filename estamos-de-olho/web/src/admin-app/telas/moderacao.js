@@ -184,7 +184,7 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
 
   function pintarTabela(linhas, observadas) {
     const topo = no('tr')
-    const nomes = observadas ? ['Conta', 'Motivo da revisão', 'Última decisão', 'Em observação desde'] : ['Ocorrência', 'Motivo da revisão', fila.historico ? 'Decisão' : 'Situação', fila.historico ? 'Decidido em' : 'Registro']
+    const nomes = observadas ? ['Conta', 'Motivo da revisão', 'Última revisão', 'Em observação desde'] : ['Ocorrência', 'Motivo da revisão', fila.historico ? 'Decisão' : 'Situação', fila.historico ? 'Decidido em' : 'Registro']
     for (const n of nomes) { const th = no('th', null, n); th.scope = 'col'; topo.append(th) }
     const acao = no('th')
     acao.setAttribute('aria-label', 'Ações')

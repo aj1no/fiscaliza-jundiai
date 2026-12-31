@@ -244,6 +244,7 @@ describe('contas em observação sem pendência', () => {
     cartao('Contas suspeitas').click(); await assentar()
     comTexto(raiz, 'button', 'Em observação sem pendência · 1').click(); await assentar()
     for (const x of ['Conta #abcdef12', 'Observação mantida', '10/12/2026', 'os filtros e o período não valem nesta lista']) expect(texto()).toContain(x)
+    expect(raiz.querySelectorAll('th').map((x) => x.textContent)).toEqual(['Conta', 'Motivo da revisão', 'Última revisão', 'Em observação desde', ''])
     comTexto(raiz, 'button', 'Analisar').click()
     expect(fichas.conta[0].item.item).toBe('conta:abcdef12-1')
     comTexto(raiz, 'button', 'Voltar às pendências').click(); await assentar()
