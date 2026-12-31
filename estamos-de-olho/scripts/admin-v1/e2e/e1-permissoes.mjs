@@ -114,6 +114,7 @@ const RPCS = {
   admin_estatisticas_horarios: { portao: ['estatisticas', 'R'], a: () => ({ p_filtros: {}, p_referencia: null }), responde: 'ok' },
   admin_recorrencias: { portao: ['estatisticas', 'R'], a: () => ({ p_filtros: {}, p_raio: 25, p_escopo: 'dentro', p_ordem: 'recentes', p_pagina: 1, p_tamanho: 40, p_referencia: null }), responde: 'ok' },
   admin_recorrencia_candidatos: { portao: ['estatisticas', 'R'], a: (r) => ({ p_problema: r.analise }), inofensivo: { p_problema: NADA }, responde: 'nao_encontrado' },
+  admin_relatorio_dados: { portao: ['relatorios', 'R'], a: () => ({ p_filtros: {}, p_secoes: ['overview', 'map', 'trend', 'categories', 'districts', 'compare', 'hours'] }), responde: 'ok' },
   // Por área, logo abaixo; sem portão próprio: admin_sessao, admin_resumo, admin_equipe_vincular.
   admin_registrar_acesso: { portao: 'por_area' },
   admin_mapa_bairros: { portao: 'por_area' },
@@ -133,6 +134,9 @@ const POR_AREA = [...PRONTAS.flatMap((area) => [
   { nome: 'admin_mapa_bairros', rotulo: area, portoes: [[area, 'R']], args: () => ({ p_filtros: {}, p_area: area }), responde: 'ok' },
   ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => daExportacao(area, tipo, [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])])),
 ]), ...daExportacao('comunidade', 'diretorio', [['comunidade', 'X']]),
+// Do servidor do lote 08; os botões vêm com as telas. Lista de ocorrências e fila levam protocolos: exigem lista R.
+...daExportacao('relatorios', 'relatorio', [['relatorios', 'X']]), ...daExportacao('relatorios', 'ocorrencias', [['relatorios', 'X'], ['lista', 'R']]),
+...daExportacao('moderacao', 'fila', [['moderacao', 'X'], ['lista', 'R']]), ...daExportacao('penalidades', 'penalidades', [['penalidades', 'X']]),
 ...['insight', 'insight-groups', 'insight-days', 'insight-hours', 'insight-points', 'all'].flatMap((tipo) => daExportacao('estatisticas', tipo, [['estatisticas', 'X'], ...(['insight-points', 'all'].includes(tipo) ? [['lista', 'R']] : [])]))]
 
 // Quem é quem: a conta, o nível da sessão e o código que o portão devolve a quem não passa.
