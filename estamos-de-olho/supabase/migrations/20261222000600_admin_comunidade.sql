@@ -51,9 +51,23 @@ begin
 end;
 $$;
 
+-- Os casos abertos de cada conta na fila da Moderação (app.fila_itens): o da própria conta (ordem 1) e o das ocorrências que um alerta sem
+-- revisão dela cita (ordem 2). O alerta que não abriu caso não aparece aqui: a situação da conta e o perfil perguntam à mesma função.
+create function app.comunidade_casos() returns table (usuario_id uuid, item text, tipo text, causa text, data_fila timestamptz, ordem int)
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  with i as materialized (select x.* from app.fila_itens() x where x.tipo in ('conta', 'fraude'))
+  select i.usuario_id, i.item, i.tipo, i.causa, i.data_fila, 1 from i where i.tipo = 'conta'
+  union all
+  select c.usuario_id, i.item, i.tipo, i.causa, i.data_fila, 2
+    from (select distinct s.usuario_id, u.id from app.sinais_pendentes() s cross join lateral unnest(app.sinal_problemas(s.regra, s.detalhe)) u(id)) c
+    join i on i.tipo = 'fraude' and i.problema_id = c.id
+$$;
+
 -- Uma linha por conta que passa nos filtros. Lista, perfil e exportação leem daqui, para dizerem sempre o mesmo.
 -- Situação (R64): o banimento é o de perfis, que o aplicativo usa; a suspensão é a que vale nesta hora do servidor; "em análise" é ter
--- alerta sem revisão. emblemas é nulo na conta banida (R70). Contagens dos últimos 365 dias; a última atividade é a de verdade, de qualquer data.
+-- caso aberto na fila (app.comunidade_casos), e não só um alerta sem revisão. emblemas é nulo na conta banida (R70). Contagens dos últimos 365 dias; a última atividade é a de verdade, de qualquer data.
 create function app.comunidade_contas(p jsonb)
 returns table (conta_id uuid, apelido text, criado_em timestamptz, situacao text, relatos int, apoios int, consertos int, emblemas int,
                penalidades int, ultima_em timestamptz)
@@ -67,7 +81,7 @@ as $$
     select x.usuario_id, x.n, (app.penalidade_ativa(x.usuario_id)).tipo as ativa
       from (select a.usuario_id, count(*)::int as n from app.penalidades a group by 1) x
   ),
-  alerta as materialized (select distinct s.usuario_id from app.sinais_pendentes() s),
+  caso as materialized (select distinct k.usuario_id from app.comunidade_casos() k),
   emb as materialized (select e.usuario_id, count(*)::int as n from app.emblemas_nivel e group by 1),
   no_bairro as materialized (
     select distinct r.usuario_id from f join public.problemas pr on pr.bairro_id = f.bairro
@@ -76,10 +90,10 @@ as $$
   c as materialized (
     select pf.id, pf.apelido::text as apelido, pf.criado_em, coalesce(pen.n, 0) as penalidades, coalesce(emb.n, 0) as emblemas, f.desde,
            case when pf.banido or pen.ativa = 'banimento' then 'banida' when pen.ativa = 'suspensao' then 'suspensa'
-                when pf.em_observacao then 'em_observacao' when alerta.usuario_id is not null then 'em_analise' else 'regular' end as situacao
+                when pf.em_observacao then 'em_observacao' when caso.usuario_id is not null then 'em_analise' else 'regular' end as situacao
       from f join public.perfis pf on not pf.excluido
       left join pen on pen.usuario_id = pf.id
-      left join alerta on alerta.usuario_id = pf.id
+      left join caso on caso.usuario_id = pf.id
       left join emb on emb.usuario_id = pf.id
      where (f.conta is null or starts_with(pf.id::text, f.conta))
        and (f.busca is null or strpos(app.sem_acento(normalize(pf.apelido::text)), f.busca) > 0
@@ -176,12 +190,8 @@ create function app.comunidade_moderacao(p_usuario uuid) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  with s as materialized (select x.* from app.sinais_pendentes() x where x.usuario_id = p_usuario),
-  item as (
-    select i.item, i.tipo, i.causa, true as pendente, i.data_fila, 1 as ordem from app.fila_itens() i where i.item = 'conta:' || p_usuario
-    union all
-    select i.item, i.tipo, i.causa, true, i.data_fila, 2 from app.fila_itens() i
-     where i.tipo = 'fraude' and i.problema_id in (select u from s cross join lateral unnest(app.sinal_problemas(s.regra, s.detalhe)) u)
+  with item as (
+    select k.item, k.tipo, k.causa, true as pendente, k.data_fila, k.ordem from app.comunidade_casos() k where k.usuario_id = p_usuario
     union all
     select 'conta:' || c.usuario_id, 'conta', c.causa, false, c.desde, 3 from app.contas_observacao_sem_sinal() c where c.usuario_id = p_usuario
   )
@@ -405,7 +415,7 @@ end;
 $$;
 select cron.schedule('limpar-exportacoes', '40 6 * * *', 'select app.limpar_exportacoes()');
 
-revoke all on function app.comunidade_desde(int), app.comunidade_banida(uuid), app.limpar_exportacoes(interval), app.comunidade_filtros(jsonb), app.comunidade_contas(jsonb), app.comunidade_emblemas(uuid),
+revoke all on function app.comunidade_desde(int), app.comunidade_banida(uuid), app.comunidade_casos(), app.limpar_exportacoes(interval), app.comunidade_filtros(jsonb), app.comunidade_contas(jsonb), app.comunidade_emblemas(uuid),
   app.comunidade_top3(uuid), app.comunidade_eventos(uuid, timestamptz), app.comunidade_atividades(uuid, text, bigint, int), app.comunidade_moderacao(uuid),
   app.comunidade_exportar(jsonb, int, int), app.exportacao_filtros_guardados(text, jsonb) from public, anon, authenticated;
 revoke all on function public.admin_comunidade_resumo(), public.admin_comunidade_listar(jsonb, text, int), public.admin_comunidade_bairros(),

@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(255);
+select plan(273);
 
 -- Comunidade (lote 06): indicadores, diretório, bairros, perfil, atividades, emblemas e exportação. Do cidadão, só apelido e número
 -- interno (D9), nunca o bairro mais frequente (D8).
@@ -164,7 +164,7 @@ select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::
               and p.proconfig @> array['search_path=public, app, extensions, pg_temp']), 6, 'as seis: security definer, search_path fixo, sem visitante');
 select is((select array_agg(p.proname::text || case when has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute') then ' aberta' else '' end order by p.proname::text collate "C")
              from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname ~ 'comunidade|exportacao_filtros|limpar_exportacoes'),
-          array['comunidade_atividades', 'comunidade_banida', 'comunidade_contas', 'comunidade_desde', 'comunidade_emblemas', 'comunidade_eventos', 'comunidade_exportar', 'comunidade_filtros', 'comunidade_moderacao',
+          array['comunidade_atividades', 'comunidade_banida', 'comunidade_casos', 'comunidade_contas', 'comunidade_desde', 'comunidade_emblemas', 'comunidade_eventos', 'comunidade_exportar', 'comunidade_filtros', 'comunidade_moderacao',
                 'comunidade_top3', 'exportacao_filtros', 'exportacao_filtros_guardados', 'limpar_exportacoes'], 'funções internas: todas as do lote, e nenhum cliente executa');
 
 select tests.ator('tudo59');
@@ -459,6 +459,48 @@ select is(app.limpar_exportacoes(), 0, 'limpeza: repetir não faz nada');
 select is((select o.resultado from app.admin_operacoes o where o.operacao_id = '59000000-0000-4000-8000-0000000000aa'), '{"area":"lista","tipo":"all","formato":"csv","filtros":{"busca":"rua"},"pedido":"x"}'::jsonb, 'limpeza: as outras áreas não mudam');
 select tests.em('2026-12-22 15:30-03');
 select is(tests.erro(format('select tests.pag(%L)', :'o1')), 'exportacao_nao_registrada', 'exportação: concluída não se lê de novo');
+
+-- ===== "em análise" é ter caso aberto na fila =====
+-- Um alerta que não abre caso fica à vista no perfil, sem mudar a situação. Os números daqui são os da fila (app.fila_itens).
+select tests.criar_usuario(x, true, '2026-02-21 12:00-03') from unnest(array['Isolada', 'ObsSemAlerta', 'ObsComAlerta']) x;
+insert into sinais_suspeita (usuario_id, regra, detalhe, criado_em) values
+  (tests.id('Isolada'), 'rajada', '{"acoes":40,"minutos":5}', '2026-12-12 12:00-03'),
+  (tests.id('Isolada'), 'problema_falso', jsonb_build_object('problema', gen_random_uuid()), '2026-12-12 12:01-03'); -- a ocorrência não existe mais
+select app.colocar_em_observacao(tests.id('ObsComAlerta'), 'rajada', '{"acoes":40,"minutos":5}');
+update perfis set em_observacao = true, observacao_desde = '2026-12-12 12:00-03' where id = tests.id('ObsSemAlerta');
+create function tests.situacoes(p_apelido text) returns text[] language sql as $$
+  select array[tests.item(p_apelido)->>'situacao', tests.perfil(p_apelido)->>'situacao',
+               (select l->>'situacao' from jsonb_array_elements(tests.exp()->'linhas') l where l->>'conta' = tests.id(p_apelido)::text)]
+$$;
+create function tests.quantas(p_situacao text) returns int language sql as $$ select (tests.lista(jsonb_build_object('situacao', p_situacao))->>'total')::int $$;
+create function tests.soma_das_situacoes() returns int language sql as $$ select sum(tests.quantas(s))::int from unnest(array['regular', 'em_analise', 'em_observacao', 'suspensa', 'banida']) s $$;
+-- quem devia estar em análise, contado pela fila: o caso é da conta, ou da ocorrência que um alerta dela cita
+create function tests.com_caso() returns text[] language sql security definer as $$
+  select coalesce(array_agg(pf.apelido::text order by pf.apelido::text collate "C"), '{}') from public.perfis pf
+   where not pf.em_observacao and exists (select 1 from app.fila_itens() i where i.usuario_id = pf.id
+            or i.tipo = 'fraude' and exists (select 1 from app.sinais_pendentes() s where s.usuario_id = pf.id and i.problema_id = any (app.sinal_problemas(s.regra, s.detalhe))))
+$$;
+select tests.ator('tudo59');
+select is(tests.situacoes('Isolada'), array['regular', 'regular', 'regular'], 'alerta isolado: regular na lista, no perfil e na exportação');
+select is(jsonb_array_length(tests.perfil('Isolada')->'moderacao'->'alertas'), 2, 'alerta isolado: continua no perfil');
+select is(tests.perfil('Isolada')->'moderacao'->'item_fila', 'null'::jsonb, 'alerta isolado: sem caso na fila');
+select is(tests.situacoes('Citada'), array['em_analise', 'em_analise', 'em_analise'], 'alerta que abriu o caso da ocorrência: em análise nas três leituras');
+select is(tests.achados('{"situacao":"em_analise"}'), tests.com_caso(), 'filtro: em análise é quem tem caso na fila');
+select is(tests.quantas('em_analise'), 2, 'contagem: as duas com caso, sem a do alerta isolado');
+select is(tests.situacoes('ObsComAlerta'), array['em_observacao', 'em_observacao', 'em_observacao'], 'em observação, com alerta e caso aberto: em observação');
+select is((tests.perfil('ObsComAlerta')->'moderacao'->'item_fila'->>'pendente')::boolean, true, 'em observação com alerta: o caso está aberto');
+select is(tests.situacoes('ObsSemAlerta'), array['em_observacao', 'em_observacao', 'em_observacao'], 'em observação, sem alerta: em observação');
+select is(tests.soma_das_situacoes(), (tests.lista()->>'total')::int, 'a soma das situações é o total, com alerta isolado');
+insert into sinais_suspeita (usuario_id, regra, detalhe, criado_em) values (tests.id('Isolada'), 'deslocamento', '{"metros":9000,"minutos":1}', '2026-12-13 12:00-03');
+select is(tests.situacoes('Isolada'), array['em_analise', 'em_analise', 'em_analise'], 'alerta que abriu o caso da conta: em análise nas três leituras');
+select is(tests.perfil('Isolada')->'moderacao'->'item_fila'->>'item', 'conta:' || tests.id('Isolada'), 'e o perfil aponta para esse caso');
+select is(tests.achados('{"situacao":"em_analise"}'), array['Analisada', 'Citada', 'Isolada'], 'filtro: a conta entra com o caso');
+select is(tests.soma_das_situacoes(), (tests.lista()->>'total')::int, 'a soma das situações é o total, com o caso aberto');
+select admin_decidir_conta(tests.id('Isolada'), 'liberar', 'Conferido', array(select sinal_id from app.sinais_pendentes() where usuario_id = tests.id('Isolada')), app.conta_estado(pf), gen_random_uuid()) from perfis pf where id = tests.id('Isolada');
+select is(tests.situacoes('Isolada'), array['regular', 'regular', 'regular'], 'caso decidido: volta a regular');
+select is(tests.perfil('Isolada')->'moderacao'->'item_fila', 'null'::jsonb, 'caso decidido: nada na fila');
+select is(tests.achados('{"situacao":"em_analise"}'), tests.com_caso(), 'filtro: decidido o caso, a conta sai');
+select is(tests.soma_das_situacoes(), (tests.lista()->>'total')::int, 'a soma das situações é o total, com o caso decidido');
 
 -- ===== nada além de apelido e número =====
 select tests.ator('tudo59');

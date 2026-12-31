@@ -270,7 +270,7 @@ describe('atividades', () => {
 })
 
 describe('mapa e moderação', () => {
-  const comAlerta = (extra = {}) => { const certo = responder; responder = (n, a) => (n === 'admin_perfil' ? perfil(1, { situacao: 'em_analise', moderacao: { alertas: [ALERTA], item_fila: { item: 'conta:' + id(1), tipo: 'conta', causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico', pendente: true, deslocamento: DESLOCAMENTO }, ultima_revisao: null, ...extra } }) : certo(n, a)) }
+  const comAlerta = (extra = {}) => { const certo = responder; responder = (n, a) => (n === 'admin_perfil' ? perfil(1, { situacao: extra.item_fila === null ? 'regular' : 'em_analise', moderacao: { alertas: [ALERTA], item_fila: { item: 'conta:' + id(1), tipo: 'conta', causa: 'deslocamento', causa_rotulo: 'Deslocamento atípico', pendente: true, deslocamento: DESLOCAMENTO }, ultima_revisao: null, ...extra } }) : certo(n, a)) }
   it('o mapa é por dia, uma leitura por abertura; apoio não tem local; trocar de aba solta o mapa', async () => {
     await abrir(); await aba('Mapa')
     expect(corpo()).not.toContain('A lista de datas')
@@ -345,6 +345,7 @@ describe('mapa e moderação', () => {
     responder = async (n, a) => (n === 'admin_perfil' ? { ...(await certo(n, a)), ...extra } : certo(n, a))
     await abrir({ letras })
     expect(corpo()).toContain('Alerta ainda sem revisão')
+    expect(dlg().textContent).toContain('Regular') // sem caso aberto, o servidor não diz "em análise"
     expect(corpo()).not.toMatch(/Sem revisão pendente|Sem penalidades/)
   })
   it('sem Penalidades: a tela diz quem as vê, e não que nada foi revisto', async () => {

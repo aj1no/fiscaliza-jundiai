@@ -249,6 +249,7 @@ drop function app.comunidade_eventos(uuid, timestamptz);
 drop function app.comunidade_top3(uuid);
 drop function app.comunidade_emblemas(uuid);
 drop function app.comunidade_banida(uuid);
+drop function app.comunidade_casos();
 drop function app.comunidade_contas(jsonb);
 drop function app.comunidade_filtros(jsonb);
 drop function app.comunidade_desde(int);
