@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(400);
+select plan(414);
 
 -- Relatórios (lote 08): os dados do editor e a lista de ocorrências do arquivo. Tudo sai das funções das Estatísticas e da Visão geral; aqui se
 -- prova que os mesmos filtros dão os mesmos números, que cada soma fecha com o total e que cada letra mostra só o que pode.
@@ -121,6 +121,15 @@ select is(r->'por_bairro', (select jsonb_agg(jsonb_build_object('bairro_id', b->
 select ok((select count(*) from problemas pr where app.situacao_painel(pr) = 'recusado') > 0 and (select r->>'total' from lado where nome = 'todo o período')::int = (select count(*) from problemas pr where app.situacao_painel(pr) <> 'recusado'), 'recusadas fora');
 select is((select r->'atual'->'taxa' from lado where nome = 'situação'), 'null'::jsonb, 'com filtro de situação não há taxa');
 
+-- o dia da semana e a faixa, fixos: 21/12/2026 é uma segunda-feira
+savepoint semana;
+delete from problemas;
+insert into problemas (categoria, ponto, bairro_id, status, criado_em, publicado_em)
+select 'buraco', app.ponto_de(tests.lat(1), tests.lng()), 3, 'aberto', c, c from unnest(array['2026-12-21 00:10-03', '2026-12-21 02:59-03', '2026-12-20 23:30-03']::timestamptz[]) c;
+select is((select jsonb_agg(h order by h->'dia') from jsonb_array_elements(tests.rel('{}', '{hours}')->'horarios') h where h->'atual' <> '0'),
+  '[{"dia":0,"faixa":0,"atual":2},{"dia":6,"faixa":7,"atual":1}]'::jsonb, 'horários: 0 é segunda e 6 é domingo; a faixa 0 vai de 0h a 3h, na hora de Jundiaí');
+rollback to savepoint semana;
+
 -- ===== vários bairros e várias categorias =====
 create function tests.total(p_g jsonb) returns int language sql as $$ select (admin_painel_geral('{"de":"2026-11-25"}'::jsonb || p_g)->'atual'->>'recebidos')::int $$;
 select is((tests.rel('{"de":"2026-11-25","bairros":[3,5]}')->>'total')::int, tests.total('{"bairro":3}') + tests.total('{"bairro":5}'), 'dois bairros: a soma de cada um na Visão geral');
@@ -133,6 +142,9 @@ select is((select jsonb_build_object('bairros', b, 'categorias', c)), '{"bairros
   from (select f->'bairros' as b, f->'categorias' as c from (select tests.rel('{"bairros":[5,3,5],"categorias":["arvore","buraco","arvore"]}')->'filtros' as f) x) y;
 select is(tests.rel()->'filtros', '{"de":"2026-11-23","ate":"2026-12-22","bairros":null,"categorias":null,"situacao":null}'::jsonb, 'filtros: os últimos 30 dias, tudo');
 select is((select count(*)::int from app.admin_recorte(app.admin_filtros('{"de":"2026-11-25","bairro":3,"bairros":[5]}'))), tests.total('{"bairro":3}'), 'as outras telas não ganham o filtro novo');
+create function tests.tela(p_n text, p_f jsonb) returns jsonb language plpgsql as $$ declare v jsonb; begin execute format('select to_jsonb(%s)', replace(p_n, '$1', quote_literal(p_f) || '::jsonb')) into v; return v; end; $$;
+select is(tests.tela(n, '{"de":"2026-11-25","bairros":[5],"categorias":["arvore"]}'), tests.tela(n, '{"de":"2026-11-25"}'), 'as outras telas ignoram as listas: ' || n) from unnest(array['admin_painel_geral($1)', 'admin_painel_serie($1, 7)', 'admin_mapa_pontos($1)',
+  $q$admin_mapa_bairros($1, 'geral')$q$, 'admin_matriz_bairro_categoria($1)', $q$admin_ocorrencias_listar($1, 'registro', -1, 1, 10)$q$, 'admin_estatisticas($1, null, 7)', 'admin_estatisticas_horarios($1, null)']) n;
 
 -- ===== intervalos: 1 dia até 45, 7 até 180, 14 depois =====
 select is(tests.rel(jsonb_build_object('de', date '2026-12-22' - (d - 1)), '{trend}')->'passo', to_jsonb(p), format('%s dias: de %s em %s', d, p, p)) from (values (1, 1), (45, 1), (46, 7), (180, 7), (181, 14), (365, 14)) v(d, p);
@@ -181,6 +193,9 @@ select is((select jsonb_agg(jsonb_build_array(l->'protocolo', l->'categoria', l-
           (select jsonb_agg(jsonb_build_array(l->'protocolo', l->'categoria', l->'bairro', l->'situacao', l->'dias_conserto', l->'latitude', l->'longitude') order by l->>'protocolo') from jsonb_array_elements(tests.exp('{"de":"2026-12-01"}', 1, 1000, 'geral', 'all')->'linhas') l), 'ocorrências: os mesmos valores do detalhe da Visão geral');
 select is((select array_agg(l->>'protocolo' order by o) from jsonb_array_elements(:'x'::jsonb->'linhas') with ordinality t(l, o)), (select array_agg(l->>'protocolo' order by l->>'protocolo') from jsonb_array_elements(:'x'::jsonb->'linhas') l), 'ocorrências: por protocolo');
 select is(tests.exp('{}', 9)->'linhas', '[]'::jsonb, 'ocorrências: além do fim, vazia');
+select is((x->'paginas', jsonb_array_length(x->'linhas'))::text, format('(1,%s)', x->>'total'), 'ocorrências: até 10.000 linhas numa página') from (select tests.exp('{"de":"2026-10-25"}', 1, 10000) as x) t where (x->>'total')::int > 1000;
+select throws_ok($$ select tests.exp('{}', 1, 10001) $$, 'P0001', 'parametros_invalidos', 'ocorrências: 10.001 não');
+select throws_ok(format('select tests.exp(%L, 1, 1001, %L, %L)', '{}', a, t), 'P0001', 'parametros_invalidos', format('%s, %s: continua em 1.000', a, t)) from (values ('geral', 'all'), ('lista', 'all'), ('estatisticas', 'all')) v(a, t);
 -- o dia e a hora são os de Jundiaí
 savepoint horas;
 insert into problemas (categoria, ponto, bairro_id, status, criado_em, publicado_em) values ('buraco', app.ponto_de(tests.lat(1), tests.lng()), null, 'aberto', '2026-12-20 23:59:59-03', '2026-12-20 23:59:59-03');

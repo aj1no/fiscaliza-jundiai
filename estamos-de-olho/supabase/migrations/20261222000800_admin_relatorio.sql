@@ -135,17 +135,15 @@ $$;
 
 -- ===== a lista de ocorrências do arquivo =====
 -- Uma página, no formato de admin_exportar (que confere permissão, pedido e página), com as colunas do kit. O dia e a hora são os de Jundiaí.
+-- As linhas só viram JSON na página pedida; a impressão é do período inteiro.
 create function app.relatorio_exportar(p jsonb, p_pagina int, p_tamanho int) returns jsonb
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
   with m as materialized (select app.membro_tem('mapa', 'r') as ponto),
   l as materialized (
-    select row_number() over (order by r.protocolo) as ordem,
-           jsonb_build_object('protocolo', app.protocolo_texto(r.protocolo), 'data', app.dia_local(r.criado_em),
-                              'horario', to_char(r.criado_em at time zone 'America/Sao_Paulo', 'HH24:MI'), 'bairro', b.nome, 'categoria', r.categoria,
-                              'situacao', r.situacao, 'dias_conserto', r.dias_conserto)
-           || case when m.ponto then jsonb_build_object('latitude', ST_Y(r.ponto::geometry), 'longitude', ST_X(r.ponto::geometry)) else '{}'::jsonb end as linha
+    select row_number() over (order by r.protocolo) as ordem, r.protocolo, r.criado_em, b.nome as bairro, r.categoria, r.situacao, r.dias_conserto,
+           case when m.ponto then r.ponto end as ponto
       from m cross join app.admin_recorte(p) r left join public.bairros b on b.id = r.bairro_id
   )
   select jsonb_build_object(
@@ -158,10 +156,15 @@ as $$
                  {"chave":"dias_conserto","rotulo":"Dias até conserto","tipo":"decimal"}]'::jsonb
                || case when (select m.ponto from m) then '[{"chave":"latitude","rotulo":"Latitude","tipo":"coordenada"},
                                                            {"chave":"longitude","rotulo":"Longitude","tipo":"coordenada"}]'::jsonb else '[]'::jsonb end,
-    'linhas', (select coalesce(jsonb_agg(l.linha order by l.ordem), '[]'::jsonb) from l
+    'linhas', (select coalesce(jsonb_agg(
+                 jsonb_build_object('protocolo', app.protocolo_texto(l.protocolo), 'data', app.dia_local(l.criado_em),
+                                    'horario', to_char(l.criado_em at time zone 'America/Sao_Paulo', 'HH24:MI'), 'bairro', l.bairro, 'categoria', l.categoria,
+                                    'situacao', l.situacao, 'dias_conserto', l.dias_conserto)
+                 || case when m.ponto then jsonb_build_object('latitude', ST_Y(l.ponto::geometry), 'longitude', ST_X(l.ponto::geometry)) else '{}'::jsonb end
+                 order by l.ordem), '[]'::jsonb) from l cross join m
                 where l.ordem > (p_pagina - 1)::bigint * p_tamanho and l.ordem <= p_pagina::bigint * p_tamanho),
     'total', (select count(*) from l), 'pagina', p_pagina, 'paginas', (select ceil(count(*)::numeric / p_tamanho)::int from l),
-    'impressao', (select md5(coalesce(string_agg(l.linha::text, ',' order by l.ordem), '')) from l))
+    'impressao', (select md5(coalesce(string_agg(l::text, ',' order by l.ordem), '')) from l))
 $$;
 
 -- As áreas com formato próprio, num lugar só. Nulo: os tipos comuns, que admin_exportar mesma monta.
@@ -218,7 +221,8 @@ as $$
                      when 'relatorios' then app.relatorio_filtros(p_filtros) else app.admin_filtros(p_filtros) end
 $$;
 
--- Igual à da migração 700, com o desvio por área em app.exportar_da_area.
+-- Igual à da migração 700, com o desvio por área em app.exportar_da_area. A lista de ocorrências do relatório aceita até 10.000 linhas por
+-- página: cada página refaz a conta do período inteiro, e com páginas de 1.000 um ano cheio recomeçaria a cada mudança.
 create or replace function public.admin_exportar(p_operacao uuid, p_area text, p_tipo text, p_pagina int, p_tamanho int default 1000) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -234,7 +238,8 @@ declare
   v_impressao text;
 begin
   perform app.exigir_exportacao(p_area, p_tipo);
-  if p_pagina is null or p_pagina < 1 or p_tamanho is null or p_tamanho not between 1 and 1000 then
+  if p_pagina is null or p_pagina < 1 or p_tamanho is null or p_tamanho < 1
+     or p_tamanho > (case when p_area = 'relatorios' and p_tipo = 'ocorrencias' then 10000 else 1000 end) then
     raise exception 'parametros_invalidos';
   end if;
   select o.resultado->'filtros' into v_f from app.admin_operacoes o
