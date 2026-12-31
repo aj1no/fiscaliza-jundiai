@@ -21,11 +21,11 @@
   },
   "03": {
     "teto": { "390": 13.4, "1440": 5.3 },
-    "explicacao": "Texto aprovado na auditoria de veracidade (22/12): \"Todos acompanham\" (I-10) e o parágrafo de \"O que já dá para fazer?\" (I-31) mudaram de palavras. No celular o primeiro ganha uma linha e tudo abaixo da seção verde se desloca (mesmo desenho, deslocado); no computador a diferença são só as letras dos dois parágrafos. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho."
+    "explicacao": "Texto aprovado na auditoria de veracidade (22/12): \"Todos acompanham\" (I-10) e o parágrafo de \"O que já dá para fazer?\" (I-31) mudaram de palavras. No celular o primeiro ganha uma linha e tudo abaixo da seção verde se desloca (mesmo desenho, deslocado); no computador a diferença são só as letras dos dois parágrafos. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho. Link para o site principal em \"Fiscaliza Jundiaí\" (31/12): só o sublinhado, uma linha de 1 px por 122 px sob essas palavras."
   },
   "04": {
     "teto": { "390": 14.2, "1440": 5.7 },
-    "explicacao": "Mesmo motivo de 03 (I-10 e I-31), mais a frase acrescentada em \"Licenças e créditos\" (I-14): \"Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.\" No celular o deslocamento é o da seção verde, como em 03. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho."
+    "explicacao": "Mesmo motivo de 03 (I-10 e I-31), mais a frase acrescentada em \"Licenças e créditos\" (I-14): \"Os bairros usados nos relatos e nos números, e o limite da área atendida, vêm do OpenStreetMap.\" No celular o deslocamento é o da seção verde, como em 03. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho. Link para o site principal em \"Fiscaliza Jundiaí\" (31/12): só o sublinhado, uma linha de 1 px por 122 px sob essas palavras."
   },
   "13": {
     "teto": { "390": 14.3 },

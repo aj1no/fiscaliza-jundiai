@@ -30,3 +30,9 @@
   width: 18px;
   height: 18px;
 }
+
+/* Sobre: o link dentro do texto, igual aos de "Licenças e créditos" (expandir.css). */
+:where(.v5) #pagina-projeto .transparencia p a {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

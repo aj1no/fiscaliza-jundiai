@@ -7,6 +7,8 @@ const html = readFileSync(new URL('../../index.html', import.meta.url), 'utf8')
 const i = html.indexOf('<template id="v5-projeto">')
 const pagina = html.slice(i, html.indexOf('</template>', i))
 
+const texto = (h) => h.replace(/<[^>]+>/g, '').replace(/\s+/g, ' ') // sem as marcas
+
 describe('#v5-projeto', () => {
   it('a marca é o link para o início e o "Voltar ao início" visível saiu', () => {
     expect(pagina).toMatch(/<a\s+class="assinatura"\s+href="#inicio-site"\s+aria-label="Fiscaliza Jundiaí — voltar ao início"\s+title="Voltar ao início"/)
@@ -14,8 +16,13 @@ describe('#v5-projeto', () => {
     expect(pagina).not.toMatch(/>\s*Voltar ao início/)
   })
   it('usa o texto do serviço no lugar do da prévia', () => {
-    expect(pagina.replace(/\s+/g, ' ')).toContain(TEXTO_SERVICO)
+    expect(texto(pagina)).toContain(TEXTO_SERVICO)
     expect(pagina).not.toContain('Esta é uma prévia')
+  })
+  it('"Fiscaliza Jundiaí", na frase da iniciativa, é o único link para o site principal', () => {
+    const links = [...html.matchAll(/<a\s[^>]*fiscalizajundiai\.com\.br[^>]*>[^<]*<\/a>/g)].map((m) => m[0])
+    expect(links).toEqual(['<a href="https://fiscalizajundiai.com.br/" target="_blank" rel="noopener">Fiscaliza Jundiaí</a>'])
+    expect(pagina).toContain(`iniciativa independente do ${links[0]}. Para relatar`)
   })
   it('licenças fechadas, download do TXT e assinatura única como último filho', () => {
     expect(pagina).toMatch(/<details id="licencas-app">/)
