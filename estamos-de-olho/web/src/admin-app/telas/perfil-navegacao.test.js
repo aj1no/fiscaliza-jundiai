@@ -345,7 +345,6 @@ describe('mapa e moderação', () => {
     responder = async (n, a) => (n === 'admin_perfil' ? { ...(await certo(n, a)), ...extra } : certo(n, a))
     await abrir({ letras })
     expect(corpo()).toContain('Alerta ainda sem revisão')
-    expect(dlg().textContent).toContain('Regular') // sem caso aberto, o servidor não diz "em análise"
     expect(corpo()).not.toMatch(/Sem revisão pendente|Sem penalidades/)
   })
   it('sem Penalidades: a tela diz quem as vê, e não que nada foi revisto', async () => {

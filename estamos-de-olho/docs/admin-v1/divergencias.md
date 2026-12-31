@@ -462,7 +462,7 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit est�
 
 - **"Participação por bairro" não aparece no perfil** (D8), nem o bairro mais frequente. O filtro por bairro e o quadro "Por bairro" ficam.
 - **Mapa do perfil:** é o mapa por dia e por trecho já usado na Moderação, com a autoria só dos trechos (D3). Só aparece para quem lê Moderação.
-- **Situação "Em análise":** só com caso aberto na fila da Moderação, da própria conta ou de uma ocorrência que um alerta dela cita (decisão do proprietário, 31/12/2026). O alerta que não abriu caso continua no perfil, que diz isso, e a conta fica "Regular".
+- **Situação "Em análise":** só com caso aberto na fila da Moderação (decisão do proprietário, 31/12/2026). Conta também o caso da ocorrência que um alerta da própria conta cita: esse detalhe é decisão do coordenador (R105), porque é o critério que o perfil já usava, e não foi pedido ao proprietário. O alerta que não abriu caso continua no perfil, que diz isso, e a conta fica "Regular".
 - **Apelido:** quem não tem aparece só como "Conta #número". Sem bairro, "Sem bairro".
 - **Conta banida:** emblemas com "—", porque o servidor não os calcula durante o banimento.
 - **Ficha aberta pelo perfil:** sem a caixa de revisão, com "Voltar ao perfil". Anterior e Próxima seguem as atividades filtradas, também de uma página para a outra.
