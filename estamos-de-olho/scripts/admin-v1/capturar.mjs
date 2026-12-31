@@ -301,8 +301,9 @@ const BLOCOS_COM_DESENHO = 0.9
 // O mapa da ficha é pequeno e aproximado, com ruas espaçadas: 72% a 97% dos blocos têm desenho (10 fichas, dois
 // temas). Em branco, só com o pino e os botões, são de 13% a 17%.
 const BLOCOS_NA_FICHA = 0.5
-// Nas Recorrências o mapa abre em duas pontas a poucos metros: cabem poucas ruas, e o meio dos quarteirões é liso (49% dos blocos na
-// prova 23). Sem o desenho sobram as letras A e B, a escala, os botões e o crédito, bem abaixo disto.
+// Nas Recorrências o mapa abre em duas pontas a poucos metros: cabem poucas ruas, e o meio dos quarteirões é liso (na prova 23, 49% dos
+// blocos no tema claro e 46% no inverso). Sem o desenho sobram o círculo, as letras A e B, a escala, os botões e o crédito: 26% e 24%.
+// Um mapa pela metade pode passar aqui. Quem o pega é a comparação a 0 px com o kit.
 export const BLOCOS_NAS_RECORRENCIAS = 0.4
 export function temDesenho(img, caixa, minimo = BLOCOS_COM_DESENHO) {
   const a = area(img, caixa)
@@ -380,6 +381,8 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso, ve
   // O perfil também: cada aba é lida ao abrir.
   if (caso.dialog === 'member') await page.waitForSelector('#member .member-content:not([aria-busy])', { timeout: 20000 })
   // No produto a ficha é lida do servidor, a foto é assinada e o mapa é baixado só então. A do perfil abre por cima dele.
+  // Onde se espera uma ficha, ela tem de abrir: sem isto, a que demora sairia da captura sem ninguém esperar por ela.
+  if (caso.dialog === 'sheet' || caso.id === '19-ficha-perfil') await page.waitForSelector('#sheet[open]', { timeout: 20000 })
   if (await page.locator('#sheet[open]').count()) {
     await page.waitForSelector('#sheet .casebody:not([aria-busy])', { timeout: 20000 })
     if (await page.locator('#sheet #smallmap').count()) await page.waitForSelector('#sheet .maplibregl-canvas', { timeout: 20000 })

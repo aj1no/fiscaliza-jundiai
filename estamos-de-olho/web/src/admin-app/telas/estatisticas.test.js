@@ -249,6 +249,29 @@ describe('diálogo de comparação', () => {
     mudar({ de: '2026-12-01' }); await assentar()
     expect(de('admin_estatisticas').at(-1).p_referencia).toEqual({ modo: 'manual', de: '2026-10-01' })
   })
+  it('o período cresce em outra tela e alcança a referência escolhida: pede assim mesmo, e a nota diz por quê', async () => {
+    // A regra de app.referencia_valida, só na parte que importa aqui.
+    responder = (n, a) => {
+      const { modo, de: inicio } = a.p_referencia
+      const dias = (Date.parse(a.p_filtros.ate) - Date.parse(a.p_filtros.de)) / 864e5
+      const alcanca = modo === 'manual' && Date.parse(inicio) + dias * 864e5 >= Date.parse(a.p_filtros.de)
+      return resposta(a, alcanca ? { ...semReferencia, inicio_dados: '2025-12-23', referencia: { modo, valida: false, de: null, ate: null, motivo: 'sobreposta' }, motivo_sem_comparacao: 'sobreposta' } : {})
+    }
+    await abrir()
+    mudar({ de: '2026-12-16' }); await assentar()
+    await clicar(barra.depois[1])
+    por('mode-b', 'manual'); por('start-b', '2026-11-16')
+    await aplicar()
+    expect(de('admin_estatisticas').at(-1).p_referencia).toEqual({ modo: 'manual', de: '2026-11-16' })
+    expect(raiz.querySelector('.stat-note').textContent).not.toContain('A referência precisa')
+    // No Mapa ou na Lista, 90 dias. Só o diálogo desta tela refaz a referência.
+    tela.dispose()
+    recorte.entrar('mapa'); recorte.mudar({ de: '2026-09-24' })
+    await abrir()
+    expect(de('admin_estatisticas').at(-1)).toMatchObject({ p_filtros: { de: '2026-09-24', ate: HOJE }, p_referencia: { modo: 'manual', de: '2026-08-25' } })
+    expect(raiz.querySelector('.stat-note').textContent).toContain('24/09/2026 – 22/12/2026 · A referência precisa terminar antes do período principal. Agrupamento')
+    expect(raiz.querySelectorAll('.metric')[0].textContent).toBe('Ocorrências recebidas1.205Sem comparação')
+  })
   it('atalho de 90 dias: gráfico de 7 em 7; "Limpar" volta tudo', async () => {
     await abrir()
     await clicar(barra.depois[1])

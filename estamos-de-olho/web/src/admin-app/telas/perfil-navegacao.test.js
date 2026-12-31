@@ -442,6 +442,27 @@ describe('fechar e perder o acesso', () => {
     expect(codigos).toEqual(['mfa_necessario'])
     expect(d.textContent).toBe('')
   })
+  it('o endereço da miniatura sai com o perfil: ao fechar, ao passar para outra conta e ao perder o acesso', async () => {
+    const enderecos = (d) => d.querySelectorAll('.activity-thumb').map((q) => q.style.backgroundImage)
+    const criar = document.createElement.bind(document); let imagens = []
+    vi.spyOn(document, 'createElement').mockImplementation((t) => { const e = criar(t); if (t === 'img') imagens.push(e); return e })
+    const abrirComFoto = async () => { imagens = []; await abrir(); imagens.find((i) => i.src === 'https://assinada/f1.jpg').disparar('load'); await assentar(); return dlg() }
+    let d = await abrirComFoto()
+    expect(enderecos(d)).toEqual(['url("https://assinada/f1.jpg")'])
+    comDado(d, 'foco', 'fechar').click(); await assentar()
+    expect([dlg(), enderecos(document)]).toEqual([null, []]) // a caixa inteira sai da página
+    d = await abrirComFoto()
+    responder = () => ({ ...perfil(2), recentes: [atividade(2)] })
+    expect(enderecos(d)).toHaveLength(1)
+    await acionar(comTexto(d, 'button', 'Próximo'))
+    expect([texto().includes('conta_2'), enderecos(d)]).toEqual([true, []])
+    fecharTodos(); await assentar()
+    responder = () => perfil(1)
+    d = await abrirComFoto()
+    expect(enderecos(d)).toHaveLength(1)
+    desmontarTudo()
+    expect(enderecos(d)).toEqual([])
+  })
   it('perda de acesso ou troca de conta: some na hora, e a resposta que chega depois não pinta', async () => {
     const lenta = adiada()
     responder = () => lenta.promessa

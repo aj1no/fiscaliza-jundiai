@@ -638,6 +638,8 @@ async function emblemas({ base, contexto }) {
     const m = await contexto('morador', { sessao })
     // As contas da semente não existem no Auth: só a pergunta "quem é" é respondida aqui. O perfil e os emblemas vêm do servidor.
     await m.page.route('**/auth/v1/user', (rota) => rota.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(sessao.user) }))
+    // Abrir o app como morador reservaria as conquistas dele para a comemoração (grava em app.conquistas_exibicao). Aqui não há nenhuma nova.
+    await m.page.route('**/rest/v1/rpc/minhas_conquistas_novas', (rota) => rota.fulfill({ contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: '[]' }))
     await m.page.goto(base + '#/eu?emblemas')
     await m.page.locator('#lista .selo').first().waitFor()
     const eu = await m.page.locator('#lista .selo').evaluateAll(daPaginaEu)
@@ -649,7 +651,7 @@ async function emblemas({ base, contexto }) {
     igual(`${c.apelido}: o livro do painel e a página Eu, nível e progresso`, lado(livro), lado(eu))
     for (const [nivel, metas] of Object.values(eu)) { if (nivel === 3) concluidos++; if (Array.isArray(metas) && metas[0][0]) comMeta++; if (!nivel) semNada++ }
   }
-  conferir('a comparação passou por emblemas sem nível e com progresso no meio', comMeta > 0 && semNada > 0, { concluidos, comMeta, semNada })
+  conferir('a comparação passou por emblemas completos, sem nível e com progresso no meio', concluidos > 0 && comMeta > 0 && semNada > 0, { concluidos, comMeta, semNada })
   await g.ctx.close()
 }
 
