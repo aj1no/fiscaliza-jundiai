@@ -21,7 +21,7 @@ function navegador(sessao, { logout = async () => new Response(null, { status: 2
   const cliente = createClient('http://127.0.0.1:1', 'anon', { auth: { storage: armazenamento, storageKey: 's', autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch } })
   const eventos = []
   cliente.auth.onAuthStateChange((e) => { eventos.push(e) })
-  return { cliente, armazenamento, guardado, pedidos, eventos, sair: (prazo) => sairDaConta(cliente, { prazo }) }
+  return { cliente, armazenamento, guardado, pedidos, eventos, sair: (prazo, conta) => sairDaConta(cliente, { prazo, conta }) }
 }
 
 describe('sairDaConta', () => {
@@ -60,6 +60,13 @@ describe('sairDaConta', () => {
     const n = navegador(sessaoDe('a', -10), { token: async () => new Response(JSON.stringify(sessaoDe('a')), { status: 200, headers: { 'content-type': 'application/json' } }) })
     await n.sair()
     expect([n.pedidos.at(-1), n.guardado.size]).toEqual(['logout?scope=global', 0])
+  })
+  it('com a conta dita: sai a dela, e a de outra pessoa fica, sem nenhum pedido', async () => {
+    const n = navegador(sessaoDe('b'))
+    await n.sair(undefined, 'a')
+    expect([JSON.parse(n.guardado.get('s')).user.id, n.pedidos]).toEqual(['b', []])
+    await n.sair(undefined, 'b')
+    expect([n.guardado.size, n.pedidos]).toEqual([0, ['logout?scope=global']])
   })
   it('outra pessoa entra enquanto o token é renovado: a sessão dela fica', async () => {
     const n = navegador(sessaoDe('a', -10))

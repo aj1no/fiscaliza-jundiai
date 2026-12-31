@@ -4,7 +4,7 @@
 // Nada vai para o armazenamento do navegador: o que o painel sabe fica em memória e some em desmontarTudo().
 import { criarCan } from './permissoes.js'
 import { codigoDoErro } from './erros.js'
-import { sairDaConta as sairNoSupabase } from './sair.js'
+import { sairDaConta as sairNoSupabase } from '../sair.js'
 
 // ===== desmontagem =====
 const urls = new Set()

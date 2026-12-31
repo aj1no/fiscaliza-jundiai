@@ -3,6 +3,7 @@ import { numero as formatarNumero } from '../plural.js'
 import { no } from '../dom.js'
 import { supabase } from '../supabase.js'
 import { estadoSessao } from '../sessao.js'
+import { sairDaConta } from '../sair.js'
 import { meuPerfil, meusRelatos, meusEmblemas, definirApelido, excluirMinhaConta, adminResumo } from '../api.js'
 import { desenho } from '../v5/simbolos.js'
 import { ErroApp, mensagemDe } from '../erros.js'
@@ -233,7 +234,7 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     $('admin').hidden = false
   }
   $('sair').addEventListener('click', async () => {
-    await supabase.auth.signOut().catch(() => {})
+    await sairDaConta(supabase, { conta: uid })
     location.hash = '#/mapa'
   })
   $('excluir').addEventListener('click', () => {
@@ -258,13 +259,15 @@ function telaLogada(el, { ativo, uid }, { p, relatos, emblemas, resumo }, estado
     $('erroExcluir').textContent = ''
     try {
       await excluirMinhaConta()
-      await supabase.auth.signOut()
-      location.hash = '#/mapa'
     } catch (err) {
       if (!ativo()) return
       $('erroExcluir').textContent = mensagemDe(codigoDe(err))
       $('excluirSim').disabled = false
+      return
     }
+    // A conta já não existe: daqui em diante nada pode manter a sessão dela no aparelho.
+    await sairDaConta(supabase, { conta: uid })
+    location.hash = '#/mapa'
   })
   ligarFicha($('ficha'), $('fechar'))
 
