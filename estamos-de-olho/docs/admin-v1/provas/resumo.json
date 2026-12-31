@@ -601,6 +601,311 @@
     "falta": null
   },
   {
+    "id": "16-comunidade",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1313,
+    "bruto": {
+      "produto_oficial": 173572,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "17-perfil",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 16,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 189575,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "nota-do-resumo",
+      "pct": 0.7655555555555555
+    },
+    "ok": true,
+    "erros": [],
+    "total": 5423,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.37659722222222225,
+    "pct_fora": 0,
+    "pct_livre": 0.7655555555555555,
+    "regioes": [
+      {
+        "id": "nota-do-resumo",
+        "tipo": "texto",
+        "pixels": 5423
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "18-emblemas",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 15,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 144405,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "19-ficha-perfil",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 21,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 250224,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "20-estatisticas",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 13,
+    "altura": 1803,
+    "bruto": {
+      "produto_oficial": 174161,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "21-categorias",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 9,
+    "altura": 1597,
+    "bruto": {
+      "produto_oficial": 119861,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "22-horarios",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 10,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 106849,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "23-recorrencias",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 16,
+    "altura": 1072,
+    "bruto": {
+      "produto_oficial": 246639,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
     "id": "29-equipe",
     "referencia": "kit",
     "navegador": "159.0.4402.78",

@@ -113,41 +113,32 @@ it('09 a 15: nada espera o proprietário, e o que ele aprovou em 25/12/2026 est�
   expect(COM_CENARIO).toHaveLength(6)
 })
 
-it('16 a 19: só os textos à espera do proprietário, cada um com a frase conferida, e nenhuma região livre', () => {
+it('16 a 23: nada espera o proprietário, e o que ele aprovou em 31/12/2026 está nas telas certas', () => {
   const e = lerExplicacoes()
-  const telas = ['16-comunidade', '17-perfil', '18-emblemas', '19-ficha-perfil']
-  const ids = (inverso) => telas.map((id) => pendentesDe(e, id, inverso).map((p) => p.id))
-  expect(ids(false)).toEqual([['busca-da-comunidade', 'nota-do-diretorio'], ['nota-do-resumo'], ['texto-do-livro'], []])
-  expect(ids(true)).toEqual(ids(false))
+  const telas = ['16-comunidade', '17-perfil', '18-emblemas', '19-ficha-perfil', '20-estatisticas', '21-categorias', '22-horarios', '23-recorrencias']
+  expect(e.pendentes).toEqual({})
+  const daData = (lista) => lista.filter((x) => /^Aprovado pelo proprietário em 31\/12\/2026: /.test(x.motivo)).map((x) => x.id)
+  expect(Object.fromEntries(telas.map((id) => [id, daData(ajustesDe(e, id))]))).toEqual({
+    '16-comunidade': ['nota-do-diretorio', 'busca-da-comunidade'],
+    '17-perfil': ['lugar-da-nota-do-resumo'],
+    '18-emblemas': ['texto-do-livro'],
+    '19-ficha-perfil': [],
+    ...Object.fromEntries(telas.slice(4).map((id) => [id, ['nota-dos-participantes']])),
+  })
+  // A frase inteira, como foi aprovada, e nada da frase do kit.
+  const posta = (id, ajuste) => ajustesDe(e, id).find((a) => a.id === ajuste).para
+  expect(posta('16-comunidade', 'nota-do-diretorio')).toBe("info('Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. O filtro de bairro inclui quem relatou na região nesse período. A tabela mostra o bairro da última atividade, de qualquer data. “Com emblemas” não conta as contas banidas.')")
+  expect(posta('16-comunidade', 'busca-da-comunidade').match(/"Buscar apelido ou número da conta"/g)).toHaveLength(2)
+  expect(posta('18-emblemas', 'texto-do-livro')).toContain('<p>Progresso desde o cadastro da conta, com as mesmas regras do aplicativo.</p>')
+  expect(posta('20-estatisticas', 'nota-dos-participantes')).toMatch(/apenas consertos concluídos\. Participantes são as contas diferentes que relataram nessas ocorrências\. Contas excluídas não entram nesse número\. Recusadas não entram\.<\/p>'$/)
+  // A nota do resumo não existe no kit: ele ganha só o espaço dela, e a frase é conferida numa região. Fora ela, nenhuma.
   for (const id of telas) {
     for (const inverso of [false, true]) {
-      expect(regioesDe(e, id, inverso)).toEqual([])
-      for (const p of pendentesDe(e, id, inverso)) expect([typeof p.texto, p.sem, p.fora_da_imagem], p.id).toEqual(['string', undefined, undefined])
+      const regioes = regioesDe(e, id, inverso)
+      expect(daData(regioes), id).toEqual(id === '17-perfil' ? ['nota-do-resumo'] : [])
+      expect(regioes.map((r) => r.texto), id).toEqual(id === '17-perfil' ? ['Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.'] : [])
     }
     expect(PAR_DEPOIS[id]).toBeUndefined()
-  }
-  // O espaço vazio que compensa uma nota aponta para a pendência dela: sai junto, quando o proprietário decidir.
-  for (const [id, ajuste, pendencia] of [['16-comunidade', 'lugar-da-nota-do-diretorio', 'nota-do-diretorio'], ['17-perfil', 'lugar-da-nota-do-resumo', 'nota-do-resumo']]) {
-    expect(ajustesDe(e, id).find((a) => a.id === ajuste).motivo).toContain(pendencia)
-    expect(pendentesDe(e, id).find((p) => p.id === pendencia).motivo).toContain(ajuste)
-  }
-})
-
-it('20 a 23: só a frase do rodapé espera o proprietário, conferida linha a linha, e nenhuma região livre', () => {
-  const e = lerExplicacoes()
-  for (const id of ['20-estatisticas', '21-categorias', '22-horarios', '23-recorrencias']) {
-    for (const inverso of [false, true]) {
-      expect(regioesDe(e, id, inverso)).toEqual([])
-      expect(pendentesDe(e, id, inverso).map((p) => [p.id, p.texto, p.sem, p.fora_da_imagem])).toEqual([
-        ['nota-da-analise', 'as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número.', undefined, undefined],
-        ['nota-da-analise-fim', 'Recusadas não entram.', undefined, undefined],
-      ])
-    }
-    expect(PAR_DEPOIS[id]).toBeUndefined()
-    // A linha vazia que compensa a frase sai junto com a pendência. Na 22 a página cabe na janela, e não é preciso.
-    const lugar = ajustesDe(e, id).find((a) => a.id === 'lugar-do-rodape')
-    expect(Boolean(lugar)).toBe(id !== '22-horarios')
-    if (lugar) expect([lugar.motivo.includes('nota-da-analise-fim'), pendentesDe(e, id)[1].motivo.includes('lugar-do-rodape')]).toEqual([true, true])
   }
 })
 

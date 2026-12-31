@@ -138,7 +138,7 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 | `filtro-de-categorias` | dado | 01 a 08, 35, 36 | as opções do seletor ficam com os nomes do kit, para ele ter a largura do kit. Por isso as opções do produto não são provadas pela imagem |
 | `nota-mapa` | dado | 03, 04, 05, 06, 36 | além do texto, sai o cálculo do tempo médio |
 | `total-da-matriz` | dado | 03, 04, 05, 06, 36 | o total passa a ser escrito com separador de milhar |
-| `pontos-do-banco` | dado | 03, 04, 05, 06, 08, 36 | os pontos do kit são arredondados em 7 casas, como na semente |
+| `pontos-do-banco` | dado | 03, 04, 05, 06, 08, 19, 23, 36 | os pontos do kit são arredondados em 7 casas, como na semente |
 | `credito-dos-bairros` | layout | 05, 06 | entra o crédito dos contornos à mostra: os de teste, do GeoJundiaí, e o do cadastro, do OpenStreetMap |
 | `contornos-do-banco` | dado | 05, 06 | o kit busca os contornos que o servidor entrega |
 | `contornos-no-mapa` | dado | 05, 06 | e os desenha no mapa |
@@ -148,7 +148,7 @@ Um texto trocado muda a quebra de linha e desloca tudo o que vem depois. Com ret
 | `sem-rua` | dado e layout | 07, 08 | sai a linha da rua (D7) |
 | `apoios-do-banco` | dado | 07, 08, 19 | nos registros mais novos, só os apoios que já aconteceram, como na semente (item 4) |
 | `foto-da-semente` | dado | 08, 17, 19 | a folha de fotos do kit dá lugar às fotos sintéticas do banco |
-| `localizacao-sem-rua` | dado | 08 | sai a rua da linha de localização (D7) |
+| `localizacao-sem-rua` | dado | 08, 19 | sai a rua da linha de localização (D7) |
 
 Os três ajustes de contornos fazem a referência ler o mesmo banco que o produto, então a imagem sozinha não provaria um contorno errado. Isso é provado à parte: `scripts/admin-v1/contornos.test.js` compara o que o servidor entrega com o `bairros.json` do kit, nos 74 bairros, com limite de 0,00005°.
 
@@ -314,7 +314,7 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 **Fila e histórico**
 - **O período não vale para a fila** (decisão do proprietário, acima). A linha de informação do rodapé, que o kit já tem, diz isso e de quando é cada data. Saem "Alertas simulados" e "As decisões ficam apenas neste navegador".
 - **Coluna "Registro":** o nome é o do kit. Contas e fraudes mostram a data do último alerta, e denúncias, a da primeira em aberto; a linha do rodapé explica.
-- **Contas em observação sem pendência:** o kit não tem esse caso. Ficam em "Contas suspeitas", num segundo botão de texto ao lado da ordem, com o desenho dele. O botão troca a tabela e só aparece quando há alguma. Nada novo no menu, nos cartões ou nas abas.
+- **Contas em observação sem pendência:** o kit não tem esse caso. Ficam em "Contas suspeitas", num segundo botão de texto ao lado da ordem, com o desenho dele. O botão troca a tabela e só aparece quando há alguma. A coluna com a data chama-se "Última revisão" (aprovado em 31/12/2026), porque suspensão e banimento não entram nela. Nada novo no menu, nos cartões ou nas abas.
 - **Conta sem ocorrência ligada:** no lugar do emblema fica o ícone de conta, que o kit usa na atividade. "Analisar" abre o mesmo painel lateral, com o alerta e a decisão. O servidor não tem fotos para esse caso.
 - **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
 - **Sem "Exportar dados" (aprovado pelo proprietário em 25/12/2026, para o lote 05):** o servidor ainda não exporta a Moderação. A exportação é do lote 08.
@@ -446,9 +446,9 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Quatro textos da Comunidade, nas telas 16, 17 e 18 (seção "Lote 06, parte C"), e a frase do rodapé das Estatísticas, nas telas 20 a 23 (seção "Lote 07, parte C"). Nas outras telas, nenhuma.
+Nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C).
 
-Ficam em `pendentes`, em `divergencias.json`. Não são regiões e não estão aceitas: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
+Uma diferença nova sem decisão entra em `pendentes`, em `divergencias.json`. Não é região e não está aceita: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
 Uma pendência com `texto` também confere a frase, o fundo e a tinta ali dentro. Assim uma diferença nova não se esconde embaixo da que espera resposta: o par passa de "ESPERA O PROPRIETÁRIO" a "REPROVOU".
 
@@ -456,7 +456,7 @@ Uma pendência pode pedir a captura do kit sem um elemento (pasta `sem/`, na ár
 
 ## Lote 06, parte B (telas da Comunidade)
 
-As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit está em "Lote 06, parte C". **Os textos novos abaixo são propostas: esperam a confirmação do proprietário.**
+As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit está em "Lote 06, parte C". **Os textos novos abaixo foram aprovados pelo proprietário em 31/12/2026, como estão escritos.**
 
 ### O que muda na imagem
 
@@ -515,15 +515,18 @@ As telas seguem as capturas 16 a 19. A comparação ponto a ponto com o kit est�
 | `rodape-do-perfil`, `sem-foto-ia` | dado | 17 a 19 | saem "Dados simulados" e "Foto IA", rótulos de simulação |
 | `sem-participacao-por-bairro` | layout e dado | 17 a 19 | D8 |
 | `autor-do-relato`, `ponto-do-relato` | dado, texto | 19 | número da conta do servidor; sai "Ponto simulado" |
-| `lugar-da-nota-do-diretorio`, `lugar-da-nota-do-resumo` | layout | 16, 17 | espaço vazio com a altura da nota que espera o proprietário. Saem ou ficam com a decisão dele |
+| `nota-do-diretorio` | texto | 16 | a nota sob o diretório, aprovada em 31/12/2026 |
+| `busca-da-comunidade` | layout | 16 | "apelido" no lugar de "nome", nos dois atributos do campo, aprovado em 31/12/2026 |
+| `texto-do-livro` | texto | 18 | a frase do livro de emblemas, aprovada em 31/12/2026 |
+| `lugar-da-nota-do-resumo` | layout | 17 | espaço vazio com a altura da nota do Resumo, que o kit não tem. A frase é conferida na região |
 
 Valem também os ajustes já usados nas outras telas (menu, contagem, apoios, pontos, fotos, ficha e rua).
 
-**Regiões:** nenhuma.
+**Regiões:** só uma, na 17: a nota sob as contagens, aprovada em 31/12/2026. O kit não tem frase ali, nem um estilo igual para ela. São conferidos o texto, a cor e o fundo; em volta, 0 px.
 
-**À espera do proprietário:** os textos 1 e 2 (tela 16), 6 (17) e 10 (18) da lista do lote 06B. No kit, o lugar deles mostra o texto original. Fora deles, a diferença é de 0 px, nos dois temas. Na 19 nenhum texto novo aparece, e a diferença é de 0 px. **Nenhum dos quatro pares foi gravado em `provas/`.**
+**Resultado:** os quatro pares passam nos dois temas, com cinco capturas de cada lado: 0 px fora da região da 17. As imagens 16, 17 e 18 estão em `provas/`. A 19 mostra o mapa da Prefeitura e fica só no computador.
 
-**O que as imagens não mostram:** as atividades em páginas de 20 (o rodapé da lista fica abaixo da dobra), a aba Mapa, a aba Moderação e os outros 22 textos da lista. São provados pelos testes e pelo `admin-v1:e4`, e não por estes pares.
+**O que as imagens não mostram:** as atividades em páginas de 20 (o rodapé da lista fica abaixo da dobra), a aba Mapa, a aba Moderação e os outros 22 textos da lista. São provados pelos testes e pelo `admin-v1:e4`, e não por estes pares. Toda a amostra tem 0 consertos, situação "Regular" e nenhuma penalidade: os pares também não provam um número de consertos maior que zero, as outras etiquetas de situação nem a linha "N penalidades".
 
 **Consertado:** a miniatura da foto, na lista de atividades, não tinha o contorno de 1 px do kit, e o recorte dela mudava a suavização das letras da lista inteira. Agora a foto é o fundo do quadro, como no kit.
 
@@ -531,7 +534,7 @@ Valem também os ajustes já usados nas outras telas (menu, contagem, apoios, po
 
 ## Lote 07, parte B (telas das Estatísticas e das recorrências)
 
-A comparação ponto a ponto das telas 20 a 23 com o kit está na parte C, no fim. **Os textos novos abaixo são propostas: esperam a confirmação do proprietário.**
+A comparação ponto a ponto das telas 20 a 23 com o kit está na parte C, no fim. **Os textos novos abaixo foram aprovados pelo proprietário, como estão escritos:** "ocorrências" no lugar de "relatos" (D24), "Expiradas" (D13) e "Nenhum par até R m; mostrando todos até 100 m." (D15) em 22/12/2026, e os outros em 31/12/2026.
 
 ### O que muda na imagem
 
@@ -562,6 +565,7 @@ A comparação ponto a ponto das telas 20 a 23 com o kit está na parte C, no fi
 
 | Onde | Texto | Por que não é o do kit |
 |---|---|---|
+| Cartões, tabelas e listas, quando falta a variação | "Sem comparação" | o kit diz "Sem base" ou "—" e, nos cartões com a referência que não vale, "Período selecionado"; é a expressão que a Visão geral já usa |
 | Indicadores, cartões e títulos do gráfico | "Ocorrências recebidas", "Evolução das ocorrências", "Ocorrências em aberto", "Ocorrências em validação", "Ocorrências resolvidas" | o kit diz "relatos" (D24) |
 | Indicador, fatia do anel e título do gráfico | "Expiradas", "Ocorrências expiradas" | o kit não tem expiradas (D13) |
 | Dias e horários; gráfico e anel | "Quando chegam as ocorrências?", "Ver ocorrências ↗", "N ocorrências" (também na leitura em voz alta de cada casa da grade) | o kit diz "relatos" (D24) |
@@ -576,7 +580,7 @@ A comparação ponto a ponto das telas 20 a 23 com o kit está na parte C, no fi
 | Diálogo "Comparar períodos", o mesmo caso | "O período anterior começa antes do primeiro registro (data). A análise fica sem comparação." | o kit impede "Aplicar" |
 | Rodapé, quando a data escolhida não vale | "A referência começa antes do primeiro registro (data)." | o motivo é do servidor |
 | Diálogo "Comparar períodos", o mesmo caso | "A referência começa antes do primeiro registro (data). Escolha outra data ou selecione “Sem comparação”." | o motivo é do servidor |
-| Rodapé, quando o servidor recusa a referência | "A referência precisa terminar antes do período principal." | versão curta da frase do kit; a tela evita pedir esse caso |
+| Rodapé, quando o servidor recusa a referência | "A referência precisa terminar antes do período principal." | versão curta da frase do kit; aparece quando o período cresce em outra tela e alcança a referência |
 | O mesmo lugar | "A referência precisa ter a mesma duração do período principal." | texto novo: o kit não fala em duração; a tela evita pedir esse caso |
 | Recorrências, troca automática | "Nenhum par até R m; mostrando todos até 100 m." | o kit troca sem dizer |
 | Recorrências, sem par nenhum até 100 m | "Nenhum par neste recorte. Tente outro período." | o kit sugere "outro raio ou período", e outro raio não ajudaria |
@@ -616,14 +620,14 @@ O kit roda com a própria semente, e o painel com a mesma semente no servidor. *
 | `lados-sem-rua` | dado | 23 | D7 |
 | `sem-pontos-simulados` | texto | 23 | rótulo de simulação |
 | `sem-repeticoes-por-rua` | dado e layout | 23 | D15: sai o quadro inteiro |
-| `lugar-do-rodape` | layout | 20, 21, 23 | linha vazia do tamanho da que espera o proprietário. Sai ou fica com a decisão dele |
+| `nota-dos-participantes` | texto | 20 a 23 | a frase do rodapé sobre participantes, contas excluídas e recusadas, aprovada em 31/12/2026 |
 
 Valem também os ajustes já usados nas outras telas (menu, contagem e, na 23, pontos).
 
 **Regiões:** nenhuma.
 
-**À espera do proprietário:** nas quatro telas, "Participantes são as contas diferentes que relataram nessas ocorrências. Contas excluídas não entram nesse número. Recusadas não entram." No kit: "Participantes são autores distintos." Fora dessa frase, a diferença é de 0 px, nos dois temas. **Nenhum dos quatro pares foi gravado em `provas/`,** e as imagens da 23, com o mapa da Prefeitura, nunca vão para o git.
+**Resultado:** os quatro pares passam nos dois temas, com cinco capturas de cada lado e 0 px de diferença. As imagens 20, 21 e 22 estão em `provas/`. A 23 mostra o mapa da Prefeitura e fica só no computador.
 
-**Mapa da 23:** ele abre em duas pontas a poucos metros, e só 49% dos blocos têm desenho. Nessa tela a captura aceita a partir de 40%; nas outras, 90%.
+**Mapa da 23:** ele abre em duas pontas a poucos metros, e só 49% dos blocos têm desenho no tema claro, e 46% no inverso. Nessa tela a captura aceita a partir de 40%; nas outras, 90%. Um mapa pela metade pode passar nesse limite: quem o pega é a comparação a 0 px com o kit.
 
 **O que as imagens não mostram:** os outros textos da tabela da parte B, os outros indicadores, a comparação com outra data, as linhas de "Sem comparação", outro raio, outro escopo e a ficha do par. São provados pelos testes e pelo `admin-v1:e5`, e não por estes pares.

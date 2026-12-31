@@ -174,35 +174,95 @@
   },
   {
     "arquivo": "16-comunidade.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1293
+    ],
+    "atual": [
+      1440,
+      1313
+    ]
   },
   {
     "arquivo": "17-perfil.png",
-    "erro": "ausente"
+    "pixels_alterados": 189575,
+    "percentual": 13.164931,
+    "regiao": [
+      9,
+      21,
+      1405,
+      999
+    ]
   },
   {
     "arquivo": "18-emblemas.png",
-    "erro": "ausente"
+    "pixels_alterados": 144405,
+    "percentual": 10.028125,
+    "regiao": [
+      9,
+      21,
+      1405,
+      999
+    ]
   },
   {
     "arquivo": "19-ficha-perfil.png",
-    "erro": "ausente"
+    "pixels_alterados": 250224,
+    "percentual": 17.376667,
+    "regiao": [
+      9,
+      0,
+      1416,
+      1000
+    ]
   },
   {
     "arquivo": "20-estatisticas.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1784
+    ],
+    "atual": [
+      1440,
+      1803
+    ]
   },
   {
     "arquivo": "21-categorias.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1577
+    ],
+    "atual": [
+      1440,
+      1597
+    ]
   },
   {
     "arquivo": "22-horarios.png",
-    "erro": "ausente"
+    "pixels_alterados": 106849,
+    "percentual": 7.420069,
+    "regiao": [
+      15,
+      28,
+      1397,
+      980
+    ]
   },
   {
     "arquivo": "23-recorrencias.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1134
+    ],
+    "atual": [
+      1440,
+      1072
+    ]
   },
   {
     "arquivo": "24-relatorios.png",
