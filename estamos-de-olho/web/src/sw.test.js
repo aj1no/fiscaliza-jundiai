@@ -184,6 +184,18 @@ describe('vite: o precache do cidadão não leva o painel', () => {
     expect(nomeDoPedaco({ name: 'telas', moduleIds: ['/w/src/admin-app/telas/x.js'] })).toBe('assets/admin-[name]-[hash].js')
     expect(nomeDoPedaco({ name: 'mapa', moduleIds: ['/w/src/telas/mapa.js'] })).toBe('assets/[name]-[hash].js')
   })
+
+  it('pedaço do app com nome de painel não leva o prefixo admin-, e continua guardado no aparelho', () => {
+    for (const name of ['admin-porta', 'admin']) {
+      const arquivo = nomeDoPedaco({ name, moduleIds: [`/w/src/telas/${name}.js`] }).replace('[name]', name).replace('[hash]', 'h')
+      expect(arquivo).not.toMatch(/^assets\/admin-/)
+      const p = pacote()
+      p['assets/index-a.js'].dynamicImports.push(arquivo)
+      p[arquivo] = { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: [], dynamicImports: [] }
+      expect(pedacosSobDemanda(p)).toContain(arquivo)
+    }
+    expect(nomeDoPedaco({ name: 'administrar', moduleIds: ['/w/src/telas/administrar.js'] })).toBe('assets/[name]-[hash].js')
+  })
 })
 
 // Barreira pelo grafo, não pelo nome: um vendor de node_modules, o CSS de um pedaço sob demanda e uma fonte
