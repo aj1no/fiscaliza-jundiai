@@ -7,7 +7,10 @@
 //   vazio, nem bloco). Com `opacidade: 0.45` (botão desabilitado), a tinta esperada é a do kit com essa
 //   opacidade. Onde o kit não tem nada (um botão só do produto), `tinta: [r, g, b]` diz a cor. Se o kit
 //   tem o mesmo texto em outra cor, `tinta_do_kit` diz a dele, que também é conferida. Não dá para
-//   recalcular pixel a pixel: sob opacidade o Edge troca a suavização das letras;
+//   recalcular pixel a pixel: sob opacidade o Edge troca a suavização das letras. Num cartão que o kit não tem, o
+//   fundo também não é o de lá: `fundo: [r, g, b]` o diz, sempre com a `tinta`, e só onde o kit é liso;
+// - `cores: [[r, g, b], …]`: o pedaço de um cartão que o kit não tem e que não é igual a nenhum outro (um canto, uma borda
+//   desfocada). O kit tem de ser liso ali, todas as cores declaradas têm de aparecer, e nenhum pixel sai da faixa delas;
 // - `cor: [r, g, b]`: o mesmo desenho do kit, no mesmo lugar, com outra tinta. Num traço fino, `tinta_do_kit: [r, g, b]`
 //   diz a cor cheia do kit, que nenhum pixel chega a ter;
 // - `do_kit: [x, y]`: o mesmo desenho, em outro lugar. O retângulo do produto tem de ser igual, pixel a
@@ -29,7 +32,7 @@ export const TETO_TOTAL = 6 // % da imagem que as regiões não deslocadas de um
 const dentro = (r, x, y) => x >= r.x && y >= r.y && x < r.x + r.w && y < r.y + r.h
 const iguais = (a, i, b, j) => a.px[i] === b.px[j] && a.px[i + 1] === b.px[j + 1] && a.px[i + 2] === b.px[j + 2]
 const vizinhos = (a, i, b, j) => [0, 1, 2].every((k) => Math.abs(a.px[i + k] - b.px[j + k]) <= 1)
-const CONFERENCIAS = ['vazio', 'texto', 'cor', 'do_kit']
+const CONFERENCIAS = ['vazio', 'texto', 'cor', 'cores', 'do_kit']
 const tipoDe = (r) => { const t = CONFERENCIAS.filter((c) => r[c] !== undefined); return t.length === 1 ? t[0] : null }
 const PERTO_DA_TINTA = 4 // por canal, entre a tinta declarada do kit e o pixel mais forte (um traço fino não chega a 100%)
 const FOLGA = 2 // por canal, no desenho recalculado com outra tinta: arredondamento
@@ -58,12 +61,27 @@ export function conferirRegiao(r, produto, kit, texto) {
     return null
   }
   const k = fundoETinta(kit, r)
+  if (tipo === 'cores') {
+    if (k.tinta.join() !== k.fundo.join()) return 'tem cores declaradas, mas o kit tem desenho ali'
+    const faltam = new Set(r.cores.map((c) => c.join()))
+    const [menor, maior] = [Math.min, Math.max].map((f) => [0, 1, 2].map((i) => f(...r.cores.map((c) => c[i]))))
+    const estranha = cada((x, y) => {
+      const c = cor(produto, x, y)
+      faltam.delete(c.join())
+      return c.every((v, i) => v >= menor[i] && v <= maior[i])
+    })
+    if (estranha) return `cor que não é das declaradas em ${estranha}`
+    return faltam.size ? `falta a cor ${[...faltam].join(' e ')}` : null
+  }
+  if (r.fundo && !r.tinta) return 'fundo declarado sem tinta'
+  if (r.fundo && k.tinta.join() !== k.fundo.join()) return 'tem fundo declarado, mas o kit tem desenho ali: o fundo é o do kit'
   if (r.tinta && !r.tinta_do_kit && k.tinta.join() !== k.fundo.join()) return 'tem tinta declarada, mas o kit tem desenho ali: a cor é a do kit'
   if (r.tinta_do_kit) {
     if (r.tinta_do_kit.some((v, i) => Math.abs(v - k.tinta[i]) > PERTO_DA_TINTA)) return `a tinta do kit ali é ${k.tinta.join()}, e não ${r.tinta_do_kit.join()}`
     k.tinta = r.tinta_do_kit
   }
   if (r.tinta) k.tinta = r.tinta
+  if (r.fundo) k.fundo = r.fundo
   if (tipo === 'texto') {
     if (texto !== r.texto) return `texto "${texto ?? ''}", esperado "${r.texto}"`
     const p = fundoETinta(produto, r)

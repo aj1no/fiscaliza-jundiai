@@ -104,6 +104,26 @@ describe('comparar', () => {
     expect(comparar(escrito(30), imagem(), [r], { novo: 'Ver' }).erros.join()).toContain('cores do texto')
     expect(comparar(escrito(9), escrito(5), [r], { novo: 'Ver' }).erros.join()).toContain('a cor é a do kit')
   })
+  it('texto num cartão que o kit não tem: o fundo declarado vale só onde o kit é liso', () => {
+    const r = { id: 'novo', motivo: 'cartão só do produto', x: 10, y: 10, w: 10, h: 5, texto: 'Ver', tinta: [9, 9, 9], fundo: [255, 255, 255] }
+    const cartao = (fundo, mais = {}) => imagem({ ...Object.fromEntries(Array.from({ length: 50 }, (_, i) => [`${10 + (i % 10)},${10 + Math.floor(i / 10)}`, fundo])), '12,12': 9, '13,12': 9, ...mais })
+    const erros = (p, kit = imagem(), q = r) => comparar(p, kit, [q], { novo: 'Ver' }).erros.join()
+    expect(erros(cartao(255))).toBe('')
+    expect(erros(cartao(250))).toContain('cores do texto')
+    expect(erros(cartao(255), imagem({ '11,11': 0 }))).toContain('o fundo é o do kit')
+    expect(erros(cartao(255), imagem(), { ...r, tinta: undefined })).toContain('fundo declarado sem tinta')
+  })
+  it('cores: o canto de um cartão que o kit não tem só mistura as cores declaradas, todas presentes, onde o kit é liso', () => {
+    const r = { id: 'canto', motivo: 'canto arredondado', x: 10, y: 10, w: 5, h: 5, cores: [[200, 200, 200], [180, 180, 180], [255, 255, 255]] }
+    const erros = (pontos, kit = imagem(), q = r) => comparar(imagem(pontos), kit, [q]).erros.join()
+    const canto = { '12,12': 180, '13,12': 190, '13,13': 255 }
+    expect(erros(canto)).toBe('')
+    expect(erros({ ...canto, '14,14': 170 })).toContain('cor que não é das declaradas em 14,14')
+    expect(erros({ ...canto, '13,13': 254 })).toContain('falta a cor 255,255,255')
+    expect(erros(canto, imagem({ '11,11': 0 }))).toContain('o kit tem desenho ali')
+    expect(erros(canto, imagem(), { ...r, w: 41, h: 41, cores: r.cores })).toContain('região grande demais')
+    expect(erros(canto, imagem(), { ...r, texto: 'x' })).toContain('com mais de uma')
+  })
   it('texto: confere o texto da página e as cores e a quantidade de tinta', () => {
     const r = { id: 'nome', motivo: 'nome real', x: 10, y: 10, w: 10, h: 5, texto: 'Ana' }
     const kit = imagem({ '11,11': 0, '12,11': 100 })
