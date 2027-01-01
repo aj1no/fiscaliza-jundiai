@@ -15,7 +15,10 @@ export const ESPERADO = 86
 export const CONJUNTOS_KIT = ['referencia/conta', 'referencia/juntos', 'referencia/licencas.txt', 'referencia/painel/bairros.json']
 export const PASTAS_APP = ['src', 'public', 'node_modules/@fontsource-variable']
 // [caminho no kit (a partir da raiz do kit), caminho no app (a partir de web/)] — preenchido pelos lotes.
-export const COPIAS = []
+export const COPIAS = [
+  ['referencia/painel/vendor/exceljs.min.js', 'src/admin-app/vendor/exceljs.min.js'],
+  ['referencia/painel/vendor/exceljs-LICENSE.txt', 'src/admin-app/vendor/exceljs-LICENSE.txt'],
+]
 
 const sha = (f) => createHash('sha256').update(readFileSync(f)).digest('hex')
 const barra = (p) => p.split('\\').join('/')

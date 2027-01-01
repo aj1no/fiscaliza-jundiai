@@ -11,6 +11,7 @@ export const GRUPOS = [
   'Fontes e ícones',
   'Serviços da aplicação',
   'Outras dependências',
+  'Painel administrativo',
   'Desenvolvimento e testes',
 ]
 
@@ -40,6 +41,7 @@ export function grupoDe(nome, dev) {
   if (nome === 'maplibre-gl' || nome === 'pmtiles' || nome.startsWith('@mapbox/')) return 'Mapa e navegação'
   if (nome.startsWith('@fontsource-variable/') || nome === 'lucide') return 'Fontes e ícones'
   if (nome.startsWith('@supabase/')) return 'Serviços da aplicação'
+  if (nome === 'pdf-lib' || nome.startsWith('@pdf-lib/')) return 'Painel administrativo'
   return 'Outras dependências'
 }
 
@@ -144,10 +146,22 @@ export function lerExtras(pasta = PASTA_EXTRAS) {
   return saida
 }
 
+// O que o painel leva copiado do kit, fora do npm: o ExcelJS (o dist/ do pacote 4.4.0) e o JSZip que vem dentro dele.
+const PASTA_COPIADOS = 'src/admin-app/vendor'
+export const COPIADOS = [
+  { nome: 'ExcelJS', versao: '4.4.0', licenca: 'MIT', arquivo: 'exceljs-LICENSE.txt' },
+  { nome: 'JSZip', versao: '3.10.1', licenca: '(MIT OR GPL-3.0-or-later)', arquivo: 'jszip-LICENSE.txt' },
+]
+export const lerCopiados = (raiz) => COPIADOS.map(({ arquivo, ...i }) => ({
+  ...i, grupo: 'Painel administrativo', avisos: [], texto: readFileSync(join(raiz, PASTA_COPIADOS, arquivo), 'utf8').replace(/\r\n?/g, '\n').trim(),
+}))
+
 // licencas.json e licencas.txt prontos (texto), a partir do lockfile e das pastas de web/.
 export function gerar(raiz) {
   const lock = JSON.parse(readFileSync(join(raiz, 'package-lock.json'), 'utf8'))
-  const itens = inventario(lock, lerPacoteDoDisco(raiz), lerExtras())
+  const semCaixa = (i) => i.nome.toLowerCase()
+  const itens = [...inventario(lock, lerPacoteDoDisco(raiz), lerExtras()), ...lerCopiados(raiz)]
+    .sort((a, b) => ordem(semCaixa(a), semCaixa(b)) || ordem(a.versao, b.versao))
   const faltam = semTextoDeProducao(itens)
   if (faltam.length) throw new Error(`Sem texto de licença (acrescente em scripts/v5/licencas-extra/): ${faltam.map((i) => `${i.nome}@${i.versao}`).join(', ')}`)
   return { json: JSON.stringify(paraJson(itens)), txt: paraTxt(itens, CREDITOS_CIDADE) }

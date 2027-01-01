@@ -5,7 +5,7 @@ import { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { GRUPOS, SEM_TEXTO, inventario, paraTxt, CREDITOS_CIDADE, lerPacoteDoDisco, lerExtras, semTextoDeProducao, licencaDoPackageJson } from './licencas.mjs'
+import { GRUPOS, SEM_TEXTO, inventario, paraTxt, CREDITOS_CIDADE, lerPacoteDoDisco, lerExtras, semTextoDeProducao, licencaDoPackageJson, COPIADOS, gerar, lerCopiados, paraJson } from './licencas.mjs'
 
 const LOCK = {
   packages: {
@@ -144,4 +144,34 @@ describe('guarda do lockfile real', () => {
     expect(pm.texto).toContain('Protomaps LLC')
     expect(itens.find((i) => i.nome === 'murmurhash-js').texto).toContain('Gary Court')
   })
+})
+
+describe('o que o painel leva copiado, fora do npm', () => {
+  const web = fileURLToPath(new URL('../../web/', import.meta.url))
+  it('ExcelJS e o JSZip que vem dentro dele, com o texto da pasta vendor e a versão do próprio arquivo', () => {
+    const fonte = readFileSync(join(web, 'src/admin-app/vendor/exceljs.min.js'), 'utf8')
+    expect(fonte.startsWith('/*! ExcelJS 19-10-2023 */')).toBe(true) // a data do pacote 4.4.0
+    expect(fonte).toContain('JSZip v3.10.1')
+    const itens = lerCopiados(web)
+    expect(itens.map((i) => [i.nome, i.versao, i.licenca, i.grupo])).toEqual([
+      ['ExcelJS', '4.4.0', 'MIT', 'Painel administrativo'],
+      ['JSZip', '3.10.1', '(MIT OR GPL-3.0-or-later)', 'Painel administrativo'],
+    ])
+    expect(itens[0].texto).toContain('Guyon Roche')
+    expect(itens[1].texto).toContain('Stuart Knightley')
+    expect(itens[1].texto).toContain('THE SOFTWARE IS PROVIDED')
+    expect(COPIADOS).toHaveLength(2)
+  })
+  it('a lista e o texto gerados têm os dois e o pdf-lib, no grupo do painel', () => {
+    const { json, txt } = gerar(web)
+    const grupo = JSON.parse(json).grupos.find((g) => g.nome === 'Painel administrativo')
+    expect(grupo.itens.map((i) => i.nome)).toEqual(['@pdf-lib/standard-fonts', '@pdf-lib/upng', 'ExcelJS', 'JSZip', 'pdf-lib'])
+    expect(grupo.itens.at(-1).versao).toBe('1.17.1')
+    expect(JSON.parse(json).total).toBe(JSON.parse(json).grupos.reduce((n, g) => n + g.itens.length, 0))
+    for (const t of ['PAINEL ADMINISTRATIVO', 'ExcelJS 4.4.0 · MIT', 'JSZip 3.10.1', 'pdf-lib 1.17.1 · MIT', 'Andrew Dillon']) expect(txt).toContain(t)
+  })
+  it('sem o arquivo da licença, falha em vez de omitir', () => {
+    expect(() => lerCopiados(mkdtempSync(join(tmpdir(), 'lic-')))).toThrow(/ENOENT/)
+  })
+  it('o grupo só aparece quando tem item', () => expect(paraJson([]).grupos).toEqual([]))
 })
