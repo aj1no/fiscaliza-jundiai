@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(193);
+select plan(195);
 
 -- Exportação da Moderação e de Penalidades (lote 08, aprovada em 25/12/2026): as mesmas linhas da tela, em todas as páginas, só com a letra X, sem
 -- e-mail, nome do Google ou conta excluída, e sem guardar o texto da busca.
@@ -236,6 +236,13 @@ select gen_random_uuid() as o4 \gset
 select tests.reg(:'o4', 'moderacao', '{"de":"2026-12-20","ate":"2026-12-21"}');
 select is((select count(*)::int from app.admin_auditoria where operacao_id = :'o4' and coalesce(contexto->'filtros'->>'de', contexto->'filtros'->>'ate') is null), 1, 'auditoria: nas pendências, que o período não corta, ele não é registrado');
 select is((select jsonb_agg(contexto->'filtros') from app.admin_auditoria where operacao_id = :'o2'), '[{"aba":"ativas","ordem":"recentes","conta":null,"com_busca":true}]'::jsonb, 'auditoria: penalidades, sem o texto da busca');
+-- "#" e texto que não é número de conta: não acha ninguém nem se guarda, mas houve busca.
+select gen_random_uuid() as o5 \gset
+select gen_random_uuid() as o6 \gset
+select tests.reg(:'o5', 'penalidades', '{"busca":"#Bia_69"}');
+select tests.reg(:'o6', 'penalidades', '{}');
+select is((select jsonb_agg(contexto->'filtros') from app.admin_auditoria where operacao_id = :'o5'), '[{"aba":"ativas","ordem":"recentes","conta":"","com_busca":true}]'::jsonb, 'auditoria: penalidades, "#" e texto é uma busca');
+select is((select jsonb_agg(contexto->'filtros') from app.admin_auditoria where operacao_id = :'o6'), '[{"aba":"ativas","ordem":"recentes","conta":null,"com_busca":false}]'::jsonb, 'auditoria: penalidades, sem busca');
 select is((admin_exportar(:'o1', 'moderacao', 'fila', 1)->>'total')::int, 1, 'a busca vale enquanto o pedido está aberto');
 select is(tests.erro(format('select tests.reg(%L, %L, %L)', :'o1', 'moderacao', '{"aba":"historico"}')), 'operacao_reutilizada', 'operação: outros filtros não reaproveitam');
 select is(tests.erro(format('select admin_exportar(%L, %L, %L, 1)', :'o1', 'penalidades', 'penalidades')), 'exportacao_nao_registrada', 'operação: não serve em outra área');

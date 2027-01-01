@@ -192,6 +192,7 @@ $$;
 -- ===== a busca não fica guardada =====
 -- As áreas em que o texto da busca pode ser um apelido (ou um motivo), que some com a conta: na auditoria e no pedido encerrado fica só que
 -- houve busca. Na migração 600 era só a Comunidade.
+-- conta vazia é "#" e um texto que não é número de conta: também foi uma busca.
 create function app.exportacao_com_busca(p_area text) returns boolean
 language sql immutable
 set search_path = public, app, extensions, pg_temp
@@ -206,7 +207,7 @@ create or replace function app.exportacao_filtros_guardados(p_area text, p_filtr
 language sql immutable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select case when app.exportacao_com_busca(p_area) then p_filtros - 'busca' || jsonb_build_object('com_busca', p_filtros->>'busca' is not null) else p_filtros end
+  select case when app.exportacao_com_busca(p_area) then p_filtros - 'busca' || jsonb_build_object('com_busca', p_filtros->>'busca' is not null or coalesce(p_filtros->>'conta', '-') = '') else p_filtros end
 $$;
 
 create or replace function app.limpar_exportacoes(p_idade interval default interval '1 day') returns int
