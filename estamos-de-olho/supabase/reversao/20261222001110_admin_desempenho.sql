@@ -4,6 +4,85 @@
 alter function app.aplicar_penalidade(uuid, text, int, text, uuid) reset enable_seqscan;
 alter function app.desfazer_penalidade(bigint, text, uuid[]) reset enable_seqscan;
 
+create or replace function app.admin_lista_ordenada(p jsonb, p_membro uuid, p_ordem text, p_dir integer)
+returns TABLE(problema_id uuid, protocolo bigint, categoria categoria, bairro text, situacao text, criado_em timestamp with time zone, duracao_min integer, acompanhando boolean, posicao bigint)
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  with b as materialized (
+    select ba.id, ba.nome, app.sem_acento(ba.nome) as chave from public.bairros ba
+  ),
+  exp as materialized (
+    select e.problema_id, max(e.criado_em) as em from public.eventos e where e.tipo = 'expirado' group by 1
+  ),
+  r as materialized (
+    select x.problema_id, x.protocolo, x.categoria, x.bairro_id, x.situacao, x.criado_em
+      from app.admin_recorte_base(p) x
+     where (p->>'situacao' is null or x.situacao = p->>'situacao')
+       and (p->>'protocolo' is null or x.protocolo = (p->>'protocolo')::bigint)
+  ),
+  d as materialized (
+    select r.*, b.nome, b.chave, a.membro_id is not null as acompanhando,
+           greatest(0, extract(epoch from coalesce(
+             case r.situacao when 'resolvido' then coalesce(c.fim, pr.resolvido_em)
+                             when 'recusado' then coalesce(c.fim, pr.analise_recusada_em)
+                             when 'expirado' then exp.em end, app.agora()) - coalesce(c.inicio, r.criado_em))) as duracao_s
+      from r
+      join public.problemas pr on pr.id = r.problema_id
+      left join public.ciclos c on c.problema_id = pr.id and c.numero = pr.ciclo_atual
+      left join b on b.id = r.bairro_id
+      left join exp on exp.problema_id = r.problema_id
+      left join app.admin_acompanhamentos a on a.membro_id = p_membro and a.problema_id = r.problema_id
+  ),
+  -- a mesma conta de app.vistos_total, de uma vez só e apenas quando a ordem pede: por linha, ela custa
+  -- 1,8 s em 12.818 ocorrências
+  validas as materialized (
+    select pf.id from public.perfis pf where p_ordem = 'apoios' and app.conta_valida(pf.id)
+  ),
+  ap as materialized (
+    select v.problema_id, count(distinct v.usuario_id) as n
+      from public.vistos v join validas on validas.id = v.usuario_id
+     where p_ordem = 'apoios' group by 1
+  ),
+  -- só quem tem moderação R usa Sinalizadas; para os outros vem vazio, sem dizer que há fila
+  sinal as materialized (
+    select distinct i.problema_id from app.fila_itens() i where p->>'exibir' = 'sinalizadas' and app.membro_tem('moderacao', 'r')
+  ),
+  l as (
+    select d.*, m.duracao_min, p->>'aba' = 'todas' or d.situacao = p->>'aba' as na_aba,
+           case p_ordem when 'registro' then extract(epoch from d.criado_em)
+                        when 'duracao' then d.duracao_s
+                        when 'apoios' then coalesce(ap.n, 0)
+                        when 'situacao' then array_position(array['aberto', 'validacao', 'resolvido', 'recusado', 'expirado'], d.situacao)
+           end as num,
+           case p_ordem when 'categoria' then d.categoria::text when 'local' then d.chave end as txt
+      from d cross join lateral (select floor(d.duracao_s / 60)::int as duracao_min) m
+      left join ap on ap.problema_id = d.problema_id
+     where ((p->>'dias')::int = 0
+            or (d.situacao in ('aberto', 'validacao') and m.duracao_min >= (p->>'dias')::int * 1440))
+       and case p->>'exibir'
+             when 'acompanhadas' then d.acompanhando
+             when 'com_foto' then app.admin_tem_foto(d.problema_id)
+             when 'sinalizadas' then d.problema_id in (select sinal.problema_id from sinal)
+             else true end
+       -- strpos: %, _ e \ são texto. Só o relato que a moderação não escondeu.
+       and (p->>'busca' is null
+            or strpos(d.chave, p->>'busca') > 0
+            or exists (select 1 from public.relatos re
+                        where re.problema_id = d.problema_id and not re.oculto
+                          and strpos(app.sem_acento(normalize(re.descricao)), p->>'busca') > 0))
+  )
+  select l.problema_id, l.protocolo, l.categoria, l.nome, l.situacao, l.criado_em, l.duracao_min, l.acompanhando,
+         case when l.na_aba then row_number() over (
+           partition by l.na_aba
+           order by case when p_dir = 1 then l.num end asc nulls last, case when p_dir = -1 then l.num end desc nulls last,
+                    case when p_dir = 1 then l.txt end asc nulls last, case when p_dir = -1 then l.txt end desc nulls last,
+                    l.protocolo desc) end
+    from l
+$$;
+
+revoke all on function app.admin_lista_ordenada(jsonb, uuid, text, int) from public, anon, authenticated;
+
 create or replace function app.uuid_ou_nulo(p text)
 returns uuid
 language sql
@@ -115,81 +194,18 @@ as $$
      and (p->>'categorias' is null or p->'categorias' ? pr.categoria::text)
 $$;
 
-create or replace function app.admin_lista_ordenada(p jsonb, p_membro uuid, p_ordem text, p_dir integer)
-returns TABLE(problema_id uuid, protocolo bigint, categoria categoria, bairro text, situacao text, criado_em timestamp with time zone, duracao_min integer, acompanhando boolean, posicao bigint)
+create or replace function app.admin_lista_recorte(p jsonb, p_membro uuid)
+returns TABLE(problema_id uuid, protocolo bigint, categoria categoria, bairro_id integer, bairro text, situacao text, criado_em timestamp with time zone, resolvido_em timestamp with time zone, dias_conserto numeric, ponto geography, duracao_min integer, acompanhando boolean)
 language sql stable
 set search_path = public, app, extensions, pg_temp
 as $$
-  with b as materialized (
-    select ba.id, ba.nome, app.sem_acento(ba.nome) as chave from public.bairros ba
-  ),
-  exp as materialized (
-    select e.problema_id, max(e.criado_em) as em from public.eventos e where e.tipo = 'expirado' group by 1
-  ),
-  r as materialized (
-    select x.problema_id, x.protocolo, x.categoria, x.bairro_id, x.situacao, x.criado_em
-      from app.admin_recorte_base(p) x
-     where (p->>'situacao' is null or x.situacao = p->>'situacao')
-       and (p->>'protocolo' is null or x.protocolo = (p->>'protocolo')::bigint)
-  ),
-  d as materialized (
-    select r.*, b.nome, b.chave, a.membro_id is not null as acompanhando,
-           greatest(0, extract(epoch from coalesce(
-             case r.situacao when 'resolvido' then coalesce(c.fim, pr.resolvido_em)
-                             when 'recusado' then coalesce(c.fim, pr.analise_recusada_em)
-                             when 'expirado' then exp.em end, app.agora()) - coalesce(c.inicio, r.criado_em))) as duracao_s
-      from r
-      join public.problemas pr on pr.id = r.problema_id
-      left join public.ciclos c on c.problema_id = pr.id and c.numero = pr.ciclo_atual
-      left join b on b.id = r.bairro_id
-      left join exp on exp.problema_id = r.problema_id
-      left join app.admin_acompanhamentos a on a.membro_id = p_membro and a.problema_id = r.problema_id
-  ),
-  -- a mesma conta de app.vistos_total, de uma vez só e apenas quando a ordem pede: por linha, ela custa
-  -- 1,8 s em 12.818 ocorrências
-  validas as materialized (
-    select pf.id from public.perfis pf where p_ordem = 'apoios' and app.conta_valida(pf.id)
-  ),
-  ap as materialized (
-    select v.problema_id, count(distinct v.usuario_id) as n
-      from public.vistos v join validas on validas.id = v.usuario_id
-     where p_ordem = 'apoios' group by 1
-  ),
-  -- só quem tem moderação R usa Sinalizadas; para os outros vem vazio, sem dizer que há fila
-  sinal as materialized (
-    select distinct i.problema_id from app.fila_itens() i where p->>'exibir' = 'sinalizadas' and app.membro_tem('moderacao', 'r')
-  ),
-  l as (
-    select d.*, m.duracao_min, p->>'aba' = 'todas' or d.situacao = p->>'aba' as na_aba,
-           case p_ordem when 'registro' then extract(epoch from d.criado_em)
-                        when 'duracao' then d.duracao_s
-                        when 'apoios' then coalesce(ap.n, 0)
-                        when 'situacao' then array_position(array['aberto', 'validacao', 'resolvido', 'recusado', 'expirado'], d.situacao)
-           end as num,
-           case p_ordem when 'categoria' then d.categoria::text when 'local' then d.chave end as txt
-      from d cross join lateral (select floor(d.duracao_s / 60)::int as duracao_min) m
-      left join ap on ap.problema_id = d.problema_id
-     where ((p->>'dias')::int = 0
-            or (d.situacao in ('aberto', 'validacao') and m.duracao_min >= (p->>'dias')::int * 1440))
-       and case p->>'exibir'
-             when 'acompanhadas' then d.acompanhando
-             when 'com_foto' then app.admin_tem_foto(d.problema_id)
-             when 'sinalizadas' then d.problema_id in (select sinal.problema_id from sinal)
-             else true end
-       -- strpos: %, _ e \ são texto. Só o relato que a moderação não escondeu.
-       and (p->>'busca' is null
-            or strpos(d.chave, p->>'busca') > 0
-            or exists (select 1 from public.relatos re
-                        where re.problema_id = d.problema_id and not re.oculto
-                          and strpos(app.sem_acento(normalize(re.descricao)), p->>'busca') > 0))
-  )
-  select l.problema_id, l.protocolo, l.categoria, l.nome, l.situacao, l.criado_em, l.duracao_min, l.acompanhando,
-         case when l.na_aba then row_number() over (
-           partition by l.na_aba
-           order by case when p_dir = 1 then l.num end asc nulls last, case when p_dir = -1 then l.num end desc nulls last,
-                    case when p_dir = 1 then l.txt end asc nulls last, case when p_dir = -1 then l.txt end desc nulls last,
-                    l.protocolo desc) end
-    from l
+  -- materialized: sem isso, a coorte é refeita linha a linha (11 s em 12.527 ocorrências; a API corta em 8 s)
+  with l as materialized (select * from app.admin_lista_ordenada(p, p_membro, 'registro', -1)),
+       b as materialized (select * from app.admin_recorte_base(p))
+  select l.problema_id, l.protocolo, l.categoria, b.bairro_id, l.bairro, l.situacao, l.criado_em,
+         b.resolvido_em, b.dias_conserto, b.ponto, l.duracao_min, l.acompanhando
+    from l join b on b.problema_id = l.problema_id
+   where l.posicao is not null
 $$;
 
 create or replace function public.admin_ocorrencias_listar(p_filtros jsonb, p_ordem text, p_dir integer, p_pagina integer, p_tamanho integer)
@@ -608,6 +624,149 @@ begin
     left join cats c on c.bairro_id = b.id;
 
   return jsonb_build_object('niveis', coalesce(v_niveis, '[]'::jsonb), 'bairros', v_bairros);
+end;
+$$;
+
+create or replace function app.admin_lista_exportar(p_f jsonb, p_tipo text, p_pagina integer, p_tamanho integer)
+returns jsonb
+language plpgsql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_membro uuid := (app.membro_atual()).id;
+  v_ponto boolean := app.membro_tem('mapa', 'r');
+  v_taxa boolean := p_f->>'situacao' is null and p_f->>'aba' = 'todas' and (p_f->>'dias')::int = 0;
+  v_pular bigint := (p_pagina - 1)::bigint * p_tamanho;
+  v_colunas jsonb;
+  v_linhas jsonb;
+  v_total int;
+  v_impressao text;
+begin
+  if p_tipo = 'all' then
+    v_colunas := '[{"chave":"protocolo","rotulo":"Protocolo","tipo":"texto"},
+                   {"chave":"registro","rotulo":"Registro","tipo":"datahora"},
+                   {"chave":"categoria","rotulo":"Categoria","tipo":"categoria"},
+                   {"chave":"bairro","rotulo":"Bairro","tipo":"texto"},
+                   {"chave":"situacao","rotulo":"Situação","tipo":"situacao"},
+                   {"chave":"resolvido_em","rotulo":"Data de resolução","tipo":"datahora"},
+                   {"chave":"dias_conserto","rotulo":"Dias até a resolução","tipo":"decimal"},
+                   {"chave":"em_analise","rotulo":"Em análise","tipo":"booleano"},
+                   {"chave":"duracao_dias","rotulo":"Duração em dias","tipo":"decimal"},
+                   {"chave":"apoios","rotulo":"Apoios","tipo":"inteiro"},
+                   {"chave":"foto","rotulo":"Foto","tipo":"booleano"},
+                   {"chave":"acompanhando","rotulo":"Acompanhando","tipo":"booleano"}]'::jsonb
+      || case when v_ponto then '[{"chave":"latitude","rotulo":"Latitude","tipo":"coordenada"},
+                                  {"chave":"longitude","rotulo":"Longitude","tipo":"coordenada"}]'::jsonb else '[]'::jsonb end;
+    with r as materialized (select * from app.admin_lista_recorte(p_f, v_membro)),
+    -- a conta de app.vistos_total, de uma vez só
+    ap as materialized (
+      select v.problema_id, count(distinct v.usuario_id)::int as n
+        from public.vistos v
+        join (select pf.id from public.perfis pf where app.conta_valida(pf.id)) ok on ok.id = v.usuario_id
+       where v.problema_id in (select r.problema_id from r) group by 1
+    ),
+    l as materialized (
+      select r.*, pr.em_analise, coalesce(ap.n, 0) as apoios, app.admin_tem_foto(r.problema_id) as foto,
+             round(r.duracao_min / 1440.0, 1) as duracao_dias, row_number() over (order by r.protocolo) as ordem
+        from r join public.problemas pr on pr.id = r.problema_id
+        left join ap on ap.problema_id = r.problema_id
+    )
+    select (select count(*) from l),
+           (select md5(coalesce(string_agg(row(l.protocolo, l.criado_em, l.categoria, l.bairro, l.situacao, l.resolvido_em, l.dias_conserto,
+                     l.em_analise, l.apoios, l.foto, l.acompanhando,
+                     case when v_ponto then l.ponto end)::text, ',' order by l.ordem), '')) from l),
+           (select coalesce(jsonb_agg(
+                     jsonb_build_object('protocolo', app.protocolo_texto(l.protocolo), 'registro', l.criado_em, 'categoria', l.categoria,
+                                        'bairro', l.bairro, 'situacao', l.situacao, 'resolvido_em', l.resolvido_em,
+                                        'dias_conserto', l.dias_conserto, 'em_analise', l.em_analise, 'duracao_dias', l.duracao_dias,
+                                        'apoios', l.apoios, 'foto', l.foto, 'acompanhando', l.acompanhando)
+                     || case when v_ponto then jsonb_build_object('latitude', ST_Y(l.ponto::geometry), 'longitude', ST_X(l.ponto::geometry))
+                             else '{}'::jsonb end
+                     order by l.ordem), '[]'::jsonb)
+              from l where l.ordem > v_pular and l.ordem <= v_pular + p_tamanho)
+      into v_total, v_impressao, v_linhas;
+
+  elsif p_tipo = 'matrix' then
+    -- como app.admin_matriz: linhas e colunas com pelo menos uma ocorrência, da maior para a menor
+    with g as materialized (
+      select r.bairro_id, r.bairro, r.categoria, count(*)::int as n from app.admin_lista_recorte(p_f, v_membro) r group by 1, 2, 3
+    ),
+    cat as materialized (select g.categoria, sum(g.n)::int as n from g group by 1),
+    linhas as materialized (
+      select b.bairro, b.n, row_number() over (order by b.n desc, app.sem_acento(b.bairro)) as ordem,
+             jsonb_build_object('bairro', b.bairro, 'total', b.n) || jsonb_object_agg(c.categoria, coalesce(g.n, 0)) as linha
+        from (select g.bairro_id, g.bairro, sum(g.n)::int as n from g group by 1, 2) b
+       cross join cat c
+        left join g on g.categoria = c.categoria and g.bairro_id is not distinct from b.bairro_id
+       group by b.bairro_id, b.bairro, b.n
+    )
+    select '[{"chave":"bairro","rotulo":"Bairro","tipo":"texto"}]'::jsonb
+           || (select coalesce(jsonb_agg(jsonb_build_object('chave', c.categoria, 'rotulo', c.categoria, 'tipo', 'inteiro', 'catalogo', 'categoria')
+                                         order by c.n desc, c.categoria), '[]'::jsonb) from cat c)
+           || '[{"chave":"total","rotulo":"Total","tipo":"inteiro"}]'::jsonb,
+           (select count(*) from linhas),
+           (select md5(coalesce(string_agg(l.linha::text, ',' order by l.ordem), '')) from linhas l),
+           (select coalesce(jsonb_agg(l.linha order by l.ordem), '[]'::jsonb) from linhas l
+             where l.ordem > v_pular and l.ordem <= v_pular + p_tamanho)
+      into v_colunas, v_total, v_impressao, v_linhas;
+
+  else
+    v_colunas := case p_tipo when 'd' then '[{"chave":"data","rotulo":"Data","tipo":"data"}]'::jsonb
+                             when 'c' then '[{"chave":"categoria","rotulo":"Categoria","tipo":"categoria"}]'::jsonb
+                             else '[{"chave":"bairro","rotulo":"Bairro","tipo":"texto"}]'::jsonb end
+      || '[{"chave":"recebidos","rotulo":"Recebidos","tipo":"inteiro"},
+           {"chave":"abertos","rotulo":"Em aberto","tipo":"inteiro"},
+           {"chave":"validacao","rotulo":"Em validação","tipo":"inteiro"},
+           {"chave":"resolvidos","rotulo":"Resolvidos","tipo":"inteiro"},
+           {"chave":"recusados","rotulo":"Recusados","tipo":"inteiro"},
+           {"chave":"expirados","rotulo":"Expirados","tipo":"inteiro"}]'::jsonb
+      || case when p_tipo = 'd' then '[]'::jsonb else
+         '[{"chave":"taxa_resolucao","rotulo":"Taxa de resolução (%)","tipo":"decimal"},
+           {"chave":"tempo_medio","rotulo":"Tempo médio (dias)","tipo":"decimal"},
+           {"chave":"tempo_mediano","rotulo":"Tempo mediano (dias)","tipo":"decimal"}]'::jsonb end;
+    with r as materialized (
+      select case p_tipo when 'd' then ((x.criado_em at time zone 'America/Sao_Paulo')::date)::text
+                         when 'c' then x.categoria::text else x.bairro_id::text end as g,
+             x.bairro, x.situacao, x.dias_conserto
+        from app.admin_lista_recorte(p_f, v_membro) x
+    ),
+    grupos as (
+      select r.g, case when p_tipo = 'b' then r.bairro end as bairro, r.situacao, r.dias_conserto, 1 as n from r
+      union all
+      -- o dia sem ocorrência também tem linha
+      select ((p_f->>'de')::date + i)::text, null, null, null, 0
+        from generate_series(0, (p_f->>'ate')::date - (p_f->>'de')::date) i where p_tipo = 'd'
+    ),
+    soma as (
+      select x.g, x.bairro, sum(x.n)::int as recebidos,
+             (count(*) filter (where x.situacao = 'aberto'))::int as abertos,
+             (count(*) filter (where x.situacao = 'validacao'))::int as validacao,
+             (count(*) filter (where x.situacao = 'resolvido'))::int as resolvidos,
+             (count(*) filter (where x.situacao = 'recusado'))::int as recusados,
+             (count(*) filter (where x.situacao = 'expirado'))::int as expirados,
+             round(avg(x.dias_conserto), 1) as medio,
+             round((percentile_cont(0.5) within group (order by x.dias_conserto))::numeric, 1) as mediano
+        from grupos x group by 1, 2
+    ),
+    l as materialized (
+      select row_number() over (order by case when p_tipo = 'd' then s.g end, s.recebidos desc,
+                                         case when p_tipo = 'c' then s.g::public.categoria end, app.sem_acento(coalesce(s.bairro, s.g))) as ordem,
+             jsonb_build_object(
+               case p_tipo when 'd' then 'data' when 'c' then 'categoria' else 'bairro' end, case when p_tipo = 'b' then s.bairro else s.g end,
+               'recebidos', s.recebidos, 'abertos', s.abertos, 'validacao', s.validacao, 'resolvidos', s.resolvidos,
+               'recusados', s.recusados, 'expirados', s.expirados)
+             || case when p_tipo = 'd' then '{}'::jsonb else jsonb_build_object(
+                  'taxa_resolucao', case when v_taxa then round(100.0 * s.resolvidos / nullif(s.recebidos - s.recusados, 0), 1) end,
+                  'tempo_medio', s.medio, 'tempo_mediano', s.mediano) end as linha
+        from soma s
+    )
+    select (select count(*) from l), (select md5(coalesce(string_agg(l.linha::text, ',' order by l.ordem), '')) from l),
+           (select coalesce(jsonb_agg(l.linha order by l.ordem), '[]'::jsonb) from l where l.ordem > v_pular and l.ordem <= v_pular + p_tamanho)
+      into v_total, v_impressao, v_linhas;
+  end if;
+
+  return jsonb_build_object('colunas', v_colunas, 'linhas', v_linhas, 'total', v_total, 'pagina', p_pagina,
+                            'paginas', ceil(v_total::numeric / p_tamanho)::int, 'impressao', v_impressao);
 end;
 $$;
 
