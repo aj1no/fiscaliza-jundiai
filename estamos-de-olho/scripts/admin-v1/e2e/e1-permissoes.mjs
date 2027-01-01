@@ -6,7 +6,8 @@
 // 3. Sessão já aberta: perde o acesso quando o dono, em outro contexto, desativa o membro ou tira a área, também com o
 //    formulário da decisão, da sanção, da reversão e da devolução já preenchido na tela.
 // 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
-// 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
+// 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e o endereço #/admin, também com
+//    o app guardado no aparelho.
 // Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim,
 // também com erro ou Ctrl+C (comBancoDeVolta). Uma letra de permissão que falte é reposta na execução seguinte (contasDeTeste).
 // O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel.
@@ -471,10 +472,10 @@ async function percorrer({ contas, aoAbrir, quer }) {
     navegador = await abrirNavegador('chrome', [], { handleSIGINT: false })
     aoAbrir(navegador)
     const problemas = []
-    const contexto = async (sessao) => {
+    const contexto = async (sessao, opcoes = {}) => {
       const ctx = await navegador.newContext({
         locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, serviceWorkers: 'block',
-        storageState: armazenamentoCom(previa.base, sessao),
+        storageState: armazenamentoCom(previa.base, sessao), ...opcoes,
       })
       const page = await ctx.newPage()
       page.setDefaultTimeout(15000)
@@ -817,37 +818,59 @@ async function outrosCaminhos({ contas, contexto, base }) {
   igual('"Entrar" chega ao login do app', await velha.page.evaluate(() => location.hash), '#/entrar')
   await velha.ctx.close()
 
-  em('admin antigo')
-  const antigo = await contexto(await entrar(contas.gestao_teste))
-  await antigo.page.route('**/assets/legado-*', (rota) => rota.abort())
-  await antigo.page.goto(`${base}#/admin`)
-  await antigo.page.waitForURL('**/admin.html#geral')
-  await antigo.page.locator('nav .active').waitFor()
-  igual('#/admin leva ao painel novo, com a mesma sessão', await antigo.page.locator('.person-nome').textContent(), sqlDescartavel("select nome from app.admin_equipe where email = 'gestao_teste@teste.local'"))
-  const metricas = (page) => page.getByRole('link', { name: 'Métricas das perguntas (tela anterior)' })
-  await antigo.page.goto(`${base}admin.html#configuracoes`)
-  await antigo.page.locator('#cfg-questions summary').click()
-  await metricas(antigo.page).click()
-  await antigo.page.waitForURL((u) => u.hash === '#/admin?antigo')
-  await antigo.page.locator('#tela [role=alert]').waitFor()
-  conferir('sem o pedaço: aviso, não tela em branco', (await antigo.page.locator('#tela').textContent()).includes('Não foi possível abrir a administração.'))
-  await antigo.page.unroute('**/assets/legado-*')
-  await antigo.page.getByRole('button', { name: 'Tentar de novo' }).click()
-  await antigo.page.getByText('Contas em observação').first().waitFor()
-  conferir('"Tentar de novo" abre a administração', true)
-  const numeros = antigo.page.locator('.detalhe-secao', { hasText: 'Perguntas (30 dias)' })
-  await numeros.filter({ hasNotText: 'Carregando' }).waitFor()
-  conferir('o link leva às métricas das perguntas', /Geradas: \d/.test(await numeros.textContent()), await numeros.textContent())
-  await antigo.ctx.close()
+  em('endereço do painel')
+  const nomeDaGestao = sqlDescartavel("select nome from app.admin_equipe where email = 'gestao_teste@teste.local'")
+  const comSessao = await contexto(await entrar(contas.gestao_teste))
+  for (const hash of ['#/admin', '#/admin?antigo']) {
+    await comSessao.page.goto(base + hash)
+    await comSessao.page.waitForURL('**/admin.html#geral')
+    await comSessao.page.locator('nav .active').waitFor()
+    igual(`${hash} leva ao painel, com a mesma sessão`, await comSessao.page.locator('.person-nome').textContent(), nomeDaGestao)
+  }
+  await comSessao.page.goto(`${base}admin.html#configuracoes`)
+  await comSessao.page.locator('#cfg-questions summary').click()
+  await comSessao.page.locator('#cfg-questions .cfg-diff').first().waitFor()
+  igual('nas Configurações não há link para a tela anterior', await comSessao.page.locator('a[href*="antigo"], a[href*="#/admin"]').count(), 0)
+  await comSessao.page.goto(`${base}#/eu`)
+  await comSessao.page.locator('#ajustesEu > summary').click()
+  await comSessao.page.locator('#admin:not([hidden])').click()
+  await comSessao.page.waitForURL('**/admin.html#geral')
+  await comSessao.page.locator('nav .active').waitFor()
+  igual('o botão da página Eu leva ao painel', await comSessao.page.locator('.person-nome').textContent(), nomeDaGestao)
+  await comSessao.ctx.close()
 
-  const semArea = await contexto(await entrar(contas.moderacao_teste))
-  await abrir(semArea.page, base, 'configuracoes')
-  await semArea.page.locator('nav .active').waitFor()
-  igual('quem não tem Configurações não chega ao link', [await metricas(semArea.page).count(), new URL(semArea.page.url()).hash === '#configuracoes'], [0, false])
-  await irPara(semArea.page, 'comunidade')
-  await semArea.page.waitForFunction(() => document.querySelector('nav .active')?.getAttribute('href') === '#comunidade')
-  igual('sem Configurações, a Comunidade também não tem o link nem outro para a tela anterior', [await metricas(semArea.page).count(), await semArea.page.locator('a[href*="antigo"]').count()], [0, 0])
-  await semArea.ctx.close()
+  // O app guardado no aparelho, com o service worker de verdade. Só a busca do worker novo é trocada: falha, e depois não termina.
+  const guardado = await contexto(await entrar(contas.gestao_teste), { serviceWorkers: 'allow' })
+  const { page } = guardado
+  const FALHOU = 'Não foi possível abrir a administração. Confira a conexão e tente de novo.'
+  const naTela = async () => [await page.locator('#tela [role=alert]').textContent(), await page.getByRole('button', { name: 'Tentar de novo' }).count(), new URL(page.url()).hash]
+  await page.goto(`${base}#/sobre`)
+  await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })) })
+  let cargas = 0
+  page.on('framenavigated', (f) => { if (f === page.mainFrame()) cargas++ })
+  await page.evaluate(() => {
+    const proto = ServiceWorkerRegistration.prototype
+    window.atualizarDeVerdade = proto.update
+    proto.update = () => Promise.reject(new TypeError('sem rede'))
+    location.hash = '#/admin'
+  })
+  await page.locator('#tela [role=alert]').waitFor()
+  igual('a atualização falha: aviso e botão, não tela em branco', await naTela(), [FALHOU, 1, '#/admin'])
+  await page.evaluate(() => { ServiceWorkerRegistration.prototype.update = () => new Promise(() => {}) })
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await page.getByText('Abrindo a administração…').waitFor()
+  await page.locator('#tela [role=alert]').waitFor()
+  igual('o worker novo não assume em 8 s: o aviso volta', await naTela(), [FALHOU, 1, '#/admin'])
+  const antes = cargas
+  await page.waitForTimeout(3000)
+  igual('e a página não recarrega nem navega sozinha', cargas, antes)
+  await page.evaluate(() => { ServiceWorkerRegistration.prototype.update = window.atualizarDeVerdade })
+  await page.getByRole('button', { name: 'Tentar de novo' }).click()
+  await page.waitForURL('**/admin.html#geral')
+  await page.locator('nav .active').waitFor()
+  igual('"Tentar de novo" abre o painel, com a mesma sessão', await page.locator('.person-nome').textContent(), nomeDaGestao)
+  await guardado.ctx.close()
+
   const visita = await contexto(null)
   await visita.page.goto(`${base}#/admin`)
   await visita.page.waitForURL('**/admin.html#geral')
