@@ -685,6 +685,7 @@ Provisórios: o proprietário ainda não os viu.
 | Editor, sem o Mapa | "Seu acesso não inclui o Mapa: a tabela de bairros entra no lugar dele." | não tem permissões |
 | Editor, sem Ocorrências | "Seu acesso não inclui Ocorrências: o Excel sai sem a planilha com a lista delas." | não tem permissões |
 | Ao baixar, se as ocorrências não fecharem com os totais | "Os totais e a lista de ocorrências não fecharam entre si. Nada foi baixado. Tente de novo." | não confere |
+| Ao baixar, se a lista mudou entre uma página e outra (o texto é o das outras exportações) | "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." | não confere |
 | Ao baixar, se o mapa falhar | "O mapa não pôde ser desenhado. Nada foi baixado. Tente de novo." | não falha |
 | Ao carregar | "Carregando…", "Não foi possível carregar os bairros." | não espera resposta |
 | Recorte com bairro que saiu da lista | "Bairro selecionado" | não acontece |
