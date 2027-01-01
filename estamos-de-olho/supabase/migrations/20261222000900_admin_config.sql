@@ -7,7 +7,7 @@
 -- ===== as 13 regras =====
 -- Lista fechada, na ordem da tela. O servidor só tinha limite para três: a chance e o teto (app.chance_sorteio corta em 0 e 100) e
 -- confirmacoes_para_resolver (admin_definir_limiar sempre exigiu de 2 a 50). Os outros mínimos e máximos são propostas, provisórias
--- até o proprietário aceitar. Mínimo 1: com 0 a regra deixaria de existir, e para isso há outras chaves. Máximo: o fim das réguas do
+-- até o proprietário aceitar. Mínimo 1: com 0 a regra deixaria de existir. Máximo: o fim das réguas do
 -- simulador do painel, salvo os que têm motivo próprio aqui.
 --   raio_presenca_m, raio_agrupamento_m: valem até o limite, inclusive (ST_DWithin);
 --   precisao_max_m: o servidor recusa leitura <= 0 ou acima do máximo;
