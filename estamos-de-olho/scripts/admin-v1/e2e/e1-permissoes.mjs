@@ -75,6 +75,8 @@ const RPCS = {
   },
   admin_auditoria_listar: { portao: 'dono', a: () => ({ p_filtros: {}, p_pagina: 1, p_tamanho: 10 }), responde: 'ok' },
   admin_auditoria_item: { portao: 'dono', a: (r) => ({ p_id: r.auditoria }), inofensivo: { p_id: 0 }, responde: 'nao_encontrado' },
+  admin_auditoria_decisoes: { portao: 'dono', a: () => ({ p_filtros: {} }), responde: 'ok' },
+  admin_auditoria_ficha: { portao: 'dono', a: (r) => ({ p_auditoria: r.auditoria }), inofensivo: { p_auditoria: 0 }, responde: 'nao_encontrado' },
   admin_painel_geral: { portao: ['geral', 'R'], a: () => ({ p_filtros: {} }), responde: 'ok' },
   admin_painel_serie: { portao: ['geral', 'R'], a: () => ({ p_filtros: {}, p_passo: 1 }), responde: 'ok' },
   admin_painel_ultimas: { portao: ['geral', 'R'], a: () => ({ p_filtros: {}, p_ordem: 'protocolo', p_dir: -1, p_limite: 5 }), responde: 'ok' },
