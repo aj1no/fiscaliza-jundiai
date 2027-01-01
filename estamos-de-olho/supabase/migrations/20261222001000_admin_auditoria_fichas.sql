@@ -2,10 +2,26 @@
 -- aprovações e recusas que têm ficha, com os mesmos filtros da listagem, e a ficha de uma delas, com a decisão como foi
 -- gravada. "Tem ficha": a decisão é sobre uma ocorrência (objeto_tipo 'problema') que ainda existe, pelo id gravado. O
 -- protocolo, o lugar e o texto nunca servem para achar outra.
+-- Também fecha a D9 no histórico: a linha sobre uma conta que foi excluída não diz de quem era, e a busca não a acha pelo id.
 -- Reversão: supabase/reversao/20261222001000_admin_auditoria_fichas.sql.
+
+-- ===== a conta excluída (D9) =====
+-- A linha é sobre uma conta que já foi excluída? Pela conta, e não pelo tipo do objeto: perfil e trecho também guardam o
+-- id. A suspensão que vence depois da exclusão já é gravada sem o id (app.encerrar_penalidade). Vale só para quem é o
+-- objeto: quem era da equipe continua como autor do que fez.
+create function app.auditoria_conta_excluida(a app.admin_auditoria) returns boolean
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select exists (select 1 from public.perfis pf where pf.id = app.uuid_ou_nulo(a.objeto_id) and pf.excluido)
+      or (a.acao = 'expiracao' and a.objeto_tipo = 'conta' and a.objeto_id is null)
+$$;
 
 -- ===== o recorte dos filtros, um só para a listagem e a sequência =====
 -- Os filtros estão descritos em 20261222000220. p_entre, se vier, deixa só essas ações, além do filtro de ação da pessoa.
+-- Duas diferenças: a linha de conta excluída não é achada pelo id nem pelo alvo (a mesma regra da função acima, numa
+-- lista só: chamá-la em cada linha custa segundos numa busca ampla); e o filtro por pessoa pega só o que ela
+-- fez como equipe, também depois de excluir a conta, se a auditoria guardou o vínculo dela (admin_equipe_vincular).
 create function app.auditoria_recorte(p_filtros jsonb, p_entre text[] default null)
 returns table (id bigint, criado_em timestamptz, dia text)
 language plpgsql stable
@@ -21,7 +37,7 @@ declare
   v_fim timestamptz;
   v_ator text;
   v_ator_id uuid;
-  v_ator_conta uuid;
+  v_ator_ids uuid[];
   v_acoes text[];
   v_busca text;
   v_proto bigint;
@@ -56,7 +72,12 @@ begin
       raise exception 'parametros_invalidos';
     end if;
     v_ator_id := v_ator::uuid;
-    select e.usuario_id into v_ator_conta from app.admin_equipe e where e.id = v_ator_id;
+    select array_agg(x.id) into v_ator_ids
+      from (select v_ator_id as id
+            union select e.usuario_id from app.admin_equipe e where e.id = v_ator_id and e.usuario_id is not null
+            union select a.ator from app.admin_auditoria a
+                   where a.acao = 'equipe' and a.objeto_tipo = 'membro' and a.objeto_id = v_ator_id::text
+                     and a.contexto->>'origem' = 'primeiro_login') x;
   end if;
 
   if jsonb_typeof(v_f->'acao') = 'string' then
@@ -84,22 +105,24 @@ begin
      and (v_fim is null or a.criado_em < v_fim)
      and (v_ator is null
           or (v_ator = 'sistema' and a.ator is null)
-          or (v_ator_id is not null and (a.ator = v_ator_id or a.ator = v_ator_conta)))
+          or (a.ator = any (v_ator_ids) and a.ator_nome is not null))
      and (v_acoes is null or a.acao = any (v_acoes))
      and (p_entre is null or a.acao = any (p_entre))
      and (v_busca is null
           or (v_proto is not null and a.protocolo = v_proto)
-          or (v_conta is not null and a.objeto_tipo = 'conta' and starts_with(lower(a.objeto_id), v_conta))
+          or (v_conta is not null and a.objeto_tipo = 'conta' and starts_with(lower(a.objeto_id), v_conta)
+              and not coalesce(lower(a.objeto_id) in (select pf.id::text from public.perfis pf where pf.excluido), false))
           or (v_proto is null and v_conta is null
               and (strpos(app.sem_acento(coalesce(a.motivo, '')), v_busca) > 0
-                   or strpos(app.sem_acento(coalesce(a.objeto_id, '')), v_busca) > 0
-                   or strpos(app.sem_acento(coalesce(a.contexto->>'alvo', '')), v_busca) > 0
+                   or ((strpos(app.sem_acento(coalesce(a.objeto_id, '')), v_busca) > 0
+                        or strpos(app.sem_acento(coalesce(a.contexto->>'alvo', '')), v_busca) > 0)
+                       and not coalesce(lower(a.objeto_id) in (select pf.id::text from public.perfis pf where pf.excluido), false))
                    or strpos(app.sem_acento(coalesce(a.contexto->>'rotulo', '')), v_busca) > 0
                    or strpos(lower(coalesce(app.protocolo_texto(a.protocolo), '')), v_busca) > 0)));
 end;
 $$;
 
--- Igual à de 20261222000220, com o recorte na função acima.
+-- Como a de 20261222000220, com o recorte na função acima. A linha de conta excluída vem com excluida, sem objeto_id nem alvo.
 create or replace function public.admin_auditoria_listar(p_filtros jsonb, p_pagina int, p_tamanho int default 10) returns jsonb
 language plpgsql stable security definer
 set search_path = public, app, extensions, pg_temp
@@ -122,7 +145,7 @@ begin
   pagina as (
     select r.id, r.dia from recorte r
      order by r.criado_em desc, r.id desc
-     offset (v_pagina - 1) * v_tamanho limit v_tamanho
+     offset (v_pagina - 1)::bigint * v_tamanho limit v_tamanho
   )
   select (select count(*)::int from recorte),
          (select coalesce(jsonb_agg(jsonb_build_object(
@@ -131,8 +154,11 @@ begin
                     'objeto_tipo', a.objeto_tipo, 'objeto_id', a.objeto_id, 'protocolo', a.protocolo,
                     'protocolo_texto', app.protocolo_texto(a.protocolo), 'motivo', a.motivo,
                     'rotulo', a.contexto->>'rotulo', 'alvo', a.contexto->>'alvo', 'operacao_id', a.operacao_id)
+                    - case when x.excluida then array['objeto_id', 'alvo'] else '{}' end
+                    || case when x.excluida then '{"excluida":true}'::jsonb else '{}' end
                     order by a.criado_em desc, a.id desc), '[]'::jsonb)
-            from pagina p join app.admin_auditoria a on a.id = p.id),
+            from pagina p join app.admin_auditoria a on a.id = p.id
+           cross join lateral (select app.auditoria_conta_excluida(a) as excluida) x),
          (select coalesce(jsonb_agg(jsonb_build_object('dia', d.dia, 'total', d.total) order by d.dia desc), '[]'::jsonb)
             from (select r.dia, count(*)::int as total from recorte r
                    where r.dia in (select p.dia from pagina p)
@@ -140,6 +166,38 @@ begin
     into v_total, v_itens, v_dias;
 
   return jsonb_build_object('itens', v_itens, 'total', v_total, 'dias', v_dias);
+end;
+$$;
+
+-- ===== detalhe (só o dono) =====
+-- Como o de 20261222000220. De conta excluída: excluida, sem objeto_id, e do contexto só rotulo e origem (o resto tem o
+-- item, o alvo e a penalidade, que dizem ou reúnem a conta). A conta procurada numa exportação não sai em linha nenhuma.
+create or replace function public.admin_auditoria_item(p_id bigint) returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  a app.admin_auditoria;
+  v jsonb;
+begin
+  perform app.exigir_proprietario();
+  select * into a from app.admin_auditoria x where x.id = p_id;
+  if not found then
+    raise exception 'nao_encontrado';
+  end if;
+  v := jsonb_build_object(
+    'id', a.id, 'criado_em', a.criado_em,
+    'dia', to_char(a.criado_em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD'),
+    'operacao_id', a.operacao_id, 'ator', a.ator, 'ator_nome', a.ator_nome, 'acao', a.acao, 'area', a.area,
+    'objeto_tipo', a.objeto_tipo, 'objeto_id', a.objeto_id, 'protocolo', a.protocolo,
+    'protocolo_texto', app.protocolo_texto(a.protocolo), 'antes', a.antes, 'depois', a.depois,
+    'motivo', a.motivo, 'contexto', a.contexto #- '{filtros,conta}', 'fase', a.fase);
+  if app.auditoria_conta_excluida(a) then
+    v := (v - 'objeto_id') || jsonb_build_object(
+      'excluida', true, 'antes', a.antes - 'suspensao_substituida', 'depois', a.depois - 'suspensao_substituida',
+      'contexto', (select coalesce(jsonb_object_agg(c.key, c.value), '{}'::jsonb) from jsonb_each(a.contexto) c where c.key in ('rotulo', 'origem')));
+  end if;
+  return v;
 end;
 $$;
 
@@ -197,6 +255,6 @@ end;
 $$;
 
 -- ===== grants =====
-revoke all on function app.auditoria_recorte(jsonb, text[]) from public, anon, authenticated;
+revoke all on function app.auditoria_conta_excluida(app.admin_auditoria), app.auditoria_recorte(jsonb, text[]) from public, anon, authenticated;
 revoke all on function public.admin_auditoria_decisoes(jsonb), public.admin_auditoria_ficha(bigint) from public, anon;
 grant execute on function public.admin_auditoria_decisoes(jsonb), public.admin_auditoria_ficha(bigint) to authenticated;

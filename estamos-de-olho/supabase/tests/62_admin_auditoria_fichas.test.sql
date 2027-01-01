@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(87);
+select plan(129);
 
 -- A ficha por cima do histórico (lote 10, telas K / 33 e 34): admin_auditoria_decisoes, a sequência das aprovações e
 -- recusas que têm ficha, e admin_auditoria_ficha, a decisão gravada com a ficha da ocorrência dela. Só o dono.
@@ -177,6 +177,8 @@ insert into tests.errados values ('[]'), ('"x"'), ('{"periodo":"ano"}'), ('{"per
   ('{"periodo":"livre","de":"2026-12-22","ate":"2026-12-01"}'), ('{"ator":"ana"}'), ('{"acao":7}'), ('{"acao":{"a":1}}');
 select is(tests.erro(format('select admin_auditoria_decisoes(%L)', f)) || ' ' || tests.erro(format('select admin_auditoria_listar(%L, 1, 10)', f)),
           'parametros_invalidos parametros_invalidos', 'o mesmo erro da listagem: ' || f::text) from tests.errados;
+select is(tests.erro('select admin_auditoria_listar(''{"periodo":"ano"}'', 2147483647, 100)'), 'parametros_invalidos', 'listagem: filtro inválido com uma página enorme é o erro do filtro');
+select is(tests.erro('select admin_auditoria_listar(''{}'', 2147483647, 100)'), 'ok', 'e, com filtro válido, não é erro: a página vem vazia');
 select is(tests.ultima(), :a0::bigint, 'ler a sequência não registra nada');
 
 -- ===== a ficha =====
@@ -230,26 +232,123 @@ select is(tests.erro(format('select admin_auditoria_ficha(%s)', :s_nota)), 'nao_
 select is(tests.ultima(), :a1::bigint, 'sem ficha ou com erro, nada é registrado');
 
 -- ===== conta excluída depois da decisão =====
--- a dona de um relato de p2, suspensa pela equipe, e a própria conta de quem decidiu d1
+-- u_saiu, dona de um relato de p2: passa por tudo o que o painel grava sobre uma conta. Depois exclui a conta.
 select r.usuario_id as u_saiu, pf.apelido as apelido_saiu from relatos r join perfis pf on pf.id = r.usuario_id where r.problema_id = :'p2' order by r.ordem limit 1 \gset
+select tests.ultima() as c0 \gset
+select app.colocar_em_observacao(:'u_saiu', 'rajada', '{}');
 select tests.ator(:'u_mod');
+select admin_decidir_conta(:'u_saiu', 'manter', 'Ainda em dúvida', (select array_agg(sinal_id) from app.sinais_pendentes() where usuario_id = :'u_saiu'),
+                           (select app.conta_estado(pf) from perfis pf where id = :'u_saiu'), gen_random_uuid());
+select tests.ultima() as c_manter \gset
 select admin_penalidade_aplicar(:'u_saiu', 'suspensao', 7, 'Texto repetido', gen_random_uuid());
 select tests.ultima() as s_suspensao \gset
+select admin_penalidade_aplicar(:'u_saiu', 'banimento', null, 'Voltou a repetir', gen_random_uuid());
+select tests.ultima() as c_banimento \gset
+select admin_penalidade_detalhe((select max(id) from app.penalidades where usuario_id = :'u_saiu'));
+select admin_conta_atividade(:'u_saiu', 'tudo', 365);
+select admin_conta_trechos(:'u_saiu', '2026-12-20');
+select tests.ator(:'u_dono');
+select admin_perfil(:'u_saiu');
+-- o objeto com um tipo que o painel não usa, e um alvo que diz a conta
+select admin_registrar_acesso('moderacao', 'inventado', :'u_saiu');
+select app.auditar(gen_random_uuid(), 'decisao', 'moderacao', 'conta', :'u_saiu', null, '{"x":1}', null, null,
+                   jsonb_build_object('rotulo', 'Linha com alvo', 'origem', 'prova', 'alvo', 'Morador da faixa amarela', 'detalhe', 'contato de ' || :'u_saiu'));
+select tests.ultima() as c_alvo \gset
+-- a busca por uma conta na exportação: uma que sai, e uma que fica
+select admin_exportacao_registrar(gen_random_uuid(), 'penalidades', 'penalidades', 'csv', jsonb_build_object('busca', '#' || :'u_saiu'), 'solicitada', null);
+select tests.ultima() as x_saiu \gset
+select admin_exportacao_registrar(gen_random_uuid(), 'penalidades', 'penalidades', 'csv', jsonb_build_object('busca', '#' || left(:'u_cid', 8)), 'solicitada', null);
+select tests.ultima() as x_fica \gset
+create table tests.da_conta as select id, acao from app.admin_auditoria where objeto_id = :'u_saiu';
+select is((select count(*)::int from tests.da_conta), 9, 'pré: nove linhas sobre a conta');
+select is((select string_agg(distinct objeto_tipo, ',' order by objeto_tipo) from app.admin_auditoria where objeto_id = :'u_saiu'), 'conta,inventado,perfil,trecho', 'pré: com quatro tipos de objeto');
+select ok(exists (select 1 from app.admin_auditoria where id = :c_manter and contexto->>'item' = 'conta:' || :'u_saiu')
+          and exists (select 1 from app.admin_auditoria where id = :c_banimento and antes ? 'suspensao_substituida' and contexto ? 'penalidade_id')
+          and (select contexto->'filtros'->>'conta' from app.admin_auditoria where id = :x_saiu) = :'u_saiu', 'pré: o item, a penalidade, a suspensão substituída e a conta procurada estão gravados');
+-- as buscas que dizem a conta: o começo, o id inteiro com e sem #, um pedaço do meio e o alvo
+create table tests.buscas (n int, caso text, busca text, antes int);
+insert into tests.buscas (n, caso, busca) values (1, '# e o começo do id', '#' || left(:'u_saiu', 8)), (2, '# e o id inteiro', '#' || :'u_saiu'), (3, 'o id inteiro', :'u_saiu'),
+  (4, 'um pedaço do meio do id', substr(:'u_saiu', 10, 14)), (5, 'o alvo', 'faixa amarela');
+update tests.buscas set antes = (admin_auditoria_listar(jsonb_build_object('busca', busca), 1, 100)->>'total')::int;
+select is((select array_agg(antes order by n) from tests.buscas), array[6, 6, 9, 9, 1], 'pré: com a conta ativa, as buscas acham as linhas');
+select is(admin_auditoria_item(:c_alvo)->>'objeto_id', :'u_saiu', 'pré: e o detalhe diz a conta');
+select ok(not admin_auditoria_item(:c_alvo) ? 'excluida' and not exists (select 1 from jsonb_array_elements(admin_auditoria_listar('{}', 1, 100)->'itens') i where i ? 'excluida'), 'pré: nenhuma linha tem a marca');
+
+-- a equipe: a moderadora é também objeto de duas linhas, uma aberta por ela mesma; e uma pessoa que entrou pelo convite
+select admin_perfil(:'u_mod');
+select tests.ultima() as m_objeto \gset
+select tests.ator(:'u_mod');
+select admin_conta_atividade(:'u_mod', 'tudo', 365);
+select tests.ultima() as m_propria \gset
+select tests.criar_usuario('a62_convidada') as u_conv \gset
+insert into app.admin_equipe (email, nome, perfil, convite) values ('a62_convidada@teste.local', 'Convidada Bia', 'consulta', 'pendente') returning id as m_conv \gset
+select app.permissoes_gravar(:'m_conv', app.permissoes_perfil('consulta'));
+select tests.como(:'u_conv');
+select admin_equipe_vincular();
+select admin_registrar_acesso('mapa', null, null);
+select tests.como_admin_db();
+
 select tests.como(:'u_saiu');
 select excluir_minha_conta();
 select tests.como(:'u_mod');
 select excluir_minha_conta();
+select tests.como(:'u_conv');
+select excluir_minha_conta();
 select tests.como_admin_db();
+-- uma suspensão que venceu depois da exclusão: já é gravada sem o id
+insert into app.admin_auditoria (acao, area, objeto_tipo, antes, depois, contexto, fase)
+values ('expiracao', 'penalidades', 'conta', '{"tipo":"suspensao","dias":7}', '{"tipo":null}', '{"origem":"sistema","rotulo":"Suspensão encerrada no prazo"}', 'concluida') returning id as c_expirou \gset
 select tests.ator(:'u_dono');
-select is((select i - array['criado_em', 'operacao_id', 'protocolo_texto', 'protocolo', 'dia', 'fase', 'area'] from jsonb_array_elements(admin_auditoria_listar('{"acao":"suspensao"}', 1, 10)->'itens') i),
-          jsonb_build_object('id', :s_suspensao, 'ator', :'u_mod', 'ator_nome', 'Moderadora Ana', 'acao', 'suspensao', 'objeto_tipo', 'conta', 'objeto_id', :'u_saiu', 'motivo', 'Texto repetido',
-                             'rotulo', 'Conta suspensa', 'alvo', null), 'listagem: a linha da conta excluída guarda o id interno, e nenhum nome');
-select is(admin_auditoria_item(:s_suspensao)->>'objeto_id', :'u_saiu', 'detalhe: o mesmo id');
-select ok(strpos(admin_auditoria_item(:s_suspensao)::text || admin_auditoria_listar('{}', 1, 100)::text || admin_auditoria_ficha(:d2)::text, :'apelido_saiu') = 0,
-          'nem a listagem, nem o detalhe, nem a ficha mostram o apelido que a exclusão tirou');
+
+create temp view lidas as select (i->>'id')::bigint as id, i from jsonb_array_elements(admin_auditoria_listar('{}', 1, 100)->'itens') i;
+select ok((admin_auditoria_listar('{}', 1, 100)->>'total')::int <= 100, 'pré: uma página tem tudo');
+select is((select i - array['criado_em', 'operacao_id', 'dia'] from lidas where id = :s_suspensao),
+          jsonb_build_object('id', :s_suspensao, 'ator', :'u_mod', 'ator_nome', 'Moderadora Ana', 'acao', 'suspensao', 'area', 'penalidades', 'fase', 'concluida', 'objeto_tipo', 'conta',
+                             'protocolo', null, 'protocolo_texto', null, 'motivo', 'Texto repetido', 'rotulo', 'Conta suspensa', 'excluida', true), 'listagem: sem objeto_id nem alvo, com a marca');
+select is((select count(*)::int from tests.da_conta d join lidas l using (id) where l.i->'excluida' = 'true' and not l.i ?| array['objeto_id', 'alvo']), 9, 'listagem: o mesmo nas nove linhas, com qualquer tipo de objeto');
+select is((select i->'excluida' from lidas where id = :c_expirou), 'true', 'listagem: a suspensão que venceu depois da exclusão também tem a marca');
+select is((select array_agg(distinct k order by k) from tests.da_conta, jsonb_object_keys(admin_auditoria_item(id)->'contexto') k), array['origem', 'rotulo'], 'detalhe: do contexto, só rotulo e origem');
+select is((select count(*)::int from tests.da_conta where admin_auditoria_item(id)->'excluida' = 'true' and not admin_auditoria_item(id) ?| array['objeto_id', 'alvo']), 9, 'detalhe: as nove linhas sem objeto_id, com a marca');
+select is(admin_auditoria_item(:c_banimento)->'antes', '{"banido":false,"em_observacao":true}', 'detalhe: antes, sem a suspensão substituída');
+select is(admin_auditoria_item(:c_banimento)->'depois', (select depois from app.admin_auditoria where id = :c_banimento), 'detalhe: o resto do que foi gravado fica');
+select is(admin_auditoria_item(:s_suspensao)->'depois'->>'termina_em', (select depois->>'termina_em' from app.admin_auditoria where id = :s_suspensao), 'detalhe: e a data do fim também');
+select is(admin_auditoria_item(:s_suspensao)->>'motivo', 'Texto repetido', 'detalhe: o motivo é o gravado');
+select ok(not admin_auditoria_item(:x_saiu)->'contexto'->'filtros' ? 'conta' and not admin_auditoria_item(:x_fica)->'contexto'->'filtros' ? 'conta', 'exportação: a conta procurada não sai, nem a de quem ficou');
+select is(admin_auditoria_item(:x_fica)->'contexto', (select contexto #- '{filtros,conta}' from app.admin_auditoria where id = :x_fica), 'exportação: os outros filtros e o resto do contexto ficam');
+-- em lugar nenhum: todas as linhas, na listagem e no detalhe, mais a ficha
+select is((select count(*)::int from app.admin_auditoria a where strpos(admin_auditoria_item(a.id)::text, left(:'u_saiu', 8)) > 0), 0, 'nenhum detalhe, de linha nenhuma, diz a conta');
+select ok(strpos(admin_auditoria_listar('{}', 1, 100)::text || admin_auditoria_ficha(:d2)::text || admin_auditoria_decisoes('{}')::text, left(:'u_saiu', 8)) = 0, 'nem a listagem, a ficha ou a sequência');
+select ok(strpos((select string_agg(admin_auditoria_item(a.id)::text, '') from app.admin_auditoria a) || admin_auditoria_listar('{}', 1, 100)::text || admin_auditoria_ficha(:d2)::text, :'apelido_saiu') = 0,
+          'e o apelido que a exclusão tirou não está em nenhuma');
+select is(admin_auditoria_listar(jsonb_build_object('busca', busca), 1, 100), '{"itens":[],"total":0,"dias":[]}', 'busca, com a conta excluída: ' || caso) from tests.buscas order by n;
+select is(admin_auditoria_decisoes(jsonb_build_object('busca', :'u_saiu')), '[]', 'busca na sequência: o mesmo');
+select is((select array_agg((i->>'id')::bigint) from jsonb_array_elements(admin_auditoria_listar('{"busca":"texto repetido"}', 1, 10)->'itens') i), array[:s_suspensao]::bigint[], 'pelo motivo, a linha continua sendo achada');
+select is((select array_agg((i->>'id')::bigint) from jsonb_array_elements(admin_auditoria_listar('{"busca":"linha com alvo"}', 1, 10)->'itens') i), array[:c_alvo]::bigint[], 'e pelo rótulo também');
 select is((select r->'autor' from jsonb_array_elements(admin_auditoria_ficha(:d2)->'ficha'->'relatos') with ordinality x(r, o) order by o limit 1), '{"excluida":true}', 'ficha: o relato é de conta excluída, sem número');
-select ok(strpos(admin_auditoria_ficha(:d2)::text, :'u_saiu') = 0, 'e o id da conta não está em lugar nenhum da resposta');
-select is(admin_auditoria_ficha(:d1)->'decisao'->>'ator_nome', 'Moderadora Ana', 'quem decidiu e depois excluiu a conta continua com o nome gravado');
+
+-- quem era da equipe continua como autor do que fez
+select is(admin_auditoria_ficha(:d1)->'decisao'->>'ator_nome', 'Moderadora Ana', 'ficha: quem decidiu e depois excluiu a conta continua com o nome gravado');
+select is(admin_auditoria_ficha(:d1)->'decisao'->>'ator', :'u_mod', 'ficha: e como autor');
+select is((select i->>'ator' from lidas where id = :d1) || ' ' || (admin_auditoria_item(:d1)->>'ator'), :'u_mod' || ' ' || :'u_mod', 'listagem e detalhe: o mesmo');
+select is(tests.ids(admin_auditoria_decisoes(jsonb_build_object('ator', :'u_mod'))), array[:d3, :d1]::bigint[], 'sequência: o filtro acha o que ela decidiu');
+-- o filtro por pessoa só acha o que foi feito como equipe
+select is((admin_auditoria_listar(jsonb_build_object('ator', :'u_saiu'), 1, 100)->>'total')::int, 0, 'filtro por pessoa: o id de quem não é da equipe não acha nada');
+select tests.ator(:'u_cid');
+select tests.linha('decisao', 'problema', :'p1', null, 'Sem nome de equipe') as s_sem_equipe \gset
+select tests.ator(:'u_dono');
+select is((select ator::text from app.admin_auditoria where id = :s_sem_equipe and ator_nome is null), :'u_cid', 'pré: uma linha com autor que não é da equipe');
+select is((admin_auditoria_listar(jsonb_build_object('ator', :'u_cid'), 1, 100)->>'total')::int, 0, 'filtro por pessoa: nem essa linha');
+-- e não se liga às linhas em que a mesma conta é o objeto
+select is((select i->'excluida' from lidas where id = :m_objeto), 'true', 'a moderadora como objeto: conta excluída');
+select ok(strpos((admin_auditoria_item(:m_objeto))::text || (select i::text from lidas where id = :m_objeto), left(:'u_mod', 8)) = 0, 'sem dizer que é ela, na listagem nem no detalhe');
+select ok(not (:m_objeto = any (array(select (i->>'id')::bigint from jsonb_array_elements(admin_auditoria_listar(jsonb_build_object('ator', :'u_mod'), 1, 100)->'itens') i))), 'o filtro por ela não traz essa linha');
+select is((admin_auditoria_listar(jsonb_build_object('busca', :'u_mod'), 1, 100)->>'total')::int + (admin_auditoria_listar(jsonb_build_object('busca', '#' || :'u_mod'), 1, 100)->>'total')::int, 0, 'nem a busca pelo id do autor');
+select is((select (i - 'ator')->'excluida' from lidas where id = :m_propria), 'true', 'a linha em que ela abriu a própria conta diz quem abriu, e não de quem era a conta');
+select ok(strpos((admin_auditoria_item(:m_propria) - 'ator')::text, left(:'u_mod', 8)) = 0, 'em nenhum outro campo');
+-- pelo membro: o vínculo gravado no primeiro acesso liga o membro à conta que ele tinha
+select is((select string_agg(i->>'rotulo', ',') from jsonb_array_elements(admin_auditoria_listar(jsonb_build_object('ator', :'m_conv'), 1, 100)->'itens') i where i->>'acao' = 'equipe'), 'Acesso vinculado', 'filtro pelo membro que saiu: acha o primeiro acesso');
+select is((admin_auditoria_listar(jsonb_build_object('ator', :'m_conv'), 1, 100)->>'total')::int, 2, 'e o que ele fez depois');
+select is((admin_auditoria_listar(jsonb_build_object('ator', :'m_mod'), 1, 100)->>'total')::int, 0, 'sem vínculo gravado, não adivinha: nada');
 
 -- ===== sem lista R =====
 -- o dono tem todas as letras: o caso só existe se a regra mudar. Aqui ela é trocada, e a transação é desfeita no fim

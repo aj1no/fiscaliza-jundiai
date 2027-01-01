@@ -1,5 +1,6 @@
 -- Reversão de migrations/20261222001000_admin_auditoria_fichas.sql (não é migração: roda à mão ou por
--- scripts/admin-v1/reversao.mjs, só na pilha descartável). Nenhum dado muda. A listagem volta a ter o recorte no próprio corpo.
+-- scripts/admin-v1/reversao.mjs, só na pilha descartável). Nenhum dado muda. A listagem volta a ter o recorte no próprio corpo, e ela e o
+-- detalhe voltam a mostrar o id de conta excluída.
 
 drop function public.admin_auditoria_ficha(bigint);
 drop function public.admin_auditoria_decisoes(jsonb);
@@ -123,4 +124,30 @@ begin
 end;
 $$;
 
+create or replace function public.admin_auditoria_item(p_id bigint) returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v jsonb;
+begin
+  perform app.exigir_proprietario();
+  select jsonb_build_object(
+           'id', a.id, 'criado_em', a.criado_em,
+           'dia', to_char(a.criado_em at time zone 'America/Sao_Paulo', 'YYYY-MM-DD'),
+           'operacao_id', a.operacao_id, 'ator', a.ator, 'ator_nome', a.ator_nome, 'acao', a.acao, 'area', a.area,
+           'objeto_tipo', a.objeto_tipo, 'objeto_id', a.objeto_id, 'protocolo', a.protocolo,
+           'protocolo_texto', app.protocolo_texto(a.protocolo), 'antes', a.antes, 'depois', a.depois,
+           'motivo', a.motivo, 'contexto', a.contexto, 'fase', a.fase)
+    into v
+    from app.admin_auditoria a
+   where a.id = p_id;
+  if v is null then
+    raise exception 'nao_encontrado';
+  end if;
+  return v;
+end;
+$$;
+
 drop function app.auditoria_recorte(jsonb, text[]);
+drop function app.auditoria_conta_excluida(app.admin_auditoria);
