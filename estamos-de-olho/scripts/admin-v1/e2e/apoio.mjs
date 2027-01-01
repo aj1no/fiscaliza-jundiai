@@ -1,8 +1,10 @@
 // O que as provas E2E do painel dividem: a chamada pelo supabase-js da própria página, a exportação pela tela
 // com o arquivo de verdade, e a leitura estrita do CSV.
 import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
 import { CENARIO, cenarioLigado } from '../casos-moderacao.mjs'
-import { comLimpeza, ErroCurto, lit, sqlDescartavel } from '../comum.mjs'
+import { comLimpeza, ErroCurto, lit, sqlDescartavel, WEB } from '../comum.mjs'
 import { contasCertas, criarContas } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
 import { porRelogio, relogioFixado } from '../relogio.mjs'
@@ -78,6 +80,33 @@ export function lerCSV(bytes) {
     if (t[i] === ';') i++
     else if (t.startsWith('\r\n', i)) { linhas.push([]); i += 2 } else throw new ErroCurto(`CSV: separador inesperado na posição ${i}`)
   }
+}
+
+// As planilhas de um XLSX, lidas pelo mesmo ExcelJS do kit: { nome: { linhas, filtro, imagens } }. Data vira 'AAAA-MM-DD'.
+export async function lerXLSX(bytes) {
+  const modulo = { exports: {} }
+  new Function('module', 'exports', 'require', readFileSync(join(WEB, 'src/admin-app/vendor/exceljs.min.js'), 'utf8'))(modulo, modulo.exports, createRequire(join(WEB, 'package.json')))
+  const livro = new modulo.exports.Workbook()
+  await livro.xlsx.load(bytes)
+  const celula = (v) => (v instanceof Date ? v.toISOString().slice(0, 10) : v ?? null)
+  return Object.fromEntries(livro.worksheets.map((a) => [a.name, {
+    linhas: Array.from({ length: a.rowCount }, (_, i) => Array.from({ length: a.columnCount }, (_, j) => celula(a.getRow(i + 1).getCell(j + 1).value))),
+    filtro: a.autoFilter ?? null,
+    imagens: a.getImages().length,
+  }]))
+}
+// As linhas de dados de uma planilha de totais: as de dentro do filtro, sem o cabeçalho; o que vem depois são as notas.
+export const dadosDe = ({ linhas, filtro }) => linhas.slice(1, Number(/\d+$/.exec(filtro)[0]))
+
+// ===== a tela dos Relatórios =====
+export const previaPronta = (page) => page.waitForFunction(() => /\d/.test(document.querySelector('#r-hits')?.textContent ?? '') && document.querySelector('#r-expand')?.disabled === false, null, { timeout: 30000 })
+// Clica em Excel ou Baixar PDF e devolve o arquivo entregue ao navegador.
+export async function baixarRelatorio(page, formato) {
+  const chegada = page.waitForEvent('download', { timeout: 60000 })
+  await page.locator(`#make-${formato}`).click()
+  const d = await chegada
+  await page.waitForFunction(() => document.querySelector('.report-editor').inert === false)
+  return { nome: d.suggestedFilename(), bytes: readFileSync(await d.path()), aviso: await page.locator('#toast').textContent() }
 }
 
 // A última exportação registrada: {operacao, fases, atores, linhas, contexto da solicitação}.

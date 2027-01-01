@@ -1,4 +1,4 @@
-// admin-v1:e7 — E7 (partes Visão geral, Mapa, Ocorrências, Comunidade e Estatísticas): o arquivo que o navegador entrega, contra a pilha descartável.
+// admin-v1:e7 — E7 (partes Visão geral, Mapa, Ocorrências, Comunidade, Estatísticas e Relatórios): o arquivo que o navegador entrega, contra a pilha descartável.
 // 1. CSV e JSON de cada tipo, nas três áreas, com todas as páginas (mais de mil ocorrências).
 // 2. Os mesmos filtros dão o mesmo total no indicador, no mapa, na matriz e nos arquivos. O total esperado é
 //    contado direto em public.problemas, sem passar pelas funções do painel.
@@ -9,13 +9,16 @@
 // 7. Ocorrências: o arquivo leva a busca, a aba e as páginas que não estão na tela, e o protocolo de fora do período.
 // 8. Comunidade: o diretório inteiro e o filtrado, sem e-mail nem bairro; quem não tem a letra não exporta.
 // 9. Estatísticas: cada tipo contra o que o serviço responde à tela com os mesmos filtros e a mesma referência; quem só vê não exporta.
+// 10. Relatórios: o PDF e o Excel contra as tabelas, as fases, a falha, o mapa que não vem, a troca de filtro no meio e dois cliques.
 // As datas são fixas, dentro da semente. O relógio só é fixado entre o CSV e o JSON de "Ocorrências detalhadas" da lista: a
 // "Duração em dias" das que estão em aberto corre até agora. O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
-import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel, WEB } from '../comum.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from '../previa.mjs'
 import { AGORA_FIXA, porRelogio, relogioFixado } from '../relogio.mjs'
-import { abrir, baixarPelaTela, contasDeTeste, criarConferencia, lerCSV, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
+import { abrir, baixarPelaTela, baixarRelatorio, contasDeTeste, criarConferencia, dadosDe, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
 import { comTrava } from './falhas.mjs'
 
 const DE = '2026-09-24'
@@ -120,6 +123,7 @@ async function exportacoes() {
       })
       const page = await ctx.newPage()
       page.setDefaultTimeout(20000)
+      await page.addInitScript(() => document.addEventListener('securitypolicyviolation', (e) => console.error(`Content Security Policy: ${e.violatedDirective} ${e.blockedURI}`)))
       page.on('pageerror', (e) => problemas.push(`${contador.parte}: ${e.message}`))
       page.on('console', (m) => { if (/Content Security Policy/i.test(m.text())) problemas.push(`${contador.parte}: CSP`) })
       return { ctx, page }
@@ -132,6 +136,8 @@ async function exportacoes() {
     await falhaNoMeio(o)
     await listaMuda(o)
     await estatisticas(o)
+    await relatorios(o)
+    await relatorioSemMapa(await contexto('analise_teste'), previa.base)
     // Análise lê Ocorrências, mas só exporta as outras duas.
     await negada(analise, previa.base, 'Análise', ['lista'])
     const gestao = await contexto('gestao_teste')
@@ -413,6 +419,158 @@ async function estatisticasNegadas({ ctx, page }, base) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
+// Abre os Relatórios no período da prova, com o resto do editor como ele abre.
+async function abrirRelatorio(page, base) {
+  await abrir(page, base, 'relatorios')
+  await page.locator('#r-reset').click()
+  await page.locator('#r-period').selectOption('0')
+  await page.locator('#r-first').fill(DE)
+  await page.locator('#r-last').fill(ATE)
+  await page.locator('#r-last').blur()
+}
+const registrosNaTela = async (page) => Number((await page.locator('#r-hits').textContent()).replace(/\D/g, ''))
+const esperarRegistros = (page, n) => page.waitForFunction((t) => Number(document.querySelector('#r-hits').textContent.replace(/\D/g, '')) === t && !document.querySelector('#r-expand').disabled, n, { timeout: 30000 })
+
+async function relatorios({ page, base, total, quem }) {
+  em('relatórios')
+  const { PDFDocument } = createRequire(join(WEB, 'package.json'))('pdf-lib')
+  // Três ocorrências do período ficam sem bairro enquanto a prova roda: a linha "Sem bairro" e a nota do mapa têm de aparecer.
+  const semBairro = JSON.parse(sqlDescartavel(`select json_object_agg(id, bairro_id) from (select p.id, p.bairro_id from public.problemas p where ${onde()} and p.bairro_id is not null order by p.protocolo limit 3) x`))
+  const ids = Object.keys(semBairro).map(lit).join(',')
+  try {
+    sqlDescartavel(`update public.problemas set bairro_id = null where id in (${ids})`)
+    await abrirRelatorio(page, base)
+    await esperarRegistros(page, total)
+    igual('o total na tela é o das tabelas', await registrosNaTela(page), total)
+    await page.locator('#r-part-hours').check()
+    await page.locator('#r-title').fill('=1+1 título')
+    await page.locator('#r-note').fill('@SOMA(A1)')
+    await previaPronta(page)
+    const paginas = Number((await page.locator('#r-page').textContent()).split(' de ')[1])
+
+    const pdf = await baixarRelatorio(page, 'pdf')
+    const doc = await PDFDocument.load(pdf.bytes, { updateMetadata: false })
+    igual('PDF: nome, aviso, páginas da prévia, título e autor', [pdf.nome, pdf.aviso, doc.getPageCount(), doc.getTitle(), doc.getAuthor()], [`Juntos-de-Olho_${DE}_${ATE}.pdf`, 'Relatório gerado em PDF', paginas, '=1+1 título', 'Juntos de Olho'])
+    const doPdf = ultimaExportacao()
+    igual('PDF: auditoria', [doPdf.fases, doPdf.atores, doPdf.linhas, doPdf.area, doPdf.tipo, doPdf.formato, doPdf.filtros.map((f) => [f.de, f.ate])], [['solicitada', 'concluida'], [quem], total, 'relatorios', 'relatorio', 'pdf', [[DE, ATE]]])
+
+    const excel = await baixarRelatorio(page, 'xlsx')
+    igual('Excel: nome e aviso', [excel.nome, excel.aviso], [`Juntos-de-Olho_${DE}_${ATE}.xlsx`, 'Relatório gerado em Excel'])
+    const doExcel = ultimaExportacao()
+    igual('Excel: auditoria', [doExcel.fases, doExcel.linhas, doExcel.tipo, doExcel.formato], [['solicitada', 'concluida'], total, 'ocorrencias', 'xlsx'])
+    const x = await lerXLSX(excel.bytes)
+    igual('Excel: as planilhas do kit, na ordem', Object.keys(x), [...Array.from({ length: paginas }, (_, i) => `Página ${i + 1}`), 'Resumo', 'Indicadores', 'Bairros', 'Categorias', 'Evolução', 'Horários', 'Ocorrências'])
+    conferir('Excel: cada página com a sua imagem', Array.from({ length: paginas }, (_, i) => x[`Página ${i + 1}`].imagens).every((n) => n === 1))
+
+    // As ocorrências, uma a uma, contra a tabela.
+    const ocorrencias = dadosDe(x['Ocorrências'])
+    conferir('Ocorrências: as das tabelas, da mais nova para a mais antiga', JSON.stringify(ocorrencias.map((l) => l[0])) === JSON.stringify(protocolos().reverse()))
+    const resumo = Object.fromEntries(dadosDe(x.Resumo))
+    const [abertas, validacao, resolvidas, expiradas] = sqlDescartavel(`select count(*) filter (where status = 'aberto') || '|' || count(*) filter (where status = 'pendente') || '|' || count(*) filter (where status = 'resolvido') || '|' || count(*) filter (where status = 'expirado') from public.problemas p where ${onde()}`).split('|').map(Number)
+    conferir('o período da prova tem expiradas', expiradas > 0)
+    igual('Resumo: total, expiradas, e o texto que parece fórmula neutralizado', [resumo.Registros, resumo.Expiradas, resumo['Relatório'], resumo['Observação'], resumo.Fonte], [total, expiradas, "'=1+1 título", "'@SOMA(A1)", 'Juntos de Olho · Sem ocorrências recusadas'])
+    conferir('nenhuma célula de texto é fórmula', Object.values(x).flatMap((p) => p.linhas.flat()).every((v) => typeof v !== 'object' || v === null))
+    igual('nenhuma célula de texto começa como fórmula', Object.values(x).flatMap((p) => p.linhas.flat()).filter((v) => typeof v === 'string' && /^[=+\-@\t\r]/.test(v)), [])
+    const coluna = (p, nome) => x[p].linhas[0].indexOf(nome)
+    const atual = dadosDe(x.Indicadores)[0]
+    igual('Indicadores: as situações somam as recebidas', ['Recebidas', 'Em aberto', 'Em validação', 'Resolvidas', 'Expiradas'].map((n) => atual[coluna('Indicadores', n)]), [total, abertas, validacao, resolvidas, expiradas])
+    for (const p of ['Bairros', 'Categorias', 'Evolução']) {
+      for (const n of ['Recebidas', 'Em aberto', 'Em validação', 'Resolvidas', 'Expiradas']) igual(`${p}: ${n} soma o total`, dadosDe(x[p]).reduce((s, l) => s + l[coluna(p, n)], 0), atual[coluna('Indicadores', n)])
+      conferir(`${p}: diz o período, a geração e as recusadas`, x[p].linhas.flat().some((v) => typeof v === 'string' && /^Período: 24\/09\/2026 a 20\/12\/2026 · Gerado em .* · Recusadas não entram\.$/.test(v)))
+    }
+    igual('Horários: as 56 casas somam o total', dadosDe(x['Horários']).flatMap((l) => l.slice(1)).reduce((s, v) => s + v, 0), total)
+    const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+    const grade = sqlDescartavel(`select extract(isodow from l)::int - 1 || ':' || floor(extract(hour from l) / 3)::int || ':' || count(*) from (select p.criado_em at time zone 'America/Sao_Paulo' l from public.problemas p where ${onde()}) q group by extract(isodow from l), floor(extract(hour from l) / 3) order by 1`).split(/\r?\n/).map((l) => l.split(':').map(Number))
+    igual('Horários: cada casa é a das tabelas', grade.filter(([d, f, n]) => dadosDe(x['Horários'])[d][0] !== dias[d] || dadosDe(x['Horários'])[d][f + 1] !== n), [])
+    const porBairro = new Map(dadosDe(x.Bairros).map((l) => [l[0], l[1]]))
+    igual('Bairros: "Sem bairro" é uma linha', porBairro.get('Sem bairro'), 3)
+    const daLinha = new Map()
+    for (const l of ocorrencias) daLinha.set(l[3], (daLinha.get(l[3]) ?? 0) + 1)
+    igual('Bairros: cada um é a contagem das ocorrências do próprio arquivo', [...porBairro].filter(([b, n]) => daLinha.get(b) !== n), [])
+
+    // Dois cliques, um arquivo e um pedido.
+    let arquivos = 0
+    const contarArquivos = () => { arquivos++ }
+    page.on('download', contarArquivos)
+    const pedidos = () => Number(sqlDescartavel("select count(*) from app.admin_auditoria where acao = 'exportacao' and fase = 'solicitada'"))
+    const p0 = pedidos()
+    await page.evaluate(() => { document.querySelector('#make-pdf').click(); document.querySelector('#make-pdf').click(); document.querySelector('#make-xlsx').click() })
+    await page.waitForFunction(() => document.querySelector('.report-editor').inert === false)
+    await page.waitForTimeout(300)
+    igual('dois cliques: um arquivo e um pedido', [arquivos, pedidos() - p0], [1, 1])
+
+    // A leitura cai no meio: nada sai, e a auditoria diz que falhou.
+    await page.route('**/rpc/admin_exportar', (rota) => rota.abort())
+    await page.locator('#make-xlsx').click()
+    await page.waitForFunction(() => /conexão/i.test(document.querySelector('#toast').textContent))
+    await page.unroute('**/rpc/admin_exportar')
+    igual('falha no meio: nenhum arquivo, e falhou na auditoria', [arquivos, ultimaExportacao().fases], [1, ['solicitada', 'falhou']])
+
+    // Sair da tela no meio também.
+    await page.route('**/rpc/admin_exportar', async (rota) => { await new Promise((ok) => setTimeout(ok, 1500)); rota.continue().catch(() => {}) })
+    await page.locator('#make-xlsx').click()
+    await page.waitForTimeout(400)
+    await page.evaluate(() => { location.hash = 'geral' })
+    await totalDaTela(page, 'geral')
+    await page.waitForTimeout(600)
+    await page.unroute('**/rpc/admin_exportar')
+    page.off('download', contarArquivos)
+    igual('sair no meio: nenhum arquivo, e falhou na auditoria', [arquivos, ultimaExportacao().fases, await page.locator('#make-pdf').count()], [1, ['solicitada', 'falhou'], 0])
+
+    // Datas erradas e nenhuma seção: sem folha e sem baixar.
+    await abrirRelatorio(page, base)
+    await esperarRegistros(page, total)
+    await page.locator('#r-first').fill('2026-12-21')
+    igual('data inicial depois da final', [await page.locator('#r-err').textContent(), await page.locator('#r-msg').textContent(), await page.locator('#make-pdf').isDisabled(), await page.locator('#r-paper canvas').count()], ['Confira as datas do período.', 'Selecione um período válido.', true, 0])
+    await page.locator('#r-first').fill(DE)
+    await esperarRegistros(page, total)
+    for (const k of ['overview', 'map', 'trend', 'categories', 'districts', 'compare']) await page.locator(`#r-part-${k}`).uncheck()
+    igual('nenhuma seção', [await page.locator('#r-msg').textContent(), await page.locator('#make-xlsx').isDisabled()], ['Selecione pelo menos uma seção.', true])
+  } finally {
+    sqlDescartavel(Object.entries(semBairro).map(([id, b]) => `update public.problemas set bairro_id = ${Number(b)} where id = ${lit(id)};`).join(''))
+  }
+
+  // Troca de filtro com o mapa a caminho: a folha final é a mesma de quem abre direto no filtro novo.
+  await abrirRelatorio(page, base)
+  await esperarRegistros(page, total)
+  const imagem = () => page.evaluate(() => document.querySelector('#r-paper canvas').toDataURL())
+  const resolvidas = contar({ situacao: 'resolvido' })
+  const abertasSo = contar({ situacao: 'aberto' })
+  await page.locator('#r-status').selectOption('aberto')
+  await page.waitForFunction(() => document.querySelector('.r-hidden-map'))
+  await page.locator('#r-status').selectOption('resolvido')
+  await esperarRegistros(page, resolvidas)
+  const depoisDaTroca = await imagem()
+  igual('troca no meio da captura: nenhum mapa escondido sobra', await page.locator('.r-hidden-map').count(), 0)
+  await page.locator('#r-status').selectOption('aberto')
+  await esperarRegistros(page, abertasSo)
+  const outra = await imagem()
+  await page.locator('#r-status').selectOption('resolvido')
+  await esperarRegistros(page, resolvidas)
+  const direta = await imagem()
+  conferir('troca no meio da captura: a folha é a do filtro novo', depoisDaTroca === direta && direta !== outra)
+  await page.locator('#r-reset').click()
+  await previaPronta(page)
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// Sem os pedaços do mapa: a tela diz, não deixa baixar, não pede nada ao serviço, e a nova tentativa resolve.
+async function relatorioSemMapa({ ctx, page }, base) {
+  em('relatórios, mapa indisponível')
+  const antes = rastro()
+  await ctx.route('**/*.pmtiles*', (rota) => rota.abort())
+  await abrir(page, base, 'relatorios')
+  await page.getByText('Mapa indisponível.').waitFor({ timeout: 30000 })
+  igual('sem o mapa não se baixa nem se amplia', [await page.locator('#make-pdf').isDisabled(), await page.locator('#make-xlsx').isDisabled(), await page.locator('#r-expand').isDisabled()], [true, true, true])
+  igual('nada pedido', rastro(), antes)
+  await ctx.unroute('**/*.pmtiles*')
+  await page.locator('#r-msg button').click()
+  await previaPronta(page)
+  igual('a nova tentativa resolve', [await page.locator('#make-pdf').isDisabled(), await page.locator('#r-msg').textContent()], [false, ''])
+  await ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
 async function formulas({ page, base, total, quem }) {
   em('fórmula')
   const nomes = ['=SOMA("A1";2)', '+55 11', '-2+3', '@cmd', '\t=1+1', '\r=1+1', 'Vila "Nova"; Leste\r\nSul']
@@ -527,7 +685,7 @@ async function negada({ ctx, page }, base, perfil, areas) {
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const r = await e7()
-    console.log(`E7 (Visão geral, Mapa, Ocorrências, Comunidade e Estatísticas): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E7 (Visão geral, Mapa, Ocorrências, Comunidade, Estatísticas e Relatórios): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E7 reprovou.')
   })
 }
