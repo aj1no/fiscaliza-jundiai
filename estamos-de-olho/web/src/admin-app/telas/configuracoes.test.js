@@ -313,7 +313,7 @@ describe('revisão e salvamento', () => {
     await abrir()
     escrever('nao_para_descartar', 3)
     await revisar()
-    expect(dialogo().textContent).toContain('Salvar não reavalia os casos de hoje: a regra de votos entra na próxima avaliação de cada um.')
+    expect(dialogo().textContent).toContain('A regra de votos não reavalia os casos de hoje ao salvar: entra na próxima avaliação de cada um.')
   })
 })
 
@@ -411,6 +411,88 @@ describe('resposta perdida: o que está em vigor é o que o servidor diz', () =>
     salvou()
     await vi.waitFor(() => expect([estadoDoTopo(), campo('raio_presenca_m').value]).toEqual(['Salvo no servidor', '180']))
     resposta.ok(SALVO)
+  })
+  // O servidor responde à releitura só depois de a pessoa fechar a revisão e seguir mexendo.
+  const perderSemReler = async (resto = {}) => {
+    await abrir({ intervalo: 20, ...resto })
+    respostas.admin_config_salvar = () => { respostas.admin_config_ler = erro('Failed to fetch'); return erro('Failed to fetch') }
+    escrever('raio_presenca_m', 180)
+    await revisar(); await confirmar()
+    document.teclarEscape(); await assentar()
+  }
+  const outraRevisao = async () => {
+    escrever('idade_max_s', 20)
+    await revisar()
+    id('cfg-reason').value = 'a validade'
+  }
+  it('restaurar padrões e perder a resposta: confirmado, o pedido não volta num conflito seguinte', async () => {
+    respostas.admin_config_ler = configDe({ idade_max_s: 45 })
+    await abrir()
+    id('cfg-reset').click(); id('cfg-recover').click(); await assentar()
+    respostas.admin_config_salvar = () => { salvou({}); return erro('Failed to fetch') }
+    await revisar(); await confirmar()
+    expect(estadoDoTopo()).toBe('Salvo no servidor')
+    escrever('precisao_max_m', 90)
+    respostas.admin_config_salvar = erro('versao_conflito')
+    await revisar(); await confirmar()
+    salvou({ raio_presenca_m: 200 }, 2)
+    id('cfg-reload').click(); await assentar()
+    expect([campo('raio_presenca_m').value, campo('precisao_max_m').value, estadoDoTopo()]).toEqual(['200', '90', 'Descartar 1 alteração'])
+  })
+  it('o mesmo, saindo da tela com o salvamento no ar e mexendo ao voltar', async () => {
+    respostas.admin_config_ler = configDe({ idade_max_s: 45 })
+    await abrir()
+    id('cfg-reset').click(); id('cfg-recover').click(); await assentar()
+    const resposta = adiada()
+    respostas.admin_config_salvar = () => resposta.promessa
+    await revisar()
+    id('cfg-confirm').click(); await assentar()
+    document.teclarEscape(); await assentar()
+    escrever('precisao_max_m', 90)
+    tela.dispose(); fecharTodos()
+    salvou({})
+    await abrir()
+    respostas.admin_config_salvar = erro('versao_conflito')
+    await revisar(); await confirmar()
+    salvou({ raio_presenca_m: 200 }, 2)
+    id('cfg-reload').click(); await assentar()
+    expect([campo('raio_presenca_m').value, campo('precisao_max_m').value]).toEqual(['200', '90'])
+    resposta.ok(SALVO)
+  })
+  it('salvou, com outra revisão aberta: ela fica, com o motivo, mostra só o que falta e diz o que aconteceu', async () => {
+    await perderSemReler()
+    await outraRevisao()
+    salvou()
+    await vi.waitFor(() => expect(campo('raio_presenca_m').value + id('cfg-check')).toBe('180null'))
+    const d = dialogo()
+    expect([id('cfg-reason').value, avisos.filter((t) => t.startsWith('Configurações')), d.querySelector('p.recado').textContent]).toEqual(['a validade', [], 'As alterações anteriores foram salvas.'])
+    expect(d.textContent).toContain('Validade da localização30 → 20')
+    expect(d.textContent).not.toContain('Raio de presença')
+    respostas.admin_config_salvar = { ...SALVO, versao: 2 }
+    await confirmar()
+    expect(de('admin_config_salvar')[1]).toMatchObject({ p_valores: { idade_max_s: 20 }, p_versao_esperada: 1, p_motivo: 'a validade' })
+    expect(de('admin_config_salvar')[1].p_valores).not.toHaveProperty('raio_presenca_m')
+    expect(avisos.at(-1)).toBe('Configurações salvas')
+  })
+  it('salvou, com a revisão fechada e outra alteração pendente: não diz que tudo foi salvo', async () => {
+    await perderSemReler()
+    escrever('idade_max_s', 20)
+    salvou()
+    await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações anteriores foram salvas.'))
+    expect([estadoDoTopo(), avisos.includes('Configurações salvas')]).toEqual(['Descartar 1 alteração', false])
+  })
+  it('não salvou, com outra revisão aberta: ela não diz que as alterações dela não foram salvas', async () => {
+    await perderSemReler()
+    await outraRevisao()
+    respostas.admin_config_ler = configDe()
+    await vi.waitFor(() => expect(dialogo().querySelector('p.recado').textContent).toBe('As alterações anteriores não foram salvas.'))
+    expect([dialogo().querySelector('.exp-erro').textContent, id('cfg-reason').value]).toEqual(['', 'a validade'])
+  })
+  it('não salvou, com a revisão fechada: também é dito', async () => {
+    await perderSemReler()
+    respostas.admin_config_ler = configDe()
+    await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações não foram salvas. Tente de novo.'))
+    expect(estadoDoTopo()).toBe('Descartar 1 alteração')
   })
   it('recálculo: o salvamento confirmado pela releitura também é acompanhado até o fim', async () => {
     await abrir(); await aba(1)

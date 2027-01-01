@@ -6,7 +6,7 @@ import { no } from '../../dom.js'
 import { unidadeSegundoCriterio } from '../../eu-regras.js'
 import { SELOS, arteDe } from '../../selos.js'
 import { criarBloco, criarConsulta } from '../bloco.js'
-import { abrirDialogo } from '../dialogo.js'
+import { abrirDialogo, dizerNoDialogo } from '../dialogo.js'
 import { ErroPainel, mensagemDe } from '../erros.js'
 import { montarEstado } from '../estados.js'
 import { contagem, data, hora, numero, plural } from '../formato.js'
@@ -58,7 +58,7 @@ const maiuscula = (t) => t[0].toUpperCase() + t.slice(1)
 const comId = (e, id) => { e.id = id; return e }
 
 // Vale enquanto o painel está aberto, como no kit, e some na troca de conta. atual e versao: o que o servidor tinha quando o
-// rascunho começou. enviado: os valores de um salvamento ainda sem resposta certa. fixas: o que foi restaurado ou recuperado, que
+// rascunho começou. enviado: { valores, fixas } de um salvamento ainda sem resposta certa. fixas: o que foi restaurado ou recuperado, que
 // continua pedido mesmo onde já era igual.
 const guardado = registrarCache({ clear() { Object.assign(this, { atual: null, rascunho: null, versao: null, enviado: null, fixas: [], aba: 0, emblema: ORDEM_DO_PAINEL[0], amostra: { ...AMOSTRA } }) } })
 guardado.clear()
@@ -76,7 +76,8 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
   let espera // a próxima consulta do recálculo
   let enviando = false
   let semConfirmar = false // a última releitura falhou
-  let revisao = null // a aberta: { fechar, dizer }
+  let revisao = null // a aberta: { fechar, dizer, refazer }
+  let doEnvio = null // a revisão de onde saiu o último salvamento
   let conferencia // a próxima releitura
 
   // ===== moldura =====
@@ -533,7 +534,8 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     if (!mudam.length || conflito || enviando || Object.keys(erros()).length) return
     const daRevisao = new AbortController()
     sinal.addEventListener('abort', () => daRevisao.abort(), { signal: daRevisao.signal })
-    const pedido = pedidoDe(g.atual, g.rascunho)
+    let pedido
+    let partes = []
     const d = no('div', 'cfg-review')
     const motivo = comId(no('input'), 'cfg-reason')
     motivo.setAttribute('maxlength', MOTIVO_MAXIMO)
@@ -543,19 +545,28 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     const enviar = comId(botao('primary', 'Salvar alterações'), 'cfg-confirm')
     const recusa = no('p', 'exp-erro')
     recusa.setAttribute('role', 'alert')
-    d.append(
+    // O que muda, acima do motivo. Um salvamento anterior confirmado com esta revisão aberta refaz só isto.
+    const montar = (mudam) => [
       paragrafo([
         pedido.p_valores ? 'As regras passam a valer ao salvar.' : 'As metas passam a valer ao salvar.',
         mudam.some((k) => REGRAS_DO_APARELHO.includes(k)) && 'Quem já está com o app aberto pode seguir com a regra antiga por um tempo.',
         pedido.p_metas && 'Os níveis dos emblemas são recalculados aos poucos.',
       ].filter(Boolean).join(' ')),
       ...mudam.map((k) => linhaDaMudanca(nome(k), `${numero(g.atual[k])} → ${numero(g.rascunho[k])}`)),
-      ...(mudam.some((k) => REGRAS_DE_VOTO.includes(k)) ? [paragrafo('Salvar não reavalia os casos de hoje: a regra de votos entra na próxima avaliação de cada um.')] : []),
+      ...(mudam.some((k) => REGRAS_DE_VOTO.includes(k)) ? [paragrafo('A regra de votos não reavalia os casos de hoje ao salvar: entra na próxima avaliação de cada um.')] : []),
       ...(pedido.p_metas ? [impacto(pedido.p_metas, daRevisao.signal)] : []),
       ...(mudam.includes('confirmacoes_para_resolver') ? [conserto(g.rascunho.confirmacoes_para_resolver, daRevisao.signal)] : []),
-      rotulo, recusa, enviar)
+    ]
+    const refazer = () => {
+      for (const p of partes) p.remove()
+      pedido = pedidoDe(g.atual, g.rascunho)
+      partes = montar(diferencas(g.atual, g.rascunho))
+      rotulo.before(...partes)
+    }
+    d.append(rotulo, recusa, enviar)
+    refazer()
     const { fechar } = abrirDialogo({ titulo: 'Revisar alterações', corpo: [d], aoFechar: () => { daRevisao.abort(); if (revisao === esta) revisao = null }, reserva: () => botoesDasAbas[g.aba] })
-    const esta = revisao = { fechar, dizer: (texto) => { recusa.textContent = texto } }
+    const esta = revisao = { fechar, refazer, dizer: (texto) => { recusa.textContent = texto } }
     enviar.addEventListener('click', async () => {
       if (enviando) return
       enviando = enviar.disabled = true
@@ -563,7 +574,9 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       recusa.textContent = ''
       clearTimeout(conferencia)
       const fixas = g.fixas
-      const rascunho = g.enviado = { ...g.rascunho }
+      const rascunho = { ...g.rascunho }
+      g.enviado = { valores: rascunho, fixas }
+      doEnvio = esta
       const args = { ...pedido, p_motivo: motivo.value?.trim() || null, p_versao_esperada: g.versao }
       try {
         const r = await dados.rpc('admin_config_salvar', args, { sinal, escrita: true, operacao: operacao.operacao(JSON.stringify(args)) })
@@ -606,6 +619,8 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     avisar(CONFLITO)
   }
 
+  // Com um diálogo aberto, o aviso comum ficaria atrás dele.
+  const dizer = (texto, certo) => { if (!dizerNoDialogo(texto, { certo })) avisar(texto) }
   // Um salvamento sem resposta pode ter valido. Até a releitura dizer, a tela não afirma nada.
   async function conferir(iguais = 0) {
     clearTimeout(conferencia)
@@ -628,17 +643,21 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       if (iguais + 1 < LEITURAS_IGUAIS) { atualizar(); return depois(iguais + 1) }
       g.enviado = null
       atualizar()
-      return revisao?.dizer('As alterações não foram salvas. Tente de novo.')
+      const falhou = 'As alterações não foram salvas. Tente de novo.'
+      if (!revisao) return dizer(falhou)
+      return revisao === doEnvio ? revisao.dizer(falhou) : dizer('As alterações anteriores não foram salvas.')
     }
-    const salvou = !diferencas(enviado, lido.valores).length
+    const salvou = !diferencas(enviado.valores, lido.valores).length
     if (!salvou && temRascunho()) return entrarEmConflito()
     const mudouMetas = diferencas(g.atual, lido.valores).some(emblemaDa)
     receber(lido)
     operacao.concluir()
-    revisao?.fechar()
+    // A revisão aberta depois é de outro pedido: fica, com o motivo, e passa a mostrar só o que ainda falta salvar.
+    if (revisao !== doEnvio && temRascunho()) revisao?.refazer()
+    else revisao?.fechar()
     mostrar()
     if (!salvou) return
-    avisar('Configurações salvas')
+    dizer(temRascunho() ? 'As alterações anteriores foram salvas.' : 'Configurações salvas', true)
     aoDecidir()
     acompanhar(null, { novo: mudouMetas })
   }
@@ -697,7 +716,10 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
   function receber({ config: lida, valores, versao }) {
     config = lida
     const pendente = temRascunho()
-    Object.assign(g, { rascunho: pendente ? rebasear(g.atual, g.rascunho, valores, g.fixas) : { ...valores }, fixas: pendente ? g.fixas : [], atual: valores, versao, enviado: null })
+    // O pedido inteiro (restaurar, recuperar) acaba quando é ele que está em vigor.
+    const atendido = g.enviado?.fixas === g.fixas && !diferencas(g.enviado.valores, valores).length
+    const fixas = pendente && !atendido ? g.fixas : []
+    Object.assign(g, { rascunho: pendente ? rebasear(g.atual, g.rascunho, valores, fixas) : { ...valores }, fixas, atual: valores, versao, enviado: null })
   }
   // porCima: depois de um conflito, o que a pessoa mudou fica sobre os valores novos.
   async function carregar({ porCima = false } = {}) {
@@ -711,7 +733,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     if (sinal.aborted) return
     // Saiu da tela com um salvamento no ar: se é ele que está em vigor, não há conflito.
     const { enviado } = g
-    const meu = enviado && !diferencas(enviado, lido.valores).length
+    const meu = enviado && !diferencas(enviado.valores, lido.valores).length
     conflito = temRascunho() && !porCima && !meu && g.versao !== lido.versao
     if (conflito) Object.assign(g, { enviado: null })
     else receber(lido)

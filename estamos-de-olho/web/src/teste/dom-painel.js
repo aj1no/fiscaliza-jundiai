@@ -17,6 +17,7 @@ export function instalarDom() {
     e.removeAttribute = (k) => { e.attributes.delete(k); if (k === 'src') e.src = '' }
     e.closest = (s) => { for (let n = e; n; n = n.parent) if (n.casa(s)) return n; return null }
     e.scrollIntoView = () => {}
+    e.before = (...nos) => { const pai = e.parent; const i = pai.children.indexOf(e); const [antes, depois] = [pai.children.slice(0, i), pai.children.slice(i)]; pai.replaceChildren(...antes, ...nos, ...depois) }
     e.getBoundingClientRect = () => ({ left: 900, top: 0 })
     return e
   }
