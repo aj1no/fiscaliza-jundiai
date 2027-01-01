@@ -44,6 +44,7 @@ export function criarCaptura({ raiz, importar = () => import('../mapa-base.js') 
     let largar
     const promessa = new Promise((ok, falhar) => {
       let mapa = null
+      let base = null
       let fim = false
       const caixa = no('div', 'r-hidden-map')
       const encerrar = (fn) => {
@@ -54,11 +55,12 @@ export function criarCaptura({ raiz, importar = () => import('../mapa-base.js') 
         mapa?.remove()
         caixa.remove()
       }
-      const falha = () => encerrar(() => falhar(new Error('mapa indisponível')))
+      const falha = () => encerrar(() => { base?.esquecerCartografia(); falhar(new Error('mapa indisponível')) })
       const prazo = setTimeout(falha, PRAZO_MS)
       largar = () => encerrar(() => falhar(velha()))
-      importar().then((base) => {
+      importar().then((modulo) => {
         if (fim) return
+        base = modulo
         raiz.append(caixa)
         mapa = base.criarMapaDoRelatorio(caixa)
         mapa.on('error', falha)

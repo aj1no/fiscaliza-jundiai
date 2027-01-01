@@ -2,6 +2,7 @@
 // sob demanda (telas/mapa.js e mapa-mini.js): o MapLibre fica fora do JS inicial do painel.
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
+import { Protocol } from 'pmtiles'
 import { criarMapa } from '../v5/base.js'
 import { estiloCidade } from '../v5/cartografia.js'
 import { desenharPinos } from '../v5/pinos.js'
@@ -55,6 +56,9 @@ export function criarMapaDaConta(caixa, ponto) {
   m.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'GeoJundiaí · © OpenStreetMap' }))
   return m
 }
+
+// O pmtiles guarda até a leitura do cabeçalho que falhou: sem um leitor novo, toda nova tentativa repete o erro até recarregar a página.
+export const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
 
 // O mapa dos relatórios (relatorios/captura-mapa.js): sempre claro, parado e com a tela legível, para virar imagem.
 export const criarMapaDoRelatorio = (caixa) => criarMapa(caixa, { interactive: false, pixelRatio: 2, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true }, style: estiloCidade(false) })

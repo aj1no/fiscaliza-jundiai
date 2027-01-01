@@ -4,10 +4,12 @@ import { PRAZO_MS, criarCaptura } from './captura-mapa.js'
 import { assentar, instalarDom } from '../../teste/dom-painel.js'
 
 let mapas
+let esquecidos
 let raiz
 class Limites { pontos = []; extend(p) { this.pontos.push(p); return this } isEmpty() { return !this.pontos.length } }
 const importar = async () => ({
   maplibregl: { LngLatBounds: Limites },
+  esquecerCartografia: () => { esquecidos++ },
   criarMapaDoRelatorio: () => {
     const ouvintes = {}
     const m = {
@@ -27,6 +29,7 @@ const abrir = async (m) => { m.soltar('load'); m.soltar('idle'); await assentar(
 
 beforeEach(() => {
   mapas = []
+  esquecidos = 0
   const doc = instalarDom()
   raiz = doc.createElement('div')
   doc.body.append(raiz)
@@ -86,6 +89,18 @@ describe('criarCaptura', () => {
     await assentar()
     await abrir(mapas[1])
     expect(await outra).toMatchObject({ width: 1424 })
+  })
+  it('a falha esquece a leitura guardada do arquivo do mapa, senão a nova tentativa repetiria o erro; a captura que deu certo, não', async () => {
+    const c = criarCaptura({ raiz, importar })
+    c.pedir('a', AREAS).catch(() => {})
+    await assentar()
+    mapas[0].soltar('error')
+    await assentar()
+    expect(esquecidos).toBe(1)
+    c.pedir('a', AREAS)
+    await assentar()
+    await abrir(mapas[1])
+    expect(esquecidos).toBe(1)
   })
   it('passado o prazo, falha em vez de esperar para sempre', async () => {
     vi.useFakeTimers()
