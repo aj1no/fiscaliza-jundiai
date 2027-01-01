@@ -56,7 +56,6 @@ export const supabase = {
     getSession: async () => ({ data: { session: { user } } }),
     getUser: async () => ({ data: { user } }),
     onAuthStateChange: () => ({ data: { subscription: { unsubscribe() {} } } }),
-    mfa: { listFactors: async () => ({ data: { totp: [{ status: 'verified' }] } }) },
   },
   from: (t) => ({
     select: () => ({
@@ -68,26 +67,10 @@ export const supabase = {
       {
         estatisticas: numeros,
         meus_relatos: caso === 'vazio' ? [] : itens,
-        admin_resumo:
-          caso === 'mfa' ? { precisa_mfa: true } : caso === 'admin' ? { observacao: 0, em_analise: 1 } : null,
         problemas_na_area: [problema()],
         detalhe_problema: problema(v?.p_id),
         problemas_proximos: caso === 'duplicata' ? [{ id: 'aberto', distancia_m: 24 }] : [],
         relatar: 'pendente',
-        admin_listar_observacao: [],
-        admin_listar_em_analise: [
-          { problema_id: 'aberto', bairro: 'Centro', categoria: 'buraco', motivo: 'publicacao' },
-        ],
-        admin_listar_denuncias: [
-          {
-            problema_id: 'aberto',
-            relato_id: 1,
-            categoria: 'buraco',
-            motivos: ['Conteúdo inadequado'],
-            quantidade: 1,
-            ultima: data(1),
-          },
-        ],
       }[n] ?? null,
   }),
 }

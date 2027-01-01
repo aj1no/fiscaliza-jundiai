@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { chromium, subirPreview, compararImagens, sqlLocal, SEM_FIXTURE_RODOLFO } from './comum.mjs'
 import { ambienteLocal, cliente, sql as sqlTeste, lit } from '../teste/comum.mjs'
 import { FESTAS, prepararFesta } from '../teste/rodolfo.mjs'
-import { contaAdminMfa, contaSemApelido } from '../teste/admin-mfa.mjs'
+import { contaSemApelido } from '../teste/admin-mfa.mjs'
 
 const RAIZ = fileURLToPath(new URL('../../', import.meta.url))
 const SAIDA = join(RAIZ, 'docs/v5/final/')
@@ -50,18 +50,14 @@ const CENTRO = { latitude: -23.1857, longitude: -46.8978 }
 // (fora do git) e nunca é impressa.
 const sessaoCache = {}
 // `quem`: 'conta' (a primeira de teste:criar) ou 'rodolfo' (o perfil sintético de teste:rodolfo).
-// 'admin-aal1', 'admin-aal2' e 'sem-apelido' são contas sintéticas de scripts/teste/admin-mfa.mjs (pares 16 a 18),
-// apagadas no fim da execução (apagarContasSinteticas).
+// 'sem-apelido' é uma conta sintética de scripts/teste/admin-mfa.mjs (par 16), apagada no fim da execução
+// (apagarContasSinteticas).
 const contasSinteticas = {}
-async function sessaoSintetica(quem) {
+async function sessaoSintetica() {
   const env = ambienteLocal()
   const chave = `sb-${new URL(env.url).hostname.split('.')[0]}-auth-token`
-  if (quem === 'sem-apelido') {
-    contasSinteticas.semApelido ??= await contaSemApelido()
-    return { chave, valor: JSON.stringify(contasSinteticas.semApelido.sessao) }
-  }
-  contasSinteticas.admin ??= await contaAdminMfa()
-  return { chave, valor: JSON.stringify(quem === 'admin-aal2' ? contasSinteticas.admin.aal2 : contasSinteticas.admin.aal1) }
+  contasSinteticas.semApelido ??= await contaSemApelido()
+  return { chave, valor: JSON.stringify(contasSinteticas.semApelido.sessao) }
 }
 function apagarContasSinteticas() {
   for (const k of Object.keys(contasSinteticas)) { contasSinteticas[k].apagar(); delete contasSinteticas[k] }
@@ -69,7 +65,7 @@ function apagarContasSinteticas() {
 
 async function sessaoDeTeste(quem = 'conta') {
   if (sessaoCache[quem]) return sessaoCache[quem]
-  if (['admin-aal1', 'admin-aal2', 'sem-apelido'].includes(quem)) return (sessaoCache[quem] = await sessaoSintetica(quem))
+  if (quem === 'sem-apelido') return (sessaoCache[quem] = await sessaoSintetica())
   const env = ambienteLocal()
   const arquivo = JSON.parse(readFileSync(new URL('../teste/.contas.json', import.meta.url), 'utf8'))
   const { email, senha } = quem === 'rodolfo' ? (arquivo.rodolfo ?? {}) : { email: arquivo.contas[0].email, senha: arquivo.senha }
@@ -308,25 +304,8 @@ export const PARES = [
     nota: 'Escolha do apelido com uma conta sintética que entrou e ainda não tem apelido (scripts/teste/admin-mfa.mjs, apagada no fim).',
     preparar: async (p) => { await p.waitForSelector('.cartao-form #apelido'); await faixaDaPrevia(p); await esperarEstavel(p); await p.evaluate(() => document.activeElement?.blur()) },
   },
-  {
-    id: '17', captura: '17-moderacao', rota: '#/admin?antigo', sessao: 'admin-aal2', fixas: SO_DA_PREVIA.menu,
-    mascaras: ['#tela section .admin-lista', '#tela section > p.dica'],
-    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
-      'o conteúdo das listas (contas, problemas e denúncias) é mascarado: vem do banco local de teste:criar, com outros itens e outra altura que os da prévia',
-      'admin sintético com o TOTP confirmado pela API do Supabase local (sessão em aal2, scripts/teste/admin-mfa.mjs, apagado no fim)'],
-    nota: 'Administração com a sessão em aal2: os cartões e títulos das seções. As listas são dados vivos.',
-    preparar: async (p) => {
-      await p.waitForFunction(() => document.querySelectorAll('#tela section h2').length >= 3 && !/Carregando/.test(document.querySelector('#tela').innerText), null, { timeout: 15000 })
-      await esperarEstavel(p); await p.evaluate(() => { document.activeElement?.blur(); document.querySelector('#tela').scrollTop = 0; window.scrollTo(0, 0) })
-    },
-  },
-  {
-    id: '18', captura: '18-mfa', rota: '#/admin?antigo', sessao: 'admin-aal1', fixas: SO_DA_PREVIA.menu, mascaras: [],
-    desvios: ['faixa do ícone da conta + menu Explorar mascarada nas duas imagens, como no par 14',
-      'admin sintético com o TOTP já confirmado e uma sessão nova em aal1: a administração pede o código (o foco fica no campo, como no kit)'],
-    nota: 'Verificação em duas etapas de um admin com o aplicativo já cadastrado.',
-    preparar: async (p) => { await p.waitForSelector('#mfa-codigo'); await esperarEstavel(p) },
-  },
+  // 17-moderacao e 18-mfa saíram com a tela anterior da administração (lote 09C do painel): não há mais o que comparar. As
+  // imagens e os textos deles em docs/v5 ficam. O painel novo tem provas próprias (admin-v1:e1, admin-v1:comparar).
 ]
 
 // Pares 15 e 16: a prévia põe "Acesso de demonstração · Use dados fictícios." acima de todo .cartao-form (regra

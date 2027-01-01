@@ -1,8 +1,8 @@
-// Contas sintéticas para as telas 16, 17 e 18 da prova final (só no Supabase local):
+// Contas sintéticas (só no Supabase local), para a prova da segunda etapa no servidor e para a prova final da v5:
 // - contaAdminMfa(): um admin com o aplicativo autenticador (TOTP) cadastrado pela API do Supabase local. O código
-//   sai do segredo devolvido no cadastro (RFC 6238, node:crypto). Devolve a sessão em aal1 (a tela pede o código,
-//   par 18) e a sessão em aal2 (a administração abre, par 17).
-// - contaSemApelido(): uma conta que entrou e ainda não escolheu o apelido (par 16).
+//   sai do segredo devolvido no cadastro (RFC 6238, node:crypto). Devolve a sessão em aal1 (o servidor pede o código)
+//   e a sessão em aal2 (o servidor aceita). Os pares 17 e 18, que também a usavam, saíram com a tela anterior.
+// - contaSemApelido(): uma conta que entrou e ainda não escolheu o apelido (par 16 da prova final).
 // A senha é aleatória e o segredo e os códigos nunca são impressos. apagar() tira as contas do banco.
 // Uso direto: npm run teste:admin-mfa (cria, confere aal1/aal2 e apaga; imprime só o resultado).
 import { createHmac, randomBytes } from 'node:crypto'

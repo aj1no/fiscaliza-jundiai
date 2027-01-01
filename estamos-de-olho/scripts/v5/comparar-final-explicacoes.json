@@ -15,10 +15,6 @@
     "teto": { "390": 0.8 },
     "explicacao": "A captura do kit foi feita com o cartão 'Olho no mato' sob o ponteiro (estado :hover, borda menta). Na prova do app o ponteiro não está sobre nenhum cartão. Textos, barras e artes são iguais."
   },
-  "17": {
-    "teto": { "390": 7.5, "1440": 8.0 },
-    "explicacao": "As listas da administração são dados vivos (teste:criar): no banco local há mais problemas em análise e nenhuma denúncia, e o app tem a seção 'Perguntas (30 dias)'. O conteúdo das listas é mascarado, mas a altura dos cartões muda e desloca 'Denúncias'. Título, cartões, títulos das seções e 'Nada para revisar agora.' coincidem."
-  },
   "03": {
     "teto": { "390": 13.4, "1440": 5.3 },
     "explicacao": "Texto aprovado na auditoria de veracidade (22/12): \"Todos acompanham\" (I-10) e o parágrafo de \"O que já dá para fazer?\" (I-31) mudaram de palavras. No celular o primeiro ganha uma linha e tudo abaixo da seção verde se desloca (mesmo desenho, deslocado); no computador a diferença são só as letras dos dois parágrafos. Passo 2 de \"Os vizinhos conferem\" com o texto aprovado pelo dono em 22/12 (I-24): uma linha a mais, que desloca tudo abaixo da seção verde, sem mudar o desenho. Link para o site principal em \"Fiscaliza Jundiaí\" (31/12): só o sublinhado, uma linha de 1 px por 122 px sob essas palavras."
