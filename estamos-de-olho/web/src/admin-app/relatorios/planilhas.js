@@ -13,7 +13,7 @@ export function planilhasDe(m, ocorrencias) {
   const medidas = m.medidas
   const rotulos = medidas.map(([k, r]) => (k === 'media_dias' ? r + ' (dias)' : r))
   const doFormato = medidas.map(([k]) => (k === 'taxa' ? '0.0%' : k === 'media_dias' ? '0.0' : undefined))
-  const valores = (o) => medidas.map(([k]) => (k === 'taxa' && o.taxa != null ? o.taxa / 100 : o[k]))
+  const valores = (o) => medidas.map(([k]) => (k === 'taxa' && o.taxa != null ? Number((o.taxa / 100).toFixed(4)) : o[k]))
   const rodape = [`Período: ${m.periodo} · Gerado em ${m.geradoEm} · Recusadas não entram.`, m.notaDosIndicadores].filter(Boolean)
   const totais = (nome, antes, linhas, { larguras = [], formatos = antes.map(() => undefined), notas = [] } = {}) => ({
     nome, cabecalho: [...antes, ...rotulos], linhas, larguras, formatos: [...formatos, ...doFormato], notas: [...rodape, ...notas],
@@ -42,7 +42,8 @@ export function planilhasDe(m, ocorrencias) {
     const { colunas, linhas } = ocorrencias
     planilhas.push({
       nome: 'Ocorrências', cabecalho: colunas.map((c) => c.rotulo), larguras: [18, 17, 14, 26, 29], formatos: colunas.map((c) => (c.tipo === 'data' ? DATA : undefined)), notas: [],
-      linhas: linhas.map((l) => colunas.map((c) => (c.tipo === 'data' ? dia(l[c.chave]) : texto(valorDe(c, l))))),
+      // Da mais nova para a mais antiga, como no kit; o servidor manda por protocolo.
+      linhas: linhas.map((l) => colunas.map((c) => (c.tipo === 'data' ? dia(l[c.chave]) : texto(valorDe(c, l))))).reverse(),
     })
   }
   return planilhas

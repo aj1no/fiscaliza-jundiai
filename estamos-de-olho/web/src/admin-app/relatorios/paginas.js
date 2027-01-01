@@ -48,7 +48,7 @@ export function quebrarLinhas(texto, largura, medir) {
   const linhas = []
   for (const paragrafo of texto.trim().split(/\r?\n/)) {
     let linha = ''
-    for (const palavra of paragrafo.split(/\s+/).filter(Boolean)) {
+    for (const palavra of paragrafo.split(/[ \t]+/).filter(Boolean)) {
       if (linha && medir(linha + ' ' + palavra) <= largura) { linha += ' ' + palavra; continue }
       if (linha) linhas.push(linha)
       linha = ''

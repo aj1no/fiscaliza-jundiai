@@ -36,6 +36,10 @@ describe('desenharFolha', () => {
     expect(textos.join(' ')).not.toMatch(/simulad|relatos|undefined|NaN|null/i)
     for (const e of escritos) { expect(e.x).toBeGreaterThanOrEqual(42); expect(e.x).toBeLessThanOrEqual(LARGURA - 44); expect(e.y).toBeLessThanOrEqual(1103) }
   })
+  it('o recorte tem os três espaços do kit de cada lado do ponto', () => {
+    const { textos } = folhas()
+    expect(textos.map((t) => t.replaceAll('\u00a0', ' '))).toContain('Todos os bairros   ·   Todas as categorias   ·   Todas as situações')
+  })
   it('sem comparação diz isso e nenhum 0%', () => {
     const { textos } = folhas({ cfg: { secoes: ['compare'] }, resposta: { anterior: medidas(0), comparavel: false, motivo_sem_comparacao: 'base_zero' } })
     expect(textos).toContain('Sem comparação. Nenhuma ocorrência no período anterior.')

@@ -27,7 +27,7 @@ function medidor(peso, fonte) {
 export function comporPaginas(m) {
   const corrido = medidor(600, 'M')
   const quebrar = (texto, largura) => quebrarLinhas(texto, largura, (t) => corrido(t, 14))
-  const escopo = quebrar(m.escopo.join('   ·   '), 708)
+  const escopo = quebrar(m.escopo.join('\u00a0\u00a0\u00a0·\u00a0\u00a0 '), 708)
   const nota = quebrar(m.nota, 675)
   return {
     escopo,

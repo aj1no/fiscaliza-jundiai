@@ -35,7 +35,7 @@ describe('planilhasDe', () => {
   it('a taxa é fração com formato de porcentagem; sem taxa, a célula fica vazia', () => {
     const p = achar(montar(), 'Indicadores')
     const i = p.cabecalho.indexOf('Taxa de resolução')
-    expect(p.linhas[0][i]).toBeCloseTo(0.333, 6)
+    expect(p.linhas[0][i]).toBe(0.333)
     expect(p.formatos[i]).toBe('0.0%')
     expect(p.formatos[p.cabecalho.indexOf('Tempo médio (dias)')]).toBe('0.0')
     expect(achar(montar({}, { atual: medidas(30, { taxa: null }) }), 'Indicadores').linhas[0][i]).toBe(null)
@@ -66,9 +66,9 @@ describe('planilhasDe', () => {
     const e = achar(montar(), 'Evolução')
     expect(e.linhas[0].slice(0, 2)).toEqual([new Date('2026-11-23T00:00:00Z'), new Date('2026-11-23T00:00:00Z')])
     const o = achar(montar(), 'Ocorrências')
-    expect(o.linhas[0]).toEqual(['JO-0', new Date('2026-11-23T00:00:00Z'), '08:05', 'Centro', 'Buraco na via', 'Em aberto', null, -23.2, -46.9])
+    expect(o.linhas.at(-1)).toEqual(['JO-0', new Date('2026-11-23T00:00:00Z'), '08:05', 'Centro', 'Buraco na via', 'Em aberto', null, -23.2, -46.9])
     expect(o.formatos[1]).toBe('dd/mm/yyyy')
-    expect(o.linhas.at(-1)[3]).toBe('Sem bairro')
+    expect(o.linhas[0].slice(0, 4)).toEqual(['JO-29', new Date('2026-11-24T00:00:00Z'), '08:05', 'Sem bairro'])
   })
   it('Horários: dia na primeira coluna, faixas de três horas', () => {
     const p = achar(montar(), 'Horários')
