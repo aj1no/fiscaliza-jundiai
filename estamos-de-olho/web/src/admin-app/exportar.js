@@ -28,16 +28,18 @@ export const tiposPermitidos = (area, can) =>
 // vírgula decimal, também o negativo das coordenadas. A variação das Estatísticas ("+30,9%", "-1 d") começa por sinal e não é
 // fórmula: só ela, inteira, fica sem o apóstrofo.
 const VARIACAO = /^[+-][\d.]+(,\d+)?(%| p\.p\.| d)$/
+export const semFormula = (t) => (/^[=+\-@\t\r]/.test(t) ? "'" + t : t)
 const celula = (v) => {
   if (typeof v === 'number') return String(v).replace('.', ',')
   const t = v == null ? '' : String(v)
-  return /^[=+\-@\t\r]/.test(t) && !VARIACAO.test(t) ? "'" + t : t
+  return VARIACAO.test(t) ? t : semFormula(t)
 }
 export const textoCSV = (linhas) =>
   '\ufeff' + linhas.map((l) => l.map((v) => '"' + celula(v).replaceAll('"', '""') + '"').join(';')).join('\r\n')
 
-function baixar(texto, nome, tipo) {
-  const url = registrarUrl(URL.createObjectURL(new Blob([texto], { type: tipo })))
+// conteudo: texto ou bytes.
+export function baixar(conteudo, nome, tipo) {
+  const url = registrarUrl(URL.createObjectURL(new Blob([conteudo], { type: tipo })))
   const a = document.createElement('a')
   a.href = url
   a.download = nome
@@ -47,19 +49,21 @@ function baixar(texto, nome, tipo) {
 const MIME = { csv: 'text/csv;charset=utf-8', json: 'application/json' }
 export const baixarCSV = (linhas, nome) => baixar(textoCSV(linhas), nome, MIME.csv)
 
-export const nomeDoArquivo = (tela, tipo, { de, ate }, formato) => `juntos-${tela}-${tipo}-${de}_${ate}.${formato}`
+// Sem período (recorte nulo: as Penalidades e a fila pendente), o nome não inventa um.
+export const nomeDoArquivo = (tela, tipo, recorte, formato) => `juntos-${tela}-${tipo}${recorte ? `-${recorte.de}_${recorte.ate}` : ''}.${formato}`
 
 const BAIRROS = ['bairro', 'bairro_anterior', 'bairro_novo']
-function valorDe(coluna, linha) {
+export function valorDe(coluna, linha) {
   const v = linha[coluna.chave]
   if (coluna.tipo === 'variacao') return textoDaVariacao(linha.indicador, v)
   if (v == null && (BAIRROS.includes(coluna.chave) || coluna.tipo === 'nome_do_grupo')) return SEM_BAIRRO
-  if (v == null) return null
+  if (v == null) return coluna.tipo === 'prazo' ? 'Sem prazo' : null
   switch (coluna.tipo) {
     case 'categoria': return rotuloCategoria(v)
     case 'situacao': return rotuloSituacao(v)
     case 'situacao_conta': return rotuloSituacaoConta(v)
     case 'booleano': return v ? 'Sim' : 'Não'
+    case 'prazo':
     case 'datahora': return dataHoraCurta(v)
     case 'indicador': return indicador(v)?.nome ?? v
     case 'nome_do_grupo': return linha.grupo === 'Categoria' ? rotuloCategoria(v) : v
@@ -73,7 +77,13 @@ const soDaLista = ({ busca, dias_sem_resolucao, exibir }) => ({ busca, dias_sem_
 
 // O diretório tem filtros próprios e nenhum período escolhido: a nota diz de quando é cada contagem, no diálogo e no JSON.
 const NOTA_DO_DIRETORIO = 'Relatos, consertos e apoios dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas contam desde o cadastro, e penalidades são de qualquer data, incluindo as encerradas e as revertidas.'
-const doRecorte = (area, recorte, filtros, bairro, nomeBairro, referencia) => (area === 'comunidade'
+// A fila e as Penalidades dizem a aba; só o histórico da fila tem período.
+function daModeracao(area, recorte, { aba, tipo, categoria, busca }, bairro) {
+  if (area === 'penalidades') return { aba, busca }
+  return { ...(recorte ? { de: recorte.de, ate: recorte.ate } : {}), aba, tipo, bairro, categoria: categoria == null ? null : rotuloCategoria(categoria), busca }
+}
+const DA_MODERACAO = ['moderacao', 'penalidades']
+const doRecorte = (area, recorte, filtros, bairro, nomeBairro, referencia) => (DA_MODERACAO.includes(area) ? daModeracao(area, recorte, filtros, bairro) : area === 'comunidade'
   // Sem o nome do bairro, o número dele, num campo que diz que é número.
   ? { ...(filtros.bairro != null && nomeBairro == null ? { bairro_id: filtros.bairro } : { bairro }), situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
   : {
@@ -92,7 +102,7 @@ export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairr
   const corpo = linhas.map((l) => colunas.map((c) => valorDe(c, l)))
   // A tabela da tela tem a linha de totais; o servidor manda só os bairros.
   if (tipo === 'matrix' && corpo.length) corpo.push(colunas.map((c, i) => (i ? linhas.reduce((n, l) => n + l[c.chave], 0) : 'Total')))
-  const id = area === 'comunidade' ? filtros.bairro : recorte.bairro
+  const id = area === 'comunidade' || DA_MODERACAO.includes(area) ? filtros.bairro : recorte.bairro
   const bairro = id == null ? null : nomeBairro ?? String(id)
   const texto = formato === 'csv' ? textoCSV([cabecalho, ...corpo]) : JSON.stringify({
     ...doRecorte(area, recorte, filtros, bairro, nomeBairro, referencia),
@@ -128,7 +138,9 @@ export async function juntarPaginas({ dados, operacao, area, tipo, sinal, aoAvan
   throw new ErroPainel('recorte_mudou')
 }
 
-export async function exportar({ dados, area, tipo, formato, recorte, filtros = paraServidor(recorte), nomeBairro, referencia, sinal, aoAvancar, entregar = (a) => baixar(a.texto, a.nome, a.mime) }) {
+// As três fases de admin_exportacao_registrar sob uma operação só. preparar({ operacao, sinal }) → { linhas, arquivo }: lê e monta tudo;
+// o arquivo só é entregue depois de a conclusão ser gravada. Qualquer erro registra 'falhou' e nada sai.
+export async function comRastro({ dados, area, tipo, formato, filtros, sinal, preparar, entregar }) {
   const operacao = crypto.randomUUID()
   // A sessão de quem pediu. Se ela acabar no meio (troca de conta), nem 'falhou' é registrado: a chamada já
   // sairia em nome de outra pessoa.
@@ -141,28 +153,35 @@ export async function exportar({ dados, area, tipo, formato, recorte, filtros = 
   try {
     await registrar('solicitada', null, todos)
     conferirSinal(todos)
-    const { colunas, linhas } = await juntarPaginas({ dados, operacao, area, tipo, sinal: todos, aoAvancar })
-    const arquivo = montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, referencia, colunas, linhas })
+    const { linhas, arquivo } = await preparar({ operacao, sinal: todos })
     conferirSinal(todos)
     // Daqui em diante o servidor pode já ter gravado a conclusão: fechar o diálogo não cancela mais, só a troca
     // de conta. Repetir a mesma fase com a mesma operação não duplica: uma queda de rede ganha outra chance.
     vale = daSessao
     try {
-      await registrar('concluida', linhas.length, vale)
+      await registrar('concluida', linhas, vale)
     } catch (e) {
       conferirSinal(vale)
       if (e.codigo !== 'rede') throw e
-      await registrar('concluida', linhas.length, vale).catch((e2) => { throw e2.codigo === 'rede' ? new ErroPainel('conclusao_incerta') : e2 })
+      await registrar('concluida', linhas, vale).catch((e2) => { throw e2.codigo === 'rede' ? new ErroPainel('conclusao_incerta') : e2 })
     }
     conferirSinal(vale)
     entregar(arquivo)
-    return { linhas: linhas.length }
+    return { linhas }
   } catch (e) {
     if (!daSessao.aborted) await registrar('falhou', null, daSessao).catch(() => {})
     conferirSinal(PERDA_DE_ACESSO.has(e.codigo) ? null : vale)
     throw e
   }
 }
+
+export const exportar = ({ dados, area, tipo, formato, recorte, filtros = paraServidor(recorte), nomeBairro, referencia, sinal, aoAvancar, entregar = (a) => baixar(a.texto, a.nome, a.mime) }) => comRastro({
+  dados, area, tipo, formato, filtros, sinal, entregar,
+  async preparar({ operacao, sinal: s }) {
+    const { colunas, linhas } = await juntarPaginas({ dados, operacao, area, tipo, sinal: s, aoAvancar })
+    return { linhas: linhas.length, arquivo: montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairro, referencia, colunas, linhas }) }
+  },
+})
 
 // ===== diálogo =====
 const opcoes = (id, rotulo, itens, escolhida) => {

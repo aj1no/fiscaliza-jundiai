@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baixarCSV, exportar, juntarPaginas, montarArquivo, nomeDoArquivo, textoCSV, tiposPermitidos } from './exportar.js'
+import { baixarCSV, comRastro, exportar, juntarPaginas, montarArquivo, nomeDoArquivo, semFormula, textoCSV, tiposPermitidos } from './exportar.js'
 import { ErroPainel, mensagemDe } from './erros.js'
 import { configurarDesmontagem, desmontarTudo } from './sessao.js'
 
@@ -329,5 +329,42 @@ describe('Estatísticas', () => {
     expect(j(base.referencia)).toMatchObject({ tela: 'estatisticas', referencia: { de: '2026-10-24', ate: '2026-11-22' } })
     expect(j(null).referencia).toBe(null)
     expect(JSON.parse(montarArquivo({ ...base, area: 'geral', formato: 'json', colunas: COLUNAS, linhas: [] }).texto)).not.toHaveProperty('referencia')
+  })
+})
+
+describe('arquivos da Moderação e das Penalidades', () => {
+  const PENALIDADES = [{ chave: 'apelido', rotulo: 'Apelido', tipo: 'texto' }, { chave: 'motivo', rotulo: 'Motivo', tipo: 'texto' }, { chave: 'termina_em', rotulo: 'Fim previsto', tipo: 'prazo' }, { chave: 'revertida_em', rotulo: 'Revertida em', tipo: 'datahora' }]
+  const pena = (extra) => ({ apelido: 'Caio', motivo: '=1+1 repetição', termina_em: null, revertida_em: null, ...extra })
+  const base = { area: 'penalidades', tipo: 'penalidades', formato: 'csv', recorte: null, filtros: { aba: 'ativas', ordem: 'recentes', busca: 'ana' }, colunas: PENALIDADES, linhas: [pena(), pena({ termina_em: '2026-12-29T13:00:00Z' })] }
+  it('prazo nulo é "Sem prazo"; a data da reversão que não houve fica em branco; motivo que parece fórmula é neutralizado', () => {
+    expect(montarArquivo(base).texto.split('\r\n').slice(1)).toEqual([`"Caio";"'=1+1 repetição";"Sem prazo";""`, `"Caio";"'=1+1 repetição";"2026-12-29 10:00";""`])
+  })
+  it('sem período, o nome e o cabeçalho não inventam um', () => {
+    expect(montarArquivo(base).nome).toBe('juntos-penalidades-penalidades.csv')
+    const j = JSON.parse(montarArquivo({ ...base, formato: 'json' }).texto)
+    expect(Object.keys(j)).toEqual(['aba', 'busca', 'tela', 'dados'])
+  })
+  it('na fila, só o histórico tem período', () => {
+    const fila = (filtros, recorte) => montarArquivo({ area: 'moderacao', tipo: 'fila', formato: 'json', recorte, filtros, nomeBairro: 'Centro', colunas: [], linhas: [] })
+    const pendentes = fila({ aba: 'pendentes', tipo: null, bairro: 3, categoria: 'buraco', busca: null }, null)
+    expect(JSON.parse(pendentes.texto)).toEqual({ aba: 'pendentes', tipo: null, bairro: 'Centro', categoria: 'Buraco na via', busca: null, tela: 'moderacao', dados: [] })
+    expect(pendentes.nome).toBe('juntos-moderacao-fila.json')
+    const historico = fila({ aba: 'historico', tipo: null, bairro: null, categoria: null, busca: null }, { de: '2026-12-01', ate: '2026-12-22' })
+    expect(JSON.parse(historico.texto)).toMatchObject({ de: '2026-12-01', ate: '2026-12-22', aba: 'historico' })
+    expect(historico.nome).toBe('juntos-moderacao-fila-2026-12-01_2026-12-22.json')
+  })
+})
+
+describe('o que os relatórios usam', () => {
+  it('semFormula: o texto livre que uma planilha leria como fórmula, também o que parece uma variação', () => {
+    expect(['=1', '+5', '-5%', '@x', '\tx', 'a=1', ''].map(semFormula)).toEqual(["'=1", "'+5", "'-5%", "'@x", "'\tx", 'a=1', ''])
+  })
+  it('comRastro: registra as três fases com a mesma operação e entrega o que preparar devolveu', async () => {
+    const s = servidor()
+    const entregar = vi.fn()
+    const preparar = vi.fn(async ({ operacao, sinal }) => { expect(sinal.aborted).toBe(false); return { linhas: 7, arquivo: operacao } })
+    await comRastro({ dados: s.dados, area: 'relatorios', tipo: 'relatorio', formato: 'pdf', filtros: { de: 'x' }, preparar, entregar })
+    expect(s.chamadas.map(([, f, a]) => [f, a.p_area, a.p_tipo, a.p_formato, a.p_filtros, a.p_linhas])).toEqual([['solicitada', 'relatorios', 'relatorio', 'pdf', { de: 'x' }, null], ['concluida', 'relatorios', 'relatorio', 'pdf', { de: 'x' }, 7]])
+    expect(entregar).toHaveBeenCalledExactlyOnceWith(s.chamadas[0][2].p_operacao)
   })
 })
