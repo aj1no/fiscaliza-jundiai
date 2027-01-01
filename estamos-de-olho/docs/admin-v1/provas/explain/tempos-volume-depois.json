@@ -83,8 +83,8 @@
   {
    "nome": "Recorrências · raio 50 m · ano",
    "funcao": "admin_recorrencias",
-   "p50": 2263,
-   "p95": 2643,
+   "p50": 2019,
+   "p95": 2195,
    "vezes": 10,
    "linhas": 40,
    "kb": 30.6
@@ -92,18 +92,18 @@
   {
    "nome": "Recorrências · raio 100 m · ano",
    "funcao": "admin_recorrencias",
-   "p50": 3723,
-   "p95": 3834,
-   "vezes": 5,
+   "p50": 3060,
+   "p95": 3902,
+   "vezes": 10,
    "linhas": 40,
    "kb": 30.5
   },
   {
    "nome": "Relatórios · todas as seções · ano",
    "funcao": "admin_relatorio_dados",
-   "p50": 2899,
-   "p95": 3364,
-   "vezes": 10,
+   "p50": 3048,
+   "p95": 3082,
+   "vezes": 5,
    "linhas": 98000,
    "kb": 3670.2
   },
@@ -182,8 +182,8 @@
   {
    "nome": "Recorrências · raio 50 m · 30 dias",
    "funcao": "admin_recorrencias",
-   "p50": 1252,
-   "p95": 1514,
+   "p50": 1196,
+   "p95": 1274,
    "vezes": 10,
    "linhas": 40,
    "kb": 30.6
@@ -191,8 +191,8 @@
   {
    "nome": "Recorrências · raio 100 m · 30 dias",
    "funcao": "admin_recorrencias",
-   "p50": 1374,
-   "p95": 1421,
+   "p50": 1265,
+   "p95": 1598,
    "vezes": 10,
    "linhas": 40,
    "kb": 30.6
@@ -200,8 +200,8 @@
   {
    "nome": "Relatórios · todas as seções · 30 dias",
    "funcao": "admin_relatorio_dados",
-   "p50": 580,
-   "p95": 611,
+   "p50": 579,
+   "p95": 602,
    "vezes": 20,
    "linhas": 9702,
    "kb": 375.3
@@ -218,8 +218,8 @@
   {
    "nome": "Recorrências · todas, perto, última página · ano",
    "funcao": "admin_recorrencias",
-   "p50": 2270,
-   "p95": 2451,
+   "p50": 2015,
+   "p95": 2062,
    "vezes": 10,
    "linhas": 8,
    "kb": 6.5
@@ -227,8 +227,8 @@
   {
    "nome": "Recorrências · candidatos de uma",
    "funcao": "admin_recorrencia_candidatos",
-   "p50": 12,
-   "p95": 15,
+   "p50": 15,
+   "p95": 27,
    "vezes": 20,
    "linhas": 0,
    "kb": 0.3
@@ -236,8 +236,8 @@
   {
    "nome": "Relatórios · só bairros · ano",
    "funcao": "admin_relatorio_dados",
-   "p50": 891,
-   "p95": 1013,
+   "p50": 907,
+   "p95": 1090,
    "vezes": 20,
    "linhas": 1,
    "kb": 2.7
@@ -946,13 +946,13 @@
   {
    "nome": "Exportação · estatisticas · insight-points",
    "funcao": "admin_exportar",
-   "p50": 3098,
-   "p95": 3480,
-   "vezes": 5,
+   "p50": 2820,
+   "p95": 2877,
+   "vezes": 10,
    "linhas": 1000,
    "kb": 278.3,
    "paginas": 40,
-   "arquivo_inteiro_s": 131.4
+   "arquivo_inteiro_s": 114.1
   },
   {
    "nome": "Exportação · estatisticas · all",

@@ -14,9 +14,9 @@ Gerado por `admin-v1:desempenho -- resumo`. Base: 100.000 ocorrências, 300.000 
 | Mapa · matriz · ano | 801 | 309 | 12 | 3,2 |
 | Estatísticas · painel · ano | 6.124 | 2.019 | 53 | 25,4 |
 | Estatísticas · horários · ano | 940 | 411 | 1 | 4,4 |
-| Recorrências · raio 50 m · ano | passou do limite | 2.643 | 40 | 30,6 |
-| Recorrências · raio 100 m · ano | passou do limite | 3.834 | 40 | 30,5 |
-| Relatórios · todas as seções · ano | passou do limite | 3.364 | 98.000 | 3.670,2 |
+| Recorrências · raio 50 m · ano | passou do limite | 2.195 | 40 | 30,6 |
+| Recorrências · raio 100 m · ano | passou do limite | 3.902 | 40 | 30,5 |
+| Relatórios · todas as seções · ano | passou do limite | 3.082 | 98.000 | 3.670,2 |
 | Visão geral · indicadores · 30 dias | 409 | 394 | 1 | 2 |
 | Visão geral · série por dia · 30 dias | 161 | 51 | 30 | 3,4 |
 | Visão geral · últimas · 30 dias | 106 | 49 | 5 | 1,5 |
@@ -25,13 +25,13 @@ Gerado por `admin-v1:desempenho -- resumo`. Base: 100.000 ocorrências, 300.000 
 | Mapa · matriz · 30 dias | 110 | 123 | 12 | 3,1 |
 | Estatísticas · painel · 30 dias | 2.302 | 581 | 5 | 16,1 |
 | Estatísticas · horários · 30 dias | 236 | 263 | 1 | 4,2 |
-| Recorrências · raio 50 m · 30 dias | passou do limite | 1.514 | 40 | 30,6 |
-| Recorrências · raio 100 m · 30 dias | passou do limite | 1.421 | 40 | 30,6 |
-| Relatórios · todas as seções · 30 dias | 1.443 | 611 | 9.702 | 375,3 |
+| Recorrências · raio 50 m · 30 dias | passou do limite | 1.274 | 40 | 30,6 |
+| Recorrências · raio 100 m · 30 dias | passou do limite | 1.598 | 40 | 30,6 |
+| Relatórios · todas as seções · 30 dias | 1.443 | 602 | 9.702 | 375,3 |
 | Mapa · contornos | 57 | 42 | 75 | 151,6 |
-| Recorrências · todas, perto, última página · ano | passou do limite | 2.451 | 8 | 6,5 |
-| Recorrências · candidatos de uma | 23 | 15 | 0 | 0,3 |
-| Relatórios · só bairros · ano | 3.251 | 1.013 | 1 | 2,7 |
+| Recorrências · todas, perto, última página · ano | passou do limite | 2.062 | 8 | 6,5 |
+| Recorrências · candidatos de uma | 23 | 27 | 0 | 0,3 |
+| Relatórios · só bairros · ano | 3.251 | 1.090 | 1 | 2,7 |
 | Ocorrências · ano | 4.653 | 423 | 50 | 15,7 |
 | Ocorrências · 30 dias | 3.243 | 206 | 50 | 15,7 |
 | Ocorrências · ano, última página | 4.630 | 415 | 50 | 15,6 |
@@ -109,7 +109,7 @@ Gerado por `admin-v1:desempenho -- resumo`. Base: 100.000 ocorrências, 300.000 
 | Exportação · lista · b | 3.826 | 711 | 12 | 3,2 |
 | Exportação · comunidade · diretorio | 5.855 | 668 | 1.000 | 265 |
 | Exportação · moderacao · fila | 3.429 | 506 | 1.000 | 253,8 |
-| Exportação · estatisticas · insight-points | passou do limite | 3.480 | 1.000 | 278,3 |
+| Exportação · estatisticas · insight-points | passou do limite | 2.877 | 1.000 | 278,3 |
 | Exportação · estatisticas · all | 2.524 | 1.392 | 1.000 | 276,8 |
 | Exportação · relatorios · ocorrencias | 1.742 | 1.218 | 10.000 | 2.231,2 |
 
@@ -121,7 +121,7 @@ Gerado por `admin-v1:desempenho -- resumo`. Base: 100.000 ocorrências, 300.000 
 | Exportação · lista · all | 639,7 | 230,2 | 100 |
 | Exportação · comunidade · diretorio | 64,4 | 7,1 | 12 |
 | Exportação · moderacao · fila | 29,6 | 4,2 | 9 |
-| Exportação · estatisticas · insight-points | não terminou | 131,4 | 40 |
+| Exportação · estatisticas · insight-points | não terminou | 114,1 | 40 |
 | Exportação · estatisticas · all | 226,6 | 126,7 | 98 |
 | Exportação · relatorios · ocorrencias | 17,5 | 11,8 | 10 |
 
