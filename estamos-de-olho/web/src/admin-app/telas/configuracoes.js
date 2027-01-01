@@ -643,9 +643,12 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       if (iguais + 1 < LEITURAS_IGUAIS) { atualizar(); return depois(iguais + 1) }
       g.enviado = null
       atualizar()
-      const falhou = 'As alterações não foram salvas.' + (temRascunho() ? ' Tente de novo.' : '') // sem rascunho, não há o que tentar
+      const anteriores = 'As alterações anteriores não foram salvas.'
+      // Só manda tentar de novo se o que foi enviado continua no rascunho. Descartado, não há o que tentar.
+      const continua = temRascunho() && diferencas(g.atual, enviado.valores).every((k) => g.rascunho[k] === enviado.valores[k])
+      const falhou = continua ? 'As alterações não foram salvas. Tente de novo.' : temRascunho() ? anteriores : 'As alterações não foram salvas.'
       if (!revisao) return dizer(falhou)
-      return revisao === doEnvio ? revisao.dizer(falhou) : dizer('As alterações anteriores não foram salvas.')
+      return revisao === doEnvio ? revisao.dizer(falhou) : dizer(anteriores)
     }
     const salvou = !diferencas(enviado.valores, lido.valores).length
     if (!salvou && temRascunho()) return entrarEmConflito()

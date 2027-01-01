@@ -500,6 +500,20 @@ describe('resposta perdida: o que está em vigor é o que o servidor diz', () =>
     await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações não foram salvas.'))
     expect(estadoDoTopo()).toBe('Salvo no servidor')
   })
+  it('não salvou, com tudo descartado e outro campo mexido: não manda tentar de novo o que foi descartado', async () => {
+    await perderSemReler()
+    id('cfg-discard').click(); await assentar()
+    escrever('idade_max_s', 20)
+    respostas.admin_config_ler = configDe()
+    await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações anteriores não foram salvas.'))
+    expect([campo('raio_presenca_m').value, campo('idade_max_s').value, estadoDoTopo()]).toEqual(['150', '20', 'Descartar 1 alteração'])
+  })
+  it('não salvou, com o enviado ainda no rascunho e mais um campo mexido: manda tentar de novo', async () => {
+    await perderSemReler()
+    escrever('idade_max_s', 20)
+    respostas.admin_config_ler = configDe()
+    await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações não foram salvas. Tente de novo.'))
+  })
   it('não salvou, com outra revisão aberta: ela não diz que as alterações dela não foram salvas', async () => {
     await perderSemReler()
     await outraRevisao()
