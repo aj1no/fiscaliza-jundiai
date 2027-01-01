@@ -7,16 +7,18 @@
 -- Vale o mais novo sem concluido_em; salvar de novo cria outro, desde o começo, e o anterior vira 'substituido'. Não há dono nem
 -- prazo: 'rodando' quer dizer que já houve lote. Quem segura o trabalho é a trava da linha, que cai com a sessão; por isso uma
 -- queda no meio perde só o lote em curso, e o minuto seguinte continua do cursor.
--- falhou: três lotes seguidos com erro. Continua sendo tentado a cada minuto e volta a 'rodando' sozinho.
+-- falhou: três lotes seguidos com erro. Continua sendo tentado a cada minuto e volta a 'rodando' sozinho. A conta que falha não é
+-- pulada: 'concluido' quer dizer que todas foram conferidas.
 create table app.recalculos_metas (
   id bigint generated always as identity primary key,
   versao int not null references app.config_versoes (versao),
   estado text not null default 'pendente' check (estado in ('pendente', 'rodando', 'concluido', 'falhou', 'substituido')),
-  total int, -- contas a conferir; nulo até o primeiro lote
+  total int, -- contas a conferir; nulo só até o primeiro lote, mesmo que ele falhe
   feitos int not null default 0,
   cursor uuid, -- a última conta conferida
   tentativas int not null default 0,
   erro text, -- só o código do banco
+  erro_conta uuid, -- a conta em que o lote parou; fica só aqui, nenhuma RPC a mostra
   criado_em timestamptz not null default app.agora(),
   iniciado_em timestamptz,
   atualizado_em timestamptz,
@@ -59,7 +61,10 @@ as $$
      where c.usuario_id = p_usuario and c.codigo = p_codigo
        and exists (select 1 from public.pontos_lancamentos l
                     where l.usuario_id = p_usuario and l.problema_id = c.problema_id and l.criado_em < p_antes_de
-                      and l.tipo = case p_codigo when 'pioneiro' then 'pioneiro' when 'confirmador' then 'confirmacao' else 'relato' end)
+                      and l.tipo = case p_codigo when 'pioneiro' then 'pioneiro' when 'confirmador' then 'confirmacao' else 'relato' end
+                      -- a confirmação estornada não vale, como em app.contribuicoes
+                      and not (l.tipo = 'confirmacao' and exists (select 1 from public.pontos_lancamentos x
+                                 where x.usuario_id = l.usuario_id and x.problema_id = l.problema_id and x.ciclo = l.ciclo and x.tipo = 'estorno_confirmacao')))
      group by case when p_codigo = 'fiscal_do_bairro' then c.bairro_id else 0 end
   )
   select coalesce(max((select coalesce(min(m.nivel) filter (where not (g.total >= m.quantidade and g.variedade >= m.variedade)) - 1, max(m.nivel))
@@ -67,8 +72,8 @@ as $$
     from g
 $$;
 
--- Refaz os níveis guardados. Quem chama já tem a trava emblemas_nivel da pessoa. Se há um recálculo que ainda não passou por esta pessoa, o que
--- ela ganha pela meta nova já entra como exibido, com os níveis menores do mesmo emblema, como em marcar_conquista_exibida.
+-- Refaz os níveis guardados. Quem chama já tem a trava emblemas_nivel da pessoa. Se há um recálculo que ainda não passou por
+-- ela, o que ganha pela meta nova já entra como exibido, com os níveis menores do emblema, como em marcar_conquista_exibida.
 -- O que ganhou com um crédito de p_antes_de em diante continua abrindo festa: é assim que quem contribui no meio do recálculo
 -- não perde a dela, nem ganha uma que é só da meta.
 create function app.refazer_emblemas(p_usuario uuid, p_antes_de timestamptz) returns void
@@ -100,18 +105,32 @@ begin
   end if;
   -- a mesma trava de minhas_conquistas_novas, sempre depois da de emblemas_nivel
   perform pg_advisory_xact_lock(hashtextextended('conquistas_exibicao:' || p_usuario::text, 0));
+  with pela_meta as (
+    select g.codigo, k as nivel
+      from (select n.codigo, case when p_antes_de = 'infinity' then n.nivel
+                                  else least(n.nivel, app.nivel_antes_de(p_usuario, n.codigo, p_antes_de)) end as pela_meta
+              from app.emblemas_nivel n where n.usuario_id = p_usuario and n.codigo = any (v_codigos)) g
+     cross join lateral generate_series(1, g.pela_meta) k
+     where g.pela_meta > coalesce((v_antes->>g.codigo)::int, 0)
+  ), ja_pedidas as (
+    -- skip locked: marcar_conquista_exibida trava estas linhas sem a trava acima, e em outra ordem
+    update app.conquistas_exibicao x set exibido_em = app.agora(), reservado_ate = null
+     where x.id in (select y.id from app.conquistas_exibicao y join pela_meta m using (codigo, nivel)
+                     where y.usuario_id = p_usuario and y.exibido_em is null for update of y skip locked)
+  )
   insert into app.conquistas_exibicao (usuario_id, codigo, nivel, exibido_em)
-  select p_usuario, g.codigo, k, app.agora()
-    from (select n.codigo, case when p_antes_de = 'infinity' then n.nivel
-                                else least(n.nivel, app.nivel_antes_de(p_usuario, n.codigo, p_antes_de)) end as pela_meta
-            from app.emblemas_nivel n where n.usuario_id = p_usuario and n.codigo = any (v_codigos)) g
-   cross join lateral generate_series(1, g.pela_meta) k
-   where g.pela_meta > coalesce((v_antes->>g.codigo)::int, 0)
-   order by g.codigo, k
-  on conflict (usuario_id, codigo, nivel) do update
-     set exibido_em = coalesce(app.conquistas_exibicao.exibido_em, excluded.exibido_em), reservado_ate = null;
+  select p_usuario, m.codigo, m.nivel, app.agora() from pela_meta m order by 2, 3
+  on conflict (usuario_id, codigo, nivel) do nothing;
 end;
 $$;
+
+-- ===== ordem das travas =====
+-- Primeiro a linha da conta (for key share), depois a trava emblemas_nivel da pessoa. Quem exclui a própria conta trava a linha no
+-- modo mais forte (muda o apelido, que é único) e só no commit pede a trava da pessoa. Com a trava primeiro, a chave estrangeira
+-- de emblemas_nivel pediria a linha depois, e os dois esperariam um pelo outro.
+-- Não abre outro ciclo: só a exclusão e a escolha do apelido travam a linha nesse modo, sempre na própria conta e em nenhuma outra,
+-- e quem espera por elas não tem nada de que elas precisem. Banimento, reversão, devolução e decisão da equipe usam
+-- "for no key update", que não conflita com este. As contas de um lote, ou de um commit, vão em ordem de id.
 
 -- Quem ganha ou perde crédito: os gatilhos de sempre, no commit. app.agora() é a hora desta transação, a dos créditos dela.
 create or replace function app.recalcular_emblemas(p_usuario uuid) returns void
@@ -119,6 +138,7 @@ language plpgsql volatile security definer
 set search_path = public, app, extensions, pg_temp
 as $$
 begin
+  perform 1 from public.perfis p where p.id = p_usuario for key share;
   perform pg_advisory_xact_lock(hashtextextended('emblemas_nivel:' || p_usuario::text, 0));
   perform app.refazer_emblemas(p_usuario, app.agora());
 end;
@@ -159,6 +179,7 @@ begin
       select p.id from public.perfis p where r.cursor is null or p.id > r.cursor order by p.id limit p_lote
     loop
       -- a trava antes de olhar: é ela que espera quem está ganhando crédito agora
+      perform 1 from public.perfis p where p.id = v_conta for key share;
       perform pg_advisory_xact_lock(hashtextextended('emblemas_nivel:' || v_conta::text, 0));
       if exists (select 1 from app.emblemas_nivel n where n.usuario_id = v_conta)
          or exists (select 1 from public.pontos_lancamentos l where l.usuario_id = v_conta) then
@@ -172,14 +193,14 @@ begin
     update app.recalculos_metas x
        set estado = case when v_fim then 'concluido' else 'rodando' end,
            total = coalesce(x.total, (select count(*) from public.perfis)),
-           feitos = x.feitos + v_n, cursor = coalesce(v_ultima, x.cursor), tentativas = 0, erro = null,
+           feitos = x.feitos + v_n, cursor = coalesce(v_ultima, x.cursor), tentativas = 0, erro = null, erro_conta = null,
            iniciado_em = coalesce(x.iniciado_em, app.agora()), atualizado_em = app.agora(),
            concluido_em = case when v_fim then app.agora() end
      where x.id = r.id;
     return not v_fim;
   exception when others then
     update app.recalculos_metas x
-       set tentativas = x.tentativas + 1, erro = sqlstate, atualizado_em = app.agora(), iniciado_em = coalesce(x.iniciado_em, app.agora()),
+       set tentativas = x.tentativas + 1, erro = sqlstate, erro_conta = v_conta, total = coalesce(x.total, (select count(*) from public.perfis)), atualizado_em = app.agora(), iniciado_em = coalesce(x.iniciado_em, app.agora()),
            estado = case when x.tentativas + 1 >= 3 then 'falhou' else 'rodando' end
      where x.id = r.id;
     return false;

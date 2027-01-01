@@ -3,6 +3,7 @@
 // - Salvar metas com um lote em curso não espera por ele; dois processadores não fazem o mesmo lote.
 // - Crédito ganho no meio do recálculo, nas duas ordens: o nível fica certo pela meta nova, e a festa é só a do crédito.
 // - Queda no meio (a sessão do processador é morta): o que já tinha commit fica, e a volta seguinte continua do cursor.
+// - Exclusão da própria conta e banimento, nas duas ordens, contra o lote e contra quem perde crédito: nenhum deadlock.
 // - Muitos créditos e estornos durante os lotes: nenhum deadlock e, no fim, todos os níveis certos.
 // - O cron de verdade conclui um recálculo sozinho.
 // O pgTAP não prova isto: cada arquivo é uma conexão só. Cria contas e ocorrências próprias, e no fim as apaga e devolve as
@@ -43,6 +44,7 @@ function sessao(nome) {
   return s
 }
 
+const CONFIG = sqlDescartavel("select valor from public.config where chave = 'confirmacoes_para_resolver'")
 const METAS = sqlDescartavel('select app.metas_atuais()')
 const VERSAO = Number(sqlDescartavel('select max(versao) from app.config_versoes'))
 const RECALCULO = Number(sqlDescartavel('select coalesce(max(id), 0) from app.recalculos_metas'))
@@ -57,10 +59,15 @@ delete from app.recalculos_metas where id > ${RECALCULO};
 delete from app.config_versoes where versao > ${VERSAO};
 update app.metas_especialidades m set quantidade = n.quantidade, variedade = n.variedade from app.metas_linhas(${lit(METAS)}) n
  where (n.codigo, n.nivel) = (m.codigo, m.nivel) and (n.quantidade, n.variedade) <> (m.quantidade, m.variedade);
-create temp table _c on commit drop as select id from auth.users where id in ${DAQUI};
+-- a conta que se excluiu já não está em auth.users
+create temp table _c on commit drop as select id from auth.users where id in ${DAQUI}
+  union select id from public.perfis p where p.excluido and not exists (select 1 from auth.users u where u.id = p.id);
+update public.config set valor = ${CONFIG} where chave = 'confirmacoes_para_resolver';
+delete from public.config_historico where alterado_por in (select id from _c);
 delete from app.admin_operacoes where ator in (select id from _c);
 delete from app.admin_equipe where usuario_id in (select id from _c);
-delete from public.problemas where id in (select problema_id from public.pontos_lancamentos where usuario_id in (select id from _c));
+delete from public.problemas where id in (select problema_id from public.pontos_lancamentos where usuario_id in (select id from _c))
+  or id in (select problema_id from public.confirmacoes_resolucao where usuario_id in (select id from _c));
 delete from public.perfis where id in (select id from _c);
 delete from auth.users where id in (select id from _c);
 commit;
@@ -88,10 +95,15 @@ const perder = (conta) => `delete from public.pontos_lancamentos where id = (sel
 const metas = (q) => JSON.stringify([{ codigo: 'luz_na_rua', niveis: [{ q, v: 0 }, { q: 50, v: 0 }, { q: 60, v: 0 }] }])
 const versao = () => Number(sqlDescartavel('select max(versao) from app.config_versoes'))
 const comoMembro = `select set_config('request.jwt.claims', `
-const salvar = (q, v = versao()) => `${comoMembro}${lit(JSON.stringify({ sub: membro(), role: 'authenticated', aal: 'aal2' }))}, true) is null;
+const salvar = (q, v = versao(), conserto = null) => `${comoMembro}${lit(JSON.stringify({ sub: membro(), role: 'authenticated', aal: 'aal2' }))}, true) is null;
 set local role authenticated;
-select 'SALVO ' || public.admin_config_salvar(null, ${lit(metas(q))}, null, ${v}, ${lit(randomUUID())})::text;
+select 'SALVO ' || public.admin_config_salvar(${conserto ? lit(JSON.stringify({ confirmacoes_para_resolver: conserto })) : 'null'}, ${lit(metas(q))}, null, ${v}, ${lit(randomUUID())})::text;
 reset role;`
+const excluir = (conta) => `${comoMembro}${lit(JSON.stringify({ sub: conta, role: 'authenticated', aal: 'aal1' }))}, true) is null;
+set local role authenticated;
+select public.excluir_minha_conta();
+reset role;`
+const banir = (conta) => `update public.perfis set banido = true where id = ${lit(conta)};`
 const nivel = (conta) => Number(sqlDescartavel(`select coalesce(max(nivel), 0) from app.emblemas_nivel where usuario_id = ${lit(conta)} and codigo = 'luz_na_rua'`))
 const vistos = (conta) => sqlDescartavel(`select coalesce(string_agg(nivel::text, ',' order by nivel), '') from app.conquistas_exibicao where usuario_id = ${lit(conta)} and codigo = 'luz_na_rua' and exibido_em is not null`)
 const ultimo = () => JSON.parse(sqlDescartavel('select to_jsonb(r) from app.recalculos_metas r order by id desc limit 1'))
@@ -193,6 +205,44 @@ const CASOS = {
     conferir(t, !a.erros() && !b.erros(), a.erros() + b.erros())
     conferir(t, nivel(contas[7]) === 1 && errados() === 0, `nível ${nivel(contas[7])}, ${errados()} errados`)
   },
+  // X segura o nível guardado da conta: quem recalcula para ali, já com a trava da pessoa, e a exclusão chega nessa hora.
+  ...Object.fromEntries([
+    ['exclusão durante o lote', excluir, () => 'call app.processar_recalculo_metas();'],
+    ['banimento durante o lote', banir, () => 'call app.processar_recalculo_metas();'],
+    ['exclusão durante a perda de crédito', excluir, (c) => `begin;${perder(c)}\ncommit;`],
+  ].map(([titulo, sair, recalcular]) => [titulo, async (t) => {
+    const conta = contas[9]
+    sqlDescartavel(contas.slice(8, 12).map((c) => credito(c, 4)).join('') + `update public.perfis set apelido = 'mc_9' where id = ${lit(conta)};`)
+    sqlDescartavel(`begin;\n${salvar(2)}\ncommit;`)
+    const [x, a, e] = ['X', 'A', 'E'].map(sessao)
+    x.envia(`begin;\nselect 1 from app.emblemas_nivel where usuario_id = ${lit(conta)} for update;\n\\echo X1`)
+    await x.ate('X1')
+    a.envia(`${recalcular(conta)}\n\\echo A1`)
+    await paradas(1)
+    e.envia(`begin;${sair(conta)}\ncommit;\n\\echo E1`)
+    await paradas(2)
+    x.envia('commit;')
+    await Promise.all([a.ate('A1'), e.ate('E1')])
+    await Promise.all([x, a, e].map((s) => s.fechar()))
+    conferir(t, !a.erros() && !e.erros(), `${a.erros()} ${e.erros()}`)
+    ateOFim()
+    conferir(t, nivel(conta) === 0 && errados() === 0 && ultimo().estado === 'concluido' && ultimo().tentativas === 0, `nível ${nivel(conta)}, ${errados()} errados, ${JSON.stringify(ultimo())}`)
+  }])),
+  'lote que espera a exclusão': async (t) => {
+    const conta = contas[9]
+    sqlDescartavel(contas.slice(8, 12).map((c) => credito(c, 4)).join('') + `update public.perfis set apelido = 'mc_9' where id = ${lit(conta)};`)
+    sqlDescartavel(`begin;\n${salvar(2)}\ncommit;`)
+    const [a, e] = ['A', 'E'].map(sessao)
+    e.envia(`begin;${excluir(conta)}\n\\echo E1`)
+    await e.ate('E1')
+    a.envia('call app.processar_recalculo_metas();\n\\echo A1')
+    await paradas(1)
+    e.envia('commit;\n\\echo E2')
+    await Promise.all([a.ate('A1'), e.ate('E2')])
+    await Promise.all([a.fechar(), e.fechar()])
+    conferir(t, !a.erros() && !e.erros(), `${a.erros()} ${e.erros()}`)
+    conferir(t, ultimo().estado === 'concluido' && nivel(conta) === 0 && errados() === 0, `${JSON.stringify(ultimo())}, ${errados()} errados`)
+  },
   'queda no meio': async (t) => {
     sqlDescartavel(contas.slice(1).map((c) => credito(c, 2)).join(''))
     sqlDescartavel(`begin;\n${salvar(2)}\ncommit;`)
@@ -221,7 +271,12 @@ const CASOS = {
     sqlDescartavel(contas.slice(1).map((c, i) => credito(c, 1 + (i % 4))).join(''))
     const sorteada = () => contas[1 + Math.floor(Math.random() * (N - 1))]
     const gente = Array.from({ length: 6 }, (_, k) => sessao(`G${k}`))
-    gente.forEach((g) => {
+    sqlDescartavel(`update public.perfis set apelido = 'mc_' || left(replace(id::text, '-', ''), 12) where id in ${DAQUI};`)
+    const saem = sessao('S')
+    for (const [i, c] of contas.slice(25).entries()) saem.envia(`begin;${i % 3 ? excluir(c) : banir(c)}\ncommit;\nselect pg_sleep(0.1);`)
+    saem.envia('\\echo FIM')
+    gente.push(saem)
+    gente.slice(0, -1).forEach((g) => {
       for (let i = 0; i < 60; i++) g.envia(`begin;${i % 3 ? credito(sorteada()) + credito(sorteada()) : perder(sorteada()) + perder(sorteada())}\ncommit;`)
       g.envia('\\echo FIM')
     })
@@ -237,7 +292,30 @@ const CASOS = {
     const erros = [...gente, ...p].map((s) => s.erros()).filter(Boolean)
     conferir(t, !erros.length, erros.join('\n').slice(0, 500))
     conferir(t, ultimo().estado === 'concluido' && ultimo().tentativas === 0 && errados() === 0, `${JSON.stringify(ultimo())}, ${errados()} errados`)
-    return '6 pessoas, 2 processadores e 6 mudanças de meta'
+    return '6 pessoas, 15 contas que saem, 2 processadores e 6 mudanças de meta'
+  },
+  'salvamento que resolve muitas, com saídas e o lote': async (t) => {
+    // 60 ocorrências com duas confirmações cada, cruzadas: salvar 2 resolve todas e credita as 39 contas de uma vez
+    sqlDescartavel(contas.slice(1).map((c) => credito(c, 2)).join('') + `update public.perfis set apelido = 'mc_' || left(replace(id::text, '-', ''), 12) where id in ${DAQUI};`
+      + Array.from({ length: 60 }, (_, i) => `
+with p as (insert into public.problemas (categoria, ponto, status, criado_em, publicado_em) values ('buraco', app.ponto_de(-23.1857, -46.8978), 'aberto', now(), now()) returning id),
+  c as (insert into public.ciclos (problema_id, numero, inicio) select id, 1, now() from p)
+insert into public.confirmacoes_resolucao (problema_id, ciclo, usuario_id) select p.id, 1, u::uuid from p, unnest(array[${lit(contas[39 - (i % 39)])}, ${lit(contas[1 + ((i * 7) % 38)])}]) u on conflict do nothing;`).join(''))
+    const [s, e, b, p] = ['S', 'E', 'B', 'P'].map(sessao)
+    sqlDescartavel(`begin;\n${salvar(5)}\ncommit;`)
+    p.envia('call app.processar_recalculo_metas(5);\ncall app.processar_recalculo_metas(5);\n\\echo FIM')
+    s.envia(`begin;\n${salvar(2, versao(), 2)}\ncommit;\n\\echo FIM`)
+    for (const c of contas.slice(28)) e.envia(`begin;${excluir(c)}\ncommit;`)
+    for (const c of contas.slice(16, 22)) b.envia(`begin;${banir(c)}\ncommit;`)
+    for (const x of [e, b]) x.envia('\\echo FIM')
+    await Promise.all([s, e, b, p].map((x) => x.ate('FIM', 60000)))
+    await Promise.all([s, e, b, p].map((x) => x.fechar()))
+    ateOFim()
+    const erros = [s, e, b, p].map((x) => x.erros()).filter(Boolean)
+    conferir(t, !erros.length, erros.join('\n').slice(0, 500))
+    const resolvidos = Number(/"resolvidos": (\d+)/.exec(s.saida())?.[1] ?? 0)
+    conferir(t, resolvidos > 20 && ultimo().estado === 'concluido' && ultimo().tentativas === 0 && errados() === 0, `${resolvidos} resolvidas, ${JSON.stringify(ultimo())}, ${errados()} errados`)
+    return `${resolvidos} ocorrências resolvidas, 12 exclusões e 6 banimentos ao mesmo tempo`
   },
   'o cron conclui sozinho': async (t) => {
     sqlDescartavel(credito(contas[3], 2))

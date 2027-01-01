@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(56);
+select plan(59);
 
 -- Recálculo dos emblemas em lotes (lote 09): salvar metas não recalcula ninguém na hora; os lotes seguem a meta nova para
 -- cima e para baixo, sem festa, e continuam de onde pararam. Concorrência e queda no meio: admin-v1:metas-concorrencia.
@@ -146,6 +146,22 @@ select is(tests.errados(), 0, 'níveis certos no fim');
 select tests.calcadas('ge', 2, app.agora());
 select is(tests.nivel('ge') || ':' || tests.festas('ge'), '1:1/0', 'depois do recálculo, a festa de sempre');
 
+-- Confirmador: confirmou, houve estorno, e confirma de novo no ciclo seguinte antes de o lote chegar. A confirmação estornada não
+-- conta como antiga: o nível é do crédito novo, e abre festa.
+select tests.criar_usuario('gconf', true, '2026-01-01 12:00-03') as gconf \gset
+insert into problemas (categoria, ponto, status, criado_em, publicado_em) select 'arvore', app.ponto_de(tests.lat(0), tests.lng()), 'aberto', now(), now() returning id as pc \gset
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em) values (:'gconf', :'pc', 1, 'confirmacao', 5, '2026-06-01 12:00-03'), (:'gconf', :'pc', 1, 'estorno_confirmacao', -5, '2026-06-02 12:00-03');
+set constraints all immediate;
+set constraints all deferred;
+select tests.salvar(tests.metas('confirmador', '[{"q": 1, "v": 0}, {"q": 10, "v": 3}, {"q": 25, "v": 8}]')) is not null as ok \gset
+insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos, criado_em) values (:'gconf', :'pc', 2, 'confirmacao', 5, app.agora());
+set constraints all immediate;
+set constraints all deferred;
+select is((select nivel::int from app.emblemas_nivel where usuario_id = :'gconf' and codigo = 'confirmador'), 1, 'confirmador: o crédito novo dá o nível');
+select is((select count(*)::int from app.conquistas_exibicao where usuario_id = :'gconf' and codigo = 'confirmador' and exibido_em is not null), 0, 'confirmador: a confirmação estornada não conta como antiga, e a festa fica');
+select tests.ate_o_fim() as ok \gset
+select count(*)::int as contas from perfis \gset
+
 -- ===== salvar de novo com um recálculo no meio =====
 select (tests.salvar(tests.metas('passo_seguro', '[{"q": 1, "v": 0}, {"q": 50, "v": 0}, {"q": 60, "v": 8}]'))->>'recalculo_id')::bigint as r4 \gset
 select app.recalcular_metas_lote(5) as ok \gset
@@ -167,15 +183,23 @@ select app.recalcular_metas_lote(1) as ok \gset
 create trigger quebrar before insert on app.emblemas_nivel for each row execute function tests.quebrar();
 select tests.niveis() as n6 \gset
 select is(app.recalcular_metas_lote(500), false, 'lote com erro: espera o próximo minuto');
-select is((select (estado, feitos, tentativas, erro)::text from app.recalculos_metas where id = :r6), '(rodando,1,1,XX001)', 'erro: conta a tentativa, guarda só o código e não anda');
+select is((select (estado, feitos, tentativas, erro, erro_conta = (select max(usuario_id::text)::uuid from pontos_lancamentos where usuario_id <> tests.id('gban')))::text from app.recalculos_metas where id = :r6), '(rodando,1,1,XX001,t)', 'erro: conta a tentativa, guarda o código e a conta, e não anda');
 select is(tests.niveis(), :'n6', 'erro: o lote inteiro volta atrás');
 select is(app.recalcular_metas_lote(500) or app.recalcular_metas_lote(500), false, 'mais dois erros');
 select is(tests.situacao(:r6)->>'estado', 'falhou', 'três seguidos: falhou');
-select ok(tests.situacao(:r6)::text !~ 'XX001|segredo', 'a resposta não leva o erro do banco');
+select ok(tests.situacao(:r6)::text !~ 'XX001|segredo|erro|conta', 'a resposta não leva o erro nem a conta');
 drop trigger quebrar on app.emblemas_nivel;
 select is(tests.ate_o_fim(), 1, 'tentado de novo, continua');
-select is((select (estado, feitos, tentativas, erro)::text from app.recalculos_metas where id = :r6), format('(concluido,%s,0,)', :contas), 'e conclui');
+select is((select (estado, feitos, tentativas, erro, erro_conta)::text from app.recalculos_metas where id = :r6), format('(concluido,%s,0,,)', :contas), 'e conclui');
 select is(tests.errados(), 0, 'níveis certos no fim');
+
+-- o primeiro lote já falha: o total vem assim mesmo
+create trigger quebrar before insert on app.emblemas_nivel for each row execute function tests.quebrar();
+select (tests.salvar(tests.metas('passo_seguro', '[{"q": 1, "v": 0}, {"q": 2, "v": 0}, {"q": 4, "v": 0}]'))->>'recalculo_id')::bigint as r7 \gset
+select app.recalcular_metas_lote(500) as ok \gset
+select is((select jsonb_build_object('estado', s->'estado', 'total', s->'total', 'feitos', s->'feitos') from tests.situacao(:r7) s), jsonb_build_object('estado', 'rodando', 'total', :contas, 'feitos', 0), 'falha no primeiro lote: o total já vem');
+drop trigger quebrar on app.emblemas_nivel;
+select tests.ate_o_fim() as ok \gset
 
 -- ===== mudança direta no banco: recalcula no commit, como antes =====
 update app.metas_especialidades set quantidade = 5 where codigo = 'passo_seguro' and nivel = 3;
