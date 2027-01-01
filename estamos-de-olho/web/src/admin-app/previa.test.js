@@ -155,7 +155,7 @@ describe('o que o servidor esconderia', () => {
     const ultimas = new Map([...sql.matchAll(/create (?:or replace )?function ((?:app|public)\.[a-z_0-9]+)\(([\s\S]*?)\n\$(?:function)?\$;/gi)].map((m) => [m[1], m[2]]))
     // Uma função nova aqui precisa de decisão: esconder na guarda, ou dizer por que não.
     expect([...ultimas].filter(([, corpo]) => corpo.includes('membro_tem(')).map(([nome]) => nome).sort()).toEqual([
-      'app.admin_lista_exportar', 'app.admin_lista_ordenada', 'app.comunidade_atividades', 'app.ficha_moderacao', 'app.fila_item_json', 'public.foto_legivel',
+      'app.admin_lista_exportar', 'app.admin_lista_ordenada', 'app.admin_lista_posicoes', 'app.comunidade_atividades', 'app.ficha_moderacao', 'app.fila_item_json', 'public.foto_legivel',
       'app.relatorio_exportar', 'public.admin_auditoria_ficha', 'public.admin_devolucao_ocorrencia', 'public.admin_exportar', 'public.admin_ocorrencia_ficha',
       'public.admin_ocorrencias_listar', 'public.admin_penalidade_detalhe', 'public.admin_perfil', 'public.admin_recorrencia_candidatos', 'public.admin_recorrencias',
       'public.admin_relatorio_dados'].sort())
