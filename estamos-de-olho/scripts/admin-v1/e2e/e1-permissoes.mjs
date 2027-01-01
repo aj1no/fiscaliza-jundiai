@@ -51,6 +51,7 @@ const RPCS = {
   admin_metas_ler: { portao: ['configuracoes', 'R'], responde: 'ok' },
   admin_config_historico: { portao: ['configuracoes', 'R'], a: () => ({ p_limite: 30 }), responde: 'ok' },
   admin_config_impacto: { portao: ['configuracoes', 'R'], a: () => ({ p_metas: METAS }), responde: 'ok' },
+  admin_config_previa_conserto: { portao: ['configuracoes', 'R'], a: () => ({ p_valor: 2 }), responde: 'ok' },
   admin_config_salvar: {
     portao: ['configuracoes', 'W'], a: (r) => ({ p_valores: { raio_presenca_m: 180 }, p_metas: METAS, p_motivo: 'Intrusa', p_versao_esperada: r.regras, p_operacao: randomUUID() }),
     inofensivo: { p_valores: { raio_presenca_m: 180 }, p_metas: null, p_motivo: 'x', p_versao_esperada: -1, p_operacao: randomUUID() }, responde: 'versao_conflito',

@@ -5,15 +5,18 @@
 -- Reversão: supabase/reversao/20261222000900_admin_config.sql.
 
 -- ===== as 13 regras =====
--- Lista fechada, na ordem da tela. Os mínimos são os do servidor. Os máximos que o servidor não tinha vão até o fim das réguas
--- do simulador do painel, salvo os que têm motivo próprio abaixo.
---   raio_presenca_m, precisao_max_m, raio_agrupamento_m: valem até o limite, inclusive (ST_DWithin, "> máximo" recusa);
+-- Lista fechada, na ordem da tela. O servidor só tinha limite para três: a chance e o teto (app.chance_sorteio corta em 0 e 100) e
+-- confirmacoes_para_resolver (admin_definir_limiar sempre exigiu de 2 a 50). Os outros mínimos e máximos são propostas, provisórias
+-- até o proprietário aceitar. Mínimo 1: com 0 a regra deixaria de existir, e para isso há outras chaves. Máximo: o fim das réguas do
+-- simulador do painel, salvo os que têm motivo próprio aqui.
+--   raio_presenca_m, raio_agrupamento_m: valem até o limite, inclusive (ST_DWithin);
+--   precisao_max_m: o servidor recusa leitura <= 0 ou acima do máximo;
 --   idade_max_s: só o aparelho confere; 0 seria lido como ausente (lerNumero, em config-db.js);
---   sorteio_chance_pct e teto: app.chance_sorteio corta em 0 e 100; com o teto abaixo da chance, ele seria ignorado;
---   dias_ampliar_sorteio: depois de dias_expirar_pendente a pendência já venceu, e a espera nunca valeria;
+--   sorteio_chance_max_pct: abaixo da chance, seria ignorado;
+--   dias_ampliar_sorteio: tem dois efeitos. Numa pendência, a espera até a chance virar 100%; depois de dias_expirar_pendente ela já
+--     venceu, e daí o máximo. Numa ocorrência aberta, o intervalo para perguntar de novo à mesma pessoa; aí o máximo é só proposta;
 --   sorteio_validade_min: a cota conta as últimas 24 h (1.440 min), e uma pergunta aberta impede as outras;
---   sorteio_max_dia: o mesmo teto de limite_vistos_dia, o maior limite diário por pessoa;
---   confirmacoes_para_resolver: 2 a 50 é a faixa que admin_definir_limiar sempre exigiu.
+--   sorteio_max_dia: o mesmo valor de limite_vistos_dia, o maior limite diário por pessoa.
 create function app.config_faixas() returns table (chave text, minimo numeric, maximo numeric, unidade text, rotulo text)
 language sql stable
 set search_path = public, app, extensions, pg_temp
@@ -121,6 +124,30 @@ begin
 end;
 $$;
 
+-- O valor de uma regra, conferido. As recusas de admin_config_salvar e de admin_config_previa_conserto são estas.
+create function app.config_valor(p_chave text, p_valor jsonb) returns numeric
+language plpgsql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  f record;
+  v numeric;
+begin
+  select * into f from app.config_faixas() c where c.chave = p_chave;
+  if not found then
+    raise exception 'chave_invalida' using detail = p_chave;
+  end if;
+  if jsonb_typeof(p_valor) is distinct from 'number' then
+    raise exception 'valor_invalido' using detail = p_chave;
+  end if;
+  v := (p_valor#>>'{}')::numeric;
+  if v <> trunc(v) or v not between f.minimo and f.maximo then
+    raise exception 'valor_invalido' using detail = p_chave;
+  end if;
+  return trunc(v);
+end;
+$$;
+
 -- ===== versões =====
 -- valores e metas: como tudo ficou depois desta versão (é o que "Recuperar versão anterior" carrega no rascunho).
 -- mudancas: [{tipo, chave | codigo+nivel+campo, rotulo, unidade, antes, depois}].
@@ -156,6 +183,48 @@ set search_path = public, app, extensions, pg_temp
 as $$ select max(c.versao) from app.config_versoes c $$;
 
 -- ===== efeitos =====
+-- O que a passada de confirmacoes_para_resolver acha e o que faz com cada ocorrência: a regra fica aqui, uma vez só, para a prévia
+-- (admin_config_previa_conserto) e o salvamento darem os mesmos números.
+create function app.elegiveis_para_resolver(p_limiar int) returns setof public.problemas
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select pr from public.problemas pr where pr.status = 'aberto' and app.confirmacoes_validas(pr.id, pr.ciclo_atual) >= p_limiar
+$$;
+
+-- 'resolver', 'analise' (só contas novas confirmaram) ou nulo (a equipe recusou, e ninguém confirmou depois).
+create function app.destino_resolucao(p_problema public.problemas) returns text
+language sql stable
+set search_path = public, app, extensions, pg_temp
+as $$
+  select case when p_problema.analise_recusada_em is not null and not app.contribuicao_apos_recusa(p_problema.id, 'resolucao') then null
+              when app.regra_conta_nova_ativa() and app.so_contas_novas(p_problema.id, 'resolucao') then 'analise'
+              else 'resolver' end
+$$;
+
+-- O mesmo de 20261216000400, com a escolha em app.destino_resolucao.
+create or replace function app.tentar_resolver(p_problema uuid) returns boolean
+language plpgsql
+set search_path = public, pg_temp
+as $$
+declare
+  v_destino text;
+begin
+  select app.destino_resolucao(pr) into v_destino from public.problemas pr where pr.id = p_problema;
+  if v_destino is null then
+    return false;
+  end if;
+  if v_destino = 'analise' then
+    update public.problemas set em_analise = true, analise_motivo = 'resolucao'
+     where id = p_problema and analise_motivo is distinct from 'verificacao';
+    return false;
+  end if;
+  update public.problemas set em_analise = false, analise_motivo = null where id = p_problema;
+  perform app.resolver(p_problema);
+  return true;
+end;
+$$;
+
 -- A passada de sempre depois de mudar confirmacoes_para_resolver: resolve os abertos que já têm confirmações bastantes, em
 -- ordem de id (a ordem de travas do resto do sistema). Os que só têm contas novas vão para a fila de análise.
 create function app.resolver_elegiveis(p_limiar int) returns jsonb
@@ -168,11 +237,7 @@ declare
   v_resolvidos int := 0;
   v_analise int := 0;
 begin
-  for v_id in
-    select pr.id from public.problemas pr
-     where pr.status = 'aberto' and app.confirmacoes_validas(pr.id, pr.ciclo_atual) >= p_limiar
-     order by pr.id
-  loop
+  for v_id in select e.id from app.elegiveis_para_resolver(p_limiar) e order by e.id loop
     -- trava e confere de novo: uma confirmação ou contestação pode ter chegado antes
     select * into v_pr from public.problemas pr where pr.id = v_id and pr.status = 'aberto' for update;
     if found and app.confirmacoes_validas(v_id, v_pr.ciclo_atual) >= p_limiar then
@@ -193,12 +258,13 @@ language sql volatile
 set search_path = public, app, extensions, pg_temp
 as $$ select null::bigint $$;
 
--- 1440 e 'min' -> '1.440 min', para a auditoria.
+-- 1440 e 'min' -> '1.440 min'; 1 e 'votos' -> '1 voto'. Para a auditoria.
 create function app.config_texto(p_valor numeric, p_unidade text) returns text
 language sql immutable
 set search_path = public, app, extensions, pg_temp
 as $$
-  select replace(to_char(p_valor, 'FM999,999,999,990'), ',', '.') || case p_unidade when '%' then '%' else coalesce(' ' || p_unidade, '') end
+  select replace(to_char(p_valor, 'FM999,999,999,990'), ',', '.') || case when p_unidade = '%' then '%'
+         else coalesce(' ' || case when p_valor <> 1 then p_unidade else case p_unidade when 'votos' then 'voto' when 'dias' then 'dia' when 'vezes' then 'vez' else p_unidade end end, '') end
 $$;
 
 -- ===== leitura =====
@@ -307,6 +373,28 @@ begin
 end;
 $$;
 
+-- Quantas ocorrências salvar este valor de confirmacoes_para_resolver resolveria agora, e quantas iriam para análise. Não grava nada.
+-- O valor de hoje dá zero, porque salvar o mesmo valor não faz nada. Mesmo limite de 5 s do impacto das metas.
+create function public.admin_config_previa_conserto(p_valor jsonb) returns jsonb
+language plpgsql stable security definer
+set search_path = public, app, extensions, pg_temp
+set statement_timeout = '5s'
+as $$
+declare
+  v_valor int;
+begin
+  perform app.exigir_permissao('configuracoes', 'r');
+  v_valor := app.config_valor('confirmacoes_para_resolver', p_valor);
+  if v_valor = app.cfg('confirmacoes_para_resolver') then
+    return '{"resolvidos": 0, "em_analise": 0}';
+  end if;
+  return (
+    select jsonb_build_object('resolvidos', count(*) filter (where x.destino = 'resolver'),
+                              'em_analise', count(*) filter (where x.destino = 'analise' and not x.em_analise))
+      from (select e.em_analise, app.destino_resolucao(e) as destino from app.elegiveis_para_resolver(v_valor) e) x);
+end;
+$$;
+
 -- ===== salvar =====
 -- p_valores {chave: número} e p_metas (o formato de admin_metas_ler) aceitam só o que muda; o que vier igual ao de hoje é
 -- ignorado. Devolve {versao, recalculo_id, publicados, resolvidos, em_analise}. publicados é sempre 0: nenhuma das 13 regras
@@ -331,7 +419,6 @@ declare
   v_efeito jsonb := '{"resolvidos": 0, "em_analise": 0}';
   k text;
   x jsonb;
-  f record;
 begin
   v_uid := app.exigir_permissao('configuracoes', 'w');
   if p_versao_esperada is null or coalesce(jsonb_typeof(p_valores), 'null') not in ('null', 'object') then
@@ -353,18 +440,8 @@ begin
   v_atuais := app.config_valores();
   if jsonb_typeof(p_valores) = 'object' then
     for k, x in select e.key, e.value from jsonb_each(p_valores) e loop
-      select * into f from app.config_faixas() c where c.chave = k;
-      if not found then
-        raise exception 'chave_invalida' using detail = k;
-      end if;
-      if jsonb_typeof(x) <> 'number' then
-        raise exception 'valor_invalido' using detail = k;
-      end if;
       continue when x = v_atuais->k;
-      if (x#>>'{}')::numeric <> trunc((x#>>'{}')::numeric) or (x#>>'{}')::numeric not between f.minimo and f.maximo then
-        raise exception 'valor_invalido' using detail = k;
-      end if;
-      v_novos := v_novos || jsonb_build_object(k, trunc((x#>>'{}')::numeric));
+      v_novos := v_novos || jsonb_build_object(k, app.config_valor(k, x));
     end loop;
   end if;
   if v_novos ?| array['sorteio_chance_pct', 'sorteio_chance_max_pct']
@@ -437,7 +514,10 @@ declare
   v_uid uuid;
   v_antigo numeric;
   v_id uuid;
+  v_em_analise boolean;
   v_mudou int := 0;
+  v_analise int := 0;
+  v_efeito jsonb;
 begin
   v_uid := app.exigir_permissao('configuracoes', 'w');
   if p_chave is null or p_chave not in ('relatos_para_publicar', 'confirmacoes_para_resolver')
@@ -467,20 +547,24 @@ begin
        order by pr.id
     loop
       -- trava e confere de novo: um relato concorrente pode ter publicado antes
-      perform 1 from public.problemas pr where pr.id = v_id and pr.status = 'pendente' for update;
+      select pr.em_analise into v_em_analise from public.problemas pr where pr.id = v_id and pr.status = 'pendente' for update;
       if found and app.relatores_validos(v_id, 1) >= p_valor then
         if app.tentar_publicar(v_id) then
           v_mudou := v_mudou + 1;
+        elsif not v_em_analise and (select pr.em_analise from public.problemas pr where pr.id = v_id) then
+          v_analise := v_analise + 1;
         end if;
       end if;
     end loop;
   else
-    v_mudou := (app.resolver_elegiveis(p_valor)->>'resolvidos')::int;
+    v_efeito := app.resolver_elegiveis(p_valor);
+    v_mudou := (v_efeito->>'resolvidos')::int;
+    v_analise := (v_efeito->>'em_analise')::int;
   end if;
 
   perform app.auditar(gen_random_uuid(), 'configuracao', 'configuracoes', 'config', p_chave, null,
                       jsonb_build_object('chave', p_chave, 'valor', v_antigo),
-                      jsonb_build_object('chave', p_chave, 'valor', p_valor, 'problemas_mudaram', v_mudou), p_motivo => null,
+                      jsonb_build_object('chave', p_chave, 'valor', p_valor, 'problemas_mudaram', v_mudou, 'Ocorrências enviadas para análise', v_analise), p_motivo => null,
                       p_contexto => jsonb_build_object('origem', 'funcao_antiga', 'funcao', 'admin_definir_limiar', 'rotulo', 'Limiar alterado'));
   return v_mudou;
 end;
@@ -488,9 +572,9 @@ $$;
 
 -- ===== grants =====
 revoke all on function app.config_faixas(), app.config_valores(), app.metas_atuais(), app.metas_linhas(jsonb), app.metas_resultantes(jsonb),
-  app.config_versao_nova(text, jsonb), app.config_versao_atual(), app.resolver_elegiveis(int), app.metas_mudaram(int), app.config_texto(numeric, text)
+  app.config_valor(text, jsonb), app.config_versao_nova(text, jsonb), app.config_versao_atual(), app.elegiveis_para_resolver(int), app.destino_resolucao(public.problemas), app.resolver_elegiveis(int), app.metas_mudaram(int), app.config_texto(numeric, text)
   from public, anon, authenticated;
-revoke all on function public.admin_config_ler(), public.admin_metas_ler(), public.admin_config_historico(int), public.admin_config_impacto(jsonb),
+revoke all on function public.admin_config_ler(), public.admin_metas_ler(), public.admin_config_historico(int), public.admin_config_impacto(jsonb), public.admin_config_previa_conserto(jsonb),
   public.admin_config_salvar(jsonb, jsonb, text, int, uuid) from public, anon;
-grant execute on function public.admin_config_ler(), public.admin_metas_ler(), public.admin_config_historico(int), public.admin_config_impacto(jsonb),
+grant execute on function public.admin_config_ler(), public.admin_metas_ler(), public.admin_config_historico(int), public.admin_config_impacto(jsonb), public.admin_config_previa_conserto(jsonb),
   public.admin_config_salvar(jsonb, jsonb, text, int, uuid) to authenticated;

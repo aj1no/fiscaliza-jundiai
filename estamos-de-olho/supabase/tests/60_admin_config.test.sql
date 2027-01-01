@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(202);
+select plan(226);
 
 -- Configurações (lote 09): as 13 regras e as metas, com faixas, versões e um salvamento que entra inteiro ou não entra.
 select tests.em('2026-12-22 15:30-03');
@@ -76,7 +76,7 @@ select ok((select relrowsecurity from pg_class where oid = 'app.config_versoes':
 
 -- ===== portão =====
 create temp table _rpc (n int, letra text, sql text);
-insert into _rpc values (1, 'R', 'select admin_config_ler()'), (2, 'R', 'select admin_metas_ler()'), (3, 'R', 'select admin_config_historico(30)'), (4, 'R', 'select admin_config_impacto(''[]'')'),
+insert into _rpc values (1, 'R', 'select admin_config_ler()'), (2, 'R', 'select admin_metas_ler()'), (3, 'R', 'select admin_config_historico(30)'), (4, 'R', 'select admin_config_impacto(''[]'')'), (6, 'R', 'select admin_config_previa_conserto(''2'')'),
   (5, 'W', format('select admin_config_salvar(''{"raio_presenca_m": 180}'', null, null, 0, %L)', gen_random_uuid()));
 select tests.foto() as f0 \gset
 select is(tests.chamar(null, sql), '42501', 'visitante sem execute: ' || sql) from _rpc order by n;
@@ -88,11 +88,11 @@ select is(tests.chamar('ler60', sql), 'sem_permissao', 'só R não salva') from 
 select is(tests.foto(), :'f0', 'as negativas não mudam nada, nem a auditoria');
 select ok(tests.chamar('ler60', sql) ~ '^[{[]', 'R basta: ' || sql) from _rpc where letra = 'R' order by n;
 select is(tests.foto(), :'f0', 'ler não muda nada');
-select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('admin_config_ler', 'admin_metas_ler', 'admin_config_historico', 'admin_config_impacto', 'admin_config_salvar')
-             and p.prosecdef and 'search_path=public, app, extensions, pg_temp' = any (p.proconfig)), 5, 'as cinco: security definer com search_path fixo');
-select is((select string_agg(p.proname, ' ') from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname ~ '^(config_|metas_|resolver_elegiveis|recalculo_|refazer_|nivel_antes)'
+select is((select count(*)::int from pg_proc p where p.pronamespace = 'public'::regnamespace and p.proname in ('admin_config_ler', 'admin_metas_ler', 'admin_config_historico', 'admin_config_impacto', 'admin_config_previa_conserto', 'admin_config_salvar')
+             and p.prosecdef and 'search_path=public, app, extensions, pg_temp' = any (p.proconfig)), 6, 'as seis: security definer com search_path fixo');
+select is((select string_agg(p.proname, ' ') from pg_proc p where p.pronamespace = 'app'::regnamespace and p.proname ~ '^(config_|metas_|resolver_elegiveis|elegiveis_para|destino_resolucao|recalculo_|refazer_|nivel_antes)'
              and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute'))), null, 'as internas: nenhum cliente executa');
-select ok((select 'statement_timeout=5s' = any (proconfig) from pg_proc where proname = 'admin_config_impacto'), 'impacto: limite de 5 s');
+select ok((select bool_and('statement_timeout=5s' = any (proconfig)) from pg_proc where proname in ('admin_config_impacto', 'admin_config_previa_conserto')), 'impacto e prévia: limite de 5 s');
 
 -- ===== leitura =====
 select tests.chamar('ler60', 'select admin_config_ler()')::jsonb as l \gset
@@ -198,6 +198,9 @@ select is((select (v.valores = z.valores and v.metas = z.metas)::text from app.c
 select is(tests.salvar('{"sorteio_chance_pct": 80, "sorteio_chance_max_pct": 80}')::jsonb->>'versao', '3', 'teto igual à chance é aceito');
 select is((tests.ultima()).depois, '{"Chance de sorteio": "80%", "Chance ampliada": "80%"}'::jsonb, 'auditoria: a porcentagem');
 
+select string_agg(app.config_texto(n, u), ', ' order by o) as textos from (values (1, 1, 'votos'), (2, 2, 'votos'), (3, 1, 'dias'), (4, 7, 'dias'), (5, 1, 'vezes'), (6, 5, 'vezes'), (7, 1, 'm'), (8, 1, 's'), (9, 1, 'min'), (10, 1, '%'), (11, 1, null)) x(o, n, u) \gset
+select is(:'textos'::text, '1 voto, 2 votos, 1 dia, 7 dias, 1 vez, 5 vezes, 1 m, 1 s, 1 min, 1%, 1', 'auditoria: singular e plural');
+
 -- ===== histórico =====
 select tests.chamar('ler60', 'select admin_config_historico()')::jsonb as h \gset
 select is((select string_agg(format('%s:%s:%s', x->>'versao', x->>'atual', x->>'inicial'), ' ' order by o) from jsonb_array_elements(:'h'::jsonb->'itens') with ordinality t(x, o)), '3:true:false 2:false:false 1:false:false 0:false:true', 'histórico: da mais nova à inicial');
@@ -232,16 +235,45 @@ select is(tests.salvar('{"confirmacoes_para_resolver": 4}')::jsonb - 'versao' - 
 select is(tests.salvar('{"raio_presenca_m": 150}')::jsonb - 'versao' - 'recalculo_id', '{"publicados": 0, "resolvidos": 0, "em_analise": 0}'::jsonb, 'outra regra não resolve nada');
 select is((tests.ultima()).depois, '{"Raio de presença": "150 m"}'::jsonb, 'auditoria: sem contagem quando a regra não resolve');
 select is(tests.sit(:'p2', :'p2b', :'p1', :'pn', :'pp'), 'aberto aberto aberto aberto pendente', 'antes de baixar');
-select is(tests.salvar('{"confirmacoes_para_resolver": 2}')::jsonb - 'versao' - 'recalculo_id', '{"publicados": 0, "resolvidos": 2, "em_analise": 1}'::jsonb, 'baixar para 2: a resposta diz quantas');
+-- mais três com duas confirmações: recusada sem nada depois, recusada com confirmação depois, e uma que já está na análise
+select tests.aberta(5200, 2, 0) as pr1 \gset
+select tests.aberta(5400, 2, 0) as pr2 \gset
+select tests.aberta(5600, 0, 2) as pr3 \gset
+update problemas set analise_recusada_em = '2026-12-21 13:00-03' where id = :'pr1';
+update problemas set analise_recusada_em = '2026-12-21 11:00-03' where id = :'pr2';
+update problemas set em_analise = true, analise_motivo = 'resolucao' where id = :'pr3';
+-- a prévia: os mesmos números do salvamento, sobre o mesmo estado, sem gravar
+create function tests.previa(p_valor text) returns text language sql volatile as $$ select tests.chamar('ler60', format('select admin_config_previa_conserto(%L)', p_valor)) $$;
+create function tests.previa_e_salvamento(p_valor int) returns table (previa jsonb, salvou jsonb) language plpgsql as $$
+begin
+  previa := tests.previa(p_valor::text);
+  begin
+    salvou := tests.salvar(jsonb_build_object('confirmacoes_para_resolver', p_valor))::jsonb - 'versao' - 'recalculo_id' - 'publicados';
+    raise exception 'desfaz' using errcode = 'P0099';
+  exception when sqlstate 'P0099' then null;
+  end;
+  return next;
+end; $$;
+select tests.foto() as f3 \gset
+select is(tests.previa('2')::jsonb, '{"resolvidos": 3, "em_analise": 1}'::jsonb, 'prévia de 2: quantas resolve e quantas vão para análise');
+select is(previa, salvou, 'prévia igual ao salvamento: ' || x) from unnest(array[2, 3, 5, 50]) x, tests.previa_e_salvamento(x) order by x;
+select is(tests.previa('4')::jsonb, '{"resolvidos": 0, "em_analise": 0}'::jsonb, 'prévia do valor de hoje: zero');
+select is(tests.previa(x), 'valor_invalido:confirmacoes_para_resolver', 'prévia recusa: ' || x) from unnest(array['1', '51', '2.5', '"2"', 'null', '[2]', '1e300']) x;
+select is(tests.chamar('ler60', 'select admin_config_previa_conserto(null)'), 'valor_invalido:confirmacoes_para_resolver', 'prévia recusa: sem valor');
+select is(tests.foto(), :'f3', 'a prévia não grava nada');
+select is(tests.salvar('{"confirmacoes_para_resolver": 2}')::jsonb - 'versao' - 'recalculo_id', '{"publicados": 0, "resolvidos": 3, "em_analise": 1}'::jsonb, 'baixar para 2: a resposta diz quantas');
+select is(tests.sit(:'pr1', :'pr2', :'pr3'), 'aberto resolvido aberto*', 'baixar para 2: a recusada só volta com confirmação nova; a que já estava na análise fica');
 select is(tests.sit(:'p2', :'p2b', :'p1', :'pn', :'pp'), 'resolvido resolvido aberto aberto* pendente', 'baixar para 2: só os que já tinham duas; só contas novas vai para análise');
-select is((tests.ultima()).depois, '{"Confirmar conserto": "2 votos", "Ocorrências resolvidas": 2, "Ocorrências enviadas para análise": 1}'::jsonb, 'auditoria: quantas');
+select is((tests.ultima()).depois, '{"Confirmar conserto": "2 votos", "Ocorrências resolvidas": 3, "Ocorrências enviadas para análise": 1}'::jsonb, 'auditoria: quantas');
 select is((select count(*)::int from pontos_lancamentos where problema_id = :'p2' and tipo = 'confirmacao'), 2, 'quem confirmou recebe os pontos');
 select is((select limiar_resolucao from ciclos where problema_id = :'p2'), 2, 'o ciclo guarda o limiar novo');
 
 -- ===== admin_definir_limiar: também vira versão =====
 select tests.versao() as v \gset
 select tests.aberta(10000, 3, 0) as p3 \gset
+select tests.aberta(10200, 0, 3) as p3n \gset
 select is(tests.chamar('dono60', 'select admin_definir_limiar(''confirmacoes_para_resolver'', 3)'), '1', 'limiar antigo: resolve como antes');
+select is((tests.ultima()).depois, '{"chave": "confirmacoes_para_resolver", "valor": 3, "problemas_mudaram": 1, "Ocorrências enviadas para análise": 1}'::jsonb, 'limiar antigo: a auditoria diz também quantas foram para análise');
 select is((select (versao, mudancas, ator_nome)::text from app.config_versoes order by versao desc limit 1), (:v + 1, '[{"tipo": "regra", "chave": "confirmacoes_para_resolver", "rotulo": "Confirmar conserto", "unidade": "votos", "antes": 2, "depois": 3}]'::jsonb, 'Quem salva')::text, 'limiar antigo: nova versão');
 select is(tests.salvar('{"raio_presenca_m": 180}', null, null, :v), 'versao_conflito', 'limiar antigo: quem editava recebe o conflito');
 select is(tests.chamar('dono60', 'select admin_definir_limiar(''confirmacoes_para_resolver'', 3)'), '0', 'limiar igual');
