@@ -765,9 +765,10 @@ A tela segue a do kit: as três abas, as 13 regras, os 13 emblemas, o rascunho c
 | Simulador, sorteio desligado | diz que não há perguntas e com quantos relatos o caso é publicado | no kit o sorteio está sempre ligado |
 | Revisão | quantas pessoas ganham e perdem nível e, se muda a confirmação de conserto, quantas ocorrências são resolvidas ou vão para análise. Se a conta não fica pronta, a tela diz e deixa salvar | salvar tem efeito real |
 | Depois de salvar metas | uma linha com o andamento do recálculo, até acabar | o kit recalcula na hora, no navegador |
-| Outra aba salvou | a frase do kit fica na tela, com "Recarregar", que traz os valores novos e mantém o que a pessoa mudou | no kit é só um aviso, e recarregar perde o rascunho |
+| As configurações mudaram no servidor | um aviso fica na tela, com "Recarregar", que traz os valores novos e mantém o que a pessoa mudou, restaurou ou recuperou. Descartar também traz os valores novos | no kit é só um aviso, e recarregar perde o rascunho |
 | "Recuperar versão anterior" | carrega os valores com que aquela versão ficou, e não aparece na versão em vigor | no kit carrega os de antes dela; a versão inicial, que aqui está na lista, não teria o que recuperar |
 | Histórico | a versão inicial entra na lista depois do primeiro salvamento; cada versão diz quem salvou | há equipe de verdade |
+| Salvamento sem resposta | a tela relê o servidor antes de dizer o que está em vigor | no kit salvar não depende da rede |
 | Unidades | concordam com o número: "1 voto" | no kit sai "1 votos" |
 | Sem permissão de alterar | campos parados, sem os botões, e a tela diz por quê. O simulador continua | o kit não tem permissões |
 | Trocar de emblema | redesenha só o lado direito | o foco do teclado não se perde |
@@ -783,25 +784,28 @@ Provisórios: o proprietário ainda não os viu.
 | Onde | Texto novo | No kit |
 |---|---|---|
 | Canto, sem mudanças | "Salvo no servidor" | "Somente neste navegador" |
+| Canto, sem resposta certa | "Salvando…", "Conferindo o que está em vigor…" e, num conflito depois de descartar, "Valores desatualizados" | não acontece |
 | Canto, sem permissão | "Seu acesso não inclui alterar as Configurações." | não tem permissões |
 | Ajuda de Chance ampliada | "Teto da chance dobrada: contas com mais de 30 dias e relato que já deu pontos." | "Teto para a chance dobrada nos casos antigos." |
-| Ajuda de Ampliar após | "Espera para a pendência ter 100% de chance e para perguntar de novo sobre um caso no mapa." | "Tempo de espera para aumentar a chance." |
+| Ajuda de Ampliar após | "Espera para a pendência ter 100% de chance e para perguntar de novo à mesma pessoa sobre um caso no mapa." | "Tempo de espera para aumentar a chance." |
 | Erro de faixa | "Use um inteiro de 1 a 500.", com os limites de cada campo | "Informe um inteiro positivo válido." |
 | Sorteio desligado, na seção | "O sorteio está desligado. Estas regras só valem quando ele for ligado, e isso não é feito pelo painel." | não acontece |
-| Simulador, publicação | "Sem respostas negativas, o caso seria publicado. Só com contas novas, iria antes para análise." | "Votos suficientes para publicação." |
+| Simulador, publicação | "Sem respostas negativas, o caso seria publicado. Se só contas novas relataram, pode ir antes para análise." | "Votos suficientes para publicação." |
 | Simulador, chance | "Chance de sorteio de 50%, ou de 75% para contas com mais de 30 dias e relato que já deu pontos." | "Chance de sorteio de 50%." |
-| Simulador, conserto | "Conserto confirmado. Só com contas novas, iria antes para análise." | "Conserto confirmado." |
-| Simulador, sorteio desligado | "O sorteio está desligado: o caso é publicado com N relatos." e "O sorteio está desligado: não há perguntas nem votos." | não acontece |
-| Perguntas | "Como as perguntas estão funcionando", "Sorteio ligado. Perguntas dos últimos 30 dias.", "Geradas", "Exibidas", "Respondidas", "Dispensadas", "Vencidas", "Exibidas: contadas a partir desta versão do app." | não tem; os nomes e a nota são os da tela anterior |
+| Simulador, conserto | "Conserto confirmado. Se só contas novas confirmaram, pode ir antes para análise." | "Conserto confirmado." |
+| Simulador, sorteio desligado | "O sorteio está desligado: o caso é publicado com N relatos. Se só contas novas relataram, pode ir antes para análise." e "O sorteio está desligado: não há perguntas nem votos." | não acontece |
+| Perguntas | "Como as perguntas estão funcionando", "Sorteio ligado. Perguntas dos últimos 30 dias.", "Geradas", "Exibidas", "Respondidas", "Dispensadas", "Vencidas" | não tem; os nomes são os da tela anterior |
 | Emblemas | "Pessoas em cada nível: N sem nível, N no nível 1, N no nível 2 e N no nível 3."; no de etapa única, "N sem a conquista e N com ela."; "carregando…" e "indisponível agora." | não tem |
-| Revisão | "As regras valem para todo o app assim que forem salvas. Os níveis dos emblemas são recalculados aos poucos." | "As regras valem apenas nesta prévia. Os níveis dos perfis serão recalculados ao abrir a Comunidade." |
+| Revisão | "As regras passam a valer ao salvar." ou, só com metas, "As metas passam a valer ao salvar."; com raio, precisão ou validade da localização, "Quem já está com o app aberto pode seguir com a regra antiga por um tempo."; com metas, "Os níveis dos emblemas são recalculados aos poucos." | "As regras valem apenas nesta prévia. Os níveis dos perfis serão recalculados ao abrir a Comunidade." |
 | Revisão, botão | "Salvar alterações" | "Salvar neste navegador" |
-| Revisão, regras de voto | "Os casos de hoje não são reavaliados: a regra de votos vale a partir da próxima resposta." | não avisa |
+| Revisão, regras de voto | "Salvar não reavalia os casos de hoje: a regra de votos entra na próxima avaliação de cada um." | não avisa |
 | Revisão, impacto | "Calculando o impacto…", "12 pessoas ganham · 1 pessoa perde", "Ninguém ganha nem perde nível agora.", "Impacto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
 | Revisão, conserto | "Contando os consertos…", "Ao salvar, 1 ocorrência é resolvida e 2 vão para análise.", "Ao salvar, nenhuma ocorrência de hoje muda de situação.", "Prévia do conserto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
+| Salvar sem resposta certa | "Não foi possível confirmar se as alterações foram salvas.", o botão "Conferir agora" e, quando o servidor mostra que não salvou, "As alterações não foram salvas. Tente de novo." | não acontece |
 | Depois de salvar | "Configurações salvas" e, com consertos, "2 ocorrências resolvidas e 1 enviada para análise." | "Configurações salvas neste navegador" |
-| Recálculo | "Os níveis dos emblemas começam a ser recalculados em até 1 minuto.", "Recalculando os níveis dos emblemas: 110 de 320 contas conferidas.", "O recálculo dos níveis parou em 110 de 320 contas. O servidor tenta de novo a cada minuto.", "Níveis dos emblemas recalculados: 320 contas conferidas." | não tem |
-| Conflito | o botão "Recarregar", depois da frase do kit | só a frase |
+| Recálculo | "Os níveis dos emblemas começam a ser recalculados em até 1 minuto.", "Recalculando os níveis dos emblemas: 110 de 320 contas conferidas.", "O recálculo dos níveis parou em 110 de 320 contas. O servidor tenta de novo a cada minuto.", "Níveis dos emblemas recalculados: 320 contas conferidas.", "Andamento do recálculo indisponível agora. O painel continua tentando." | não tem |
+| Conflito | "As configurações mudaram enquanto você editava. Recarregue antes de salvar." e o botão "Recarregar" | "Outra aba salvou alterações. Recarregue antes de editar." |
+| Histórico, versão com uma regra que o painel não muda | "A recuperação não inclui "Relatos para publicar sem sorteio": o painel não muda essa regra." | não acontece |
 | Histórico | "Últimas 30 versões salvas." e "Valores iniciais" | "Últimas 30 versões salvas neste navegador." |
 | Recusas do servidor | "Uma destas regras não pode ser mudada pelo painel. Recarregue a página.", "Um dos valores está fora do limite. Confira os campos e tente de novo.", "As metas de um dos emblemas não valem. Confira os níveis e tente de novo.", "Escreva o motivo com até 180 caracteres.", "Estes valores já estão em vigor. Nada foi salvo." | não tem |
 
@@ -814,7 +818,7 @@ O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas,
 | `salvo-no-servidor` | texto | 26, 27 e 37 | não é mais "neste navegador" |
 | `ajuda-chance-ampliada`, `ajuda-ampliar-apos` | texto | 26 e, atrás do diálogo, 28 | a regra do servidor é outra |
 | `pessoas-em-cada-nivel` | layout | 27 e 37 | D21: uma linha a mais, com os números da semente |
-| `consequencia-de-salvar`, `salvar-no-servidor` | texto | 28 | salvar vale para todo o app |
+| `consequencia-de-salvar`, `salvar-no-servidor` | texto | 28 | salvar vale para o app de verdade |
 
 Valem também o menu e a contagem das outras telas. Fora disso há uma região só, `bloco-das-perguntas`: o bloco do D21, fechado, na 26, e a borda de cima dele, desfocada atrás do diálogo, na 28. O resto das quatro telas tem 0 px de diferença nos dois temas.
 
