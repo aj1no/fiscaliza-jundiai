@@ -110,4 +110,3 @@
 .r-part+.r-nota,select+.r-nota{margin-top:0}
 .report-editor>.r-nota:last-child{margin-top:12px}
 .r-choose>div small{display:block;padding:8px;color:var(--mute);line-height:1.5}
-#r-msg button{text-decoration:underline;text-underline-offset:3px}

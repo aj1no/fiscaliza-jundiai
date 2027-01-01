@@ -649,12 +649,18 @@ A tela segue a do kit: quatro modelos, sete seções, quatro mapas, prévia ao v
 | Embaixo do mapa de bairros | uma linha com o crédito dos contornos | a fonte deles não é a do mapa de fundo |
 | Mapa de resolução | não pode ser escolhido com uma situação só | a taxa precisa de todas as situações |
 | Mapa que não veio inteiro | "Mapa indisponível." e nada se baixa | o kit podia entregar um mapa pela metade |
-| Sem acesso ao Mapa | a tabela de bairros entra no lugar dele, com uma frase | R103 |
+| Sem acesso ao Mapa, também se ele cair com a tela aberta | a tabela de bairros entra no lugar dele, com uma frase | R103 |
 | Sem acesso a Ocorrências | o Excel vai sem a planilha delas, e a tela diz | R103 |
 | Excel, latitude e longitude | sete casas, como no banco, e só para quem tem o Mapa | o kit escreve a conta inteira |
 | Excel, taxa e tempo médio | arredondados pelo servidor, com uma casa | os mesmos números da folha |
-| Excel, textos que parecem fórmula | ganham um apóstrofo na frente | segurança de quem abre |
-| Ao gerar | os números são lidos outra vez; se as ocorrências não fecharem com os totais, nada é entregue | R99 |
+| Excel, textos que parecem fórmula | saem como foram digitados: a célula é de texto, e o Excel não a calcula. O apóstrofo continua só no CSV | no kit também não há apóstrofo |
+| Excel, datas | formato `dd/mm/aaaa`, fixo; o kit usa o formato 14, que muda com o idioma do Excel | a data sai igual para todo mundo |
+| Comparação sem base | some o "Anterior · Histórico insuficiente" do canto; a frase de baixo diz o motivo | a mesma coisa dita duas vezes, e sem o motivo verdadeiro |
+| Período de um dia | uma data só, e "1 dia" no singular | no kit sai "22/12/2026 a 22/12/2026" e "1 dias" |
+| Folhas sem os indicadores | quando há expiradas, uma linha no pé diz quantas são | sem ela, "Recebidas" incluiria expiradas sem avisar |
+| Observação com mais de doze linhas | vira texto corrido, inteira | passava do fim da folha |
+| Mapa que não veio | a folha diz "Mapa indisponível."; no kit continua "Preparando mapa…" | o texto seria falso |
+| Ao gerar | os números são lidos outra vez; se as ocorrências não fecharem com os totais em quatro leituras, nada é entregue | R99 |
 | Categorias | os nomes do aplicativo ("Árvore (queda/risco/poda)", "Outros") | os do kit são outros |
 
 ### Textos novos
@@ -671,7 +677,7 @@ Provisórios: o proprietário ainda não os viu.
 | Planilha Resumo, Fonte | "Juntos de Olho · Sem ocorrências recusadas" | "Juntos de Olho · Dados simulados · Sem relatos recusados" |
 | Planilha Resumo | linhas "Gerado em" e, quando há, "Expiradas" | não tem |
 | Comparação sem base | "Sem comparação." e o motivo | "Não há um período anterior completo para comparar." |
-| Indicadores, com expiradas | "Recebidas inclui N expiradas sem confirmação." e, se for o caso, "No período anterior, N." | não tem expiradas |
+| Indicadores, pé das outras folhas e planilhas, com expiradas | "Recebidas inclui N expiradas sem confirmação." e, na comparação, "No período anterior, N." ou, só com as de antes, "No período anterior, recebidas inclui N expiradas sem confirmação." | não tem expiradas |
 | Já usado em outras telas. Com uma situação escolhida | "A taxa inclui todas as situações." | não avisa |
 | Embaixo do mapa | "N ocorrências sem bairro ficaram fora do mapa." ou "… de bairro sem contorno …" | no kit toda ocorrência tem bairro |
 | Embaixo do mapa | "Bairros: " e o crédito dos contornos | não tem |
@@ -679,6 +685,7 @@ Provisórios: o proprietário ainda não os viu.
 | Tabela longa | "Análise por bairro (continuação)" | a tabela não continua |
 | Editor, sem o Mapa | "Seu acesso não inclui o Mapa: a tabela de bairros entra no lugar dele." | não tem permissões |
 | Editor, sem Ocorrências | "Seu acesso não inclui Ocorrências: o Excel sai sem a planilha com a lista delas." | não tem permissões |
+| Ao baixar, se as ocorrências não fecharem com os totais | "Os totais e a lista de ocorrências não fecharam entre si. Nada foi baixado. Tente de novo." | não confere |
 | Ao baixar, se o mapa falhar | "O mapa não pôde ser desenhado. Nada foi baixado. Tente de novo." | não falha |
 | Ao carregar | "Carregando…", "Não foi possível carregar os bairros." | não espera resposta |
 | Recorte com bairro que saiu da lista | "Bairro selecionado" | não acontece |
