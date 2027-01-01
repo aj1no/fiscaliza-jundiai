@@ -1,17 +1,33 @@
 import maplibregl from 'maplibre-gl'
 import { Protocol, PMTiles, FileSource } from 'pmtiles'
-const protocol = new Protocol()
 const arquivo = globalThis.atlasLocal
   ? 'jundiai.pmtiles'
   : new URL('jundiai.pmtiles', document.baseURI).href
+let embutido
 if (globalThis.atlasLocal) {
   const bytes = Uint8Array.from(atob(globalThis.atlasLocal.pm), (s) =>
     s.charCodeAt(0),
   )
   delete globalThis.atlasLocal.pm
-  protocol.add(new PMTiles(new FileSource(new File([bytes], arquivo))))
+  embutido = new PMTiles(new FileSource(new File([bytes], arquivo)))
 }
-maplibregl.addProtocol('pmtiles', protocol.tile)
+const criarLeitor = () => {
+  const p = new Protocol()
+  if (embutido) p.add(embutido)
+  return p
+}
+let leitor = criarLeitor()
+// O pmtiles guarda até a leitura que falhou, e todo mapa aberto depois repetiria o erro até recarregar a página.
+// Troca o leitor só nessa hora, também se o mapa já saiu da tela: nada é pedido de novo até alguém abrir um mapa.
+maplibregl.addProtocol('pmtiles', async (pedido, cancelar) => {
+  const meu = leitor
+  try {
+    return await meu.tile(pedido, cancelar)
+  } catch (e) {
+    if (e?.name !== 'AbortError' && meu === leitor) leitor = criarLeitor()
+    throw e
+  }
+})
 export const origem = [-46.8858, -23.189]
 export const limite = [
   [-47.03, -23.33],

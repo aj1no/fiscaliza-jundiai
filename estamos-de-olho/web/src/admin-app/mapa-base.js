@@ -2,7 +2,6 @@
 // sob demanda (telas/mapa.js e mapa-mini.js): o MapLibre fica fora do JS inicial do painel.
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
-import { Protocol } from 'pmtiles'
 import { criarMapa as criarMapaDoApp } from '../v5/base.js'
 import { estiloCidade } from '../v5/cartografia.js'
 import { desenharPinos } from '../v5/pinos.js'
@@ -22,14 +21,10 @@ const link = (texto, href) => {
   return a
 }
 
-// O pmtiles guarda até a leitura do cabeçalho que falhou: sem um leitor novo, todo mapa aberto depois repete o erro até recarregar a página.
-const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
-// Todo mapa do painel nasce aqui: o que falhar numa leitura não estraga o próximo. Também ao sair: quem sai no meio da carga não fica sabendo
-// se a leitura falhou depois.
+// Todo mapa do painel nasce aqui. A leitura que falha não estraga o próximo: v5/base.js troca o leitor.
 function criarMapa(caixa, opcoes) {
   const m = criarMapaDoApp(caixa, opcoes)
-  m.on('error', (e) => { console.error(e.error); esquecerCartografia() })
-  m.on('remove', esquecerCartografia)
+  m.on('error', (e) => console.error(e.error))
   return m
 }
 

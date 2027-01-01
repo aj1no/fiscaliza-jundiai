@@ -51,7 +51,7 @@ export function criarCaptura({ raiz, importar = () => import('../mapa-base.js') 
         fim = true
         clearTimeout(prazo)
         try { fn() } catch (e) { falhar(e) }
-        mapa?.remove() // largado ou com falha, é aqui que a leitura guardada do mapa de fundo é esquecida (mapa-base.js)
+        mapa?.remove()
         caixa.remove()
       }
       const falha = () => encerrar(() => falhar(new Error('mapa indisponível')))

@@ -89,7 +89,7 @@ describe('criarCaptura', () => {
     await abrir(mapas[1])
     expect(await outra).toMatchObject({ width: 1424 })
   })
-  it('a captura que falhou e a largada no meio da carga tiram o mapa antes de outra começar: é ao sair que a leitura guardada é esquecida (mapa-base.js)', async () => {
+  it('a captura que falhou e a largada no meio da carga tiram o mapa antes de outra começar', async () => {
     const c = criarCaptura({ raiz, importar })
     c.pedir('a', AREAS).catch(() => {})
     await assentar()
