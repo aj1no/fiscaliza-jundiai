@@ -88,6 +88,10 @@ import {
   CalendarClock,
   Sheet,
   RotateCcw,
+  Save,
+  FlaskConical,
+  Shuffle,
+  HardDrive,
 } from 'lucide'
 
 const MAPA = {
@@ -177,6 +181,10 @@ const MAPA = {
   'calendar-clock': CalendarClock,
   'sheet': Sheet,
   'rotate-ccw': RotateCcw,
+  'save': Save,
+  'flask-conical': FlaskConical,
+  'shuffle': Shuffle,
+  'hard-drive': HardDrive,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

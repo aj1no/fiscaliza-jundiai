@@ -25,3 +25,20 @@ describe('consulta que passou do tempo do servidor', () => {
     await expect(d.rpc('admin_recorrencias')).rejects.toMatchObject({ codigo: 'tempo_esgotado', message: 'O servidor demorou demais para responder. Tente de novo.' })
   })
 })
+
+describe('códigos das Configurações', () => {
+  it.each([
+    ['chave_invalida', 'Uma destas regras não pode ser mudada pelo painel. Recarregue a página.'],
+    ['valor_invalido', 'Um dos valores está fora do limite. Confira os campos e tente de novo.'],
+    ['meta_invalida', 'As metas de um dos emblemas não valem. Confira os níveis e tente de novo.'],
+    ['motivo_longo', 'Escreva o motivo com até 180 caracteres.'],
+    ['nada_mudou', 'Estes valores já estão em vigor. Nada foi salvo.'],
+  ])('%s tem texto próprio', async (codigo, texto) => {
+    const d = criarDados({ cliente: { rpc: () => Promise.resolve({ error: { message: codigo } }) } })
+    await expect(d.rpc('admin_config_salvar')).rejects.toMatchObject({ codigo, message: texto })
+  })
+  it('o conflito da Equipe continua com o texto dela', async () => {
+    const d = criarDados({ cliente: { rpc: () => Promise.resolve({ error: { message: 'versao_conflito' } }) } })
+    await expect(d.rpc('admin_equipe_salvar')).rejects.toMatchObject({ message: 'A equipe mudou em outra aba. Recarregue para continuar.' })
+  })
+})
