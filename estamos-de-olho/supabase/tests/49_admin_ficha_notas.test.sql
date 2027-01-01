@@ -215,10 +215,10 @@ create temp table alcance as
   )
   select tabela, esquema, nome from a;
 select is((select array_agg(nome order by nome) from alcance where esquema = 'public' and tabela = 'admin_notas'),
-          array['admin_nota_adicionar', 'admin_ocorrencia_ficha'],
+          array['admin_auditoria_ficha', 'admin_nota_adicionar', 'admin_ocorrencia_ficha'],
           'notas: só a RPC que as grava e a ficha chegam a elas, mesmo por outra função (a exportação, não)');
 select is((select array_agg(nome order by nome) from alcance where esquema = 'public' and tabela = 'admin_acompanhamentos'),
-          array['admin_acompanhar', 'admin_exportar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
+          array['admin_acompanhar', 'admin_auditoria_ficha', 'admin_exportar', 'admin_ocorrencia_ficha', 'admin_ocorrencia_vizinhas', 'admin_ocorrencias_listar'],
           'acompanhamentos: só as RPCs do painel que mostram os de quem pede');
 
 -- ===== acompanhar =====
