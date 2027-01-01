@@ -711,17 +711,22 @@ O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúd
 | Onde | Texto novo | No kit |
 |---|---|---|
 | Moderação, pendências | "N pendências de qualquer data. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas." | "N ocorrências de … a …. Todos os filtros ativos…" |
+| Moderação, pendências, sem o número (a lista ainda não carregou) | "Pendências de qualquer data. Todos os filtros ativos…" | idem |
 | Moderação, histórico | "N decisões de … a …. Todos os filtros ativos…" | idem |
+| Moderação, histórico, sem o número | "Decisões de … a …. Todos os filtros ativos…" | idem |
 | Moderação, nota | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8…" | "Base fictícia, sem dados pessoais. CSV em UTF-8…" |
-| Penalidades, nota | "Inclui apelido e número da conta. Os motivos saem como a equipe os escreveu. CSV em UTF-8…" | idem |
+| Penalidades, nota | "Inclui apelido, número da conta e os motivos escritos pela equipe. CSV em UTF-8…" | idem |
+| Penalidades, sem o número | "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões." | sempre com o número |
 | Moderação, lista sem exportação | "Esta lista não tem exportação. Volte às pendências para exportar." | não tem essa lista |
 | Colunas do arquivo | "Data do alerta ou do registro", "Apelido", "Decisão da equipe" | não tem |
 
 A frase das Penalidades ("N penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões.") é a do kit.
 
+**Bairro no JSON:** o arquivo diz o nome. Se os nomes não carregaram, o número vai no campo `bairro_id`, e não no lugar do nome. Vale para todas as áreas, como já era na Comunidade.
+
 ### Mapa de fundo que não voltava
 
-Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte. O conserto é um só, em `mapa-base.js`, e vale para todos os mapas do painel. Não há texto novo na tela. O app dos moradores tem o mesmo defeito e não foi mudado: ver `pendencias.md`.
+Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte, também para quem saiu da tela no meio da carga. O conserto é um só, em `mapa-base.js`, e vale para todos os mapas do painel. Não há texto novo na tela. O app dos moradores tem o mesmo defeito e não foi mudado: ver `pendencias.md`.
 
 ### Pares 24 e 25
 
@@ -731,7 +736,7 @@ O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas,
 |---|---|---|---|
 | `sem-etiqueta-na-folha` | dado | 24 | sai "DADOS SIMULADOS" |
 | `contornos-no-relatorio` | dado | 24 | os contornos que o servidor entrega, como nas telas 05 e 06 |
-| `mapa-ja-enquadrado` | estado | 24 | o kit abre o mapa noutro lugar e um nome de bairro às vezes fica com o espaçamento de antes |
+| `mapa-ja-enquadrado` | estado | 24 | o kit abre o mapa noutro lugar e um nome de bairro às vezes fica com o espaçamento de antes. Confirmado pelo controlador do lote; o proprietário ainda não o viu |
 | `secao-da-evolucao`, `evolucao-na-folha`, `maior-bairro-da-folha`, `tipos-na-folha`, `bairros-na-folha` | texto, e dado numa palavra solta | 24 e 25 | D24, à espera do proprietário |
 | `rodape-da-folha` | texto | 24 e 25 | no lugar de "Dados simulados", à espera do proprietário |
 | `credito-na-folha` | dado | 24 | a linha com o crédito dos contornos, à espera do proprietário |
@@ -744,4 +749,4 @@ Valem também os ajustes já usados nas outras telas (menu, contagem, pontos e b
 
 ### Conferência independente dos arquivos
 
-`npm run admin-v1:arquivos` baixa o PDF e o Excel pela tela em nove casos e passa cada par por `conferir-arquivos.py`, que os lê sem o ExcelJS nem o código do painel. Ele compara tudo com a resposta do servidor e conta de novo, a partir das linhas, os totais por bairro, categoria, situação, intervalo e horário. Com `KIT`, compara também a estrutura com a do `Panorama.xlsx` do kit: as planilhas e a ordem delas, cabeçalhos, larguras, painel congelado e formatos. As diferenças aceitas são as da parte B.
+`npm run admin-v1:arquivos` baixa o PDF e o Excel pela tela em nove casos e passa cada par por `conferir-arquivos.py`, que os lê sem o ExcelJS nem o código do painel. Ele compara tudo com a resposta do servidor e conta de novo, a partir das linhas, os totais por bairro, categoria, situação, intervalo e horário. Com `KIT`, compara também a estrutura com a do `Panorama.xlsx` do kit: as planilhas e a ordem delas, cabeçalhos, larguras, painel congelado e formatos. As diferenças aceitas são as da parte B. As planilhas das seções pedidas e a Ocorrências são exigidas: a falta de uma delas só é aceita quando o caso diz (`--sem-bairros`, `--sem-ocorrencias`). Os filtros do Resumo são conferidos pelo nome, e cada página do PDF tem de ser a mesma imagem do Excel, ponto a ponto.
