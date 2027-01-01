@@ -181,6 +181,31 @@
       "revisar-regras": [
         {"id": "consequencia-de-salvar", "tipo": "texto", "motivo": "Aprovado pelo proprietário em 01/01/2027: Sai \"apenas nesta prévia\" e \"ao abrir a Comunidade\": salvar muda a regra do app. O raio também é conferido no aparelho do morador, com o valor de quando o app abriu a tela.", "arquivo": "configuracoes.js", "de": "'<div class=\"cfg-review\"><p>As regras valem apenas nesta prévia. Os níveis dos perfis serão recalculados ao abrir a Comunidade.</p>'", "para": "'<div class=\"cfg-review\"><p>As regras passam a valer ao salvar. Quem já está com o app aberto pode seguir com a regra antiga por um tempo.</p>'"},
         {"id": "salvar-no-servidor", "tipo": "texto", "motivo": "Aprovado pelo proprietário em 01/01/2027: Sai \"Salvar neste navegador\": salva no servidor. O rótulo é o do botão do cabeçalho.", "arquivo": "configuracoes.js", "de": "'<label>Motivo (opcional)<input id=\"cfg-reason\" maxlength=\"180\" placeholder=\"Por que mudar essas regras?\"></label><button class=\"primary\" id=\"cfg-confirm\">Salvar neste navegador</button></div>'", "para": "'<label>Motivo (opcional)<input id=\"cfg-reason\" maxlength=\"180\" placeholder=\"Por que mudar essas regras?\"></label><button class=\"primary\" id=\"cfg-confirm\">Salvar alterações</button></div>'"}
+      ],
+      "previa": [
+        {"id": "sem-atalho-para-estatisticas", "tipo": "dado", "motivo": "Quem não vê as Estatísticas não tem os atalhos \"Ver todas\" e \"Ver todos\" para elas (divergencias.md, lote 10): no kit eles aparecem e levam a \"Área indisponível\".", "arquivo": "dash.js", "de": "max===5?link(k==='c'?'Ver todas':'Ver todos','estatisticas'):''", "para": "''"}
+      ],
+      "decisoes": [
+        {"id": "sem-acoes-locais", "tipo": "layout", "motivo": "Filtro de simulação do kit (\"Só ações locais\"): o painel só tem ações do servidor.", "arquivo": "historico.js", "de": "'<div class=\"au-grid\"><section class=\"box au-stream\"><div class=\"row\"><h2>Atividades <span id=\"au-count\"></span></h2><label class=\"au-local\"><input type=\"checkbox\" id=\"au-local\">Só ações locais</label></div><div id=\"au-events\"></div><div class=\"row au-nav\"></div></section><section class=\"box au-detail\" aria-label=\"Detalhes da atividade\"></section></div><p class=\"au-foot\">Histórico deste navegador. Os exemplos são ilustrativos. As consultas e exportações locais são registradas a partir desta versão. A prévia “Ver como” não gera ações em nome de outra pessoa.</p>'", "para": "'<div class=\"au-grid\"><section class=\"box au-stream\"><div class=\"row\"><h2>Atividades <span id=\"au-count\"></span></h2></div><div id=\"au-events\"></div><div class=\"row au-nav\"></div></section><section class=\"box au-detail\" aria-label=\"Detalhes da atividade\"></section></div><p class=\"au-foot\">Histórico deste navegador. Os exemplos são ilustrativos. As consultas e exportações locais são registradas a partir desta versão. A prévia “Ver como” não gera ações em nome de outra pessoa.</p>'"},
+        {"id": "filtro-sem-acoes-locais", "tipo": "dado", "motivo": "Sem a caixa \"Só ações locais\", o filtro não a consulta.", "arquivo": "historico.js", "de": "(!$('#au-local').checked||!e.demo)&&", "para": ""},
+        {"id": "sem-etiqueta-exemplo", "tipo": ["dado", "layout"], "motivo": "Etiquetas \"Exemplo\" e \"Local\" do kit: rótulos de simulação.", "arquivo": "historico.js", "de": "'<span class=\"au-tag\">'+(e.demo?'Exemplo':'Local')+'</span>'", "para": "''"},
+        {"id": "decisao-sem-exemplo", "tipo": "dado", "motivo": "\"· Exemplo\" no nome da decisão: rótulo de simulação.", "arquivo": "historico.js", "de": "'<b>'+title+(e.demo?' · Exemplo':'')+'</b><small>'", "para": "'<b>'+title+'</b><small>'"},
+        {"id": "ocorrencia-da-decisao", "tipo": "dado", "motivo": "Dado: cada decisão abre uma ocorrência que existe na semente (equipe-kit.mjs, DECIDIDAS), no lugar das três que só existem no histórico do kit.", "arquivo": "historico.js", "de": "samples.set(id,{id,c,b,user,pt:source.pt,i,s:id==='JO-30835'?3:0,initial:{s:1,flag:false},flag:false,days:null})", "para": "samples.set(id,{...cases.find(x=>x.id===id),...(id==='JO-43747'?{s:3}:{})})"},
+        {"id": "protocolo-30842", "tipo": "dado", "motivo": "Dado: o protocolo da ocorrência da semente que esta decisão abre.", "arquivo": "historico.js", "de": "JO-30842", "para": "JO-43638", "vezes": 2},
+        {"id": "protocolo-30835", "tipo": "dado", "motivo": "Dado: o protocolo da ocorrência da semente que esta decisão abre.", "arquivo": "historico.js", "de": "JO-30835", "para": "JO-43747", "vezes": 2},
+        {"id": "protocolo-30785", "tipo": "dado", "motivo": "Dado: o protocolo da ocorrência da semente que esta decisão abre.", "arquivo": "historico.js", "de": "JO-30785", "para": "JO-43326", "vezes": 2},
+        {"id": "decisao-na-linha-do-tempo", "tipo": "dado", "motivo": "Na aba Histórico, a data da decisão sai como a dos outros eventos da ficha (dia · hora), sem os segundos.", "arquivo": "historico.js", "de": "'<div class=\"event\">'+content+'<p>'", "para": "'<div class=\"event\">'+content.replace(/, (\\d\\d:\\d\\d):\\d\\d/,' · $1')+'<p>'"},
+        {"id": "nome-do-dono", "tipo": "texto", "motivo": "Nome real do dono (a conta dono de teste), no lugar do nome fixo do kit.", "arquivo": "administradores.js", "de": "['owner','Rodolfo','','Proprietário']", "para": "['owner','Dono Teste','','Proprietário']"}
+      ],
+      "ficha-da-decisao": [
+        {"id": "seta-de-voltar", "tipo": "estado", "motivo": "O kit escreve o botão depois de desenhar os ícones, e a seta de \"Voltar ao histórico\" não aparece. Aqui ela é desenhada, como em \"Voltar ao perfil\".", "arquivo": "dash.js", "de": "$('#back-member').innerHTML=icon('arrow-left')+'Voltar ao histórico'", "para": "$('#back-member').innerHTML=icon('arrow-left')+'Voltar ao histórico';icons()"},
+        {"id": "acompanhar-na-decisao", "tipo": "estado", "motivo": "O kit só esconde o marcador nos exemplos dele. Numa decisão de verdade ele aparece, no kit e aqui.", "arquivo": "dash.js", "de": "if(event.demo)sheet.querySelector('.mark').hidden=true", "para": ""},
+        {"id": "autor-da-decisao", "tipo": "dado", "motivo": "Dado: o número da conta que fez o relato é o do servidor.", "arquivo": "dash.js", "de": "'Relato original · Conta #'+x.user", "para": "'Relato original · Conta #'+{'JO-43638':'18257e46','JO-43747':'55c6649e'}[x.id]"},
+        {"id": "ponto-do-relato", "tipo": "texto", "motivo": "Sai \"Ponto simulado\": rótulo de simulação. O ponto é o do relato.", "arquivo": "dash.js", "de": "'</p><div id=\"smallmap\"></div><small>GeoJundiaí · © OpenStreetMap · Ponto simulado</small>'", "para": "'</p><div id=\"smallmap\"></div><small>GeoJundiaí · © OpenStreetMap</small>'"}
+      ],
+      "historico-da-recusada": [
+        {"id": "autor-no-historico", "tipo": "texto", "motivo": "A aba Histórico diz quem enviou o relato (divergencias.md, \"Vários relatos\").", "arquivo": "dash.js", "de": "'Registro criado e enviado para validação.')+(x.initial.s===1?", "para": "'Registro criado e enviado para validação. Enviado por conta_280 · Conta #55c6649e.')+(x.initial.s===1?"},
+        {"id": "sem-validacao-na-recusada", "tipo": "dado", "motivo": "\"Em validação\" é a situação de agora, no fim da lista, e não um evento: a ocorrência recusada não a tem mais.", "arquivo": "dash.js", "de": "(x.initial.s===1?step(x.i,'Em validação'", "para": "(x.s===3?'':x.initial.s===1?step(x.i,'Em validação'"}
       ]
     },
     "telas": {
@@ -212,6 +237,9 @@
       "26-validacao": ["menu", "contagem", "configuracoes"],
       "27-metas": ["menu", "contagem", "configuracoes", "metas-dos-emblemas"],
       "28-revisar": ["menu", "contagem", "configuracoes", "revisar-regras"],
+      "31-ver-como": ["menu", "contagem", "geral", "previa"],
+      "33-aprovacao": ["menu", "contagem", "decisoes", "ficha-da-decisao", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha"],
+      "34-recusa": ["menu", "contagem", "decisoes", "ficha-da-decisao", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha", "historico-da-recusada"],
       "35-geral-escuro": ["menu", "contagem", "geral"],
       "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"],
       "37-metas-escuro": ["menu", "contagem", "configuracoes", "metas-dos-emblemas"]
@@ -250,8 +278,7 @@
       {"id": "nota-borda-direita", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 609, "y": 690, "w": 20, "h": 2, "do_kit": [609, 672]},
       {"id": "nota-fim-do-cartao", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 692, "w": 362, "h": 40, "do_kit": [267, 674], "curva": true},
       {"id": "email-cabecalho", "motivo": "E-mail de teste (@teste.local).", "x": 798, "y": 205, "w": 88, "h": 16, "texto": "camila@teste.local"},
-      {"id": "email-campo", "motivo": "E-mail de teste (@teste.local).", "x": 1065, "y": 304, "w": 90, "h": 16, "texto": "camila@teste.local"},
-      {"id": "ver-como", "motivo": "\"Ver como\" fica desabilitado até o lote 10.", "x": 1054, "y": 943, "w": 124, "h": 43, "texto": "Ver como", "opacidade": 0.45}
+      {"id": "email-campo", "motivo": "E-mail de teste (@teste.local).", "x": 1065, "y": 304, "w": 90, "h": 16, "texto": "camila@teste.local"}
     ],
     "30-cadastrar": [
       {"id": "nome-do-dono", "motivo": "Nome real do dono (a conta dono de teste), no lugar do nome fixo do kit.", "x": 356, "y": 338, "w": 130, "h": 16, "texto": "Dono Teste · Você"},
@@ -260,8 +287,13 @@
       {"id": "nota-borda-esquerda", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 690, "w": 20, "h": 2, "do_kit": [267, 672]},
       {"id": "nota-borda-direita", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 609, "y": 690, "w": 20, "h": 2, "do_kit": [609, 672]},
       {"id": "nota-fim-do-cartao", "motivo": "O texto do D19 ocupa uma linha a mais: o fim do cartão desce 18 px. O desenho é o mesmo.", "x": 267, "y": 692, "w": 362, "h": 40, "do_kit": [267, 674], "curva": true},
-      {"id": "subtitulo", "motivo": "Texto do D19 no lugar de \"Cadastro de demonstração\".", "x": 749, "y": 205, "w": 360, "h": 16, "texto": "O acesso vale depois que a pessoa entrar com este e-mail."},
-      {"id": "ver-como", "motivo": "\"Ver como\" fica desabilitado até o lote 10.", "x": 1100, "y": 943, "w": 124, "h": 43, "texto": "Ver como", "opacidade": 0.45}
+      {"id": "subtitulo", "motivo": "Texto do D19 no lugar de \"Cadastro de demonstração\".", "x": 749, "y": 205, "w": 360, "h": 16, "texto": "O acesso vale depois que a pessoa entrar com este e-mail."}
+    ],
+    "31-ver-como": [
+      {"id": "ver-em-tabela", "motivo": "Botão que abre os números do gráfico em tabela (plano, acessibilidade): o kit não tem. A cor é a dos links do kit no tema.", "x": 831, "y": 522, "w": 83, "h": 18, "texto": "Ver em tabela", "tinta": [1, 102, 90]}
+    ],
+    "31-ver-como-inverso": [
+      {"id": "ver-em-tabela", "motivo": "Botão que abre os números do gráfico em tabela (plano, acessibilidade): o kit não tem. A cor é a dos links do kit no tema.", "x": 831, "y": 522, "w": 83, "h": 18, "texto": "Ver em tabela", "tinta": [140, 243, 180]}
     ],
     "32-historico": [
       {"id": "so-acoes-locais", "motivo": "Filtro de simulação do kit (\"Só ações locais\"): o produto só tem ações do servidor.", "x": 803, "y": 239, "w": 121, "h": 21, "vazio": true},

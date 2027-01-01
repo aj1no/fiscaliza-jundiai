@@ -1,11 +1,12 @@
-// A equipe e as atividades de exemplo do kit, só na pilha descartável, para as capturas 29, 30 e 32.
+// A equipe e as atividades de exemplo do kit, só na pilha descartável, para as capturas 29 a 34 e 38.
 // Os nomes, os perfis, os horários e os motivos são lidos do próprio kit (administradores.js, historico.js
 // e dash.js), nunca copiados para cá. O que muda de propósito:
 // - o dono é a conta dono_teste, com outro nome: prova que o painel não tem identidade fixa. O nome é curto
 //   para não alargar o seletor de pessoas, que tem a largura da maior opção;
 // - os e-mails viram <nome>@teste.local;
 // - a aprovação e a recusa apontam para a ocorrência mais antiga da semente: os protocolos dos exemplos do kit
-//   não existem no banco, e sem o id a atividade não abre a ficha (setas verdes e botão das capturas 32 e 38);
+//   não existem no banco, e sem o id a atividade não abre a ficha (setas verdes e botão das capturas 32 e 38). Nas
+//   33 e 34, que abrem a ficha, cada decisão é de uma ocorrência da semente, também no protocolo (DECIDIDAS);
 // - a situação vai como o servidor grava (status: pendente, aberto…).
 // Troca a equipe das contas de teste: capturar.mjs a devolve no fim.
 import { readFileSync } from 'node:fs'
@@ -32,6 +33,12 @@ function literal(fonte, nome) {
   const fim = fonte.indexOf(']', abre + fecha) + 1
   return JSON.parse(JSON.stringify(runInNewContext(fonte.slice(abre, fim), {}, { timeout: 1000 })))
 }
+
+// As decisões do kit com ficha (historico.js, fixtures), cada uma numa ocorrência da semente na situação que a decisão deixa: aberta com
+// foto, em validação (recusada só durante a captura) e resolvida. Os ajustes de divergencias.json põem as mesmas no kit.
+export const DECIDIDAS = { 'JO-30842': 43638, 'JO-30835': 43747, 'JO-30785': 43326 }
+export const RECUSADA = DECIDIDAS['JO-30835']
+export const recusarNaSemente = (sim) => sqlDescartavel(`update public.problemas set analise_recusada_em = ${sim ? "timestamptz '2026-12-22 14:51-03'" : 'null'} where protocolo = ${RECUSADA}`)
 
 export function lerEquipeDoKit(kit = exigirKit()) {
   const ler = (f) => readFileSync(join(kit, 'referencia', 'painel', f), 'utf8')
@@ -62,14 +69,16 @@ update app.admin_equipe set nome = 'Dono Teste' where proprietario;${linhas.join
 }
 
 // Deixa no histórico só as atividades do kit (a tabela é só de acréscimo: o gatilho sai e volta na mesma transação).
-export function semearAtividadesDoKit(dados = lerEquipeDoKit()) {
+// comFicha: as decisões de DECIDIDAS no lugar das do kit.
+export function semearAtividadesDoKit({ dados = lerEquipeDoKit(), comFicha = false } = {}) {
   lerAmbiente()
   const dono = emailDe('dono_teste')
   const linhas = dados.atividades.map((e) => {
     const nome = dados.membros.find((m) => m.id === e.ator)?.nome
     const email = e.ator === 'owner' ? dono : emailDoMembro(nome)
-    const protocolo = /^JO-(\d+)$/.exec(e.alvo)?.[1]
-    const alvo = protocolo && ['approve', 'reject'].includes(e.tipo) ? "'problema', (select id::text from public.problemas order by protocolo limit 1)" : 'null, null'
+    const real = comFicha ? DECIDIDAS[e.alvo] : null
+    const protocolo = real ?? /^JO-(\d+)$/.exec(e.alvo)?.[1]
+    const alvo = protocolo && ['approve', 'reject'].includes(e.tipo) ? `'problema', (select id::text from public.problemas ${real ? `where protocolo = ${real}` : 'order by protocolo limit 1'})` : 'null, null'
     const [campo, antes, depois] = e.mudanca ?? []
     const lado = (v) => (campo ? lit(JSON.stringify(campo === 'Situação' && STATUS[v] ? { status: STATUS[v] } : { [campo]: v })) : 'null')
     const contexto = { origem: 'semente', ...(protocolo ? {} : { alvo: e.alvo }), ...(e.mudanca ? {} : { detalhe: e.texto }) }

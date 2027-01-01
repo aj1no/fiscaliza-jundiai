@@ -22,7 +22,7 @@ import { DIR_TRABALHO, ehPrincipal, ErroCurto, exigirKit, RAIZ, rodar, sqlDescar
 import { folhaDoKit } from './fotos-prova.mjs'
 import { CENARIO } from './casos-moderacao.mjs'
 import { NOMES } from './contas.mjs'
-import { nomearDono, semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
+import { nomearDono, RECUSADA, recusarNaSemente, semearAtividadesDoKit, semearEquipeDoKit } from './equipe-kit.mjs'
 import { comBancoDeVolta, criarConferencia } from './e2e/apoio.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from './previa.mjs'
 import { decodificar, lerPng } from './png.mjs'
@@ -109,12 +109,6 @@ export function lerArgumentos(args, casos) {
 }
 
 class TelaAusente extends Error {}
-// Telas que o painel já abre, mas cujo par com o kit é de um lote seguinte: sem ids, contam como ausentes, com o
-// motivo. Pedidas pelo id, são capturadas e comparadas.
-export const PAR_DEPOIS = {
-  '33-aprovacao': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
-  '34-recusa': 'a ficha abre pelo histórico (lote 04); o par com o kit é do lote 10',
-}
 // Faltou já na primeira vez: a tela ainda não existe. Faltou só numa repetição: a tela existe e falha às vezes.
 export const ausenciaDe = (id, motivo, vez) => (vez
   ? { erro: [id, `falha intermitente: a captura principal saiu, e a repetição ${vez} não (${motivo})`] }
@@ -136,6 +130,9 @@ const NOS_DOIS = ['09-revisao']
 export const casoNoProduto = (caso) => ({ ...caso, ...PASSOS_DO_PRODUTO[caso.id] })
 // Estas mostram a fila e as penalidades do cenário à parte (casos-moderacao.mjs). As outras são da semente, sem ele.
 export const COM_CENARIO = ['10-moderacao', '11-contas', '12-trecho', '13-suspender', '14-penalidades', '15-reverter']
+
+// Estas abrem a ficha de uma decisão: as do histórico do kit apontam para ocorrências da semente (equipe-kit.mjs, DECIDIDAS).
+export const COM_DECISAO = ['33-aprovacao', '34-recusa']
 
 // Os contornos como o servidor os entrega ao painel (admin_bairros_contornos), com a chave do kit.
 const contornosDoBanco = () => sqlDescartavel(`select jsonb_build_object('type', 'FeatureCollection', 'features', jsonb_agg(jsonb_build_object('type', 'Feature',
@@ -390,6 +387,11 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso, ve
   }
   // O mapa da conta também só é baixado ao abrir, e avisa enquanto carrega.
   if (caso.dialog === 'account-review') await page.waitForSelector('#account-review .maplibregl-canvas', { timeout: 20000 })
+  // A prévia troca de tela sem recarregar: a espera pela rede já passou, e o mapa da Visão geral ainda não existe.
+  if (caso.id === '31-ver-como') {
+    await page.waitForSelector('#work .maplibregl-canvas', { timeout: 20000 })
+    await page.waitForFunction(() => !document.querySelector('#work [aria-busy=true]'), null, { timeout: 20000 })
+  }
   if (/^2[45]/.test(caso.id)) await page.waitForSelector('#make-pdf:enabled', { timeout: 22000 })
   await existe()
   await page.evaluate(async () => { await document.fonts.ready; await Promise.all([...document.images].map((i) => i.decode())) })
@@ -427,7 +429,7 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
   rmSync(destino, { recursive: true, force: true })
   mkdirSync(join(destino, 'rep'), { recursive: true })
   const erros = []
-  const ausentes = alvo === 'produto' && !ids.length ? Object.entries(PAR_DEPOIS).map(([id, motivo]) => ({ id, motivo })) : []
+  const ausentes = []
   const results = []
 
   const [doCenario, daSemente] = [casos.filter((c) => COM_CENARIO.includes(c.id)), casos.filter((c) => !COM_CENARIO.includes(c.id))]
@@ -456,7 +458,7 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
         if (ausentes.some((x) => x.id === caso.id)) continue
         // Primeiro o navegador: depois de um Ctrl+C, aoAbrir para aqui, antes de mexer de novo no banco.
         const navegador = await navegadorDe(caso.id)
-        antesDeCada()
+        antesDeCada(caso.id)
         const ctx = await navegador.newContext({
           locale: 'pt-BR', timezoneId: 'America/Sao_Paulo', viewport: { width: 1440, height: 1000 }, deviceScaleFactor: 1,
           ...(alvo === 'produto' ? { serviceWorkers: 'block', storageState: armazenamentoCom(base, sessao) } : {}),
@@ -516,7 +518,13 @@ export async function capturar({ ids = [], inverso = false, alvo = 'produto', ve
         const sessao = await entrar(contas.dono_teste)
         guarda.lembrarAuditoria()
         semearEquipeDoKit()
-        browser = await comRelogioFixo(() => tirar(servidor.url, sessao, daSemente, () => semearAtividadesDoKit(), aoAbrir))
+        guarda.lembrar('public.problemas', 'analise_recusada_em', `protocolo = ${RECUSADA}`)
+        const antesDeCada = (id) => {
+          const comFicha = COM_DECISAO.includes(id)
+          semearAtividadesDoKit({ comFicha })
+          recusarNaSemente(comFicha)
+        }
+        browser = await comRelogioFixo(() => tirar(servidor.url, sessao, daSemente, antesDeCada, aoAbrir))
       }, { refazerContas: true })
     } else if (daSemente.length) {
       // As contas são lidas como o painel as lê: com as contas de teste no lugar e na hora das capturas.

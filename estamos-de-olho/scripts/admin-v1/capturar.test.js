@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ajustesDe, BLOCOS_NAS_RECORRENCIAS, casoNoProduto, COM_CENARIO, lerExplicacoes, mapaForaDaVista, mesmoMapa, PAR_DEPOIS, pendentesDe, regioesDe, temDesenho } from './capturar.mjs'
+import { ajustesDe, BLOCOS_NAS_RECORRENCIAS, casoNoProduto, COM_CENARIO, COM_DECISAO, lerExplicacoes, mapaForaDaVista, mesmoMapa, pendentesDe, regioesDe, temDesenho } from './capturar.mjs'
+import { DECIDIDAS, RECUSADA } from './equipe-kit.mjs'
 
 const L = 200
 const imagem = (cor, altura = 200) => {
@@ -166,17 +167,15 @@ it('16 a 23: nada espera o proprietário, e o que ele aprovou em 31/12/2026 est�
       expect(daData(regioes), id).toEqual(id === '17-perfil' ? ['nota-do-resumo'] : [])
       expect(regioes.map((r) => r.texto), id).toEqual(id === '17-perfil' ? ['Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.'] : [])
     }
-    expect(PAR_DEPOIS[id]).toBeUndefined()
   }
 })
 
-// Quem declara ajustes ou regiões para uma tela tem de tirá-la de PAR_DEPOIS: senão a execução completa a pularia.
-const comPar = (e) => Object.keys(PAR_DEPOIS).filter((id) => ajustesDe(e, id) || e.telas[id] || e.telas[id + '-inverso'])
-it('tela que fica para depois não tem ajuste nem região', () => {
+// As fichas do histórico: cada decisão abre, no kit ajustado, a mesma ocorrência que o produto tem no banco.
+it('as decisões das capturas 33 e 34 são as mesmas no kit e no banco', () => {
   const e = lerExplicacoes()
-  expect(comPar(e)).toEqual([])
-  const [id] = Object.keys(PAR_DEPOIS)
-  expect(comPar({ ...e, telas: { ...e.telas, [id]: [] } })).toEqual([id])
-  expect(comPar({ ...e, telas: { ...e.telas, [id + '-inverso']: [] } })).toEqual([id])
-  expect(comPar({ ...e, ajustes: { ...e.ajustes, telas: { ...e.ajustes.telas, [id]: ['menu'] } } })).toEqual([id])
+  for (const id of COM_DECISAO) {
+    const ajustes = ajustesDe(e, id)
+    for (const [doKit, protocolo] of Object.entries(DECIDIDAS)) expect(ajustes.find((a) => a.de === doKit)?.para).toBe(`JO-${protocolo}`)
+    expect(ajustes.find((a) => a.id === 'ocorrencia-da-decisao').para).toContain(`'JO-${RECUSADA}'`)
+  }
 })
