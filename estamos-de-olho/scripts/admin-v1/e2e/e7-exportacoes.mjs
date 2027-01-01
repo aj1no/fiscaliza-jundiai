@@ -642,6 +642,16 @@ async function relatorioFiltrado({ page, base, total }) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
+// A rede que não responde nem falha: as leituras do mapa pedidas até soltar() ficam presas, e as seguintes passam. Sem tirar a rota:
+// tirá-la faz o Playwright responder as que estavam presas.
+async function prenderMapa(ctx) {
+  const presas = []
+  let prender = true
+  const rota = (r) => { if (!prender) return r.continue(); presas.push(r) }
+  await ctx.route('**/*.pmtiles*', rota)
+  return { presas, soltar: () => { prender = false }, falhar: async () => { prender = false; for (const r of presas.splice(0)) await r.abort() } }
+}
+
 // Sem os pedaços do mapa: a tela diz, não deixa baixar, não pede nada ao serviço, e a nova tentativa resolve.
 async function relatorioSemMapa({ ctx, page }, base) {
   em('relatórios, mapa indisponível')
@@ -655,6 +665,15 @@ async function relatorioSemMapa({ ctx, page }, base) {
   await page.locator('#r-msg button').click()
   await previaPronta(page)
   igual('a nova tentativa resolve', [await page.locator('#make-pdf').isDisabled(), await page.locator('#r-msg').textContent()], [false, ''])
+  // A rede não responde nem falha: vence o prazo da captura, e a nova tentativa não pode esperar pela mesma leitura.
+  const rede = await prenderMapa(ctx)
+  await page.reload()
+  await page.getByText('Mapa indisponível.').waitFor({ timeout: 40000 })
+  rede.soltar()
+  igual('a leitura presa foi uma só', rede.presas.length, 1)
+  await page.locator('#r-msg button').click()
+  const veio = await previaPronta(page).then(() => true, () => false)
+  igual('leitura presa: vencido o prazo, a nova tentativa resolve', [veio, await page.getByText('Mapa indisponível.').count()], [true, 0])
   await ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
@@ -680,35 +699,35 @@ async function mapaVolta({ ctx, page }, base) {
     for (let i = 0; i < 100 && vieram.length < 2; i++) await page.waitForTimeout(100)
     conferir(`${area}: na volta, o mapa de fundo é lido outra vez`, vieram.length > 1 && vieram.every((s) => s === 206 || s === 200), JSON.stringify(vieram))
   }
-  // Sair no meio da carga: a leitura só falha depois, quando já não há mapa para avisar.
-  for (const area of ['mapa', 'geral', 'relatorios']) {
+  // Sair no meio da carga: a leitura só falha depois, quando já não há mapa para avisar, ou nunca responde.
+  for (const [area, fim] of ['mapa', 'geral', 'relatorios'].flatMap((a) => [[a, 'falha depois'], [a, 'presa']])) {
+    const quando = `${area}, sair no meio, ${fim}`
     await abrir(page, base, 'lista')
     await page.reload() // esquece o que as voltas de cima leram
     await totalDaTela(page, 'lista')
-    const presas = []
-    await ctx.route('**/*.pmtiles*', (rota) => { presas.push(rota) })
+    const rede = await prenderMapa(ctx)
     const ir = (h) => page.evaluate((x) => { location.hash = x }, h)
     await ir(hashDe(area))
-    for (let i = 0; i < 200 && !presas.length; i++) await page.waitForTimeout(100)
-    conferir(`${area}, sair no meio: a leitura do mapa estava pendente`, presas.length > 0)
+    for (let i = 0; i < 200 && !rede.presas.length; i++) await page.waitForTimeout(100)
+    conferir(`${quando}: a leitura do mapa estava pendente`, rede.presas.length > 0)
     await ir('lista')
     await totalDaTela(page, 'lista')
-    for (const rota of presas) await rota.abort()
-    await ctx.unroute('**/*.pmtiles*')
+    if (fim === 'presa') rede.soltar()
+    else await rede.falhar()
     await page.waitForTimeout(300)
     vieram.length = 0
     await ir(hashDe(area))
     for (let i = 0; i < 150 && vieram.length < 2; i++) await page.waitForTimeout(100)
-    conferir(`${area}, sair no meio: na volta, o mapa de fundo é lido outra vez`, vieram.length > 1 && vieram.every((s) => s === 206 || s === 200), JSON.stringify(vieram))
+    conferir(`${quando}: na volta, o mapa de fundo é lido outra vez`, vieram.length > 1 && vieram.every((s) => s === 206 || s === 200), JSON.stringify(vieram))
     if (area !== 'relatorios' || vieram.length < 2) continue
     await previaPronta(page)
-    igual('relatorios, sair no meio: a prévia sai com o mapa', await page.getByText('Mapa indisponível.').count(), 0)
+    igual(`${quando}: a prévia sai com o mapa`, await page.getByText('Mapa indisponível.').count(), 0)
   }
   await ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
-// O mesmo no app dos moradores, nas duas telas com mapa: falha com ele aberto, saída no meio da carga e, com a rede boa, nenhuma releitura do
+// O mesmo no app dos moradores, nas duas telas com mapa: falha com ele aberto, saída no meio da carga (com falha depois ou sem resposta) e, com a rede boa, nenhuma releitura do
 // começo do arquivo.
 async function mapaDoApp({ ctx, page }, base) {
   em('mapa do app dos moradores')
@@ -753,18 +772,19 @@ async function mapaDoApp({ ctx, page }, base) {
     await page.waitForTimeout(2500)
     igual(`${nome}: já carregado, ir e voltar não relê o começo do arquivo`, lidos.filter(DO_COMECO), [])
 
-    await abrirApp()
-    const presas = []
-    await ctx.route('**/*.pmtiles*', (rota) => { presas.push(rota) })
-    await ir(hash)
-    await ate(() => presas.length)
-    conferir(`${nome}, sair no meio: a leitura estava pendente`, presas.length > 0)
-    await page.locator(mapa).waitFor()
-    await sair(mapa)
-    for (const rota of presas) await rota.abort()
-    await ctx.unroute('**/*.pmtiles*')
-    await page.waitForTimeout(300)
-    await voltaInteiro('sair no meio')
+    for (const fim of ['falha depois', 'presa']) {
+      await abrirApp()
+      const rede = await prenderMapa(ctx)
+      await ir(hash)
+      await ate(() => rede.presas.length)
+      conferir(`${nome}, sair no meio, ${fim}: a leitura estava pendente`, rede.presas.length > 0)
+      await page.locator(mapa).waitFor()
+      await sair(mapa)
+      if (fim === 'presa') rede.soltar()
+      else await rede.falhar()
+      await page.waitForTimeout(300)
+      await voltaInteiro(`sair no meio, ${fim}`)
+    }
   }
   await ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
