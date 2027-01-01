@@ -7,6 +7,7 @@ import { frasePeriodos, indicador, textoDaVariacao } from './comparacao.js'
 import { ErroPainel, PERDA_DE_ACESSO } from './erros.js'
 import { SEM_BAIRRO, contagem, dataDoDia, dataHoraCurta, numero, rotuloCategoria, rotuloSituacao, rotuloSituacaoConta } from './formato.js'
 import { paraServidor } from './filtros.js'
+import { TELAS, tituloDe } from './rotas.js'
 import { liberarUrl, registrarUrl, sinalGlobal } from './sessao.js'
 import { abrirDialogo } from './dialogo.js'
 import { icone } from './icones.js'
@@ -19,6 +20,14 @@ const VIDA_DA_URL_MS = 30000
 const TIPOS = [['all', 'Ocorrências detalhadas'], ['matrix', 'Bairros por categoria'], ['d', 'Evolução diária'], ['c', 'Resumo por categoria'], ['b', 'Resumo por bairro']]
 const DAS_ESTATISTICAS = [['insight-points', 'Pares e prazos'], ['insight', 'Comparação de indicadores'], ['insight-groups', 'Bairros e categorias'], ['insight-days', 'Evolução do indicador'], ['insight-hours', 'Dias e horários'], ['all', 'Ocorrências detalhadas']]
 const TIPOS_DA_AREA = { geral: TIPOS, mapa: TIPOS, lista: TIPOS, comunidade: [['diretorio', 'Diretório de participantes']], moderacao: [['fila', 'Fila de revisão']], penalidades: [['penalidades', 'Penalidades']], estatisticas: DAS_ESTATISTICAS }
+// Os do relatório não se escolhem num diálogo. O relatório em si já tem o nome da tela; ocorrencias é a planilha que o Excel leva a mais.
+const DOS_RELATORIOS = [['ocorrencias', 'Ocorrências']]
+const FORMATOS = { csv: 'CSV', json: 'JSON', pdf: 'PDF', xlsx: 'Excel' }
+// O que o servidor grava de uma exportação (área, tipo e formato), com os nomes do painel. Um código sem nome fica de fora.
+export function nomeDaExportacao(area, tipo, formato) {
+  const conteudo = (area === 'relatorios' ? DOS_RELATORIOS : TIPOS_DA_AREA[area] ?? []).find(([t]) => t === tipo)?.[1]
+  return [TELAS.includes(area) ? tituloDe(area) : null, conteudo, Object.hasOwn(FORMATOS, formato) ? FORMATOS[formato] : null].filter(Boolean).join(' · ')
+}
 const DETALHADOS = ['all', 'insight-points', 'fila']
 export const tiposPermitidos = (area, can) =>
   (TIPOS_DA_AREA[area] && can(area, 'x') ? TIPOS_DA_AREA[area].filter(([t]) => !DETALHADOS.includes(t) || can('lista', 'r')) : [])

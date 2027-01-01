@@ -9,6 +9,7 @@ import { montarEstado } from '../estados.js'
 import { mensagemDe } from '../erros.js'
 import { dataHora, diaDe, dias, hora, iniciais, numero, rotuloDia, rotuloSituacao, somarDias } from '../formato.js'
 import { paginaCerta } from '../pecas.js'
+import { nomeDaExportacao } from '../exportar.js'
 import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
 import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
 import { abrirFicha } from './ficha.js'
@@ -61,6 +62,8 @@ export const quemDe = (e) => (e.ator == null ? 'Sistema' : e.ator_nome || 'Admin
 export const rotuloDaAtividade = (e) => e.rotulo || TIPOS[e.acao]?.[1] || 'Atividade'
 export function alvoDe(e) {
   if (e.excluida) return 'Conta excluída'
+  // O servidor grava os códigos no alvo ("lista · all · CSV"); o formato só está ali.
+  if (e.objeto_tipo === 'exportacao') return nomeDaExportacao(e.area, e.objeto_id, e.alvo?.split(' · ').at(-1).toLowerCase()) || '—'
   if (e.alvo) return e.alvo
   if (e.protocolo_texto) return e.protocolo_texto
   if (e.area === 'equipe') return 'Administradores'
@@ -117,6 +120,14 @@ const CAMPOS = { // na ordem da tela
 // As duas regras que as funções antigas mudavam gravando o nome interno.
 const REGRAS = { relatos_para_publicar: 'Relatos para publicar sem sorteio', confirmacoes_para_resolver: 'Confirmar conserto' }
 const INTERNOS = new Set(['suspensao_substituida', 'membros']) // ids do servidor: não dizem nada a quem lê
+// Uma chave que o servidor gravou de um lado só é mudança quando a coisa nasceu ou acabou ali: a decisão, o que ela causou, a penalidade, o
+// cadastro novo. Das outras, o lado que falta apenas não foi gravado, e a tela não diz "—": não mostra a mudança.
+const NASCE = new Set(['decisao', 'aprovar', 'sinais_revisados', 'problemas_mudaram', 'ocorrencias_mudaram', 'problemas', 'pessoas', 'pontos', 'nome', 'email', 'perfil', 'dias'])
+function valeDeUmLado(k, d) {
+  if (k === 'termina_em') return d.tipo !== null // no fim do prazo, a data não nasceu: ela chegou
+  if (k === 'tipo') return d.tipo !== 'banimento' // pode ter entrado no lugar de uma suspensão; "Conta banida" já diz o que mudou
+  return NASCE.has(k) || escrito(k)
+}
 const escrito = (k) => /[^a-z0-9_]/.test(k) // um rótulo, e não um código
 const mudou = (a, d, k) => JSON.stringify(a[k]) !== JSON.stringify(d[k])
 const ORDEM = Object.keys(CAMPOS)
@@ -132,7 +143,7 @@ export function mudancasDe(antes, depois) {
   for (const k of chaves) {
     if (!mudou(a, d, k) || (k === 'status' && chaves.includes('situacao'))) continue // a do painel separa Recusado de Em validação
     const [nome, comoDizer] = Object.hasOwn(CAMPOS, k) ? CAMPOS[k] : escrito(k) ? [k, (v) => (typeof v === 'number' ? numero(v) : texto(v))] : []
-    if (!nome) continue
+    if (!nome || (Object.hasOwn(a, k) !== Object.hasOwn(d, k) && !valeDeUmLado(k, d))) continue
     const dizer = (v) => (v == null ? '—' : comoDizer(v))
     r.push([k === 'valor' && Object.hasOwn(REGRAS, regra) ? REGRAS[regra] : nome, dizer(a[k]), dizer(d[k])])
   }

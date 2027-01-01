@@ -323,6 +323,16 @@ async function historico({ base, contexto, guarda }) {
   igual('a aprovação abre a ocorrência aprovada', ultimaConsulta('dono_teste'), fila[11])
   await fecharFicha(page)
   await depoisDeRecarregar({ page, recusas, aprovacao: aprovacoes[0], contexto, base })
+
+  // Uma exportação, com os nomes do painel, na linha e no detalhe.
+  const pedida = await rpc(page, 'admin_exportacao_registrar', { p_operacao: randomUUID(), p_area: 'lista', p_tipo: 'all', p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })
+  if (pedida.erro) conferir('registrar a exportação', false, pedida.erro)
+  await page.reload()
+  await page.locator('.au-item').first().waitFor()
+  await page.locator('#au-kind').selectOption('exportacao')
+  await page.waitForFunction(() => [...document.querySelectorAll('.au-item strong')].every((s) => s.textContent.startsWith('Exportação')) && document.querySelector('.au-alvo')?.textContent.includes('CSV'))
+  const EXPORTADA = 'Central de ocorrências · Ocorrências detalhadas · CSV'
+  igual('a exportação diz a tela, o conteúdo e o formato', [(await page.locator('.au-item small').first().textContent()).endsWith(' · ' + EXPORTADA), await page.locator('.au-alvo').textContent()], [true, EXPORTADA])
   await ctx.close()
 
   // Na lista, a recusada muda de aba.
