@@ -81,6 +81,15 @@ export function criarRecorte({ hoje }) {
     limpar() { r = inicial() },
     // Troca de conta ou perda de acesso (registrarCache em sessao.js).
     clear() { r = inicial(); telaAtual = null; origem = null },
+    // Para isolarCaches (sessao.js). O dia pode ter virado no meio.
+    fotografar() {
+      const foto = { r, telaAtual, origem, hoje }
+      return () => {
+        const agora = hoje
+        ;({ r, telaAtual, origem, hoje } = foto)
+        this.definirHoje(agora)
+      }
+    },
     // O dia vira com o painel aberto: o período que terminava hoje anda junto; o escolhido fica, dentro do limite.
     definirHoje(novo) {
       if (novo === hoje) return

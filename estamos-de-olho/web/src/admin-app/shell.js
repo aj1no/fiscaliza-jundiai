@@ -217,6 +217,18 @@ export function iniciarShell({ recorte, aoMudarRecorte = () => {}, aoMudarTema =
         pintarRecorte()
       }
     },
+    // A faixa da prévia "Ver como" (kit: .tm-preview, antes do cabeçalho). nome nulo: sai.
+    pintarPrevia(nome, aoSair) {
+      $('.tm-preview')?.remove()
+      if (nome == null) return
+      const faixa = no('div', 'tm-preview')
+      const sairDela = no('button', null, 'Sair da prévia ×')
+      sairDela.type = 'button'
+      sairDela.addEventListener('click', aoSair)
+      faixa.append(no('strong', null, 'Prévia de ' + nome), no('span', null, 'Alterações não serão salvas'), sairDela)
+      $('main').prepend(faixa)
+      sairDela.focus({ preventScroll: true })
+    },
     nomeDoBairro: (id) => bairros.find((b) => b.bairro_id === id)?.nome ?? null,
     // Modo taxa do mapa (dash.js:160-162): a situação não se aplica.
     travarSituacao(travada) {

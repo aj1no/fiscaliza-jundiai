@@ -25,14 +25,30 @@ export function registrarCache(cache) { caches.add(cache); return cache }
 // Em SIGNED_OUT, USER_UPDATED, troca de usuário, sem_permissao, membro_inativo ou sessão expirada: esvazia
 // o main e o shell na hora (antes de qualquer resposta do servidor), fecha os diálogos, aborta o que está pendente, revoga as URLs blob: e limpa os caches.
 export function desmontarTudo() {
+  zerar(() => { limpeza.esvaziar(); limpeza.esvaziarShell() })
+}
+function zerar(esvaziar) {
   controlador.abort()
   controlador = new AbortController()
   limpeza.fecharDialogos()
-  limpeza.esvaziar()
-  limpeza.esvaziarShell()
+  esvaziar?.()
   for (const u of urls) limpeza.revogar(u)
   urls.clear()
   for (const c of caches) c.clear?.()
+}
+
+// A prévia "Ver como" começa com os caches vazios, e o que ela deixar neles não sobra: a função devolvida põe de volta o que havia antes.
+// Nos dois sentidos, o que estava em curso é cancelado. Um cache que guarda o estado fora das próprias chaves traz fotografar().
+export function isolarCaches() {
+  const voltas = [...caches].map(fotografar)
+  zerar()
+  return () => { zerar(); for (const v of voltas) v() }
+}
+function fotografar(cache) {
+  if (cache.fotografar) return cache.fotografar()
+  if (cache instanceof Map) { const itens = [...cache]; return () => { for (const [k, v] of itens) cache.set(k, v) } }
+  const campos = { ...cache }
+  return () => { Object.assign(cache, campos) }
 }
 
 // ===== estados =====

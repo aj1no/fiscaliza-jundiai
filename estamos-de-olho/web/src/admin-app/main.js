@@ -14,13 +14,13 @@ import './css/painel.css'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
 import { montarSegundaEtapa } from '../telas/segunda-etapa.js'
-import { iniciarSessao, configurarDesmontagem, registrarCache } from './sessao.js'
+import { iniciarSessao, configurarDesmontagem, desmontarTudo, registrarCache } from './sessao.js'
 import { criarDados } from './dados.js'
-import { avisoDeAcesso } from './erros.js'
+import { avisoDeAcesso, mensagemDe } from './erros.js'
 import { fecharTodos } from './dialogo.js'
 import { iniciarShell } from './shell.js'
 import { criarHistoria } from './historia.js'
-import { comCamada, lerRota, decidirRota, semMedida } from './rotas.js'
+import { comCamada, lerRota, decidirRota, semMedida, TELAS } from './rotas.js'
 import { AREAS } from './permissoes.js'
 import { montarEstado } from './estados.js'
 import { criarRecorte, doLink, paraLink } from './filtros.js'
@@ -38,6 +38,7 @@ import { montarEstatisticas } from './telas/estatisticas.js'
 import { montarRelatorios } from './telas/relatorios.js'
 import { montarConfiguracoes } from './telas/configuracoes.js'
 import { criarContagem } from './contagem.js'
+import { criarPrevia } from './previa.js'
 
 // Uma tela por área. Administradores e Histórico são montados à parte (renderizar).
 const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades, comunidade: montarComunidade, estatisticas: montarEstatisticas, relatorios: montarRelatorios, configuracoes: montarConfiguracoes }
@@ -48,6 +49,7 @@ let tela = null
 let telaAtual = null
 let ultimaArea = null
 let sessao = null
+let retomada = null // o rascunho do editor, entre a saída da prévia e a tela dos Administradores
 const historia = criarHistoria({ membro: () => estado.sessao?.membro?.id ?? null })
 
 function fecharTela() {
@@ -59,6 +61,7 @@ configurarDesmontagem({
   // O estado deixa de ser "pronto": Voltar ou um link não repinta nada do membro anterior durante a releitura.
   esvaziar: () => {
     historia.sairDaConta({ comTela: Boolean(tela), estado: estado.tipo })
+    previa.encerrar(); retomada = null
     fecharTela(); ultimaArea = null; telaAtual = null; estado = { tipo: 'carregando' }; work.replaceChildren() },
   esvaziarShell: () => shell.vazio(),
   fecharDialogos: fecharTodos,
@@ -78,18 +81,38 @@ function aoPerderAcesso(codigo, pedido) {
   const aviso = avisoDeAcesso(codigo, pedido)
   if (aviso) shell.avisar(aviso)
 }
-const dados = criarDados({ cliente: supabase, aoPerderAcesso })
+
+// ===== a prévia "Ver como" (previa.js) =====
+const previa = criarPrevia({ pintarFaixa: (nome) => shell.pintarPrevia(nome, sairDaPrevia) })
+// O que vale na tela: as permissões da pessoa na prévia, ou as da sessão.
+const canAtual = () => previa.can(estado.can)
+// O endereço inteiro: o modo do mapa (?camada=) é de quem o escolheu, e não passa de um lado para o outro.
+const abrirArea = (tela) => { historia.abrir(location.pathname + '#' + tela); renderizar() }
+// Uma alteração ainda sem resposta seria cancelada, e o dono não saberia se valeu: espera. Devolve o motivo de não abrir, ou nada.
+function verComo(pessoa, retomada) {
+  if (dados.escrevendo()) return 'Uma alteração ainda está sendo salva. Espere terminar para abrir a prévia.'
+  fecharTela()
+  previa.entrar(pessoa, retomada)
+  abrirArea(TELAS.find((t) => canAtual()(t, 'r')))
+}
+function sairDaPrevia() {
+  fecharTela()
+  retomada = previa.sair()
+  abrirArea('administradores')
+}
+
+const dados = criarDados({ cliente: supabase, aoPerderAcesso, guarda: previa.guarda })
 const pendencias = criarContagem({ dados, pintar: (n) => shell.pintarPendencias(n) })
 // Uma decisão da moderação muda o que está em volta: a tela aberta agora (seja qual for) e a contagem do menu.
 function aoDecidir() {
   if (estado.tipo !== 'pronto') return
-  pendencias.carregar(estado.can)
+  pendencias.carregar(canAtual())
   tela?.aoDecidir?.()
 }
 
-// D22: a abertura de cada área fica registrada uma vez por visita (o próprio histórico, não).
+// D22: a abertura de cada área fica registrada uma vez por visita (o próprio histórico, não). A prévia não é visita de ninguém.
 function registrarVisita(chave) {
-  if (chave === ultimaArea) return
+  if (previa.ativa() || chave === ultimaArea) return
   ultimaArea = chave
   if (!chave) return
   dados.rpc('admin_registrar_acesso', { p_area: chave, p_objeto_tipo: null, p_objeto_id: null }).catch(() => {})
@@ -121,9 +144,10 @@ function renderizar() {
   fecharTela()
   fecharTodos()
   historia.conferir()
-  const d = decidirRota(lerRota(location), estado.can)
+  const can = canAtual()
+  const d = decidirRota(lerRota(location), can)
   if (d.destino) historia.trocar(d.destino)
-  const membro = estado.sessao.membro
+  const membro = previa.membro(estado.sessao.membro)
   if (!d.tela) {
     shell.vazio({ membro, comSair: true })
     work.replaceChildren(montarEstado('sem_acesso'))
@@ -139,7 +163,6 @@ function renderizar() {
   }
   telaAtual = area ? d.tela : null
   const montar = TELAS_PRONTAS[d.tela]
-  const { can } = estado
   shell.pintar({ tela: d.tela, historico: d.historico, can, membro, area, exporta: tiposPermitidos(d.tela, can).length > 0 })
   pendencias.carregar(can)
   window.scrollTo(0, 0)
@@ -150,7 +173,8 @@ function renderizar() {
   if (d.tela === 'administradores') {
     registrarVisita(d.historico ? null : 'equipe')
     work.replaceChildren(equipe)
-    tela = d.historico ? montarHistorico(contexto) : montarEquipe(contexto)
+    tela = d.historico ? montarHistorico(contexto) : montarEquipe({ ...contexto, verComo, retomada })
+    retomada = null
     return
   }
   registrarVisita(AREAS.includes(d.tela) ? d.tela : null)
@@ -164,12 +188,16 @@ function renderizar() {
     avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
     // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns. recorte nulo: o arquivo não tem período.
     exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro(bairroDoArquivo(d.tela, r, filtros)) }) => {
+      if (previa.ativa()) return shell.avisar(mensagemDe('previa_exportar'))
       abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro, total, dia, referencia, semTipos, aviso, avisar: shell.avisar })
     },
   })
 }
 
 function aoMudar(e) {
+  // A prévia só existe enquanto o dono continua dono. Uma releitura da sessão que diga outra coisa desmonta tudo.
+  const lendo = e.tipo === 'carregando' || e.tipo === 'vincular'
+  if (previa.ativa() && !lendo && !(e.tipo === 'pronto' && e.can('administradores'))) desmontarTudo()
   const antes = estado.tipo
   estado = e
   switch (e.tipo) {

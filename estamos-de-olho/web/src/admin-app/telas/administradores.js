@@ -1,7 +1,7 @@
 // Tela J · Administradores (kit: administradores.js, capturas 29 e 30). Só o dono. Diretório com busca e
 // filtro, editor com a matriz R/W/X, desativar e reativar, guarda "Descartar alterações?". Tudo pelo
 // servidor: admin_equipe_listar, admin_equipe_salvar e admin_equipe_ativar (dono, versão, operação).
-// "Ver como" fica desabilitado até o lote 10. Cadastrar não envia convite: a pessoa entra com o mesmo
+// "Ver como" abre a prévia (previa.js) com o rascunho, e a volta o encontra como estava. Cadastrar não envia convite: a pessoa entra com o mesmo
 // e-mail e o vínculo acontece no primeiro acesso (D19).
 import { no } from '../../dom.js'
 import { icone } from '../icones.js'
@@ -14,6 +14,7 @@ import { rotuloDe, MENU } from '../rotas.js'
 import {
   AREAS, ALTERAR, PERFIS, NOMES_PERFIS, letraExiste, mudar, normalizar, contarAreas, deServidor,
 } from '../permissoes.js'
+import { pessoaDaPrevia } from '../previa.js'
 
 const TONS = ['#ffda9c', '#b9edcf', '#c8d8ff', '#f5cce0', '#dcd1ff']
 const LETRAS = [['r', 'Ver'], ['w', 'Alterar'], ['x', 'Exportar']]
@@ -37,17 +38,19 @@ const botao = (classe, id, nomeIcone, texto) => {
   return b
 }
 
-export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
+// verComo(pessoa, retomada): abre a prévia, ou devolve por que não. retomada: o que esta tela entregou ao abrir, na volta.
+export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar, verComo, retomada }) {
   const controle = new AbortController()
   const sinal = controle.signal
   const eu = sessao.membro.id
   let membros = []
-  let selecionado = null
+  let selecionado = retomada?.selecionado ?? null
   let rascunho = null
   let sujo = false
-  let busca = ''
-  let filtro = 'all'
-  const salvar = dados.intencao()
+  let base = null // o cadastro de onde o rascunho partiu
+  let busca = retomada?.busca ?? ''
+  let filtro = retomada?.filtro ?? 'all'
+  const salvar = retomada?.salvar ?? dados.intencao() // repetir o mesmo salvamento depois da prévia leva a mesma operação
   const ativar = dados.intencao()
 
   const ferramentas = no('div', 'tm-tools')
@@ -62,6 +65,7 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
   const lista = $('#tm-list')
   const editor = $('.tm-editor')
   const campoBusca = $('.tm-search input')
+  campoBusca.value = busca
   lista.replaceChildren(montarEstado('carregando'))
 
   const achar = (id) => membros.find((m) => m.id === id)
@@ -137,8 +141,10 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
     erro('')
   }
 
-  function mostrar(m) {
-    rascunho = structuredClone(m)
+  // doRascunho: o que a pessoa já tinha mudado (a volta da prévia).
+  function mostrar(m, doRascunho) {
+    base = m
+    rascunho = structuredClone(doRascunho ?? m)
     sujo = false
     diretorio()
     const dono = m.proprietario
@@ -169,9 +175,9 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
       q('.tm-role').remove()
       q('.tm-footer').remove()
     } else {
-      form.elements.person.value = m.nome
-      form.elements.email.value = m.email
-      form.elements.role.value = m.perfil ?? 'personalizado'
+      form.elements.person.value = rascunho.nome
+      form.elements.email.value = rascunho.email
+      form.elements.role.value = rascunho.perfil ?? 'personalizado'
       if (m.convite === 'vinculado') {
         form.elements.email.readOnly = true
         form.elements.email.title = 'O e-mail de quem já entrou no painel não muda.'
@@ -215,6 +221,26 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
     form.addEventListener('submit', (e) => { e.preventDefault(); enviar(novoCadastro) })
     editor.querySelector('#tm-cancel').addEventListener('click', () => mostrar(achar(selecionado) ?? membros[0]))
     editor.querySelector('#tm-toggle')?.addEventListener('click', () => alternarAcesso(achar(m.id)))
+    editor.querySelector('#tm-preview')?.addEventListener('click', previa)
+    if (doRascunho) alterado()
+  }
+
+  function previa() {
+    let pessoa
+    try { pessoa = pessoaDaPrevia(rascunho) } catch (e) { return erro(e.message) }
+    const falta = verComo(pessoa, { base, rascunho: structuredClone(rascunho), sujo, selecionado, busca, filtro, salvar, rolagem: window.scrollY })
+    if (falta) erro(falta)
+  }
+  // A volta da prévia: o rascunho como estava, sobre o cadastro de onde ele partiu. Se alguém o mudou enquanto isso, a versão do rascunho
+  // é a antiga, e o servidor recusa o salvamento em vez de desfazer a mudança.
+  function retomar() {
+    const { base: antes, rascunho: doRascunho, sujo: mudou, rolagem } = retomada
+    retomada = null
+    if (mudou || !antes.id) mostrar(antes, doRascunho)
+    else mostrar(achar(antes.id) ?? antes)
+    if (!mudou) sujo = false
+    window.scrollTo(0, rolagem)
+    editor.querySelector('#tm-preview')?.focus({ preventScroll: true })
   }
 
   async function enviar(novoCadastro) {
@@ -224,10 +250,9 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
     try { m = normalizar(rascunho.matriz) } catch { return erro(mensagemDe('permissoes_invalidas')) }
     if (!contarAreas(m)) return erro(mensagemDe('sem_area'))
     if (!rascunho.ativo) return
-    const guardado = achar(rascunho.id)
     const args = {
       p_membro: rascunho.id || null, p_nome: rascunho.nome, p_email: rascunho.email, p_perfil: rascunho.perfil,
-      p_permissoes: m, p_versao: guardado?.versao ?? null,
+      p_permissoes: m, p_versao: rascunho.versao ?? null,
     }
     const operacao = salvar.operacao(JSON.stringify(args))
     const b = editor.querySelector('#tm-save')
@@ -301,6 +326,7 @@ export function montarEquipe({ raiz, cabecalho, dados, sessao, avisar }) {
       membros = ordenarEquipe((r?.membros ?? []).map(doServidor))
       const inicial = achar(selecionado) ?? membros.find((m) => !m.proprietario) ?? membros[0]
       if (!inicial) { lista.replaceChildren(no('p', 'tm-empty', 'Nenhuma pessoa encontrada.')); return }
+      if (retomada) return retomar()
       selecionado = inicial.id
       mostrar(inicial)
     } catch (e) {
