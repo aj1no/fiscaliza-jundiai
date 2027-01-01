@@ -1,6 +1,6 @@
 # Arquitetura do Fiscaliza Jundiaí
 
-O backend local coleta e organiza os registros em SQLite. A API permite consultar esse banco. O site público recebe uma versão estática validada, sem acesso direto ao SQLite. O [guia de desenvolvimento](../README.md#para-quem-desenvolve) mostra como testar a interface com os dados publicados.
+O backend local coleta e organiza os registros em SQLite. A API permite consultar esse banco. O site público recebe uma versão estática validada, sem acesso direto ao SQLite. O [guia de desenvolvimento](../README.pt-br.md#para-quem-desenvolve) mostra como testar a interface com os dados publicados.
 
 ```text
 fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> relatório

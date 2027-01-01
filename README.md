@@ -1,53 +1,40 @@
 # Fiscaliza Jundiaí
 
-[**Abrir o painel**](https://fiscalizajundiai.com.br/) · [Fontes oficiais](https://fiscalizajundiai.com.br/#fontes) · [Metodologia](docs/metodologia.md) · [English](README.en.md)
+[Open the dashboard](https://fiscalizajundiai.com.br/) · [Português](README.pt-br.md) · [Methodology in Portuguese](docs/metodologia.md)
 
-**De cada R$ 100 pagos pela Prefeitura, quanto foi para a saúde? Como dois vereadores votaram sobre um mesmo projeto?** O Fiscaliza reúne dados públicos de Jundiaí (SP) para que você possa responder a essas perguntas e conferir os registros de origem.
+Fiscaliza Jundiaí is an independent civic project covering public spending and legislative activity in Jundiaí, São Paulo, Brazil. It has no affiliation with the municipal government or city council.
 
-[![Fiscaliza Jundiaí — página inicial com os mascotes, a Ponte Torta e o painel de contas](docs/assets/painel.png)](https://fiscalizajundiai.com.br/)
+[![The Fiscaliza dashboard and the four main sections](docs/assets/painel.png)](https://fiscalizajundiai.com.br/)
 
-Iniciativa independente de fiscalização cidadã, sem vínculo com a Prefeitura ou a Câmara Municipal.
+## Explore the city
 
-## Por onde começar
+- **[Prefeitura](https://fiscalizajundiai.com.br/)** shows city revenue, payments and how each R$ 100 was spent.
+- **[Entidades](https://fiscalizajundiai.com.br/#entidades)** covers municipal entities separately. Reporting periods vary by source.
+- **[Gestão](https://fiscalizajundiai.com.br/#gestao)** covers government commitments, budget plans, transfers and historical comparisons.
+- **[Câmara](https://fiscalizajundiai.com.br/#vereadores)** shows council finances, bills, committees and comparable roll-call votes.
+- **[Fontes](https://fiscalizajundiai.com.br/#fontes)** lists public records and verification dates. The last retrieval date may be later than the last month of available data.
 
-| Se você quer… | Abra |
-| --- | --- |
-| Entender quanto entrou e quanto foi pago | **[Prefeitura](https://fiscalizajundiai.com.br/)**. Escolha o ano e alterne entre o valor pago e a divisão de cada R$ 100. |
-| Consultar a DAE, a TVTEC e outras entidades | **[Entidades](https://fiscalizajundiai.com.br/#entidades)**. Cada instituição tem contas e períodos próprios. |
-| Acompanhar promessas, orçamento e emendas Pix | **[Gestão](https://fiscalizajundiai.com.br/#gestao)**. Veja também a evolução das contas da cidade desde 2003. |
-| Comparar votações ou consultar os gastos do Legislativo | **[Câmara](https://fiscalizajundiai.com.br/#vereadores)**. Entre em Panorama ou abra a ficha de um vereador. |
-| Encontrar um documento ou conferir um número | **[Fontes](https://fiscalizajundiai.com.br/#fontes)**, no rodapé. Filtre por fonte, ano e tipo de documento. |
-
-| Pagamentos por área | Gestão municipal | Câmara Municipal |
+| Payments by department | City planning | City council |
 | :---: | :---: | :---: |
-| ![Gráfico do destino de cada R$ 100](docs/assets/pagamentos.png) | ![Planos, promessas e repasses no tema escuro](docs/assets/gestao.png) | ![Mesa Diretora e acesso aos perfis parlamentares](docs/assets/camara.png) |
+| ![Share of each R$ 100 paid by the city](docs/assets/pagamentos.png) | ![Plans and transfers in dark mode](docs/assets/gestao.png) | ![Council leadership and member profiles](docs/assets/camara.png) |
 
-*Capturas da [versão de 1º de janeiro de 2027](https://github.com/aj1no/fiscaliza-jundiai/tree/350bd6823f7635b6b81dd13746ad9984ea00bbba/public). Os valores e os períodos disponíveis podem mudar.*
+*Screenshots from the [January 1, 2027 release](https://github.com/aj1no/fiscaliza-jundiai/tree/350bd6823f7635b6b81dd13746ad9984ea00bbba/public). Coverage varies by source.*
 
-## Como conferir os dados
+## Verify a figure
 
-1. Anote o órgão, o ano e a etapa da despesa. **Empenhado**, **liquidado** e **pago** são etapas diferentes da mesma despesa.
-2. Abra **Conferir com o portal** e repita os filtros na fonte indicada. Um valor parcial pode cobrir apenas parte do ano.
-3. Confira a data da consulta em **Fontes**. A data em que o painel consultou o portal pode ser posterior ao último mês publicado pelo órgão.
+1. Identify the agency, fiscal year and spending stage. A budget commitment, a verified liability and a payment represent different stages of a single expense.
+2. Choose **Conferir com o portal** and apply the same filters to the official records.
+3. Open **Fontes** in the footer to check the reporting period and retrieval date. The latest retrieval may include only part of the year.
 
-A [metodologia](docs/metodologia.md) explica os cálculos em centavos, a correção pelo IPCA, os critérios das comparações de votos e os limites do cruzamento com a Imprensa Oficial.
+The [methodology in Portuguese](docs/metodologia.md) explains how we reconcile amounts in cents, adjust historical values for inflation and compare council votes. To [report a discrepancy](https://github.com/aj1no/fiscaliza-jundiai/issues/new), include the agency, period, filters, observed value and source link. Remove personal information and credentials before posting.
 
-**Encontrou uma divergência?** [Informe o problema](https://github.com/aj1no/fiscaliza-jundiai/issues/new) com o órgão, o período, os filtros, o valor observado e o link oficial. O relato será público. Remova dados pessoais e credenciais.
+## Repository guide
 
-## Para quem desenvolve
+The **main** branch contains the [Niagara Rosada interface](frontend/), [Python and SQLite backend](backend/), [collectors and validation scripts](scripts/) and documentation. The [deployment branch](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website) contains the static site served by Railway. Its [manifest](https://fiscalizajundiai.com.br/conferencia.json) records coverage, retrieval times and file hashes.
 
-A branch **main** reúne o código do Fiscaliza Jundiaí, com a interface Niagara Rosada, os coletores, as verificações e a documentação. O painel usa HTML, CSS e JavaScript. O processamento dos dados usa Python e SQLite.
+### Preview the dashboard
 
-| Onde consultar | Conteúdo |
-| --- | --- |
-| [Interface](frontend/) | Gráficos, navegação, perfis, histórico e documentos. |
-| [Backend](backend/) | API FastAPI, coleta e organização dos dados. |
-| [Rotinas](scripts/) | Conferência, comparação de exercícios, cruzamento de registros e geração dos arquivos estáticos. |
-| [Versão publicada](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website/public) | Arquivos entregues pelo Railway. O [manifesto](https://fiscalizajundiai.com.br/conferencia.json) identifica a versão e a cobertura das consultas. |
-
-### Testar o código atual com dados públicos
-
-Com Git e Python 3.11 ou superior, execute na raiz do repositório clonado. O primeiro comando baixa apenas a versão publicada mais recente dessa branch. A prévia usa o código local e os dados da publicação, sem acesso ao banco privado. A geração da prévia não publica nada.
+Run these commands at the root of a clone with Git and Python 3.11 or later. The preview combines your local interface with published data and requires no private credentials.
 
 ```sh
 git fetch --depth=1 origin deploy/website:refs/remotes/origin/deploy/website
@@ -55,11 +42,11 @@ python scripts/previa.py
 python -m http.server 8080 --bind 127.0.0.1 --directory build/previa
 ```
 
-Abra [a prévia na porta 8080](http://127.0.0.1:8080/). Para encerrar, pressione Ctrl+C. Após alterar a interface, gere a prévia novamente.
+Open [the local preview](http://127.0.0.1:8080/). Press Ctrl+C to stop the server. Rebuild the preview after editing the interface.
 
-### Executar os testes
+### Run the tests
 
-Em um ambiente virtual, instale as dependências e rode as duas suítes.
+In a Python virtual environment, install the dependencies and run both test suites.
 
 ```sh
 python -m pip install -r backend/requirements.txt
@@ -68,11 +55,11 @@ cd backend
 python -m unittest discover -s tests
 ```
 
-### Publicação e histórico
+### Publication and history
 
-A [automação de testes](.github/workflows/ci.yml) verifica o código. A coleta de produção roda separadamente em ambiente privado, com as evidências originais e as credenciais de publicação. Só o pacote validado segue para a branch de distribuição. Uma mudança na main precisa ser incorporada à rotina de publicação para aparecer no site.
+[Continuous integration](.github/workflows/ci.yml) checks the code. Production collection runs separately in a private environment. Only validated files go to the deployment branch. Changes to main reach the public site through that publication process.
 
-- [Arquitetura e coleta local](docs/arquitetura.md) · [Conferência dos valores](docs/conferencia.md) · [Geração do pacote](docs/pre-publicacao.md)
-- [Histórico anterior à integração](https://github.com/aj1no/fiscaliza-jundiai/tree/6e04b96261b4e1e91623a70fe09a2ee05e09f2cf) · [Primeira versão pública Niagara](https://github.com/aj1no/fiscaliza-jundiai/tree/6cf88654822d9e18bead76533b871e5a0b7475ef)
+- [Architecture](docs/arquitetura.md) · [Reconciliation](docs/conferencia.md) · [Packaging](docs/pre-publicacao.md) (in Portuguese)
+- [Before integration](https://github.com/aj1no/fiscaliza-jundiai/tree/6e04b96261b4e1e91623a70fe09a2ee05e09f2cf) · [Original Niagara release](https://github.com/aj1no/fiscaliza-jundiai/tree/6cf88654822d9e18bead76533b871e5a0b7475ef)
 
-[Contribuições](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Licença MIT](LICENSE)
+[Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [MIT license](LICENSE)

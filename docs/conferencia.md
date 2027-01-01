@@ -4,7 +4,7 @@
 
 O painel publicado recebe dados após a conferência em ambiente privado. Contas da Prefeitura e da Câmara têm exercícios independentes. A cada ano, a rotina consulta as duas fontes e preserva o último exercício válido enquanto o novo ainda não tem execução verificável. O histórico registra até 90 verificações.
 
-Para conferir uma cópia de trabalho com a base e as evidências configuradas, execute `python scripts/conferir_portal.py PASTA_DE_EVIDENCIAS --daily --preview CAMINHO_DO_HTML`. O comando altera as referências financeiras da interface local e o HTML indicado. Ele não publica o site. Para apenas explorar a interface, use a [prévia](../README.md#testar-o-código-atual-com-dados-públicos).
+Para conferir uma cópia de trabalho com a base e as evidências configuradas, execute `python scripts/conferir_portal.py PASTA_DE_EVIDENCIAS --daily --preview CAMINHO_DO_HTML`. O comando altera as referências financeiras da interface local e o HTML indicado. Ele não publica o site. Para apenas explorar a interface, use a [prévia](../README.pt-br.md#testar-o-código-atual-com-dados-públicos).
 
 ## Conferência com arquivos existentes
 

@@ -1,6 +1,6 @@
 # Publicação e alternativa Docker
 
-A produção no Railway usa a branch `deploy/website`. O processo de build confere o manifesto e copia os arquivos de `public` para `dist`. As instruções abaixo descrevem a alternativa em Docker para quem mantém uma instalação própria e tem as evidências de coleta. Para usar os dados já publicados, consulte o [guia da prévia](../README.md#para-quem-desenvolve).
+A produção no Railway usa a branch `deploy/website`. O processo de build confere o manifesto e copia os arquivos de `public` para `dist`. As instruções abaixo descrevem a alternativa em Docker para quem mantém uma instalação própria e tem as evidências de coleta. Para usar os dados já publicados, consulte o [guia da prévia](../README.pt-br.md#para-quem-desenvolve).
 
 ## Primeira publicação pela CLI
 
