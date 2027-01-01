@@ -37,7 +37,7 @@ def metas(pdf):
                 columns.append([t for _,t in row])
         for line in pdf[i].get_text(sort=True).splitlines():
             line=clean(line)
-            if not line or line.startswith(('Imprensa Oficial','Edição 5722','LEIS','PREFEITURA DE JUNDIAÍ','PLANO PLURIANUAL','ANEXO IV','PROGRAMAS E AÇÕES','Assinado Digitalmente','jundiai.sp.gov.br')):continue
+            if not line or re.fullmatch(r"Página [0-9]+",line) or line.startswith(('Imprensa Of','Edição 5722','LEIS','PREFEITURA DE JUNDIAÍ','PLANO PLURIANUAL','ANEXO IV','PROGRAMAS E AÇÕES','Assinado Digitalmente','jundiai.sp.gov.br')):continue
             lines.append((i+1,line))
     results=[]
     for index,(page,line) in enumerate(lines):
@@ -53,10 +53,46 @@ def metas(pdf):
         label=body.split('Meta Física ')[-1]
         if len(numbers)!=4 or len(label)>145 or len(name)>180:
             raise ValueError(f'Meta ilegível na página {page}')
-        results.append(dict(page=page,text=name,metric=label,unit=unit.split(numbers[0])[0].strip(),targets=numbers))
+        org=re.search(r'Orgão Responsável (\d+) ',body)
+        if not org:
+            raise ValueError(f'Órgão ausente na página {page}')
+        results.append(dict(page=page,org=int(org[1]),text=name,metric=label,unit=unit.split(numbers[0])[0].strip(),targets=numbers))
     if columns != [r["targets"] for r in results]:
         raise ValueError("Revisar alinhamento das metas anuais")
     return results
+
+# RREO municipal, anexo 2. A coluna de liquidação é acumulada, não mensal.
+# https://transparencia.jundiai.sp.gov.br/wp-content/uploads/RREO-Anexo-02-Funcao-e-Subfuncao-5o-Bimestre-5.pdf
+def execucao():
+    source=Path(__file__).parent/'fontes'/'rreo-2026-b5.pdf'
+    def cents(s):
+        if s=='-':return 0
+        if not re.fullmatch(r'[\d.]+,\d{2}',s):raise ValueError(s)
+        return int(s.replace('.','').replace(',',''))
+    with fitz.open(source) as doc:
+        text=doc[0].get_text()
+        words=doc[0].get_text('words')
+    if '5º BIMESTRE - 2026' not in text or 'DESPESAS LIQUIDADAS' not in text:
+        raise ValueError('Verificar período e colunas do relatório')
+    rows={}
+    for x,y,_,_,t,*_ in words:
+        if x>45 or not t.isupper() or t in ('NOTA:', 'RREO'):continue
+        line=[w[4] for w in sorted(words) if abs(w[1]-y)<1]
+        if len(line)<3 or not re.fullmatch(r'[\d.,-]+',line[-1]):continue
+        n=2 if t=='RESERVA' else 10
+        label=' '.join(line[:-n])
+        if not label.isupper() or label in rows:continue
+        cells=line[-n:]
+        updated=cents(cells[1])
+        settled=cents(cells[7]) if n==10 else 0
+        if n==10 and updated-settled!=cents(cells[9]):
+            raise ValueError(label)
+        rows[label]=[updated,settled]
+        if label=='TOTAL':break
+    total=rows.pop('TOTAL')
+    if len(rows)!=29 or [sum(values) for values in zip(*rows.values())]!=total:
+        raise ValueError(f'Conferir funções do RREO: {list(rows)}')
+    return dict(total=total,rows=rows,sha256=hashlib.sha256(source.read_bytes()).hexdigest())
 
 if __name__=='__main__':
     folder=Path(sys.argv[1])
@@ -73,5 +109,6 @@ if __name__=='__main__':
     if hashlib.sha256(gov.read_bytes()).hexdigest()!=data['plano']['sha256']:
         raise ValueError('PDF público diferente do arquivo de origem')
     dest=Path(__file__).resolve().parents[1]/'frontend'/'planos-dados.js'
+    data['rreo2026b5']=execucao()
     payload=json.dumps(data,ensure_ascii=False,separators=(',',':')).replace('<',r'\u003c')
     dest.write_text('const planosDados = '+payload+';\n',encoding='utf8')

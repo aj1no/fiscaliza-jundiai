@@ -176,9 +176,82 @@
         ];
         return stages.map(([name,q,text,ref])=>`<div class="plan-step"><small>${name}</small><h4>${q}</h4><p>${text}</p>${ref}</div>`).join('');
     }
+    const departments={
+        1:'Câmara Municipal',3:'Casa Civil',4:'Comunicação',6:'Justiça e Cidadania',
+        7:'Administração e Gestão de Pessoas',8:'Finanças',10:'Infraestrutura e Serviços Públicos',
+        11:'Planejamento Urbano e Meio Ambiente',12:'Mobilidade e Transporte',13:'Educação',
+        14:'Saúde',15:'Assistência e Desenvolvimento Social',16:'Desenvolvimento Econômico, Ciência e Tecnologia',
+        17:'Agronegócio, Abastecimento e Turismo',19:'Segurança Pública',22:'Cultura',23:'Esporte e Lazer',
+        24:'Governo',25:'Habitação Social',50:'IPREJUN',51:'Faculdade de Medicina de Jundiaí',
+        52:'Escola Superior de Educação Física',53:'Fundação Casa da Cultura e Esportes',
+        55:'Fundação Escola TVTEC',56:'CIJUN',57:'DAE · Água e Esgoto',58:'Escola de Gestão Pública',59:'Fundação Serra do Japi'
+    };
+    const groups=[
+        ['Ações ou entregas relatadas',['Ação relatada','Programa relatado','Expansão relatada','Início de atendimento relatado','Entrega parcial relatada']],
+        ['Ações relacionadas',['Ação relacionada']],
+        ['Anúncios ou propostas em discussão',['Medida anunciada','Proposta em discussão']],
+        ['Falta comprovação',['Falta comprovação']]
+    ];
+    const groupOf=r=>groups.findIndex(([,statuses])=>statuses.includes(r.status));
+    const report=planosDados.rreo2026b5;
+    const rreoURL=uploads+'RREO-Anexo-02-Funcao-e-Subfuncao-5o-Bimestre-5.pdf';
+    const money=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    const friendly=name=>name[0]+name.slice(1).toLocaleLowerCase('pt-BR');
+    function execution(){
+        if(!report)return '';
+        const options=Object.entries(report.rows).filter(([,values])=>values[0]>0).map(([name])=>name).sort((a,b)=>a.localeCompare(b,'pt-BR'));
+        return `<section class="plan-box fiscal-box">
+            <small>Janeiro a outubro de 2026 · Dados parciais</small>
+            <h4>Quanto do orçamento foi usado?</h4>
+            <select aria-label="Área do orçamento de 2026" data-function><option value="">Município inteiro</option>${options.map(name=>`<option value="${esc(name)}">${esc(friendly(name))}</option>`).join('')}</select>
+            <div data-amounts aria-live="polite"></div>
+            <p>Uma despesa é liquidada quando o órgão confere os documentos e reconhece quanto deve. O pagamento pode ocorrer depois.</p>
+            <details><summary>Como ler os valores</summary>
+            <p>Dividimos o valor liquidado até outubro pelo orçamento anual atualizado. O total inclui a reserva de contingência. A lista mostra as áreas com orçamento positivo no relatório municipal.</p>
+            <p>O relatório agrupa despesas por finalidade, como saúde e educação. Uma área pode reunir vários órgãos. O percentual não mede quantas metas foram cumpridas.</p>
+            ${link(rreoURL,'Relatório municipal · 5º bimestre, anexo 2')}</details>
+        </section>`;
+    }
+    function drawBudget(){
+        if(!report)return;
+        const key=el('[data-function]').value;
+        const [approved,settled]=key?report.rows[key]:report.total;
+        const pct=100*settled/approved;
+        el('[data-amounts]').innerHTML=`<strong>${pct.toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1})}% liquidado</strong>
+            <progress aria-label="Parcela liquidada" value="${settled}" max="${approved}"></progress>
+            <small>Orçamento atualizado de 2026</small><b>${money(approved)}</b>
+            <small>Despesas liquidadas até outubro</small><b>${money(settled)}</b>`;
+    }
+    function reviewChart(){
+        return `<div class="plan-box" data-chart>
+            <h4>${reviews.length} propostas em ${themes.length} áreas</h4>
+            <p>Toque em uma situação para filtrar o balanço.</p>
+            ${groups.map(([label],i)=>{
+                const count=reviews.filter(r=>groupOf(r)===i).length;
+                return `<button type="button" data-group="${i}" aria-pressed="false"><span>${label}</span><b>${count}</b><progress aria-hidden="true" max="${reviews.length}" value="${count}"></progress></button>`;
+            }).join('')}
+            <small>O balanço cobre uma seleção do plano. Uma ação relatada pelo órgão pode atender só a uma parte da promessa.</small>
+        </div>`;
+    }
     root.innerHTML=`
     <div class="plan-content"><h3>O que saiu do papel?</h3>
     <p>Gustavo Martinelli e Ricardo Benassi · Mandato de 2025 a 2028</p>
+    <div data-campaign>
+    <div class="plan-switch">${['Balanço','Plano eleitoral'].map((s,i)=>`<button type="button" data-mode="${i}">${s}</button>`).join('')}</div>
+    ${reviewChart()}
+    </div>
+    <div data-city hidden>
+        <p>O <b>PPA</b> define metas para quatro anos. A <b>LDO</b> orienta as prioridades de cada ano e a <b>LOA</b> autoriza quanto pode ser gasto.</p>
+        <details class="plan-guide"><summary>Entenda o caminho do orçamento</summary>
+        ${glossary.slice(1).map(([name,q,a])=>`<h4>${name} · ${q}</h4><p>${a}</p>`).join('')}
+        ${link(ppa,'PPA')} · ${link(uploads+'LEI-10358-LDO-1.pdf','LDO 2026')} · ${link(uploads+'LOA_2026.pdf','LOA 2026')} · ${link('https://transparencia.jundiai.sp.gov.br/sobre/glossario/','Glossário municipal')}</details>
+        ${execution()}
+        <h4>Metas do PPA por ano</h4>
+        <p>Escolha a área responsável e o ano para ver o que foi planejado. Ainda não há dados de entrega conferidos por ação neste painel.</p>
+        <label>Área responsável<select data-org><option value="">Todas as áreas</option>
+        ${Object.entries(departments).sort((a,b)=>a[1].localeCompare(b[1],'pt-BR')).map(([k,name])=>`<option value="${k}">${esc(name)}</option>`).join('')}</select></label>
+        <div class="plan-switch" role="group" aria-label="Ano das metas">${[2026,2027,2028,2029].map(y=>`<button type="button" data-year="${y}">${y}</button>`).join('')}</div>
+    </div>
     ${examples.length?`<details class="plan-guide plan-cases"><summary>Da proposta ao resultado em Jundiaí</summary>
     <p>${examples.length} propostas em ${themes.length} áreas do plano. As ações do orçamento são relacionadas por tema e podem atender a mais de uma proposta.</p>
     <button type="button" data-example aria-haspopup="dialog" aria-controls="plan-options"></button>
@@ -190,14 +263,14 @@
         <div class="plan-options-list"></div>
     </dialog>
     <div data-stages></div></details>`:''}
-    <details class="plan-guide"><summary>Entenda o caminho do orçamento</summary>
-    ${glossary.map(([name,q,a])=>`<h4>${name} · ${q}</h4><p>${a}</p>`).join('')}
-    ${link('https://jundiai.sp.gov.br/ppa/','PPA')} · ${link('https://transparencia.jundiai.sp.gov.br/financeiro/orcamentos-e-contas/lei-de-diretrizes-orcamentarias-ldo/','LDO')} · ${link('https://transparencia.jundiai.sp.gov.br/sobre/glossario/','Glossário municipal')}</details>
-    <div class="plan-switch">${['Balanço','Plano de governo','Metas do PPA'].map((s,i)=>`<button type="button" data-mode="${i}">${s}</button>`).join('')}</div>
     <p data-description></p>
     <select data-theme aria-label="Área do plano de governo"><option value="">Todas as áreas</option>${themes.map(t=>`<option>${esc(t)}</option>`).join('')}</select><div class="plan-filter"><input type="search" aria-label="Pesquisar nos planos" placeholder="Busque por assunto ou palavra"><select aria-label="Filtrar resultados"></select></div>
     <p role="status"></p><div data-results></div><button type="button" data-more>Ver mais</button>
-    <details class="plan-guide"><summary>Fontes e critérios de avaliação</summary>
+    <details class="plan-guide" data-plan-source><summary>Fontes e critérios do planejamento</summary>
+    <p>As metas estão agrupadas pelo órgão responsável informado no anexo IV da lei original. Podem ocorrer revisões posteriores. Os valores financeiros vêm de um relatório separado, por finalidade da despesa.</p>
+    ${link(ppa,'PPA · Lei 10.423/2025')} · ${link(rreoURL,'Execução de janeiro a outubro de 2026')}
+    <small>SHA-256 do PPA · ${planosDados.ppa.sha256}</small><small>SHA-256 do relatório · ${report?.sha256||''}</small></details>
+    <details class="plan-guide" data-method><summary>Fontes e critérios de avaliação</summary>
     <p>Revisão de 01/01/2027. O balanço é uma seleção manual por área. Priorizamos compromissos com resultados verificáveis. As publicações descrevem a situação na data indicada. Ações relacionadas podem ter começado em gestões anteriores. Uma notícia da Prefeitura registra o que o órgão informou. Para fechar o balanço do mandato, é preciso verificar o prazo, o local e o resultado em documentos de execução. A falta de prova deixa o item em aberto.</p>
     <p>O índice busca trechos extraídos automaticamente. Pode haver quebras de texto ou subtítulos. As relações com o PPA são temáticas. Uma ação pode atender a várias propostas. As metas são as da lei original, sujeitas a revisão.</p>
     <p>${link(arquivo,'Plano da candidatura · PDF')} · ${link('https://dadosabertos.tse.jus.br/dataset/candidatos-2024','TSE · Candidatos 2024')}<br>Propostas de governo de SP · 2024SP250002117767_01.pdf</p>
@@ -227,7 +300,8 @@
         const current=examples[index];
         picker.value=String(index);
         picker.innerHTML=`<span><small>${esc(current.review.item.theme)}</small>${esc(current.title)}</span>`;
-        el('[data-stages]').innerHTML=example(current);
+        el('[data-stages]').innerHTML=example(current)+(current.review.action?
+            `<a href="#planejamento/${current.review.action.text.split(' ')[0]}">Ver metas dessa ação no PPA →</a>`:'');
     }
     if(picker){
         const list=el('.plan-options-list');
@@ -259,49 +333,94 @@
         guide.scrollIntoView({block:'start'});
     });
     const input=el('input'), select=el('.plan-filter select'), more=el('[data-more]');
-    const area=el('[data-theme]');
-    let mode,limit;
+    const area=el('[data-theme]'),org=el('[data-org]');
+    let mode,limit,group=-1,year=2026;
+    function goalCard(x){
+        const code=x.text.split(' ')[0];
+        const related=examples.find(e=>e.review.action===x);
+        const index=year-2026;
+        const values=x.targets.map(t=>Number(t.replaceAll('.','').replace(',','.')));
+        const max=Math.max(...values,1e-9);
+        const unit=x.unit==='UNIDADE'?'':' · '+esc(x.unit.toLowerCase());
+        const title=x.text.slice(code.length+1).toLocaleLowerCase('pt-BR');
+        return `<small>${esc(departments[x.org])} · Ação ${esc(code)}</small>
+            <h4>${esc(title.charAt(0).toUpperCase()+title.slice(1))}</h4>
+            <p>${esc(friendly(x.metric))}${unit}</p>
+            <div class="plan-target"><span>Meta de ${year}</span><strong>${esc(x.targets[index].replace(/,00$/,''))}</strong></div>
+            <details><summary>Comparar metas de 2026 a 2029</summary>
+            ${x.targets.map((t,i)=>`<div class="plan-trend"><span>${2026+i}</span><progress aria-hidden="true" max="${max}" value="${values[i]}"></progress><b>${esc(t.replace(/,00$/,''))}</b></div>`).join('')}
+            <small>As barras comparam as metas previstas na lei original. Elas não mostram entregas.</small></details>
+            ${link(ppa+'#page='+x.page,'PPA · pág. '+x.page)}
+            ${related?`<p><a href="#planos/${code}">Proposta relacionada · ${esc(related.title)} →</a></p>`:''}`;
+    }
     function render(reset=true){
         limit=reset?8:limit+8;
         const query=fold(input.value.trim());
         const list=[reviews,proposals,actions][mode].filter(x=>{
-            if(mode===0 && area.value && x.item.theme!==area.value)return false;
-            const filter=mode===0?x.status:x.theme;
-            if(mode!==2 && select.value && select.value!==filter)return false;
-            return fold([x.title,x.proposal,x.text,x.theme,x.metric,x.result,x.item?.text,x.item?.theme,x.missing].join(' ')).includes(query);
+            if(mode===0 && ((area.value && x.item.theme!==area.value)||(group!==-1 && groupOf(x)!==group)))return false;
+            if(mode===1 && select.value && x.theme!==select.value)return false;
+            if(mode===2 && org.value && x.org!==Number(org.value))return false;
+            return fold([x.title,x.proposal,x.text,x.theme,x.metric,x.result,x.item?.text,x.item?.theme,x.missing,departments[x.org]].join(' ')).includes(query);
         });
+        root.querySelectorAll('[data-group]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.group===group)));
+        root.querySelectorAll('[data-year]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.year===year)));
         el('[role=status]').textContent=list.length===0?'Nenhum resultado. Tente outra palavra ou filtro.':list.length===1?'1 resultado':list.length+' resultados';
-        el('[data-results]').innerHTML=list.slice(0,limit).map(x=>`<article>${mode===0?assessment(x):mode===2?goals(x):
+        el('[data-results]').innerHTML=list.slice(0,limit).map(x=>`<article>${mode===0?assessment(x):mode===2?goalCard(x):
             `<span class="plan-tag">${esc(x.theme)}</span><p>${esc(x.text)}</p>${source(x)}
             ${x.review?'<details><summary>Abrir avaliação</summary>'+assessment(x.review)+'</details>':'<small>Sem avaliação individual</small>'}`}</article>`).join('');
         more.hidden=list.length<=limit;
     }
-    function change(i){
+    function change(i,code=''){
         mode=i;
+        group=-1;
+        const planning=i===2;
+        el('[data-campaign]').hidden=planning;
+        el('[data-chart]').hidden=i!==0;
+        el('[data-city]').hidden=!planning;
+        el('[data-method]').hidden=planning;
+        el('[data-plan-source]').hidden=!planning;
+        const guide=el('.plan-cases');
+        guide.hidden=planning;
+        guide.open=false;
         area.hidden=i!==0;
-        area.value='';
-        el('h3').textContent=['O que saiu do papel?','Plano de governo','Planejamento da cidade'][i];
-        el('h3 + p').textContent=i===2?'Metas municipais · PPA de 2026 a 2029':'Gustavo Martinelli e Ricardo Benassi · Mandato de 2025 a 2028';
+        area.value=org.value=select.value='';
+        year=2026;
+        el('h3').textContent=planning?'Planejamento da cidade':'Promessas de governo';
+        el('h3 + p').textContent=planning?'Metas municipais · 2026 a 2029':'Gustavo Martinelli e Ricardo Benassi · Mandato de 2025 a 2028';
         root.querySelectorAll('[data-mode]').forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.mode===i)));
-        el('[data-description]').textContent=[
-            'Acompanhamos '+reviews.length+' propostas em '+themes.length+' áreas. A seleção não mede o desempenho geral do governo.',
-            proposals.length+' trechos marcados no plano eleitoral. Alguns são subtópicos de uma mesma proposta.',
-            actions.length+' ações da lei original de 2026 a 2029. Os números são metas previstas para cada ano. A execução ainda precisa ser conferida.'
-        ][i];
-        select.hidden=i===2;
-        select.replaceChildren();
-        if(!select.hidden){
-            const opts=i===0?reviews.map(r=>r.status):proposals.map(x=>x.theme);
-            select.add(new Option(i===0?'Todas as situações':'Todos os temas',''));
-            for(const value of [...new Set(opts)].sort())select.add(new Option(value,value));
-        }
-        input.placeholder=i===2?'Assunto ou código da ação':'Busque por assunto ou palavra';
+        el('[data-description]').hidden=i!==1;
+        el('[data-description]').textContent=proposals.length+' trechos do plano eleitoral. Alguns são partes de uma mesma proposta.';
+        select.hidden=i!==1;
+        input.placeholder=planning?'Assunto ou código da ação':'Busque por assunto ou palavra';
         input.setAttribute('aria-label',input.placeholder);
         input.value='';
+        const idx=examples.findIndex(x=>x.review.action?.text.startsWith(code+' '));
+        if(idx>=0){
+            if(planning){
+                org.value=String(examples[idx].review.action.org);
+                input.value=code;
+            }else{
+                showExample(idx);
+                guide.open=true;
+            }
+        }
         render();
+        if(idx>=0)requestAnimationFrame(()=> (planning?el('[data-results]'):guide).scrollIntoView({block:'start'}));
     }
+    select.replaceChildren(new Option('Todos os temas',''));
+    for(const theme of [...new Set(proposals.map(x=>x.theme))].sort())select.add(new Option(theme,theme));
+    if(report){
+        el('[data-function]').onchange=drawBudget;
+        drawBudget();
+    }
+    root.addEventListener('open-plans',e=>change(e.detail.mode,e.detail.code));
     root.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>change(+b.dataset.mode));
-    input.oninput=select.onchange=area.onchange=()=>render();
+    root.querySelectorAll('[data-year]').forEach(b=>b.onclick=()=>{year=+b.dataset.year;render();});
+    root.querySelectorAll('[data-group]').forEach(b=>b.onclick=()=>{
+        group=group===+b.dataset.group?-1:+b.dataset.group;
+        render();
+    });
+    input.oninput=select.onchange=area.onchange=org.onchange=()=>render();
     more.onclick=()=>render(false);
     change(0);
 })();

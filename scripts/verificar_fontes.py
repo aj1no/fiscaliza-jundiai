@@ -111,6 +111,7 @@ def transfers(folder, saved, database, data, pix):
 
 def plans(folder, data):
     import planos
+    same(planos.execucao(),data['rreo2026b5'],'RREO por função, 5º bimestre de 2026')
     for key, reader in [('plano',planos.governo),('ppa',planos.metas)]:
         raw=(folder/(key+'.pdf')).read_bytes()
         same(hashlib.sha256(raw).hexdigest(),data[key]['sha256'],key+' PDF')

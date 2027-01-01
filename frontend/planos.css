@@ -133,3 +133,29 @@ body:has(#plan-options[open]){overflow:hidden}
 #plan-options [aria-current=true]::after{content:"✓";font-weight:800}
 #plan-options button:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
 @media(hover:hover){#plan-options [data-choice]:hover{background:var(--soft)}}
+#planos .plan-box{background:var(--cream);border:1px solid var(--line);padding:16px;border-radius:20px;margin:0 0 18px}
+#planos .plan-box h4{margin-top:4px}
+#planos progress{display:block;width:100%;height:9px;border:0;border-radius:10px;overflow:hidden;appearance:none;background:var(--soft);accent-color:var(--bar,#9351ba)}
+#planos progress::-webkit-progress-bar{background:var(--soft)}
+#planos progress::-webkit-progress-value{background:var(--bar,#9351ba);border-radius:10px}
+#planos progress::-moz-progress-bar{background:var(--bar,#9351ba)}
+#planos [data-group]{border:1px solid transparent;background:transparent;color:var(--ink);display:grid;grid-template-columns:1fr auto;gap:7px 10px;text-align:left;font-size:.93rem;padding:9px 6px;border-radius:12px}
+#planos [data-group] progress{grid-column:1/-1}
+#planos [data-group="1"]{--bar:#308578}
+#planos [data-group="2"]{--bar:#cc8122}
+#planos [data-group="3"]{--bar:#c95789}
+#planos [data-group][aria-pressed=true]{border-color:var(--ink)}
+#planos [data-chart] small{margin-top:10px}
+#planos .fiscal-box{--bar:#308578}
+#planos [data-amounts] strong{font:800 1.55rem/1.2 var(--title);display:block;margin:15px 0 6px}
+#planos [data-amounts] small{margin-top:12px}
+#planos [data-amounts] b{font-variant-numeric:tabular-nums}
+#planos .plan-target{display:flex;gap:10px;justify-content:space-between;flex-wrap:wrap;align-items:center;padding:12px;background:var(--soft);border-radius:14px}
+#planos .plan-target strong{font:800 1.5rem var(--title)}
+#planos .plan-trend{display:grid;align-items:center;gap:10px;grid-template-columns:auto minmax(24px,1fr) auto;margin:10px 0;font-size:.9rem}
+#planos .plan-trend b{min-width:6ch;text-align:right}
+#planos [data-city] label{font-weight:750}
+#planos [data-city] select{margin-top:6px}
+#planos [data-city] .plan-switch{margin-bottom:0}
+#planos article details{margin-bottom:12px}
+#planos [data-results]{scroll-margin-top:20px}

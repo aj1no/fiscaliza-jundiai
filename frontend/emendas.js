@@ -269,7 +269,8 @@ function setupManagement(){
             </svg>
             <span><strong>${title}</strong><span>${desc}</span>${id?'':'<small>Em breve</small>'}</span>
             ${id?'<b aria-hidden="true">→</b>':''}</${id?'a':'div'}>`).join('');
-    function display(hash){
+    function display(route){
+        const [hash,code]=route.split('/');
         const showPlans=['#planos','#planejamento'].includes(hash);
         const showTransfers=['#repasses','#emendas'].includes(hash);
         timeline.hidden=hash!=='#historico';
@@ -279,16 +280,15 @@ function setupManagement(){
         plans.hidden=!showPlans;
         transfers.hidden=!showTransfers;
         if(showPlans){
-            plans.querySelector(hash==='#planejamento'?'[data-mode="2"]':'[data-mode="0"]').click();
-            plans.querySelector('.plan-guide').open=hash==='#planejamento';
+            plans.dispatchEvent(new CustomEvent('open-plans',{detail:{mode:hash==='#planejamento'?2:0,code}}));
         }
         if(showTransfers)transfers.querySelector(hash==='#emendas'?'[data-which="2"]':'[data-which="0"]').click();
     }
     function follow(){
-        if(!['#gestao','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash))return;
+        if(!['#gestao','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash.split('/')[0]))return;
         switchTab('gestao');
         display(location.hash);
-        requestAnimationFrame(()=>scrollToTab('gestao'));
+        if(!location.hash.includes('/'))requestAnimationFrame(()=>scrollToTab('gestao'));
     }
     back.onclick=()=>{
         history.replaceState(null,'','#gestao');
