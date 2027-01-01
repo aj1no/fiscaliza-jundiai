@@ -12,6 +12,7 @@ vi.mock('./ficha.js', async (o) => ({ ...(await o()), abrirFicha: (item, op) => 
 vi.mock('./ficha-conta.js', () => ({ abrirConta: (item, op) => fichas.conta.push({ item, ...op }) }))
 vi.mock('./conta.js', async (o) => ({ ...(await o()), abrirAtividade: (conta, op) => fichas.atividade.push({ conta, ...op }) }))
 const { montarModeracao } = await import('./moderacao.js')
+const { abrirExportacao } = await import('../exportar.js')
 
 const HOJE = '2026-12-22'
 const prob = (n) => ({ problema_id: 'id-' + n, protocolo: n, categoria: 'buraco', bairro: 'Centro', situacao: 'validacao' })
@@ -20,7 +21,7 @@ const conta = (id, extra = {}) => item(0, { item: 'conta:' + id, tipo: 'conta', 
 const decisao = (extra = {}) => ({ id: 9, item: 'problema:id-1:publicacao', tipo: 'validacao', objeto_tipo: 'problema', objeto_id: 'id-1', acao: 'recusa', rotulo: 'Publicação recusada', motivo: 'Repetida', causa: 'publicacao', causa_rotulo: 'Publicação em análise', ator_nome: 'Bia', criado_em: '2026-12-21T15:00:00Z', antes: {}, depois: {}, problema: prob(1), conta: null, ...extra })
 const contagens = { validacao: 11, conta: 2, denuncia: 1, fraude: 0 }
 
-let pedidos, responder, recorte, raiz, barra, tela, lista, observadas, mudancas
+let pedidos, responder, recorte, raiz, barra, tela, lista, observadas, mudancas, exportado, avisos
 const filas = () => pedidos.filter((p) => p.nome === 'admin_fila_listar').map((p) => p.args)
 const ultima = () => filas().at(-1)
 const cartao = (t) => comTexto(raiz, 'button', t)
@@ -33,13 +34,13 @@ function abrir({ letras = { lista: 'RW', moderacao: 'RW' }, rota = {} } = {}) {
   tela = montarModeracao({
     raiz, recorte, rota: { params: {}, consulta: {}, ...rota }, can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), cliente: {},
     dados: { rpc: async (nome, args, o = {}) => { pedidos.push({ nome, args, ...o }); return responder(nome, args) } },
-    avisar() {}, definirBairros() {}, aoDecidir() {}, mudar: (m) => { mudancas.push(m); recorte.mudar(m); tela.aoMudarRecorte() },
+    avisar: (t) => avisos.push(t), exportarDados: (e) => { exportado = e }, definirBairros() {}, aoDecidir() {}, mudar: (m) => { mudancas.push(m); recorte.mudar(m); tela.aoMudarRecorte() },
     personalizarFiltros: (b) => { barra = b; return () => { barra = null } },
   })
   return assentar()
 }
 beforeEach(() => {
-  pedidos = []; fichas.ocorrencia = []; fichas.conta = []; fichas.atividade = []; mudancas = []
+  pedidos = []; exportado = null; avisos = []; fichas.ocorrencia = []; fichas.conta = []; fichas.atividade = []; mudancas = []
   lista = () => ({ itens: [item(1)], total: 14, contagens })
   observadas = () => ({ itens: [], total: 0 })
   responder = (n, a) => (n === 'admin_fila_listar' ? lista(a) : n === 'admin_contas_em_observacao' ? observadas(a) : [])
@@ -273,5 +274,62 @@ describe('atalho para Penalidades', () => {
     await abrir({ letras: { lista: 'R', moderacao: 'R', penalidades: 'R' } })
     const a = raiz.querySelector('.to-penalties')
     expect([a.textContent, a.href, a.getAttribute('aria-pressed')]).toEqual(['Penalidades', '#penalidades', null])
+  })
+})
+
+describe('exportar', () => {
+  const frase = () => document.querySelector('dialog').textContent
+  const aoDialogo = (e) => abrirExportacao({ area: 'moderacao', dados: {}, can: () => true, nomeBairro: null, avisar() {}, ...e })
+  it('leva a fila como está escolhida, de qualquer data', async () => {
+    await abrir()
+    cartao('Denúncias').click()
+    await assentar()
+    comTexto(raiz, 'button', 'Mais recentes').click()
+    await assentar()
+    recorte.mudar({ bairro: 7, categoria: 'buraco' })
+    await tela.aoMudarRecorte()
+    barra.antes[0].querySelector('input').value = ' Conta #abcdef12 '
+    barra.antes[0].querySelector('input').disparar('input')
+    await tela.aoMudarRecorte()
+    tela.exportar()
+    expect(exportado).toEqual({ tipo: 'fila', total: 14, recorte: null, filtros: { aba: 'pendentes', tipo: 'denuncia', ordem: 'antigas', bairro: 7, categoria: 'buraco', busca: '#abcdef12' } })
+    aoDialogo(exportado)
+    expect(frase()).toContain('14 pendências de qualquer data. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.')
+    expect(frase()).toContain('Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8')
+    expect(frase()).not.toMatch(/\d\/2026|ocorrência|Conteúdo|Recusadas|Sem dados de conta/)
+  })
+  it('no histórico, leva e diz o período', async () => {
+    await abrir()
+    lista = () => ({ itens: [decisao()], total: 1, contagens })
+    comTexto(raiz, 'button', 'Histórico de decisões').click()
+    await assentar()
+    tela.exportar()
+    expect(exportado).toMatchObject({ tipo: 'fila', total: 1, recorte: { de: '2026-11-23', ate: '2026-12-22' }, filtros: { aba: 'historico', de: '2026-11-23', ate: '2026-12-22', tipo: null, ordem: 'recentes' } })
+    aoDialogo(exportado)
+    expect(frase()).toContain('1 decisão de 23/11/2026 a 22/12/2026. Todos os filtros ativos')
+  })
+  it('com a busca ainda não lida, ou a leitura em falha, não diz um total que pode ser falso', async () => {
+    await abrir()
+    barra.antes[0].querySelector('input').value = 'rua'
+    barra.antes[0].querySelector('input').disparar('input')
+    tela.exportar()
+    expect(exportado).toMatchObject({ total: null, filtros: { busca: 'rua' } })
+    aoDialogo(exportado)
+    expect(frase()).toContain('Pendências de qualquer data.')
+    lista = () => { throw new Error('rede') }
+    await tela.aoMudarRecorte()
+    tela.exportar()
+    expect(exportado.total).toBe(null)
+  })
+  it('a lista das contas em observação sem pendência não tem arquivo: diz, em vez de exportar outra coisa', async () => {
+    await abrir()
+    observadas = () => ({ itens: [], total: 3 })
+    cartao('Contas suspeitas').click()
+    await assentar()
+    comTexto(raiz, 'button', 'Em observação sem pendência').click()
+    await assentar()
+    tela.exportar()
+    expect(exportado).toBe(null)
+    expect(avisos).toEqual(['Esta lista não tem exportação. Volte às pendências para exportar.'])
   })
 })

@@ -339,6 +339,16 @@ describe('arquivos da Moderação e das Penalidades', () => {
   it('prazo nulo é "Sem prazo"; a data da reversão que não houve fica em branco; motivo que parece fórmula é neutralizado', () => {
     expect(montarArquivo(base).texto.split('\r\n').slice(1)).toEqual([`"Caio";"'=1+1 repetição";"Sem prazo";""`, `"Caio";"'=1+1 repetição";"2026-12-29 10:00";""`])
   })
+  it('motivo que parece uma variação das Estatísticas também é neutralizado: só a coluna da variação escapa', () => {
+    expect(montarArquivo({ ...base, linhas: [pena({ apelido: '+30,9%', motivo: '-1 d' })] }).texto.split('\r\n')[1]).toBe(`"'+30,9%";"'-1 d";"Sem prazo";""`)
+  })
+  it('a fila pede a letra Exportar e a lista; as penalidades, só a letra', () => {
+    const can = (letras) => (area, l) => (letras[area] ?? '').includes(l)
+    expect(tiposPermitidos('moderacao', can({ moderacao: 'rx', lista: 'r' })).map(([t]) => t)).toEqual(['fila'])
+    for (const letras of [{ moderacao: 'rx' }, { moderacao: 'rw', lista: 'rwx' }, { penalidades: 'rx', lista: 'r' }]) expect(tiposPermitidos('moderacao', can(letras))).toEqual([])
+    expect(tiposPermitidos('penalidades', can({ penalidades: 'rx' })).map(([t]) => t)).toEqual(['penalidades'])
+    expect(tiposPermitidos('penalidades', can({ penalidades: 'rw', moderacao: 'rx', lista: 'rx' }))).toEqual([])
+  })
   it('sem período, o nome e o cabeçalho não inventam um', () => {
     expect(montarArquivo(base).nome).toBe('juntos-penalidades-penalidades.csv')
     const j = JSON.parse(montarArquivo({ ...base, formato: 'json' }).texto)

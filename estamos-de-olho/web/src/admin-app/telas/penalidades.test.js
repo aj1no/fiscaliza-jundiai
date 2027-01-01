@@ -9,6 +9,7 @@ import { fecharTodos } from '../dialogo.js'
 
 vi.mock('../icones.js', () => ({ icone: (n) => { const e = document.createElement('svg'); e.dataset.icone = n; return e } }))
 const { montarPenalidades } = await import('./penalidades.js')
+const { abrirExportacao } = await import('../exportar.js')
 
 const AGORA = '2026-12-22T18:30:00Z'
 const CONTA = 'abcdef12-0000-0000-0000-000000000000'
@@ -20,7 +21,7 @@ const banida = (n) => pen(n, { tipo: 'banimento', dias: null, termina_em: null }
 const revertida = (n) => pen(n, { situacao: 'revertida', encerrada_em: '2026-12-22T12:00:00Z', encerrada_motivo: 'revertida', revertida_em: '2026-12-22T12:00:00Z', motivo_reversao: 'Engano', revertida_por_nome: 'Caio' })
 const contagens = { ativas: 12, suspensas: 8, banidas: 4, encerradas: 5, expiram_24h: 1, revertidas: 2 }
 
-let pedidos, lista, detalhe, reverter, raiz, barra, tela, avisar, aoDecidir, dono
+let pedidos, lista, detalhe, reverter, raiz, barra, tela, avisar, aoDecidir, dono, exportado
 const listas = () => pedidos.filter((p) => p.nome === 'admin_penalidades_listar').map((p) => p.args)
 const detalhes = () => pedidos.filter((p) => p.nome === 'admin_penalidade_detalhe').length
 const reversoes = () => pedidos.filter((p) => p.nome === 'admin_penalidade_reverter').map((p) => p.args)
@@ -40,12 +41,12 @@ async function abrir(letras = { moderacao: 'RW', penalidades: 'RW' }) {
     const f = { admin_penalidades_listar: () => lista(args), admin_penalidade_detalhe: () => detalhe(args), admin_penalidade_reverter: () => reverter(args) }[nome]
     return Promise.resolve().then(f).then((data) => ({ data }), (e) => ({ error: { message: e.message } }))
   } }
-  tela = montarPenalidades({ raiz, dados: criarDados({ cliente }), can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), avisar, aoDecidir, personalizarFiltros: (b) => { barra = b; return () => { barra = null } } })
+  tela = montarPenalidades({ raiz, dados: criarDados({ cliente }), can: (a, l) => (letras[a] ?? '').includes(l.toUpperCase()), avisar, aoDecidir, exportarDados: (e) => { exportado = e }, personalizarFiltros: (b) => { barra = b; return () => { barra = null } } })
   dono = tela
   await assentar()
 }
 beforeEach(() => {
-  pedidos = []; avisar = vi.fn(); aoDecidir = vi.fn(() => dono?.aoDecidir())
+  pedidos = []; exportado = null; avisar = vi.fn(); aoDecidir = vi.fn(() => dono?.aoDecidir())
   lista = () => ({ itens: [pen(1), banida(2)], total: 12, contagens, agora: AGORA })
   detalhe = ({ p_penalidade: n }) => ({ ...pen(n), pode_reverter: true, historico: [], outras: [], agora: AGORA })
   reverter = (a) => ({ penalidade_id: a.p_penalidade, conta_id: CONTA, tipo: 'suspensao', revertida_em: AGORA, agora: AGORA, versao: 4, em_observacao: false, problemas_mudaram: 0 })
@@ -350,5 +351,39 @@ describe('detalhe e reversão', () => {
     detalhe = certo
     comTexto(dialogo(), 'button', 'Tentar novamente').click(); await assentar()
     expect(motivo()).toBeTruthy()
+  })
+})
+
+describe('exportar', () => {
+  const aoDialogo = (e) => abrirExportacao({ area: 'penalidades', dados: {}, can: () => true, avisar() {}, ...e })
+  it('leva a aba, a ordem e a busca, sem período', async () => {
+    await abrir()
+    aba('encerradas').click()
+    await assentar()
+    barra.antes[1].value = 'vencimento'
+    barra.antes[1].disparar('change')
+    campo().value = 'Conta #abcdef12'
+    campo().disparar('input')
+    campo().disparar('keydown', { key: 'Enter', preventDefault() {} })
+    await assentar()
+    tela.exportar()
+    expect(exportado).toEqual({ tipo: 'penalidades', total: 12, recorte: null, filtros: { aba: 'encerradas', ordem: 'vencimento', busca: '#abcdef12' } })
+    aoDialogo(exportado)
+    const t = dialogo().textContent
+    expect(t).toContain('12 penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões.')
+    expect(t).toContain('Inclui apelido e número da conta. Os motivos saem como a equipe os escreveu. CSV em UTF-8')
+    expect(t).not.toMatch(/2026|ocorrência|Conteúdo|Recusadas/)
+  })
+  it('uma só, e a que ainda não foi lida', async () => {
+    lista = () => ({ itens: [pen(1)], total: 1, contagens, agora: AGORA })
+    await abrir()
+    tela.exportar()
+    aoDialogo(exportado)
+    expect(dialogo().textContent).toContain('1 penalidade do filtro atual')
+    fecharTodos()
+    campo().value = 'foto'
+    campo().disparar('input')
+    tela.exportar()
+    expect(exportado).toMatchObject({ total: null, filtros: { busca: 'foto' } })
   })
 })

@@ -31,13 +31,15 @@ const buscaDaConta = (t) => t.trim().replace(/^conta\s+(?=#)/i, '')
 // falhou leva a mesma operação, ainda que o diálogo tenha sido fechado. Some na troca de conta.
 const reversoes = registrarCache(new Map())
 
-export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, personalizarFiltros }) {
+export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, personalizarFiltros, exportarDados }) {
   const controle = new AbortController()
   const sinal = controle.signal
   const altera = can('penalidades', 'w')
   let pagina = 1
   let resposta = null // { itens, total, contagens, agora } à vista
   let agora = null
+  let pedida = null // os filtros do último pedido, e os da resposta à vista
+  let lida = null
   let sozinha = false // o pedido em curso é a atualização automática
   let espera
   let aberto = null // { id, repintar, fechar }: o diálogo de uma penalidade. repintar(): o formulário mostrou como está?
@@ -105,14 +107,20 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
   pintarAbas()
 
   // ===== leitura =====
+  const filtros = () => ({ aba: escolha.aba, ordem: escolha.ordem, busca: buscaDaConta(escolha.busca) || null })
   const bloco = criarBloco({
     alvos: [caixa],
     sinal,
-    pedir: (s) => dados.rpc('admin_penalidades_listar', { p_filtros: { aba: escolha.aba, ordem: escolha.ordem, busca: buscaDaConta(escolha.busca) || null }, p_pagina: pagina }, { sinal: s }),
+    pedir(s) {
+      const p_filtros = filtros()
+      pedida = JSON.stringify(p_filtros)
+      return dados.rpc('admin_penalidades_listar', { p_filtros, p_pagina: pagina }, { sinal: s })
+    },
     pintar(r) {
       const paginas = Math.max(1, Math.ceil(r.total / PAGINA))
       if (pagina > paginas) { pagina = paginas; bloco.carregar(); return }
       resposta = r
+      lida = pedida
       agora = noAr(r.agora)
       dizerNota(NOTA)
       pintar()
@@ -346,6 +354,10 @@ export function montarPenalidades({ raiz, dados, can, avisar, aoDecidir, persona
   carregar()
   return {
     aoDecidir: carregar,
+    exportar() {
+      const f = filtros()
+      exportarDados({ tipo: 'penalidades', recorte: null, filtros: f, total: resposta && lida === JSON.stringify(f) ? resposta.total : null })
+    },
     dispose() { clearInterval(relogio); clearTimeout(espera); controle.abort(); desfazer() },
   }
 }

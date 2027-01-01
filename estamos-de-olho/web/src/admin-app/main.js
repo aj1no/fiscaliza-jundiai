@@ -161,8 +161,8 @@ function renderizar() {
       // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
       esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
       avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
-      // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns.
-      exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro(r.bairro) }) => {
+      // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns. recorte nulo: o arquivo não tem período.
+      exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro((r ?? filtros).bairro) }) => {
         abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro, total, dia, referencia, semTipos, aviso, avisar: shell.avisar })
       },
     })

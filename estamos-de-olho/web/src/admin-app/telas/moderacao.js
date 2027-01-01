@@ -32,11 +32,12 @@ const rotuloDaDecisao = (x) => x.rotulo ?? ACOES[x.acao] ?? 'Decisão da equipe'
 const causaDe = (x) => x.causa_detalhe_rotulo ?? x.causa_rotulo // no histórico, a causa específica vem ao lado da geral
 const chaveDe = (x) => (x.id != null ? 'decisao:' + x.id : x.item)
 
-export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, aoDecidir, definirBairros, personalizarFiltros }) {
+export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, mudar, avisar, aoDecidir, definirBairros, personalizarFiltros, exportarDados }) {
   const controle = new AbortController()
   const sinal = controle.signal
   let pagina = 1
   let espera
+  let lida = null // { chave, total }: a última leitura da fila, e a escolha dela
   if (rota.consulta?.fila === 'contas' && !fila.doEndereco) Object.assign(fila, { tipo: 'conta', historico: false, observadas: false })
   fila.doEndereco = true
 
@@ -130,15 +131,18 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
     sinal,
     async pedir(s) {
       const { observadas } = fila
+      const e = escolha()
       const [r, obs] = await Promise.all([
-        listar(escolha(), observadas ? 1 : pagina, s),
+        listar(e, observadas ? 1 : pagina, s),
         // Sem o número delas, a fila continua; na própria lista, a falha é dita.
         !observadas && (fila.tipo !== 'conta' || fila.historico) ? null : observar(observadas ? pagina : 1, s).catch((e) => { if (observadas) throw e; return null }),
       ])
+      lida = { chave: JSON.stringify(e), total: r.total }
       return { r, obs, observadas }
     },
     pintar,
     aoFalhar(e, tentar) {
+      lida = null
       for (const t of Object.values(totais)) t.textContent = '—'
       area.replaceChildren(estadoDoErro(e, tentar))
     },
@@ -363,6 +367,17 @@ export function montarModeracao({ raiz, dados, cliente, can, recorte, rota, muda
   return {
     aoMudarRecorte: recomecar,
     aoDecidir: () => bloco.carregar(),
+    // O que está escolhido, em todas as páginas. O kit não tem a lista das observadas, e o servidor não faz o arquivo dela.
+    exportar() {
+      if (fila.observadas) return avisar('Esta lista não tem exportação. Volte às pendências para exportar.')
+      const e = escolha()
+      const { de, ate, ...f } = e.p_filtros
+      const periodo = fila.historico ? { de, ate } : null
+      exportarDados({
+        tipo: 'fila', recorte: periodo, total: lida?.chave === JSON.stringify(e) ? lida.total : null,
+        filtros: { ...periodo, ...f, aba: e.p_aba, tipo: e.p_tipo, ordem: e.p_ordem },
+      })
+    },
     dispose() { clearTimeout(espera); controle.abort(); desfazer() },
   }
 }

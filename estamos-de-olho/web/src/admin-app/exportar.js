@@ -15,27 +15,28 @@ const TAMANHO = 1000
 const TENTATIVAS = 4
 const VIDA_DA_URL_MS = 30000
 
-// Os tipos de app.exportacoes_permitidas. `all` e `insight-points` são uma linha por ocorrência: exigem também lista R.
+// Os tipos de app.exportacoes_permitidas. `all` e `insight-points` são uma linha por ocorrência, e a `fila` leva protocolos: exigem também lista R.
 const TIPOS = [['all', 'Ocorrências detalhadas'], ['matrix', 'Bairros por categoria'], ['d', 'Evolução diária'], ['c', 'Resumo por categoria'], ['b', 'Resumo por bairro']]
 const DAS_ESTATISTICAS = [['insight-points', 'Pares e prazos'], ['insight', 'Comparação de indicadores'], ['insight-groups', 'Bairros e categorias'], ['insight-days', 'Evolução do indicador'], ['insight-hours', 'Dias e horários'], ['all', 'Ocorrências detalhadas']]
-const TIPOS_DA_AREA = { geral: TIPOS, mapa: TIPOS, lista: TIPOS, comunidade: [['diretorio', 'Diretório de participantes']], estatisticas: DAS_ESTATISTICAS }
-const DETALHADOS = ['all', 'insight-points']
+const TIPOS_DA_AREA = { geral: TIPOS, mapa: TIPOS, lista: TIPOS, comunidade: [['diretorio', 'Diretório de participantes']], moderacao: [['fila', 'Fila de revisão']], penalidades: [['penalidades', 'Penalidades']], estatisticas: DAS_ESTATISTICAS }
+const DETALHADOS = ['all', 'insight-points', 'fila']
 export const tiposPermitidos = (area, can) =>
   (TIPOS_DA_AREA[area] && can(area, 'x') ? TIPOS_DA_AREA[area].filter(([t]) => !DETALHADOS.includes(t) || can('lista', 'r')) : [])
 
 // ===== arquivo =====
 // Texto que uma planilha leria como fórmula ganha um apóstrofo. Número (typeof number) não é texto: sai com
 // vírgula decimal, também o negativo das coordenadas. A variação das Estatísticas ("+30,9%", "-1 d") começa por sinal e não é
-// fórmula: só ela, inteira, fica sem o apóstrofo.
+// fórmula: só ela, inteira, e na coluna dela, fica sem o apóstrofo.
 const VARIACAO = /^[+-][\d.]+(,\d+)?(%| p\.p\.| d)$/
 export const semFormula = (t) => (/^[=+\-@\t\r]/.test(t) ? "'" + t : t)
-const celula = (v) => {
+const celula = (v, variacao) => {
   if (typeof v === 'number') return String(v).replace('.', ',')
   const t = v == null ? '' : String(v)
-  return VARIACAO.test(t) ? t : semFormula(t)
+  return variacao && VARIACAO.test(t) ? t : semFormula(t)
 }
-export const textoCSV = (linhas) =>
-  '\ufeff' + linhas.map((l) => l.map((v) => '"' + celula(v).replaceAll('"', '""') + '"').join(';')).join('\r\n')
+// variacoes: as posições das colunas de variação.
+export const textoCSV = (linhas, variacoes = []) =>
+  '\ufeff' + linhas.map((l) => l.map((v, i) => '"' + celula(v, variacoes.includes(i)).replaceAll('"', '""') + '"').join(';')).join('\r\n')
 
 // conteudo: texto ou bytes.
 export function baixar(conteudo, nome, tipo) {
@@ -104,7 +105,7 @@ export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairr
   if (tipo === 'matrix' && corpo.length) corpo.push(colunas.map((c, i) => (i ? linhas.reduce((n, l) => n + l[c.chave], 0) : 'Total')))
   const id = area === 'comunidade' || DA_MODERACAO.includes(area) ? filtros.bairro : recorte.bairro
   const bairro = id == null ? null : nomeBairro ?? String(id)
-  const texto = formato === 'csv' ? textoCSV([cabecalho, ...corpo]) : JSON.stringify({
+  const texto = formato === 'csv' ? textoCSV([cabecalho, ...corpo], colunas.flatMap((c, i) => (c.tipo === 'variacao' ? [i] : []))) : JSON.stringify({
     ...doRecorte(area, recorte, filtros, bairro, nomeBairro, referencia),
     tela: area,
     dados: corpo.map((l) => Object.fromEntries(cabecalho.map((h, i) => [h, l[i]]))),
@@ -184,6 +185,21 @@ export const exportar = ({ dados, area, tipo, formato, recorte, filtros = paraSe
 })
 
 // ===== diálogo =====
+// As duas frases do diálogo: o que o arquivo leva e o que ele tem ou não de cada conta. total: nulo enquanto não se sabe. Na Moderação,
+// só o histórico tem recorte (o período). As Estatísticas escrevem a primeira frase conforme o conteúdo escolhido.
+const SEM_CONTATO = 'Inclui apelido e número da conta, sem e-mail nem telefone.'
+const DIZERES = {
+  comum({ area, total, recorte, dia }) {
+    const datas = dia ? `registrada em ${dataDoDia(dia)}, fora do período escolhido` : `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
+    const oQue = dia && !total ? `Nenhuma ocorrência nesta aba. A do protocolo foi ${datas}` : `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}`
+    return [`${oQue}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`, `Sem dados de conta dos moradores. ${area === 'lista' ? 'Recusadas e expiradas entram conforme a aba.' : 'Recusadas não entram.'}`]
+  },
+  comunidade: ({ total }) => [`${total == null ? 'Perfis' : contagem(total, 'perfil', 'perfis')} de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta.`, SEM_CONTATO],
+  moderacao: ({ total, recorte }) => [`${recorte
+    ? `${total == null ? 'Decisões' : contagem(total, 'decisão', 'decisões')} de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
+    : `${total == null ? 'Pendências' : contagem(total, 'pendência', 'pendências')} de qualquer data`}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`, SEM_CONTATO],
+  penalidades: ({ total }) => [`${total == null ? 'Penalidades' : contagem(total, 'penalidade', 'penalidades')} do filtro atual, em todas as páginas. Inclui motivos e reversões.`, 'Inclui apelido e número da conta. Os motivos saem como a equipe os escreveu.'],
+}
 const opcoes = (id, rotulo, itens, escolhida) => {
   const s = no('select')
   s.id = id
@@ -203,18 +219,14 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
   if (!tipos.length) return
   const controle = new AbortController()
   const recorte = dia ? { ...escolhido, de: dia, ate: dia } : escolhido
-  const datas = dia ? `registrada em ${dataDoDia(dia)}, fora do período escolhido` : `de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
-  const oQue = dia && !total ? `Nenhuma ocorrência nesta aba. A do protocolo foi ${datas}` : `${total == null ? 'Ocorrências' : contagem(total, 'ocorrência', 'ocorrências')} ${datas}`
-  const pessoas = area === 'comunidade'
+  const [oQueLeva, oQueInclui] = (DIZERES[area] ?? DIZERES.comum)({ area, total, recorte, dia })
   // As ocorrências detalhadas são só as do período principal; os outros arquivos das Estatísticas levam a referência.
   const referenciaDo = (t) => (t === 'all' ? null : referencia)
   const daAnalise = (t) => {
     const ref = referenciaDo(t)
     return `${frasePeriodos(recorte.de, recorte.ate)}${ref ? ` · Referência de ${frasePeriodos(ref.de, ref.ate)}` : ''}. Os filtros de bairro e categoria serão mantidos.${aviso && t === 'insight-points' ? ' ' + aviso : ''}`
   }
-  const p = no('p', null, area === 'estatisticas' ? ''
-    : pessoas ? `${total == null ? 'Perfis' : contagem(total, 'perfil', 'perfis')} de todas as páginas do filtro atual. Inclui contagens de participação e situação da conta.`
-    : `${oQue}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
+  const p = no('p', null, oQueLeva)
   const [lTipo, sTipo] = opcoes('kind', 'Conteúdo', tipos, tipos.some(([t]) => t === tipo) ? tipo : null)
   if (area === 'estatisticas') {
     const dizer = () => { p.textContent = daAnalise(sTipo.value) }
@@ -223,7 +235,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
   }
   const [lFormato, sFormato] = opcoes('format', 'Formato', [['csv', 'CSV para Excel e Planilhas Google'], ['json', 'JSON para análise']])
   const nota = no('div', 'info')
-  nota.append(icone('info'), no('span', null, `${pessoas ? 'Inclui apelido e número da conta, sem e-mail nem telefone.' : `Sem dados de conta dos moradores. ${area === 'lista' ? 'Recusadas e expiradas entram conforme a aba.' : 'Recusadas não entram.'}`} CSV em UTF-8 separado por ponto e vírgula.`))
+  nota.append(icone('info'), no('span', null, `${oQueInclui} CSV em UTF-8 separado por ponto e vírgula.`))
   const erro = no('div', 'exp-erro')
   erro.setAttribute('role', 'alert')
   const salvar = no('button', 'primary')
@@ -233,7 +245,7 @@ export function abrirExportacao({ area, tipo, dados, can, recorte: escolhido, fi
   salvar.append(icone('download'), texto)
   salvar.disabled = total === 0
   let gerando = false
-  const { fechar } = abrirDialogo({ titulo: 'Exportar dados', corpo: [p, ...(pessoas ? [no('p', null, NOTA_DO_DIRETORIO)] : []), ...(tipos.length > 1 ? [lTipo] : []), lFormato, nota, erro, salvar], aoFechar: () => controle.abort() })
+  const { fechar } = abrirDialogo({ titulo: 'Exportar dados', corpo: [p, ...(area === 'comunidade' ? [no('p', null, NOTA_DO_DIRETORIO)] : []), ...(tipos.length > 1 ? [lTipo] : []), lFormato, nota, erro, salvar], aoFechar: () => controle.abort() })
 
   salvar.addEventListener('click', async () => {
     if (gerando) return
