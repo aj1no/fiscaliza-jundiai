@@ -839,6 +839,8 @@ O resto das quatro telas tem 0 px de diferença nos dois temas.
 - **Faixa da decisão:** mostra o que foi gravado (decisão, quem, quando e motivo), mesmo que a situação da ocorrência hoje seja outra. Por ali não se decide nem se pune. Acompanhar e anotar continuam, como no kit: ele só esconde o marcador nos exemplos dele.
 - **Conta excluída:** quando é o objeto da linha, aparece só "Conta excluída", sem número nem nada que ligue uma linha à outra. Quem era da equipe e excluiu a conta continua como autor, com o nome gravado.
 - **Campos:** cada campo e cada valor que o servidor grava tem nome. Ids internos não aparecem. Um campo que o painel não conhece não mostra o nome cru: a tela diz que há mais.
+- **Campo gravado de um lado só:** aparece como mudança quando a coisa nasceu ou acabou ali (a decisão, o efeito dela, a penalidade, o cadastro novo). Quando o outro lado apenas não foi gravado, não aparece: por exemplo, "Em observação" ao punir e ao reverter, e "Término" na suspensão que chega ao fim.
+- **Exportações:** a linha e o detalhe dizem a tela, o conteúdo e o formato com os nomes do painel. O servidor grava os códigos ("lista · all · CSV"), e um código sem nome não aparece. A busca do histórico continua olhando o texto gravado: procurar por "Ocorrências detalhadas" não acha a linha.
 
 ### "Ver como"
 
@@ -851,7 +853,7 @@ A prévia usa o rascunho do editor, mesmo sem salvar. Quem está na sessão cont
 | Onde | O que some, e sem qual permissão |
 |---|---|
 | Ocorrências, lista | a marca de sinalizada e o motivo, sem Moderação; o filtro "Sinalizadas" é recusado |
-| Ocorrências, lista e ficha | o que o proprietário acompanha, sempre: não é da pessoa. O filtro "só as que acompanho" diz que a prévia não sabe |
+| Ocorrências, lista e ficha | o marcador de acompanhar, sempre: as marcas são do proprietário, e a prévia não sabe as da pessoa. A tabela fica como a de quem só lê. O filtro "só as que acompanho" diz que a prévia não sabe |
 | Ficha | o bloco da Moderação, sem ver Moderação; os botões de decidir, sem alterar |
 | Moderação, detalhe do sinal | as fotos, sem Ocorrências |
 | Penalidades | reverter e devolver, sem alterar |
@@ -878,7 +880,13 @@ Provisórios: o proprietário ainda não os viu. Nenhum aparece nas imagens dos 
 | Histórico, campo desconhecido | "Há outra mudança registrada que o painel ainda não sabe nomear." e "Valor sem nome no painel" | não acontece |
 | Histórico, ficha sem permissão | "Você não tem permissão para ver esta ficha." | não acontece |
 | Histórico, atividade que não é decisão | "Esta atividade não é uma aprovação nem uma recusa de ocorrência." | não acontece |
-| Histórico, nomes dos campos | "Em análise", "Motivo da análise", "Ciclo", "Decisão", "Oculto no aplicativo", "Denúncias abertas", "Em observação", "Sinais revisados", "Ocorrências que mudaram de situação", "Conta banida", "Penalidade", "Duração", "Término", "Ocorrências em que a conta participou", "Proprietário" | não tem |
+| Histórico, nomes dos campos | "Regra", "Em análise", "Motivo da análise", "Ciclo", "Decisão", "Oculto no aplicativo", "Denúncias abertas", "Em observação", "Sinais revisados", "Ocorrências que mudaram de situação", "Conta banida", "Penalidade", "Duração", "Término", "Ocorrências em que a conta participou", "Pessoas que receberam pontos", "Pontos recebidos", "Proprietário" | não tem |
+| Histórico, as duas regras das funções antigas | "Relatos para publicar sem sorteio" e "Confirmar conserto" | não tem |
+| Histórico, valores de Decisão | "Aprovar", "Recusar", "Continua aberto", "Resolvido", "Falso", "Relato ocultado", "Denúncia dispensada", "Conta liberada", "Observação mantida", "Sinal revisado, sem restrição" e "Conta colocada em observação" | não tem |
+| Histórico, valores de Motivo da análise | "Publicação", "Conserto" e "Verificação" | não tem |
+| Histórico, valores de Penalidade | "Suspensão" e "Banimento" | não tem |
+| Histórico, conta excluída | "Conta excluída" | não acontece |
+| Histórico, alvo de uma exportação | o título da tela, o conteúdo e o formato: "Central de ocorrências · Ocorrências detalhadas · CSV". Os conteúdos são os do diálogo de exportar. Do relatório, "Central de Relatórios · PDF" e "Central de Relatórios · Ocorrências · Excel" | um nome de exemplo |
 
 ### Pares 31, 32, 33, 34 e 38
 
@@ -890,10 +898,12 @@ O método é o dos outros pares: tolerância zero, nos dois temas, com cinco cap
 | `sem-acoes-locais`, `filtro-sem-acoes-locais`, `sem-etiqueta-exemplo`, `decisao-sem-exemplo` | layout e dado | 33 e 34 | rótulos de simulação |
 | `ocorrencia-da-decisao`, `protocolo-…`, `autor-da-decisao` | dado | 33 e 34 | cada decisão abre uma ocorrência que existe na semente (JO-43638, JO-43747 e JO-43326). As três do kit só existem no histórico dele |
 | `nome-do-dono` | texto | 33 e 34 | o nome da conta de teste |
-| `seta-de-voltar` | estado | 33 e 34 | o kit escreve o botão depois de desenhar os ícones, e a seta some. Nas outras fichas dele ela aparece |
-| `acompanhar-na-decisao` | estado | 33 e 34 | o marcador que o kit esconde só nos exemplos |
+| `ponto-do-relato` | texto | 33 e 34 | sai "Ponto simulado": rótulo de simulação |
+| `seta-de-voltar` (a aprovar) | estado | 33 e 34 | o kit escreve o botão depois de desenhar os ícones, e a seta some. Nas outras fichas dele ela aparece |
+| `acompanhar-na-decisao` (a aprovar) | estado | 33 e 34 | o marcador que o kit esconde só nos exemplos |
 | `autor-no-historico`, `sem-validacao-na-recusada`, `decisao-na-linha-do-tempo` | texto e dado | 34 | a aba Histórico com eventos de verdade (lote 04) |
 
+- **A aprovar pelo proprietário:** `seta-de-voltar` e `acompanhar-na-decisao`. As imagens 33 e 34 do kit não têm a seta nem o marcador, e o painel tem.
 - **Regiões:** só uma, na 31: "Ver em tabela", a mesma da 01.
 - **A recusada da 34** só é recusada durante a captura: a semente não tem nenhuma, e o banco volta ao que era no fim.
 - **29 e 30:** "Ver como" está ativo, e a região dele saiu. Continuam a 0 px.
