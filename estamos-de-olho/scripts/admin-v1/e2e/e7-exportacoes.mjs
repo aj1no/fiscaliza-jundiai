@@ -11,8 +11,9 @@
 // 9. Estatísticas: cada tipo contra o que o serviço responde à tela com os mesmos filtros e a mesma referência; quem só vê não exporta.
 // 10. Relatórios: o PDF e o Excel contra as tabelas, as fases, a falha, o mapa que não vem, a troca de filtro no meio e dois cliques.
 // 11. Moderação e Penalidades, com o cenário da Moderação: o arquivo tem as linhas que a tela mostra em todas as páginas, na ordem dela; o
-//     texto que parece fórmula é neutralizado; as três fases, a falha no meio, dois cliques, e quem não tem a letra.
-// 12. O mapa que não veio volta na abertura seguinte, sem recarregar a página.
+//     texto que parece fórmula é neutralizado; as três fases, a falha no meio, dois cliques, quem não tem a letra, e a letra retirada com o
+//     diálogo aberto ou no meio da leitura.
+// 12. O mapa que não veio volta na abertura seguinte, sem recarregar a página, também quando se sai no meio da carga.
 // As datas são fixas, dentro da semente. O relógio só é fixado entre o CSV e o JSON de "Ocorrências detalhadas" da lista: a
 // "Duração em dias" das que estão em aberto corre até agora. O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
@@ -114,7 +115,7 @@ export async function e7(so = []) {
   if (comCenario.length) await rodarPartes(contador, COM_CENARIO, comCenario, CENARIO)
   return { total: contador.total, falhas, porParte }
 }
-const COM_CENARIO = { moderacao, penalidades, moderacaoNegada }
+const COM_CENARIO = { moderacao, penalidades, moderacaoNegada, exportarRetirado }
 const PARTES = [...Object.keys(COM_CENARIO), 'mapaVolta', 'tipos', 'totais', 'formulas', 'falha', 'muda', 'estatisticas', 'relatorios', 'filtrado', 'semMapa', 'lista', 'diretorio', 'negadas']
 async function exportacoes(so) {
   const quer = (nome) => !so.length || so.includes(nome)
@@ -567,7 +568,6 @@ async function relatorios({ page, base, total, quem }) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
-// Sem os pedaços do mapa: a tela diz, não deixa baixar, não pede nada ao serviço, e a nova tentativa resolve.
 // O Excel com situação, bairros e categoria escolhidos, contra as tabelas; e os quatro mapas, desenhados de verdade.
 async function relatorioFiltrado({ page, base, total }) {
   em('relatórios, filtros e mapas')
@@ -640,6 +640,7 @@ async function relatorioFiltrado({ page, base, total }) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
+// Sem os pedaços do mapa: a tela diz, não deixa baixar, não pede nada ao serviço, e a nova tentativa resolve.
 async function relatorioSemMapa({ ctx, page }, base) {
   em('relatórios, mapa indisponível')
   const antes = rastro()
@@ -676,6 +677,30 @@ async function mapaVolta({ ctx, page }, base) {
     await totalDaTela(page, area)
     for (let i = 0; i < 100 && vieram.length < 2; i++) await page.waitForTimeout(100)
     conferir(`${area}: na volta, o mapa de fundo é lido outra vez`, vieram.length > 1 && vieram.every((s) => s === 206 || s === 200), JSON.stringify(vieram))
+  }
+  // Sair no meio da carga: a leitura só falha depois, quando já não há mapa para avisar.
+  for (const area of ['mapa', 'geral', 'relatorios']) {
+    await abrir(page, base, 'lista')
+    await page.reload() // esquece o que as voltas de cima leram
+    await totalDaTela(page, 'lista')
+    const presas = []
+    await ctx.route('**/*.pmtiles*', (rota) => { presas.push(rota) })
+    const ir = (h) => page.evaluate((x) => { location.hash = x }, h)
+    await ir(hashDe(area))
+    for (let i = 0; i < 200 && !presas.length; i++) await page.waitForTimeout(100)
+    conferir(`${area}, sair no meio: a leitura do mapa estava pendente`, presas.length > 0)
+    await ir('lista')
+    await totalDaTela(page, 'lista')
+    for (const rota of presas) await rota.abort()
+    await ctx.unroute('**/*.pmtiles*')
+    await page.waitForTimeout(300)
+    vieram.length = 0
+    await ir(hashDe(area))
+    for (let i = 0; i < 150 && vieram.length < 2; i++) await page.waitForTimeout(100)
+    conferir(`${area}, sair no meio: na volta, o mapa de fundo é lido outra vez`, vieram.length > 1 && vieram.every((s) => s === 206 || s === 200), JSON.stringify(vieram))
+    if (area !== 'relatorios' || vieram.length < 2) continue
+    await previaPronta(page)
+    igual('relatorios, sair no meio: a prévia sai com o mapa', await page.getByText('Mapa indisponível.').count(), 0)
   }
   await ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
@@ -761,7 +786,8 @@ async function moderacao({ base, contexto }) {
   const COLUNAS_DA_FILA = ['Protocolo', 'Conta', 'Apelido', 'Data do alerta ou do registro', 'Categoria', 'Bairro', 'Situação', 'Motivo do alerta', 'Decisão', 'Data da decisão']
   const listou = (fazer) => trocaNoAr(page, 'admin_fila_listar', fazer)
   const SEM = { aba: 'pendentes', tipo: null, ordem: 'recentes', bairro: null, categoria: null, busca: null }
-  const [bairro, nomeBairro] = sqlDescartavel('select p.bairro_id, b.nome from app.fila_itens() f join public.problemas p on p.id = f.problema_id join public.bairros b on b.id = p.bairro_id group by 1, 2 order by count(*) desc, 1 limit 1').split('|')
+  const bairro = sqlDescartavel('select p.bairro_id from app.fila_itens() f join public.problemas p on p.id = f.problema_id where p.bairro_id is not null group by 1 order by count(*) desc, 1 limit 1')
+  const doBairro = { aba: 'historico' } // o bairro é o de uma decisão que está na tela
   const casos = [
     ['a fila', {}, async () => { await abrir(page, base, 'moderacao') }],
     ['denúncias, as mais antigas', { tipo: 'denuncia', ordem: 'antigas' }, async () => { await listou(() => page.locator('.qcard[data-tipo=denuncia]').click()); await listou(() => page.locator('#qsort').click()) }],
@@ -769,6 +795,11 @@ async function moderacao({ base, contexto }) {
     ['busca por apelido', { tipo: 'conta', busca: 'vira_noite' }, async () => { await listou(() => page.locator('#qfind').fill('vira_noite')) }],
     ['um bairro', { bairro: Number(bairro) }, async () => { await listou(() => page.locator('#qfind').fill('')); await listou(() => page.locator('.qreset').click()); await listou(() => page.locator('[data-filter=b]').selectOption(bairro)) }],
     ['o histórico', { aba: 'historico' }, async () => { await listou(() => page.locator('[data-filter=b]').selectOption('')); await listou(() => page.locator('[data-aba=historico]').click()) }],
+    ['o histórico de um bairro', doBairro, async () => {
+      const ligadas = (await page.locator('.central .qtable tbody tr td:first-child small').allTextContents()).filter((t) => /^JO-\d+ · /.test(t) && !t.endsWith('Sem bairro'))
+      doBairro.bairro = Number(sqlDescartavel(`select bairro_id from public.problemas where app.protocolo_texto(protocolo) = ${lit(ligadas[0].split(' ')[0])}`))
+      await listou(() => page.locator('[data-filter=b]').selectOption(String(doBairro.bairro)))
+    }],
   ]
   for (const [nome, escolha, fazer] of casos) {
     await fazer()
@@ -786,7 +817,7 @@ async function moderacao({ base, contexto }) {
     const arquivo = await osDoisArquivos(page, {
       nome, area: 'moderacao', tipo: 'fila', quem, total: tela.length, colunas: historico ? COLUNAS_DA_FILA.filter((c) => c !== 'Data do alerta ou do registro') : COLUNAS_DA_FILA,
       arquivo: `juntos-moderacao-fila${historico ? `-${de}_${ate}` : ''}`,
-      cabecalho: { ...periodo, aba: f.aba, tipo: f.tipo, bairro: f.bairro ? nomeBairro : null, categoria: null, busca, tela: 'moderacao' },
+      cabecalho: { ...periodo, aba: f.aba, tipo: f.tipo, bairro: f.bairro ? sqlDescartavel(`select nome from public.bairros where id = ${f.bairro}`) : null, categoria: null, busca, tela: 'moderacao' },
       filtros: { ...resto, ...periodo, protocolo: null, conta: null, com_busca: busca != null },
     })
     const qual = historico ? 'historico' : 'pendentes'
@@ -859,6 +890,53 @@ async function moderacaoNegada({ base, contexto }) {
     const lido = await rpc(page, 'admin_exportar', { p_operacao, p_area: area, p_tipo: tipo, p_pagina: 1, p_tamanho: PAGINA })
     igual(`${area}: registrar e ler negados, sem rastro`, [pedido.erro, lido.erro, rastro()], ['sem_permissao', 'sem_permissao', antes])
   }
+  await ctx.close()
+}
+
+// O acesso retirado com o diálogo aberto, antes do clique ou no meio da leitura: o servidor recusa, nada é entregue, o painel se atualiza, e a
+// auditoria só tem o que foi registrado enquanto a conta podia ("falhou" também pede a letra).
+async function exportarRetirado({ base, contexto }) {
+  const { ctx, page } = await contexto('gestao_teste')
+  const dele = "membro_id = (select id from app.admin_equipe where email = 'gestao_teste@teste.local')"
+  const permissoes = () => sqlDescartavel(`select json_agg(p order by area) from app.admin_permissoes p where ${dele}`)
+  const antes = permissoes()
+  const devolver = () => sqlDescartavel(`begin; delete from app.admin_permissoes where ${dele}; insert into app.admin_permissoes select * from json_populate_recordset(null::app.admin_permissoes, ${lit(antes)}); commit;`)
+  let arquivos = 0
+  page.on('download', () => { arquivos++ })
+  const semExportar = (area) => `update app.admin_permissoes set exportar = false where ${dele} and area = '${area}'`
+  const casos = [
+    ['moderacao', 'a letra Exportar', semExportar('moderacao')],
+    ['moderacao', 'a leitura de Ocorrências', `delete from app.admin_permissoes where ${dele} and area = 'lista'`],
+    ['penalidades', 'a letra Exportar', semExportar('penalidades')],
+  ]
+  try {
+    for (const [area, oQue, tirar] of casos) {
+      for (const noMeio of [false, true]) {
+        const nome = `${area}, sem ${oQue} ${noMeio ? 'no meio da leitura' : 'com o diálogo aberto'}`
+        await abrir(page, base, area)
+        await page.locator('.central .qtable tbody tr').first().waitFor()
+        await page.locator('#export').click()
+        await page.locator('dialog[open] #save').waitFor()
+        const rastroAntes = rastro()
+        if (noMeio) await page.route('**/rpc/admin_exportar', (rota) => { sqlDescartavel(tirar); return rota.continue() })
+        else sqlDescartavel(tirar)
+        const recusa = page.waitForResponse((r) => r.url().endsWith(noMeio ? '/rpc/admin_exportar' : '/rpc/admin_exportacao_registrar'))
+        await page.locator('dialog[open] #save').click()
+        const r = await recusa
+        igual(`${nome}: o servidor recusa`, [r.ok(), (await r.json()).message], [false, 'sem_permissao'])
+        await page.waitForFunction(() => !document.querySelector('dialog') && document.querySelector('aside nav a.active') && document.querySelector('#export')?.hidden)
+        await page.waitForTimeout(500)
+        // Sem Ocorrências, a Moderação redesenhada pede os nomes dos bairros, é recusada também, e o aviso dela fica por último.
+        igual(`${nome}: o diálogo fecha, o botão some e a tela diz`, await page.locator('#toast').textContent(), oQue.includes('Ocorrências') ? 'Seu acesso mudou. O painel foi atualizado.' : 'Você não tem permissão para fazer isso.')
+        igual(`${nome}: nenhum arquivo`, arquivos, 0)
+        if (noMeio) igual(`${nome}: a auditoria só tem o pedido, de quando podia`, ultimaExportacao().fases, ['solicitada'])
+        else igual(`${nome}: nenhuma operação nem auditoria`, rastro(), rastroAntes)
+        await page.unroute('**/rpc/admin_exportar')
+        devolver()
+      }
+    }
+  } finally { devolver() }
+  igual('as permissões voltaram', permissoes(), antes)
   await ctx.close()
 }
 
