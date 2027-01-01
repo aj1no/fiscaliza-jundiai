@@ -266,11 +266,25 @@
   },
   {
     "arquivo": "24-relatorios.png",
-    "erro": "ausente"
+    "pixels_alterados": 154834,
+    "percentual": 7.906148,
+    "regiao": [
+      15,
+      28,
+      1397,
+      1304
+    ]
   },
   {
     "arquivo": "25-pagina-2.png",
-    "erro": "ausente"
+    "pixels_alterados": 106224,
+    "percentual": 5.42402,
+    "regiao": [
+      15,
+      28,
+      1397,
+      1304
+    ]
   },
   {
     "arquivo": "26-validacao.png",
