@@ -5,6 +5,7 @@
 import assert from 'node:assert/strict'
 import { existsSync, readFileSync } from 'node:fs'
 import { ambienteLocal, cliente, ErroCurto, rodar } from './comum.mjs'
+import { horasAtrasDoMaisNovo } from './rodolfo.mjs'
 
 const ARQUIVO_CONTAS = new URL('./.contas.json', import.meta.url)
 const OUTRA = 'bia_teste@teste.local'
@@ -97,8 +98,8 @@ async function main() {
     assert.equal(data.filter((r) => r.status === 'resolvido').length, 45)
     assert.deepEqual(data.slice(0, 4).map((r) => `${r.categoria}/${r.status}`),
       ['buraco/aberto', 'iluminacao/pendente', 'mato_alto/resolvido', 'lixo_entulho/resolvido'])
-    const horas = data.slice(0, 4).map((r) => Math.round((Date.now() - Date.parse(r.relatado_em)) / 3600000))
-    assert.deepEqual(horas, [2, 24, 72, 120])
+    // Feitos 2, 24, 72 e 120 horas antes de teste:rodolfo, que pode ter rodado há dias.
+    assert.deepEqual(horasAtrasDoMaisNovo(data.slice(0, 4).map((r) => r.relatado_em)), [0, 22, 70, 118])
     assert.deepEqual(data.filter((r) => r.status === 'pendente').map((r) => r.categoria),
       ['iluminacao', 'arvore', 'sinalizacao'])
   })

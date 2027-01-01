@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { montarHistorico, semanaLocal } from './rodolfo.mjs'
+import { horasAtrasDoMaisNovo, montarHistorico, semanaLocal } from './rodolfo.mjs'
 
 const HORA = 3600000
 const DIA = 24 * HORA
@@ -26,6 +26,21 @@ describe('semanaLocal', () => {
     expect(semanaLocal(segunda)).toBe(segunda)
     expect(semanaLocal(segunda - 60000)).toBe(segunda - 7 * DIA)
     expect(semanaLocal(Date.parse('2027-01-03T12:00:00-03:00'))).toBe(Date.parse('2026-12-28T00:00:00-03:00'))
+  })
+})
+
+describe('horasAtrasDoMaisNovo', () => {
+  const datas = (criado) => montarHistorico(criado).filter((i) => i.rodolfoEm != null).sort((a, b) => b.rodolfoEm - a.rodolfoEm)
+    .slice(0, 4).map((i) => new Date(i.rodolfoEm).toISOString())
+  it('dá os mesmos intervalos com a base feita agora ou há dias', () => {
+    for (const idade of [0, 1, 5.5, 24 * 30]) {
+      expect(horasAtrasDoMaisNovo(datas(Date.now() - idade * HORA))).toEqual([0, 22, 70, 118])
+    }
+  })
+  it('um relato fora do lugar aparece', () => {
+    const d = datas(Date.now())
+    d[2] = new Date(Date.parse(d[2]) - 3 * HORA).toISOString()
+    expect(horasAtrasDoMaisNovo(d)).toEqual([0, 22, 73, 118])
   })
 })
 

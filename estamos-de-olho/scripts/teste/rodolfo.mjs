@@ -75,6 +75,9 @@ const RECENTES = [
   { categoria: 'sinalizacao', status: 'pendente', atras: 9 * DIA },
 ]
 
+// Quantas horas cada relato é mais velho que o primeiro da lista, o mais novo. Não depende da hora em que a prova roda.
+export const horasAtrasDoMaisNovo = (datas) => datas.map((d) => Math.round((Date.parse(datas[0]) - Date.parse(d)) / HORA))
+
 // Histórico de Rodolfo a partir de `agora` (ms). Puro: sem banco. Cada item é um problema:
 //   { categoria, status, bairro: 0..3 (0 = o do fiscal), rodolfoEm, vizinhoEm, vizinho, pioneiro,
 //     criadoEm, publicadoEm, resolvidoEm, confirmacaoEm }
