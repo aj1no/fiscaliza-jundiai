@@ -7,7 +7,8 @@
 // - O cron de verdade conclui um recálculo sozinho.
 // O pgTAP não prova isto: cada arquivo é uma conexão só. Cria contas e ocorrências próprias, e no fim as apaga e devolve as
 // metas, as versões e o cron. A auditoria fica (é imutável) até recriar a pilha.
-// Uso (em web/, com a pilha de pé): npm run admin-v1:metas-concorrencia
+// Só na pilha sem a semente: o lote para em 1 s, e com as contas dela não chegaria às desta prova.
+// Uso (em web/, depois de admin-v1:ambiente -- recriar): npm run admin-v1:metas-concorrencia
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { CONTAINER_DB, ErroCurto, exigirContainerDescartavel, lerAmbiente, lit, rodar, sqlDescartavel } from './comum.mjs'
@@ -254,6 +255,7 @@ const CASOS = {
 
 async function main() {
   lerAmbiente()
+  if (Number(sqlDescartavel('select count(*) from public.perfis')) > 100) throw new ErroCurto('Esta prova precisa da pilha sem a semente: npm run admin-v1:ambiente -- recriar.')
   const filtro = process.argv[2] ?? ''
   const interromper = () => { limpar(); process.exit(130) }
   process.once('SIGINT', interromper)
