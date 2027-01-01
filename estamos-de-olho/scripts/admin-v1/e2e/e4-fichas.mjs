@@ -266,7 +266,7 @@ async function acompanhamento({ base, contexto }) {
 }
 
 async function historico({ base, contexto, guarda }) {
-  // Onze recusas e uma aprovação de verdade, pela RPC que o app antigo usa.
+  // Onze recusas e uma aprovação de verdade, pela RPC direta, sem passar pela tela.
   const fila = linhas("select id from public.problemas where em_analise and analise_motivo = 'publicacao' order by protocolo limit 12")
   igual('há análises para decidir', fila.length, 12)
   guarda.lembrar('public.problemas', 'status, em_analise, analise_motivo, analise_recusada_em, publicado_em', `id in (${fila.map(lit).join(', ')})`)

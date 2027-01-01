@@ -1,5 +1,5 @@
 /* Segunda etapa (TOTP) dentro do painel: o mesmo componente do app (telas/segunda-etapa.js), no
-   cartão .box do kit. Equivale a .mfa-* de estilo.css, que não carrega nesta página. */
+   cartão .box do kit. */
 .segunda-etapa{max-width:560px;margin-top:26px;display:flex;flex-direction:column;gap:14px}
 .segunda-etapa h1{font-size:28px;letter-spacing:-.7px;margin:0}
 .segunda-etapa p{line-height:1.6;color:var(--mute)}
