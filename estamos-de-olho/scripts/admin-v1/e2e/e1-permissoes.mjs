@@ -29,6 +29,7 @@ const TITULOS = {
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
 const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação por conteúdo; as outras têm a conferência delas
+const METAS = [{ codigo: 'luz_na_rua', niveis: [{ q: 4, v: 0 }, { q: 11, v: 3 }, { q: 31, v: 8 }] }]
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -46,6 +47,15 @@ const RPCS = {
   admin_banir: { portao: ['penalidades', 'W'], anon: true, a: (r) => ({ p_usuario: r.observada }), inofensivo: { p_usuario: NADA }, responde: 'nao_encontrado' },
   admin_definir_limiar: { portao: ['configuracoes', 'W'], anon: true, a: () => ({ p_chave: 'relatos_para_publicar', p_valor: 7 }), inofensivo: { p_chave: 'inexistente', p_valor: 7 }, responde: 'config_invalida' },
   admin_metricas_perguntas: { portao: ['configuracoes', 'R'], a: () => ({ p_dias: 30 }), responde: 'ok' },
+  admin_config_ler: { portao: ['configuracoes', 'R'], responde: 'ok' },
+  admin_metas_ler: { portao: ['configuracoes', 'R'], responde: 'ok' },
+  admin_config_historico: { portao: ['configuracoes', 'R'], a: () => ({ p_limite: 30 }), responde: 'ok' },
+  admin_config_impacto: { portao: ['configuracoes', 'R'], a: () => ({ p_metas: METAS }), responde: 'ok' },
+  admin_config_salvar: {
+    portao: ['configuracoes', 'W'], a: (r) => ({ p_valores: { raio_presenca_m: 180 }, p_metas: METAS, p_motivo: 'Intrusa', p_versao_esperada: r.regras, p_operacao: randomUUID() }),
+    inofensivo: { p_valores: { raio_presenca_m: 180 }, p_metas: null, p_motivo: 'x', p_versao_esperada: -1, p_operacao: randomUUID() }, responde: 'versao_conflito',
+  },
+  admin_recalculo_situacao: { portao: ['configuracoes', 'R'], a: () => ({ p_recalculo: null }), responde: 'ok' },
   admin_distribuicao_emblemas: { portao: ['comunidade', 'R'], responde: 'ok' },
   admin_comunidade_resumo: { portao: ['comunidade', 'R'], responde: 'ok' },
   admin_comunidade_listar: { portao: ['comunidade', 'R'], a: () => ({ p_filtros: {}, p_ordem: 'recente', p_pagina: 1 }), responde: 'ok' },
@@ -161,6 +171,7 @@ const alvosReais = () => JSON.parse(sqlDescartavel(`select json_build_object(
   'denunciado', (select relato_id from public.denuncias where decisao is null order by relato_id limit 1),
   'membro', (select id from app.admin_equipe where email = 'consulta_teste@teste.local'),
   'versao', (select versao from app.admin_equipe where email = 'consulta_teste@teste.local'),
+  'regras', (select max(versao) from app.config_versoes),
   'auditoria', (select max(id) from app.admin_auditoria)) :: jsonb
   || (select jsonb_build_object('publicacao', p.id, 'estado_publicacao', app.problema_estado(p)) from public.problemas p
        where p.protocolo > ${ULTIMO_PROTOCOLO} and p.analise_motivo = 'publicacao' and p.em_analise order by p.protocolo limit 1)
@@ -175,6 +186,9 @@ const alvosReais = () => JSON.parse(sqlDescartavel(`select json_build_object(
 const digital = () => sqlDescartavel(`select json_build_object(
   'config', (select md5(string_agg(chave || '=' || valor, ',' order by chave)) from public.config),
   'historico', (select count(*) from public.config_historico),
+  'metas', (select md5(string_agg(m::text, ',' order by codigo, nivel)) from app.metas_especialidades m),
+  'versoes', (select count(*) from app.config_versoes),
+  'recalculos', (select count(*) from app.recalculos_metas),
   'banidos', (select count(*) from public.perfis where banido),
   'admins', (select count(*) from public.perfis where admin),
   'em_analise', (select count(*) from public.problemas where em_analise),
