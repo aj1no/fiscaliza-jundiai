@@ -14,11 +14,11 @@
     // Associações editoriais. As publicações descrevem a execução relatada pelo próprio órgão.
     const reviews=[
         [33,'Promover ações nos bairros','Microchipagem nos bairros','Ação relatada',
-         'Em março, a Prefeitura registrou 287 animais atendidos na sede do DEBEA e na região do Retiro, todos com microchip.',
+         'Em março de 2026, a Prefeitura registrou 287 animais atendidos na sede do DEBEA e na região do Retiro, todos com microchip.',
          'O total reúne os dois locais. A publicação não separa os atendimentos de cada bairro.',
          news+'2026/03/30/jundiai-atende-mais-de-280-animais-em-marco-com-castracao-e-microchipagem/','Prefeitura · 30/03/2026',2031],
         [49,'Ampliar a oferta de vagas','Mais vagas em creches','Entrega parcial relatada',
-         'A Prefeitura informou que entregou a ampliação da EMEB Amélia Lima Lopes, na Vila Esperança. Em agosto, a nova EMEB Helena Galimberti ainda estava em obras.',
+         'A Prefeitura informou que entregou a ampliação da EMEB Amélia Lima Lopes, na Vila Esperança. Em agosto de 2026, a nova EMEB Helena Galimberti ainda estava em obras.',
          'As 446 vagas anunciadas incluíam duas escolas e mais de uma faixa etária. Falta comparar as matrículas de 0 a 3 anos antes e depois.',
          news+'2026/08/16/escola-da-gente-amplia-investimentos-em-infraestrutura-escolar-e-fortalece-atendimento-a-populacao-com-novas-unidades-e-melhorias/','Prefeitura · 16/08/2026',2787],
         [129,'Diminuir o intervalo','Menos espera pelo ônibus','Medida anunciada',
@@ -47,9 +47,49 @@
         ['Execução','O que aconteceu com o dinheiro?','No empenho, o governo reserva parte do orçamento. Na liquidação, confere o que o fornecedor entregou e quanto deve. No pagamento, transfere o dinheiro.'],
         ['Meta física','O que chegou à população?','É a quantidade prevista de um produto ou serviço. Para conferir uma creche, por exemplo, compare as vagas previstas com as abertas na mesma faixa etária. Pagar a obra, por si só, não comprova que ela abriu.']
     ];
+    // Recorte editorial de 2026. A dotação inicial cobre a ação inteira.
+    const examples=[
+        [2787,'Vagas em creches','Ampliar as vagas em creches e recorrer à rede particular, se necessário, com acompanhamento municipal.',
+         'gestão de vagas na educação infantil I e II','36.075.000',179,'O indicador não conta novas vagas em creches.',
+         'A ampliação incluiu berçário e salas de atividades. As 446 vagas anunciadas somam as duas escolas e incluem crianças de até 5 anos.'],
+        [2744,'Intervalo dos ônibus','Reduzir o tempo entre as viagens de ônibus.',
+         'operação e fiscalização do transporte coletivo','291.700',171,'O indicador não mede o tempo de espera pelo ônibus.',
+         'O reforço anunciado foi de um ônibus a mais por linha nos dias indicados. O anúncio não confirma a redução da espera.'],
+        [2031,'Microchipagem de animais','Levar a identificação de animais por microchip aos bairros.',
+         'atividades do Departamento de Bem-Estar Animal','1.500.000',165,'O indicador não conta animais microchipados.',
+         'A equipe realizou mutirões gratuitos de castração e identificação de cães e gatos.']
+    ].map(([code,title,proposal,area,budget,page,limit,how])=>({
+        code,title,proposal,area,budget,page,limit,how,
+        review:reviews.find(r=>r.action?.text.startsWith(code+' '))
+    })).filter(x=>x.review);
+    const uploads='https://transparencia.jundiai.sp.gov.br/wp-content/uploads/';
+    function example(x){
+        const r=x.review, action=r.action;
+        const target=action.targets[0].replace(/,00$/,'');
+        const stages=[
+            ['Plano de governo','O que foi proposto?',x.proposal,source(r.item)],
+            ['PPA','Como a cidade planejou essa área?',
+             'A ação '+x.code+' trata de '+x.area+'. A meta de 2026 é de '+target+' pacotes de serviços. '+esc(x.limit),
+             link(ppa+'#page='+action.page,'PPA 2026–2029 · pág. '+action.page)],
+            ['LDO','Como foram definidas as prioridades?',
+             'Em 2026, a Lei de Diretrizes Orçamentárias remeteu ao PPA a definição das metas e prioridades da cidade. Por isso, a meta acima vem do PPA.',
+             link(uploads+'LEI-10358-LDO-1.pdf#page=16','LDO 2026 · art. 44, pág. 16')],
+            ['LOA','Quanto foi autorizado?',
+             '<strong>R$ '+x.budget+'</strong> no orçamento inicial de 2026 para toda a ação '+x.code+'. Esse valor não indica quanto foi pago nem quanto custou esta proposta.',
+             link(uploads+'LOA_2026.pdf#page='+x.page,'LOA 2026 · pág. '+x.page)],
+            ['Execução','O que a Prefeitura informou?',
+             '<span class="plan-tag">'+esc(r.status)+'</span><br>'+esc(r.result)+' '+esc(x.how),link(r.url,r.source)],
+            ['Meta física','Como conferir o resultado?',esc(r.missing),'']
+        ];
+        return stages.map(([name,q,text,ref])=>`<div class="plan-step"><small>${name}</small><h4>${q}</h4><p>${text}</p>${ref}</div>`).join('');
+    }
     root.innerHTML=`
     <div class="plan-content"><h3>O que saiu do papel?</h3>
     <p>Gustavo Martinelli e Ricardo Benassi · Mandato de 2025 a 2028</p>
+    ${examples.length?`<details class="plan-guide plan-cases"><summary>Da proposta ao resultado em Jundiaí</summary>
+    <p>Acompanhe exemplos de 2026. A relação com o orçamento é por tema. Uma mesma ação pode atender a várias propostas.</p>
+    <label>Escolha um exemplo<select data-example>${examples.map((x,i)=>`<option value="${i}">${esc(x.title)}</option>`).join('')}</select></label>
+    <div data-stages></div></details>`:''}
     <details class="plan-guide"><summary>Entenda o caminho do orçamento</summary>
     ${glossary.map(([name,q,a])=>`<h4>${name} · ${q}</h4><p>${a}</p>`).join('')}
     ${link('https://jundiai.sp.gov.br/ppa/','PPA')} · ${link('https://transparencia.jundiai.sp.gov.br/financeiro/orcamentos-e-contas/lei-de-diretrizes-orcamentarias-ldo/','LDO')} · ${link('https://transparencia.jundiai.sp.gov.br/sobre/glossario/','Glossário municipal')}</details>
@@ -78,7 +118,13 @@
         <p>${esc(r.item.text)}</p>${source(r.item)}
         ${r.action?'<p>Esta ação do PPA agrupa serviços. A meta abaixo não mede sozinha o cumprimento da proposta.</p>'+goals(r.action):''}</details>`;
     }
-    const input=el('input'), select=el('select'), more=el('[data-more]');
+    const picker=el('[data-example]');
+    if(picker){
+        const showExample=()=>{el('[data-stages]').innerHTML=example(examples[Number(picker.value)]);};
+        picker.onchange=showExample;
+        showExample();
+    }
+    const input=el('input'), select=el('.plan-filter select'), more=el('[data-more]');
     let mode,limit;
     function render(reset=true){
         limit=reset?8:limit+8;
