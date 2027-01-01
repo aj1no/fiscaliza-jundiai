@@ -9,8 +9,7 @@
 // 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e falha ao baixar o #/admin antigo.
 // Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim,
 // também com erro ou Ctrl+C (comBancoDeVolta). Uma letra de permissão que falte é reposta na execução seguinte (contasDeTeste).
-// O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel. As
-// telas dos próximos lotes só mostram "Área em preparação": nelas se confere o acesso, não o conteúdo.
+// O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel.
 import { randomUUID } from 'node:crypto'
 import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '../comum.mjs'
 import { CENARIO, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
@@ -319,6 +318,25 @@ async function conteudoDosRelatorios(s, page) {
   igual('#relatorios: todos os bairros na escolha', await page.locator('.r-choose').first().locator('label').count(), Number(sqlDescartavel('select count(*) from public.bairros')))
 }
 
+async function conteudoDasConfiguracoes(s, page) {
+  const letras = letrasDe(s)
+  const altera = (letras.configuracoes ?? '').includes('W')
+  const pedidos = []
+  const ouvir = (r) => { if (r.url().endsWith('/rpc/admin_distribuicao_emblemas')) pedidos.push(r) }
+  await page.locator('[data-val=raio_presenca_m]').waitFor()
+  igual('#configuracoes: o valor do banco', await page.locator('[data-val=raio_presenca_m]').inputValue(), sqlDescartavel("select valor from public.config where chave = 'raio_presenca_m'"))
+  igual('#configuracoes: salvar e editar só com a letra', [await page.locator('#cfg-save').count(), await page.locator('[data-val]:enabled').count(), await page.getByText('Seu acesso não inclui alterar as Configurações.').count()], altera ? [1, 13, 0] : [0, 0, 1])
+  igual('#configuracoes: sem período, filtros nem exportar do cabeçalho comum', await page.locator('#date:visible, #export:visible, .filter:visible').count(), 0)
+  page.on('request', ouvir)
+  await page.locator('[data-tab="1"]').click()
+  await page.locator('#cfg-prize').waitFor()
+  if ((letras.comunidade ?? '').includes('R')) {
+    await page.waitForFunction(() => /\d/.test(document.querySelector('#cfg-people')?.textContent ?? ''))
+    conferir('#configuracoes: pessoas em cada nível com a Comunidade', pedidos.length === 1, String(pedidos.length))
+  } else igual('#configuracoes: sem a Comunidade, nem a linha nem a chamada', [await page.locator('#cfg-people').count(), pedidos.length], [0, 0])
+  page.off('request', ouvir)
+}
+
 async function telasDaSessao(s, page, base) {
   const menu = menuDe(s)
   for (const alvo of [...TELAS, 'historico']) {
@@ -335,8 +353,9 @@ async function telasDaSessao(s, page, base) {
       else if (tela === 'comunidade') await conteudoDaComunidade(s, page)
       else if (tela === 'estatisticas') await conteudoDasEstatisticas(s, page)
       else if (tela === 'relatorios') await conteudoDosRelatorios(s, page)
+      else if (tela === 'configuracoes') await conteudoDasConfiguracoes(s, page)
       else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
-      else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
+      else conferir(`#${alvo}: conteúdo da área`, v.equipe, v.estado ?? '')
     } else if (s.estado === 'pronto') {
       const v = await lerTela(page)
       igual(`#${alvo}: negada, vai para a primeira permitida`, [v.hash, v.ativo, v.h1, v.menu, v.toast], ['#' + menu[0], menu[0], TITULOS[menu[0]], menu, AVISO])
@@ -807,6 +826,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
   igual('#/admin leva ao painel novo, com a mesma sessão', await antigo.page.locator('.person-nome').textContent(), sqlDescartavel("select nome from app.admin_equipe where email = 'gestao_teste@teste.local'"))
   const metricas = (page) => page.getByRole('link', { name: 'Métricas das perguntas (tela anterior)' })
   await antigo.page.goto(`${base}admin.html#configuracoes`)
+  await antigo.page.locator('#cfg-questions summary').click()
   await metricas(antigo.page).click()
   await antigo.page.waitForURL((u) => u.hash === '#/admin?antigo')
   await antigo.page.locator('#tela [role=alert]').waitFor()

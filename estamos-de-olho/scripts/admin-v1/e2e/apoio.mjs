@@ -8,6 +8,7 @@ import { comLimpeza, ErroCurto, lit, sqlDescartavel, WEB } from '../comum.mjs'
 import { contasCertas, criarContas } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, lerContas, subirPrevia } from '../previa.mjs'
 import { porRelogio, relogioFixado } from '../relogio.mjs'
+import { voltarConfig } from './config-de-volta.mjs'
 import { comTrava, recuperarFalhas, recuperarRelogio } from './falhas.mjs'
 import { guardarFichas, recuperarFichas } from './guarda.mjs'
 
@@ -279,6 +280,7 @@ const PRAZO_DO_FIM = 15000
 // O que uma execução interrompida deixou, nesta ordem: o que impediria de apagar; o banco; o relógio que a prova da limpeza fixou.
 export async function recuperar() {
   recuperarFalhas()
+  voltarConfig()
   await recuperarFichas(async (antes) => {
     await CENARIO.apagar()
     await porRelogio(antes.relogio)
