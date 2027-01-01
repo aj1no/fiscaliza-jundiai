@@ -3,7 +3,7 @@
 import maplibregl from 'maplibre-gl'
 import 'maplibre-gl/dist/maplibre-gl.css'
 import { Protocol } from 'pmtiles'
-import { criarMapa } from '../v5/base.js'
+import { criarMapa as criarMapaDoApp } from '../v5/base.js'
 import { estiloCidade } from '../v5/cartografia.js'
 import { desenharPinos } from '../v5/pinos.js'
 import { CATEGORIAS, srcMascote } from '../categorias.js'
@@ -20,6 +20,15 @@ const link = (texto, href) => {
   a.target = '_blank'
   a.rel = 'noopener'
   return a
+}
+
+// O pmtiles guarda até a leitura do cabeçalho que falhou: sem um leitor novo, todo mapa aberto depois repete o erro até recarregar a página.
+export const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
+// Todo mapa do painel nasce aqui: o que falhar numa leitura não estraga o próximo.
+function criarMapa(caixa, opcoes) {
+  const m = criarMapaDoApp(caixa, opcoes)
+  m.on('error', (e) => { console.error(e.error); esquecerCartografia() })
+  return m
 }
 
 // Mapa com os controles e o crédito do kit (dash.js:253-254).
@@ -56,9 +65,6 @@ export function criarMapaDaConta(caixa, ponto) {
   m.addControl(new maplibregl.AttributionControl({ compact: false, customAttribution: 'GeoJundiaí · © OpenStreetMap' }))
   return m
 }
-
-// O pmtiles guarda até a leitura do cabeçalho que falhou: sem um leitor novo, toda nova tentativa repete o erro até recarregar a página.
-export const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
 
 // O mapa dos relatórios (relatorios/captura-mapa.js): sempre claro, parado e com a tela legível, para virar imagem.
 export const criarMapaDoRelatorio = (caixa, vista) => criarMapa(caixa, { ...vista, interactive: false, pixelRatio: 2, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true }, style: estiloCidade(false) })
