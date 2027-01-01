@@ -980,6 +980,165 @@
     "falta": null
   },
   {
+    "id": "26-validacao",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 9,
+    "altura": 1724,
+    "bruto": {
+      "produto_oficial": 269765,
+      "produto_kit": 189288,
+      "kit_oficial": 105997
+    },
+    "maior_regiao": {
+      "id": "perguntas-titulo",
+      "pct": 0.3197505800464037
+    },
+    "ok": true,
+    "erros": [],
+    "total": 25524,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 12,
+    "pct_total": 1.0281322505800463,
+    "pct_fora": 0,
+    "pct_livre": 0.37775522041763343,
+    "regioes": [
+      {
+        "id": "perguntas-borda-de-cima",
+        "tipo": "do_kit",
+        "pixels": 7560
+      },
+      {
+        "id": "perguntas-canto-esquerdo",
+        "tipo": "cores",
+        "pixels": 605
+      },
+      {
+        "id": "perguntas-canto-direito",
+        "tipo": "cores",
+        "pixels": 605
+      },
+      {
+        "id": "perguntas-lado-esquerdo",
+        "tipo": "do_kit",
+        "pixels": 264
+      },
+      {
+        "id": "perguntas-lado-direito",
+        "tipo": "do_kit",
+        "pixels": 264
+      },
+      {
+        "id": "perguntas-titulo",
+        "tipo": "texto",
+        "pixels": 7938
+      },
+      {
+        "id": "perguntas-borda-de-baixo",
+        "tipo": "do_kit",
+        "pixels": 8288
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "27-metas",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 10,
+    "altura": 1210,
+    "bruto": {
+      "produto_oficial": 153798,
+      "produto_kit": 89330,
+      "kit_oficial": 72784
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "28-revisar",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 11,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 137038,
+      "produto_kit": 56672,
+      "kit_oficial": 89159
+    },
+    "maior_regiao": {
+      "id": "perguntas-desfocado",
+      "pct": 0.31625
+    },
+    "ok": true,
+    "erros": [],
+    "total": 3219,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.22354166666666667,
+    "pct_fora": 0,
+    "pct_livre": 0.31625,
+    "regioes": [
+      {
+        "id": "perguntas-desfocado",
+        "tipo": "cores",
+        "pixels": 3219
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
     "id": "29-equipe",
     "referencia": "kit",
     "navegador": "159.0.4402.78",
@@ -1453,6 +1612,43 @@
     "pct_fora": 0,
     "pct_livre": 0,
     "regioes": [],
+    "falta": null
+  },
+  {
+    "id": "37-metas-escuro",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 10,
+    "altura": 1210,
+    "bruto": {
+      "produto_oficial": 154340,
+      "produto_kit": 89562,
+      "kit_oficial": 73302
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
     "falta": null
   },
   {

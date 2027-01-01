@@ -288,15 +288,37 @@
   },
   {
     "arquivo": "26-validacao.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1706
+    ],
+    "atual": [
+      1440,
+      1724
+    ]
   },
   {
     "arquivo": "27-metas.png",
-    "erro": "ausente"
+    "pixels_alterados": 153798,
+    "percentual": 8.826791,
+    "regiao": [
+      15,
+      28,
+      1397,
+      1154
+    ]
   },
   {
     "arquivo": "28-revisar.png",
-    "erro": "ausente"
+    "pixels_alterados": 137038,
+    "percentual": 9.516528,
+    "regiao": [
+      9,
+      21,
+      1405,
+      1000
+    ]
   },
   {
     "arquivo": "29-equipe.png",
@@ -369,7 +391,14 @@
   },
   {
     "arquivo": "37-metas-escuro.png",
-    "erro": "ausente"
+    "pixels_alterados": 154340,
+    "percentual": 8.857897,
+    "regiao": [
+      15,
+      28,
+      1397,
+      1154
+    ]
   },
   {
     "arquivo": "38-historico-escuro.png",

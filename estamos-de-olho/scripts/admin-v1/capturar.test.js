@@ -117,20 +117,27 @@ it('24 e 25: nada espera o proprietário, e o motivo de cada texto novo da folha
   const e = lerExplicacoes()
   expect(['24-relatorios', '25-pagina-2'].flatMap((id) => [...pendentesDe(e, id), ...pendentesDe(e, id, true)])).toEqual([])
   const semData = e.ajustes.grupos.relatorio.filter((a) => !a.motivo.startsWith('Aprovado pelo proprietário em 01/01/2027: '))
-  expect(semData.map((a) => a.id)).toEqual(['contornos-no-relatorio', 'mapa-ja-enquadrado'])
+  expect(semData.map((a) => a.id)).toEqual(['contornos-no-relatorio'])
 })
 
-it('26 a 28 e 37: todo texto novo das Configurações espera o proprietário, e nenhuma outra tela', () => {
+it('26 a 28 e 37: nada espera o proprietário, e o que ele aprovou em 01/01/2027 está nas telas certas', () => {
   const e = lerExplicacoes()
-  const telas = ['26-validacao', '27-metas', '28-revisar', '37-metas-escuro']
-  expect(Object.keys(e.pendentes)).toEqual(telas)
-  for (const id of telas) {
-    const postos = e.ajustes.telas[id].filter((g) => !['menu', 'contagem'].includes(g)).flatMap((g) => e.ajustes.grupos[g]).map((a) => a.id)
-    const esperam = pendentesDe(e, id)
-    // Na 28, o canto diz "Descartar 1 alteração": o texto dele não aparece.
-    const naoAparece = (x) => (id === '28-revisar' && x === 'salvo-no-servidor') || (id.includes('metas') && x.startsWith('ajuda-'))
-    expect(esperam.filter((p) => p.ajuste).map((p) => p.ajuste).sort(), id).toEqual(postos.filter((x) => !naoAparece(x)).sort())
-    expect(esperam.filter((p) => !p.ajuste).map((p) => p.id), id).toEqual(id.includes('metas') ? [] : ['bloco-das-perguntas'])
+  expect(e.pendentes).toEqual({})
+  const data = /^Aprovado pelo proprietário em 01\/01\/2027: /
+  const telas = { '26-validacao': ['configuracoes'], '27-metas': ['configuracoes', 'metas-dos-emblemas'], '28-revisar': ['configuracoes', 'revisar-regras'], '37-metas-escuro': ['configuracoes', 'metas-dos-emblemas'] }
+  for (const [id, grupos] of Object.entries(telas)) {
+    expect(e.ajustes.telas[id], id).toEqual(['menu', 'contagem', ...grupos])
+    expect(grupos.flatMap((g) => e.ajustes.grupos[g]).filter((a) => !data.test(a.motivo)).map((a) => a.id), id).toEqual([])
+    for (const inverso of [false, true]) {
+      const regioes = regioesDe(e, id, inverso)
+      expect(regioes.filter((r) => !data.test(r.motivo)).map((r) => r.id), id).toEqual([])
+      // O quadro das perguntas é a única coisa que o kit não tem: fechado na 26, a borda de cima desfocada na 28.
+      expect(regioes.map((r) => r.id), id).toEqual({
+        '26-validacao': ['perguntas-borda-de-cima', 'perguntas-canto-esquerdo', 'perguntas-canto-direito', 'perguntas-lado-esquerdo', 'perguntas-lado-direito', 'perguntas-titulo', 'perguntas-borda-de-baixo'],
+        '28-revisar': ['perguntas-desfocado'],
+      }[id] ?? [])
+      expect(regioes.filter((r) => r.texto).map((r) => r.texto), id).toEqual(id === '26-validacao' ? ['Como as perguntas estão funcionando'] : [])
+    }
   }
 })
 

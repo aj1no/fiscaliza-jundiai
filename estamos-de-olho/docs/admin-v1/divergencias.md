@@ -71,6 +71,7 @@ Está em `pendencias.md`, com o lote responsável:
   - `vazio`: saiu um rótulo do kit, e o lugar tem de ficar com uma cor só;
   - `texto`: o texto que a página mostra ali tem de ser o declarado, com o fundo e a tinta do kit;
   - `cor`: o mesmo desenho do kit com outra tinta;
+  - `cores` (lote 09): um pedaço de um cartão que o kit não tem, num lugar onde o kit é liso. Só pode ter as cores declaradas e as que ficam entre elas, e todas têm de aparecer. Num texto dentro de um cartão assim, o fundo é declarado, com a tinta;
   - `do_kit`: o mesmo desenho em outro lugar, conferido pixel a pixel com o lugar de origem.
 - **Tamanho:** fora as deslocadas, cada região ocupa no máximo 1,5% da tela, e a soma delas no máximo 6%.
 - **Região sem diferença nenhuma:** reprova, para sair da lista.
@@ -395,7 +396,7 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **Aviso no fim:** se a conta ficou em observação, o aviso diz isso no lugar de "Veja em Encerradas".
 
 **Endereço antigo do painel (aprovado pelo proprietário em 25/12/2026)**
-- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, ou se faltar rede, a tela diz "Não foi possível abrir a administração. Confira a conexão e tente de novo.", com o botão "Tentar de novo". São textos que o app já tinha. Se a segunda tentativa também falhar, a frase passa a ser "Não foi possível abrir a administração. Se a conexão está boa, use uma janela anônima ou outro navegador." (lote 08, parte D; provisória: o proprietário ainda não a viu). Se o navegador recusa a consulta e a página não veio de um app guardado, ela segue direto para o painel. Nada recarrega sozinho.
+- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, ou se faltar rede, a tela diz "Não foi possível abrir a administração. Confira a conexão e tente de novo.", com o botão "Tentar de novo". São textos que o app já tinha. Se a segunda tentativa também falhar, a frase passa a ser "Não foi possível abrir a administração. Se a conexão está boa, use uma janela anônima ou outro navegador." (lote 08, parte D; aprovada em 01/01/2027). Se o navegador recusa a consulta e a página não veio de um app guardado, ela segue direto para o painel. Nada recarrega sozinho.
 - **A tela anterior saiu no lote 09, parte C,** com o link temporário das Configurações. `#/admin?antigo` leva ao painel novo. As métricas das perguntas estão em Configurações, no bloco "Como as perguntas estão funcionando" (D21).
 
 **Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
@@ -444,7 +445,7 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Nas telas 09 a 23, nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C). Nas telas 24 e 25 esperam os textos do lote 08: ver a parte C dele. Nas telas 26, 27, 28 e 37 esperam os do lote 09: ver a parte B dele.
+Nas telas 09 a 23, nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C). Nas telas 24 a 28 e 37, também nenhuma: os textos dos lotes 08 e 09 foram aprovados em 01/01/2027.
 
 Uma diferença nova sem decisão entra em `pendentes`, em `divergencias.json`. Não é região e não está aceita: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
@@ -663,7 +664,7 @@ A tela segue a do kit: quatro modelos, sete seções, quatro mapas, prévia ao v
 
 ### Textos novos
 
-Aprovados pelo proprietário em 01/01/2027, menos a linha que diz "Ainda espera o proprietário".
+Aprovados pelo proprietário em 01/01/2027.
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -684,7 +685,7 @@ Aprovados pelo proprietário em 01/01/2027, menos a linha que diz "Ainda espera 
 | Editor, sem o Mapa | "Seu acesso não inclui o Mapa: a tabela de bairros entra no lugar dele." | não tem permissões |
 | Editor, sem Ocorrências | "Seu acesso não inclui Ocorrências: o Excel sai sem a planilha com a lista delas." | não tem permissões |
 | Ao baixar, se as ocorrências não fecharem com os totais | "Os totais e a lista de ocorrências não fecharam entre si. Nada foi baixado. Tente de novo." | não confere |
-| Ao baixar, se a lista mudou entre uma página e outra (o texto é o das outras exportações). **Ainda espera o proprietário** | "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." | não confere |
+| Ao baixar, se a lista mudou entre uma página e outra (o texto é o das outras exportações) | "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." | não confere |
 | Ao baixar, se o mapa falhar | "O mapa não pôde ser desenhado. Nada foi baixado. Tente de novo." | não falha |
 | Ao carregar | "Carregando…", "Não foi possível carregar os bairros." | não espera resposta |
 | Recorte com bairro que saiu da lista | "Bairro selecionado" | não acontece |
@@ -706,7 +707,7 @@ O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúd
 | CSV | todo texto que parece fórmula leva o apóstrofo, também "+30%" num motivo | só a coluna da variação, nas Estatísticas, fica sem ele |
 | Nome do arquivo e JSON | sem "simulado" | rótulo de simulação |
 
-**Textos novos.** Aprovados pelo proprietário em 01/01/2027, menos a linha que diz "Ainda espera o proprietário".
+**Textos novos.** Aprovados pelo proprietário em 01/01/2027.
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -716,7 +717,7 @@ O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúd
 | Moderação, histórico, sem o número | "Decisões de … a …. Todos os filtros ativos…" | idem |
 | Moderação, nota | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8…" | "Base fictícia, sem dados pessoais. CSV em UTF-8…" |
 | Penalidades, nota | "Inclui apelido, número da conta e os motivos escritos pela equipe. CSV em UTF-8…" | idem |
-| Penalidades, sem o número. **Ainda espera o proprietário** | "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões." | sempre com o número |
+| Penalidades, sem o número | "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões." | sempre com o número |
 | Moderação, lista sem exportação | "Esta lista não tem exportação. Volte às pendências para exportar." | não tem essa lista |
 | Colunas do arquivo | "Data do alerta ou do registro", "Apelido", "Decisão da equipe" | não tem |
 
@@ -736,7 +737,7 @@ O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas,
 |---|---|---|---|
 | `sem-etiqueta-na-folha` | dado | 24 | sai "DADOS SIMULADOS" |
 | `contornos-no-relatorio` | dado | 24 | os contornos que o servidor entrega, como nas telas 05 e 06 |
-| `mapa-ja-enquadrado` | estado | 24 | o kit abre o mapa noutro lugar e um nome de bairro às vezes fica com o espaçamento de antes. Confirmado pelo controlador do lote; o proprietário ainda não o viu |
+| `mapa-ja-enquadrado` | estado | 24 | o kit abre o mapa noutro lugar e um nome de bairro às vezes fica com o espaçamento de antes. Aprovado pelo proprietário em 01/01/2027 |
 | `secao-da-evolucao`, `evolucao-na-folha`, `maior-bairro-da-folha`, `tipos-na-folha`, `bairros-na-folha` | texto, e dado numa palavra solta | 24 e 25 | D24, aprovado em 01/01/2027 |
 | `rodape-da-folha` | texto | 24 e 25 | no lugar de "Dados simulados", aprovado em 01/01/2027 |
 | `credito-na-folha` | dado | 24 | a linha com o crédito dos contornos, aprovada em 01/01/2027 |
@@ -778,7 +779,7 @@ O link para a tela anterior e a própria tela saíram na parte C: ver "Endereço
 
 ### Textos novos
 
-Provisórios: o proprietário ainda não os viu.
+Aprovados pelo proprietário em 01/01/2027, com os limites das 10 regras e o comportamento de "Recuperar versão anterior" descritos acima.
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -819,8 +820,13 @@ O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas,
 | `pessoas-em-cada-nivel` | layout | 27 e 37 | D21: uma linha a mais, com os números da semente |
 | `consequencia-de-salvar`, `salvar-no-servidor` | texto | 28 | salvar vale para o app de verdade |
 
-Valem também o menu e a contagem das outras telas. Fora disso há uma região só, `bloco-das-perguntas`: o bloco do D21, fechado, na 26, e a borda de cima dele, desfocada atrás do diálogo, na 28. O resto das quatro telas tem 0 px de diferença nos dois temas.
+Valem também o menu e a contagem das outras telas. Fora disso só há o quadro "Como as perguntas estão funcionando" (D21), que o kit não tem:
 
-**À espera do proprietário:** tudo isso está em `pendentes`. Os quatro pares saem como "ESPERA O PROPRIETÁRIO" e não são gravados. Nenhuma das quatro imagens mostra o mapa da Prefeitura: o desenho do simulador é um esquema.
+- **Na 26, fechado, em sete regiões:** a borda de cima, os lados e o fim são, pixel a pixel, os dos outros cartões do kit, com até 12 pixels por região a 1/255 nas curvas. Os dois cantos de cima só podem ter as cores da página, da borda e do cartão. O título é conferido pelo texto, pela tinta e pelo fundo.
+- **Na 28, em uma região:** a borda de cima dele, desfocada atrás do diálogo, no fim da janela. Ali só se confere a faixa das cores.
+
+O resto das quatro telas tem 0 px de diferença nos dois temas.
+
+**Gravados em 01/01/2027,** nos dois temas, sem nenhuma pendência. Nenhuma das quatro imagens mostra o mapa da Prefeitura: o desenho do simulador é um esquema.
 
 **Provas no navegador:** `admin-v1:e6` (editar, simular, cancelar, salvar, recuperar, restaurar, duas abas, resposta perdida, recálculo até o fim, o raio valendo no relato do morador e as permissões) e as partes novas do `admin-v1:e1`.

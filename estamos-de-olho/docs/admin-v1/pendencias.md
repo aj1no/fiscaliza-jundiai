@@ -136,7 +136,7 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 08 (exportações e Central de Relatórios)
 
-- **Textos novos:** aprovados pelo proprietário em 01/01/2027, como estão nas tabelas "Textos novos" do lote 08, partes B e C, em `divergencias.md`, menos duas frases, que não estavam na lista dele e ainda esperam a resposta: "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." e "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões.", a forma sem o número. Os pares 24 e 25 foram gravados nos dois temas. A imagem da 24 mostra o mapa da Prefeitura e continua fora do repositório.
+- **Textos novos:** aprovados pelo proprietário em 01/01/2027, como estão nas tabelas "Textos novos" do lote 08, partes B e C, em `divergencias.md`. As duas frases de exportação que faltavam na primeira lista foram aprovadas no mesmo dia, com as do lote 09. O ajuste `mapa-ja-enquadrado`, da tela 24, também. Os pares 24 e 25 foram gravados nos dois temas. A imagem da 24 mostra o mapa da Prefeitura e continua fora do repositório.
 - **Mapa do app dos moradores que não voltava depois de uma falha: feito em 01/01/2027,** com a aprovação do proprietário. Ao sair da tela e voltar, o mapa é lido de novo (`web/src/v5/base.js`), no Mapa e no mapa de relatar. O E7 prova os dois.
 - **Mapa aberto por cima de outro que está preso (menor, não consertado):** o de cima herda a leitura presa do de baixo (`web/src/v5/base.js`). Medido no Chrome, com a rede presa por interceptação: mapa A preso, B aberto e fechado por cima, rede de volta, C aberto: nenhuma leitura. Só libera quando A também sai. No painel, o candidato é a atividade da conta, que abre por cima da ficha, e as duas podem ter mapa; esse caminho não foi provado na tela. Ali seria preciso fechar também a ficha, e não só a atividade. No app dos moradores não acontece ao trocar de tela, porque uma sai antes de a outra entrar. Se for consertar: trocar o leitor também quando sai um mapa que esperava.
 - **Arrastar o mapa com a rede lenta depois de uma falha (menor, não consertado):** o leitor novo ainda não leu o começo do arquivo, e cada vez que todos os pedaços pedidos são cancelados ele é trocado e lê o começo outra vez (`web/src/v5/base.js`). Medido: seis saltos com 1,5 s por resposta deram seis leituras do começo, de poucos KB cada uma, e no fim o mapa carregou. Para quando a pessoa para de arrastar.
@@ -150,8 +150,8 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 09 (Configurações)
 
-- **Textos à espera do proprietário:** os da tabela "Textos novos" do lote 09, parte B, em `divergencias.md`. Os que aparecem nas telas 26, 27, 28 e 37 estão em `pendentes`. Com a decisão: tirar a pendência, escrever "Aprovado pelo proprietário em …" no motivo do ajuste (o bloco das perguntas vira região) e rodar os pares com `--gravar`.
-- **Faixas dos campos:** são as propostas, provisórias até o proprietário confirmar. A tela lê as do servidor: mudar uma delas não mexe na tela.
+- **Decisões do proprietário, 01/01/2027:** aprovados os textos novos da tabela do lote 09, parte B, em `divergencias.md`, os limites das 10 regras, como estão no servidor, e "Recuperar versão anterior" com os valores da versão clicada. Os pares 26, 27, 28 e 37 foram gravados nos dois temas, e nenhum texto dessas telas espera resposta.
+- **Mudar um limite:** a tela lê os do servidor, e mudar um deles não mexe nela.
 - **Prévia do conserto na semente:** a base de prova não tem confirmação de conserto em aberto, e por isso o `admin-v1:e6` só vê a prévia com zero. Os outros casos estão no pgTAP do servidor e no teste da tela.
 
 ## Lançamento
