@@ -811,8 +811,10 @@ async function penalidades({ base, contexto }) {
   const quem = nomeDoMembro('gestao_teste')
   const listou = (fazer) => trocaNoAr(page, 'admin_penalidades_listar', fazer)
   // Motivos do cenário que uma planilha leria como fórmula; um deles parece uma variação das Estatísticas.
-  const ids = sqlDescartavel("select x.id from app.penalidades x join auth.users u on u.id = x.usuario_id join public.perfis f on f.id = u.id and not f.excluido where u.email::text like 'caso\\_%@teste.local' and x.encerrada_em is null and (x.termina_em is null or x.termina_em > app.agora()) order by x.id limit 2").split(/\r?\n/)
+  const ids = sqlDescartavel("select x.id from app.penalidades x join auth.users u on u.id = x.usuario_id join public.perfis f on f.id = u.id and not f.excluido where u.email::text like 'caso\\_%@teste.local' order by x.encerrada_em is not null, x.id limit 2").split(/\r?\n/)
   const perigosos = ['=HYPERLINK("http://x";"y")', '+30%']
+  igual('há penalidade do cenário para cada motivo', ids.length, perigosos.length)
+  const motivos = []
   ids.forEach((id, i) => sqlDescartavel(`update app.penalidades set motivo = ${lit(perigosos[i])} where id = ${Number(id)}`))
   const casos = [
     ['as ativas', {}, async () => { await abrir(page, base, 'penalidades') }],
@@ -837,8 +839,9 @@ async function penalidades({ base, contexto }) {
     igual(`${nome}: as linhas da tela, na ordem dela`, arquivo.map((l) => [`Conta #${l.Conta.slice(0, 8)}`, momentoDaTela(l['Aplicada em']), l.Penalidade, semApostrofo(l.Motivo)]), tela.map(([conta, pena, motivo]) => [conta[0], conta[1], pena[0], motivo[0]]))
     igual(`${nome}: banimento sem prazo, suspensão com ele; reversão só nas revertidas`, arquivo.filter((l) => (l.Penalidade === 'Banimento') !== (l['Fim previsto'] === 'Sem prazo') || (l['Situação'] === 'Revertida') !== (l['Revertida em'] !== '')), [])
     if (f.aba === 'ativas') igual(`${nome}: o vencimento é o da tela`, arquivo.map((l) => (l['Fim previsto'] === 'Sem prazo' ? 'Sem vencimento' : momentoDaTela(l['Fim previsto']))), tela.map((c) => c[3][1]))
-    if (nome === 'as ativas') igual('motivo que parece fórmula, ou variação: com apóstrofo', perigosos.filter((m) => !arquivo.some((l) => l.Motivo === "'" + m)), [])
+    motivos.push(...arquivo.map((l) => l.Motivo))
   }
+  igual('motivo que parece fórmula, ou variação: com apóstrofo', perigosos.filter((m) => !motivos.includes("'" + m) || motivos.includes(m)), [])
   await cliquesEFalha(page)
   await ctx.close()
 }
