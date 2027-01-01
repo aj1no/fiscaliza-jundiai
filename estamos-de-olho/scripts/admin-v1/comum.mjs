@@ -98,8 +98,8 @@ export function exigirContainerDescartavel(nome) {
 
 // ===== psql na pilha descartável =====
 // Roda SQL como `usuario` (postgres por padrão) e devolve a saída (-At). Erro vira ErroCurto com a
-// primeira linha do psql.
-export function sqlDescartavel(texto, { usuario = 'postgres', container = CONTAINER_DB, at = true } = {}) {
+// primeira linha do psql. comAvisos põe antes o que o banco avisou (os planos de auto_explain).
+export function sqlDescartavel(texto, { usuario = 'postgres', container = CONTAINER_DB, at = true, comAvisos = false } = {}) {
   exigirContainerDescartavel(container)
   const r = spawnSync('docker', [
     'exec', '-i', container, 'psql', '-U', usuario, '-d', 'postgres', ...(at ? ['-At'] : []), '-q',
@@ -113,7 +113,7 @@ export function sqlDescartavel(texto, { usuario = 'postgres', container = CONTAI
     erro.stderr = detalhe
     throw erro
   }
-  return String(r.stdout).trim()
+  return (comAvisos ? String(r.stderr) : '') + String(r.stdout).trim()
 }
 
 // Containers da pilha descartável que estão de pé (nome → status).

@@ -33,6 +33,8 @@
     "admin-v1:ambiente": "node ../scripts/admin-v1/ambiente.mjs",
     "admin-v1:semear": "node ../scripts/admin-v1/semear.mjs",
     "admin-v1:contas": "node ../scripts/admin-v1/contas.mjs",
+    "admin-v1:volume": "node ../scripts/admin-v1/volume.mjs",
+    "admin-v1:desempenho": "node ../scripts/admin-v1/desempenho.mjs",
     "admin-v1:casos-ficha": "node ../scripts/admin-v1/casos-ficha.mjs",
     "admin-v1:casos-moderacao": "node ../scripts/admin-v1/casos-moderacao.mjs",
     "admin-v1:relogio": "node ../scripts/admin-v1/relogio.mjs",
