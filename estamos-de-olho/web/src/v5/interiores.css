@@ -219,7 +219,7 @@
       color: var(--realce);
     }
   }
-  :is(.cartao-form, .perfil-form, .mfa-form, .relatar, .eagora, .admin, .detalhe-denuncia)
+  :is(.cartao-form, .perfil-form, .relatar, .eagora, .detalhe-denuncia)
     :is(input:not([type='file']), textarea, select) {
     border: 1px solid var(--campo);
     border-radius: 16px;
@@ -315,13 +315,11 @@
     font-size: clamp(36px, 5vw, 52px);
   }
   .cartao-form form,
-  .perfil-form,
-  .mfa-form {
+  .perfil-form {
     gap: 12px;
   }
   .cartao-form label,
-  .perfil-form label,
-  .mfa-form label {
+  .perfil-form label {
     font-weight: 800;
   }
   .cartao-form .separador {
@@ -361,14 +359,6 @@
     min-height: 44px;
     font-size: 14px;
   }
-  .mfa-qr {
-    max-width: 100%;
-    height: auto;
-    border-radius: 16px;
-  }
-  .mfa-form {
-    max-width: 400px;
-  }
   /* Indicadores */
   .numeros-periodo {
     font-weight: 700;
@@ -392,9 +382,7 @@
   .eagora-passo,
   .eagora-mensagem,
   .eu-cartao,
-  .admin-item,
   .perfil > .detalhe-secao,
-  .admin > .detalhe-secao,
   .relatar-resumo {
     background: var(--painel);
     border: 1px solid var(--borda);
@@ -574,24 +562,6 @@
     font: 800 16px/1.4 var(--leitura);
     letter-spacing: normal;
   }
-  .admin .detalhe-secao,
-  .admin-lista {
-    gap: 16px;
-  }
-  .admin-item {
-    gap: 12px;
-    padding: 16px;
-    background: var(--superficie);
-    border: 0;
-    border-radius: 16px;
-  }
-  .admin-acao strong {
-    width: 100%;
-  }
-  .admin-item button {
-    font-size: 15px;
-  }
-  .admin-foto,
   .detalhe-foto {
     border-radius: 20px;
   }

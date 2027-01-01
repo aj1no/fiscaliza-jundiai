@@ -26,16 +26,14 @@ import * as eAgora from './telas/e-agora.js'
 import * as perfil from './telas/perfil.js'
 import * as sobre from './telas/projeto.js'
 import * as inicio from './telas/inicio.js'
-import { criarCarregadorAdmin } from './telas/admin-carregador.js'
 import { criarPortaDoPainel } from './telas/admin-porta.js'
 import { minhasConquistasNovas, marcarConquistaExibida, renovarConquista } from './api.js'
 import { criarFila, fecharDialogosDaConta, podeComemorarAgora, estaOcupado, aoLiberarOcupacao, limitarIntervalo } from './comemoracao.js'
 import { mostrarFesta } from './telas/festa.js'
 import { abrirStoryDoEmblema } from './telas/emblemas-ui.js'
 
-// #/admin leva ao painel novo, que é outra página (admin.html, D1). A administração antiga (#/admin?antigo) chega sob
-// demanda: o pacote do cidadão não leva o código do painel.
-const admin = { montar: criarPortaDoPainel(criarCarregadorAdmin(() => import('./telas/admin.js'))) }
+// #/admin leva ao painel, que é outra página (admin.html, D1): o pacote do cidadão não leva o código dele.
+const admin = { montar: criarPortaDoPainel() }
 
 // A conta e as listas filtradas compartilham a mesma consulta de relatos.
 const telas = {

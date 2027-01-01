@@ -79,11 +79,9 @@ export const arquivosDoPainel = (bundle) => {
   return [...alcance(raizesDe(true))].filter((a) => !doCidadao.has(a)).sort()
 }
 // Nome dos pedaços: os do painel (algum módulo de src/admin-app) levam o prefixo admin-, que o service
-// worker barra; os do cidadão nunca começam por admin- (o antigo telas/admin.js, carregado sob demanda
-// pelo #/admin, vira legado-*).
+// worker barra.
 export const nomeDoPedaco = (pedaco) => {
   if ((pedaco.moduleIds ?? []).some((id) => /[\\/]src[\\/]admin-app[\\/]/.test(id))) return 'assets/admin-[name]-[hash].js'
-  if (/^admin/.test(pedaco.name ?? '')) return 'assets/legado-[hash].js'
   return 'assets/[name]-[hash].js'
 }
 // Lista e texto de licenças da página Sobre ("Licenças e créditos"): gerados do lockfile e das pastas de

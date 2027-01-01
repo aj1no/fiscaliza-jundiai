@@ -637,7 +637,7 @@ describe('o que veio da tela anterior (D21)', () => {
     for (const t of ['Sorteio ligado', 'Geradas1.240', 'Exibidas31', 'Respondidas22', 'Dispensadas5', 'Vencidas9']) expect(bloco.textContent).toContain(t)
     bloco.disparar('toggle'); await assentar()
     expect(de('admin_metricas_perguntas')).toHaveLength(1)
-    expect(comTexto(bloco, 'a', 'Métricas das perguntas (tela anterior)').href).toBe('./#/admin?antigo')
+    expect(bloco.querySelectorAll('a')).toEqual([])
   })
   it('o bloco não diz desde quando as exibidas são contadas: o servidor não informa', async () => {
     await abrir()

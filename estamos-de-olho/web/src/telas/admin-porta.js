@@ -1,10 +1,11 @@
-// #/admin leva ao painel novo (admin.html, D1). #/admin?antigo mantém a tela anterior enquanto as métricas das
-// perguntas não têm lugar no painel novo (D21, lote 09).
+// #/admin leva ao painel (admin.html, D1). O que vier depois de "?" não conta: #/admin?antigo, da tela anterior, também leva.
 // Um service worker anterior ao painel atenderia admin.html com o index.html do cidadão e guardaria um no lugar do
-// outro. Por isso, só troca de página com o worker novo já no comando. Sem essa certeza, abre a tela anterior.
+// outro. Por isso, só troca de página com o worker novo já no comando. Sem essa certeza, diz e deixa tentar de novo:
+// nada aqui recarrega nem repete sozinho.
 import { no } from '../dom.js'
 
 export const LIMITE = 8000
+export const FALHA_AO_ABRIR = 'Não foi possível abrir a administração. Confira a conexão e tente de novo.'
 
 const assumir = (w) => new Promise((ok, falha) => {
   const ver = () => {
@@ -23,19 +24,32 @@ async function semWorkerAntigo(sw) {
   await assumir(reg.installing ?? reg.waiting ?? reg.active)
 }
 
-export function criarPortaDoPainel(antiga, { local = globalThis.location, sw = globalThis.navigator?.serviceWorker } = {}) {
-  return function montar(el, params) {
-    if (/^#\/admin\?antigo$/.test(local.hash)) return antiga(el, params)
+export function criarPortaDoPainel({ local = globalThis.location, sw = globalThis.navigator?.serviceWorker } = {}) {
+  return function montar(el) {
     let ativo = true
-    let sairDaAntiga = null
-    const aviso = no('p', 'dica', 'Abrindo a administração…')
-    aviso.setAttribute('role', 'status')
-    el.replaceChildren(aviso)
     let relogio
-    const limite = new Promise((_, falha) => { relogio = setTimeout(() => falha(new Error('demorou')), LIMITE) })
-    Promise.race([semWorkerAntigo(sw), limite])
-      .then(() => { if (ativo) local.replace('admin.html#geral') }, () => { if (ativo) sairDaAntiga = antiga(el, params) })
-      .finally(() => clearTimeout(relogio))
-    return () => { ativo = false; clearTimeout(relogio); sairDaAntiga?.() }
+    function falhou(e, denovo) {
+      console.error(e)
+      const aviso = no('p', 'aviso', FALHA_AO_ABRIR)
+      aviso.setAttribute('role', 'alert')
+      const botao = no('button', null, 'Tentar de novo')
+      botao.type = 'button'
+      botao.addEventListener('click', () => tentar(true))
+      const secao = no('section') // alinha o botão com o texto
+      secao.append(aviso, botao)
+      el.replaceChildren(secao)
+      if (denovo) botao.focus()
+    }
+    function tentar(denovo = false) {
+      const aviso = no('p', 'dica', 'Abrindo a administração…')
+      aviso.setAttribute('role', 'status')
+      el.replaceChildren(aviso)
+      const limite = new Promise((_, falha) => { relogio = setTimeout(() => falha(new Error('o service worker novo demorou')), LIMITE) })
+      Promise.race([semWorkerAntigo(sw), limite])
+        .then(() => { if (ativo) local.replace('admin.html#geral') }, (e) => { if (ativo) falhou(e, denovo) })
+        .finally(() => clearTimeout(relogio))
+    }
+    tentar()
+    return () => { ativo = false; clearTimeout(relogio) }
   }
 }

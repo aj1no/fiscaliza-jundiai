@@ -233,14 +233,11 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     return `Em validação. Chance de sorteio de ${inicial}%${ampliada === inicial ? '' : `, ou de ${ampliada}% para contas com mais de 30 dias e relato que já deu pontos`}.`
   }
 
-  // D21: as métricas da tela anterior, lidas só quando alguém abre o bloco.
+  // D21: as métricas das perguntas, lidas só quando alguém abre o bloco.
   function perguntas() {
     const lugar = no('div')
     const d = comId(dobra('Como as perguntas estão funcionando', lugar), 'cfg-questions')
     d.className = 'box cfg-questions'
-    const antiga = no('a', 'btn', 'Métricas das perguntas (tela anterior)')
-    antiga.href = './#/admin?antigo'
-    d.append(antiga)
     const bloco = criarBloco({
       alvos: [lugar], sinal,
       pedir: (s) => dados.rpc('admin_metricas_perguntas', { p_dias: 30 }, { sinal: s }),

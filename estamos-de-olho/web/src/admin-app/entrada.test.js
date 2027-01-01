@@ -8,12 +8,11 @@ const html = ler('../../admin.html')
 const config = ler('../../vite.config.js')
 
 describe('web/src/main.js (cidadão)', () => {
-  it('não importa estaticamente telas/admin.js nem admin-app', () => {
+  it('não importa a tela anterior nem admin-app', () => {
     const estaticos = [...mainCidadao.matchAll(/^\s*import\s[^'"]*['"]([^'"]+)['"]/gm)].map((m) => m[1])
     expect(estaticos.length).toBeGreaterThan(5)
-    expect(estaticos.filter((m) => /telas\/admin(\.js)?$|admin-app/.test(m))).toEqual([])
-    expect(mainCidadao).toMatch(/import\(\s*['"]\.\/telas\/admin\.js['"]\s*\)/)
-    expect(mainCidadao).not.toMatch(/admin-app/)
+    expect(estaticos).toContain('./telas/admin-porta.js')
+    expect(mainCidadao).not.toMatch(/telas\/admin\.js|admin-app/)
   })
 })
 

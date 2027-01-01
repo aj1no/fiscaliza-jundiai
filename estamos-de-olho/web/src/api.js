@@ -80,22 +80,6 @@ export const denunciar = (relatoId, motivo) => rpc('denunciar', { p_relato_id: r
 
 export const adminResumo = () => rpc('admin_resumo')
 
-export const adminMetricasPerguntas = (dias = 30) => rpc('admin_metricas_perguntas', { p_dias: dias })
-
-export const adminListarObservacao = () => rpc('admin_listar_observacao')
-
-export const adminLiberar = (usuarioId) => rpc('admin_liberar', { p_usuario: usuarioId })
-
-export const adminBanir = (usuarioId) => rpc('admin_banir', { p_usuario: usuarioId })
-
-export const adminListarEmAnalise = () => rpc('admin_listar_em_analise')
-
-export const adminDecidirAnalise = (problemaId, aprovar) =>
-  rpc('admin_decidir_analise', { p_problema: problemaId, p_aprovar: aprovar })
-
-export const adminDecidirVerificacao = (problemaId, decisao) =>
-  rpc('admin_decidir_verificacao', { p_problema: problemaId, p_decisao: decisao })
-
 // Emblemas do titular: código, nível, totais, variedade, metas do próximo nível, conquistado_em e metas (as metas de todos os níveis: [[quantidade, variedade], ...]).
 export const meusEmblemas = () => rpc('meus_emblemas')
 
@@ -123,8 +107,3 @@ export async function meuPerfil() {
 }
 
 export const estatisticas = (periodo) => rpc('estatisticas', { p_periodo: periodo })
-
-export const adminListarDenuncias = () => rpc('admin_listar_denuncias')
-
-export const adminDecidirDenuncia = (relatoId, decisao) =>
-  rpc('admin_decidir_denuncia', { p_relato_id: relatoId, p_decisao: decisao })

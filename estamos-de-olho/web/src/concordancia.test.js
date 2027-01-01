@@ -4,7 +4,6 @@ import { describe, it, expect } from 'vitest'
 import { numero } from './plural.js'
 import { textoDiasAberto, textoHa, textoVistos } from './formato.js'
 import { montarMensagem } from './mensagem.js'
-import { textoSinal, textoConta, textoDenuncia } from './admin.js'
 import { fraseAjuda, fraseConsertados } from './progresso.js'
 import { textoTempoRelato, textoFalta } from './eu-regras.js'
 import { textoBarraTipo, textoBarraBairro, textoResolvidos } from './numeros-detalhes.js'
@@ -44,26 +43,6 @@ describe('mensagem.js', () => {
     expect(corpo(1)).toContain('relatado há 1 dia e')
     expect(corpo(12)).toContain('relatado há 12 dias e')
     expect(corpo(1234)).toContain('relatado há 1.234 dias e')
-  })
-})
-
-describe('admin.js', () => {
-  it('sinal: 1 vez não aparece; N vezes', () => {
-    const s = (vezes) => textoSinal({ regra: 'rajada', vezes, criado_em: agora }, agora)
-    expect(s(1)).toBe('Muitas ações em poucos minutos · hoje')
-    expect(s(2)).toBe('Muitas ações em poucos minutos · 2 vezes · hoje')
-    expect(s(1234)).toBe('Muitas ações em poucos minutos · 1.234 vezes · hoje')
-  })
-  it('conta criada há N dias', () => {
-    expect(textoConta(antes(DIA), agora)).toBe('conta criada há 1 dia')
-    expect(textoConta(antes(5 * DIA), agora)).toBe('conta criada há 5 dias')
-    expect(textoConta(antes(1234 * DIA), agora)).toBe('conta criada há 1.234 dias')
-  })
-  it('N denúncias', () => {
-    const d = (quantidade) => textoDenuncia({ quantidade, ultima: '2026-12-20T12:00:00Z' })
-    expect(d(1)).toBe('1 denúncia · última em 20/12/2026')
-    expect(d(3)).toBe('3 denúncias · última em 20/12/2026')
-    expect(d(1234)).toBe('1.234 denúncias · última em 20/12/2026')
   })
 })
 

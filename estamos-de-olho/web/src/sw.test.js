@@ -165,9 +165,9 @@ describe('vite: o precache do cidadão não leva o painel', () => {
   // Pacote falso com as duas entradas: o cidadão (index.html) carrega o mapa sob demanda; o painel
   // (admin.html) tem um pedaço sob demanda só dele e divide supabase com o cidadão.
   const pacote = () => ({
-    'assets/index-a.js': { type: 'chunk', isEntry: true, facadeModuleId: '/w/index.html', imports: ['assets/supabase-s.js'], dynamicImports: ['assets/mapa-m.js', 'assets/legado-l.js'] },
+    'assets/index-a.js': { type: 'chunk', isEntry: true, facadeModuleId: '/w/index.html', imports: ['assets/supabase-s.js'], dynamicImports: ['assets/mapa-m.js', 'assets/festa-l.js'] },
     'assets/mapa-m.js': { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: ['assets/supabase-s.js'], dynamicImports: [], viteMetadata: { importedCss: new Set(['assets/mapa-m.css']) } },
-    'assets/legado-l.js': { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: [], dynamicImports: [] },
+    'assets/festa-l.js': { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: [], dynamicImports: [] },
     'assets/supabase-s.js': { type: 'chunk', isEntry: false, isDynamicEntry: false, imports: [], dynamicImports: [] },
     'assets/admin-e.js': { type: 'chunk', isEntry: true, facadeModuleId: '/w/admin.html', imports: ['assets/supabase-s.js'], dynamicImports: ['assets/admin-pdf-p.js'] },
     'assets/admin-pdf-p.js': { type: 'chunk', isEntry: false, isDynamicEntry: true, imports: ['assets/admin-x.js'], dynamicImports: [] },
@@ -176,15 +176,13 @@ describe('vite: o precache do cidadão não leva o painel', () => {
 
   it('pedacosSobDemanda ignora o grafo do painel', () => {
     const lista = pedacosSobDemanda(pacote())
-    expect(lista).toEqual(['assets/legado-l.js', 'assets/mapa-m.css', 'assets/mapa-m.js', 'assets/supabase-s.js'])
+    expect(lista).toEqual(['assets/festa-l.js', 'assets/mapa-m.css', 'assets/mapa-m.js', 'assets/supabase-s.js'])
     expect(lista.some((f) => f.includes('admin-'))).toBe(false)
   })
 
   it('o painel tem duas entradas e nomes admin-* só no grafo do painel', () => {
     expect(nomeDoPedaco({ name: 'telas', moduleIds: ['/w/src/admin-app/telas/x.js'] })).toBe('assets/admin-[name]-[hash].js')
-    expect(nomeDoPedaco({ name: 'admin', moduleIds: ['/w/src/telas/admin.js'] })).toBe('assets/legado-[hash].js')
     expect(nomeDoPedaco({ name: 'mapa', moduleIds: ['/w/src/telas/mapa.js'] })).toBe('assets/[name]-[hash].js')
-    expect(nomeDoPedaco({ name: 'administra', moduleIds: [] })).toBe('assets/legado-[hash].js')
   })
 })
 
