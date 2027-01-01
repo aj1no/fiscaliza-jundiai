@@ -322,8 +322,8 @@
   },
   {
     "arquivo": "29-equipe.png",
-    "pixels_alterados": 39795,
-    "percentual": 2.422035,
+    "pixels_alterados": 39223,
+    "percentual": 2.387221,
     "regiao": [
       16,
       28,
@@ -333,8 +333,8 @@
   },
   {
     "arquivo": "30-cadastrar.png",
-    "pixels_alterados": 40090,
-    "percentual": 2.439989,
+    "pixels_alterados": 39522,
+    "percentual": 2.405419,
     "regiao": [
       16,
       28,
@@ -344,7 +344,15 @@
   },
   {
     "arquivo": "31-ver-como.png",
-    "erro": "ausente"
+    "erro": "dimensões diferentes",
+    "referencia": [
+      1440,
+      1730
+    ],
+    "atual": [
+      1440,
+      1751
+    ]
   },
   {
     "arquivo": "32-historico.png",
@@ -359,11 +367,25 @@
   },
   {
     "arquivo": "33-aprovacao.png",
-    "erro": "ausente"
+    "pixels_alterados": 190437,
+    "percentual": 13.224792,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
   },
   {
     "arquivo": "34-recusa.png",
-    "erro": "ausente"
+    "pixels_alterados": 80429,
+    "percentual": 5.585347,
+    "regiao": [
+      15,
+      0,
+      1416,
+      1000
+    ]
   },
   {
     "arquivo": "35-geral-escuro.png",

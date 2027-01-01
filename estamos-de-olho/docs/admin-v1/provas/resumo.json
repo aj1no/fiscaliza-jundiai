@@ -1145,8 +1145,8 @@
     "ajustes": 0,
     "altura": 1141,
     "bruto": {
-      "produto_oficial": 39795,
-      "produto_kit": 19771,
+      "produto_oficial": 39223,
+      "produto_kit": 18847,
       "kit_oficial": 22843
     },
     "maior_regiao": {
@@ -1155,7 +1155,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 19771,
+    "total": 18847,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -1171,9 +1171,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.203318239361184,
+    "pct_total": 1.1470810205472781,
     "pct_fora": 0,
-    "pct_livre": 2.1813224267211995,
+    "pct_livre": 1.856802025513682,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -1249,13 +1249,9 @@
         "id": "email-campo",
         "tipo": "texto",
         "pixels": 673
-      },
-      {
-        "id": "ver-como",
-        "tipo": "texto",
-        "pixels": 924
       }
     ],
+    "espera": null,
     "falta": null
   },
   {
@@ -1265,8 +1261,8 @@
     "ajustes": 0,
     "altura": 1141,
     "bruto": {
-      "produto_oficial": 40090,
-      "produto_kit": 21000,
+      "produto_oficial": 39522,
+      "produto_kit": 20071,
       "kit_oficial": 21957
     },
     "maior_regiao": {
@@ -1275,7 +1271,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 21000,
+    "total": 20071,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -1291,9 +1287,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.278118609406953,
+    "pct_total": 1.2215770766384264,
     "pct_fora": 0,
-    "pct_livre": 2.358554873892297,
+    "pct_livre": 2.0340344726847794,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -1364,13 +1360,55 @@
         "id": "subtitulo",
         "tipo": "texto",
         "pixels": 2559
-      },
-      {
-        "id": "ver-como",
-        "tipo": "texto",
-        "pixels": 929
       }
     ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "31-ver-como",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 10,
+    "altura": 1751,
+    "bruto": {
+      "produto_oficial": 216537,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "ver-em-tabela",
+      "pct": 0.05925185608223872
+    },
+    "ok": true,
+    "erros": [],
+    "total": 488,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.019354019925122153,
+    "pct_fora": 0,
+    "pct_livre": 0.05925185608223872,
+    "regioes": [
+      {
+        "id": "ver-em-tabela",
+        "tipo": "texto",
+        "pixels": 488
+      }
+    ],
+    "espera": null,
     "falta": null
   },
   {
@@ -1531,6 +1569,81 @@
         "pixels": 603
       }
     ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "33-aprovacao",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 25,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 190437,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "34-recusa",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 27,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": 80429,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
     "falta": null
   },
   {
@@ -1809,6 +1922,7 @@
         "pixels": 619
       }
     ],
+    "espera": null,
     "falta": null
   }
 ]

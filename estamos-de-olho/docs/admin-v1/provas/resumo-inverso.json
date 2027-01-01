@@ -912,7 +912,7 @@
     "altura": 1141,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": 19747,
+      "produto_kit": 18824,
       "kit_oficial": null
     },
     "maior_regiao": {
@@ -921,7 +921,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 19747,
+    "total": 18824,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -937,9 +937,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.2018575323790048,
+    "pct_total": 1.145681176356023,
     "pct_fora": 0,
-    "pct_livre": 2.1813224267211995,
+    "pct_livre": 1.856802025513682,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -1015,13 +1015,9 @@
         "id": "email-campo",
         "tipo": "texto",
         "pixels": 679
-      },
-      {
-        "id": "ver-como",
-        "tipo": "texto",
-        "pixels": 923
       }
     ],
+    "espera": null,
     "falta": null
   },
   {
@@ -1032,7 +1028,7 @@
     "altura": 1141,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": 20971,
+      "produto_kit": 20042,
       "kit_oficial": null
     },
     "maior_regiao": {
@@ -1041,7 +1037,7 @@
     },
     "ok": true,
     "erros": [],
-    "total": 20971,
+    "total": 20042,
     "fora": 0,
     "oscilam": 0,
     "repeticoes": [
@@ -1057,9 +1053,9 @@
       0
     ],
     "curva": 0,
-    "pct_total": 1.276353588470153,
+    "pct_total": 1.2198120557016263,
     "pct_fora": 0,
-    "pct_livre": 2.358554873892297,
+    "pct_livre": 2.0340344726847794,
     "regioes": [
       {
         "id": "dados-simulados",
@@ -1130,13 +1126,290 @@
         "id": "subtitulo",
         "tipo": "texto",
         "pixels": 2559
-      },
-      {
-        "id": "ver-como",
-        "tipo": "texto",
-        "pixels": 929
       }
     ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "31-ver-como-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 10,
+    "altura": 1751,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "ver-em-tabela",
+      "pct": 0.05925185608223872
+    },
+    "ok": true,
+    "erros": [],
+    "total": 493,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      148,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0.019552319309600864,
+    "pct_fora": 0,
+    "pct_livre": 0.05925185608223872,
+    "regioes": [
+      {
+        "id": "ver-em-tabela",
+        "tipo": "texto",
+        "pixels": 493
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "32-historico-inverso",
+    "referencia": "kit",
+    "navegador": "159.0.4402.78",
+    "ajustes": 0,
+    "altura": 1292,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 27640,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "rodape-linha-1",
+      "pct": 1.0288742690058479
+    },
+    "ok": true,
+    "erros": [],
+    "total": 27640,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 1.4856381148950808,
+    "pct_fora": 0,
+    "pct_livre": 3.2096555727554184,
+    "regioes": [
+      {
+        "id": "dados-simulados",
+        "tipo": "vazio",
+        "pixels": 2642
+      },
+      {
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
+      },
+      {
+        "id": "menu-de-baixo",
+        "tipo": "do_kit",
+        "pixels": 1893
+      },
+      {
+        "id": "sair",
+        "tipo": "texto",
+        "pixels": 748
+      },
+      {
+        "id": "pessoa-nome",
+        "tipo": "texto",
+        "pixels": 583
+      },
+      {
+        "id": "pessoa-papel",
+        "tipo": "texto",
+        "pixels": 633
+      },
+      {
+        "id": "pessoa-inicial",
+        "tipo": "texto",
+        "pixels": 107
+      },
+      {
+        "id": "so-acoes-locais",
+        "tipo": "vazio",
+        "pixels": 998
+      },
+      {
+        "id": "etiqueta-detalhe",
+        "tipo": "vazio",
+        "pixels": 506
+      },
+      {
+        "id": "etiqueta-linha-1",
+        "tipo": "vazio",
+        "pixels": 516
+      },
+      {
+        "id": "etiqueta-linha-2",
+        "tipo": "vazio",
+        "pixels": 517
+      },
+      {
+        "id": "etiqueta-linha-3",
+        "tipo": "vazio",
+        "pixels": 512
+      },
+      {
+        "id": "etiqueta-linha-4",
+        "tipo": "vazio",
+        "pixels": 518
+      },
+      {
+        "id": "etiqueta-linha-5",
+        "tipo": "vazio",
+        "pixels": 512
+      },
+      {
+        "id": "etiqueta-linha-6",
+        "tipo": "vazio",
+        "pixels": 518
+      },
+      {
+        "id": "etiqueta-linha-7",
+        "tipo": "vazio",
+        "pixels": 519
+      },
+      {
+        "id": "etiqueta-linha-8",
+        "tipo": "vazio",
+        "pixels": 518
+      },
+      {
+        "id": "etiqueta-linha-9",
+        "tipo": "vazio",
+        "pixels": 519
+      },
+      {
+        "id": "etiqueta-linha-10",
+        "tipo": "vazio",
+        "pixels": 515
+      },
+      {
+        "id": "nome-do-dono-1",
+        "tipo": "texto",
+        "pixels": 1471
+      },
+      {
+        "id": "nome-do-dono-2",
+        "tipo": "texto",
+        "pixels": 1072
+      },
+      {
+        "id": "nome-do-dono-3",
+        "tipo": "texto",
+        "pixels": 1615
+      },
+      {
+        "id": "rodape-linha-1",
+        "tipo": "texto",
+        "pixels": 9297
+      },
+      {
+        "id": "rodape-linha-2",
+        "tipo": "texto",
+        "pixels": 619
+      }
+    ],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "33-aprovacao-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 25,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "34-recusa-inverso",
+    "referencia": "kit-ajustado",
+    "navegador": "159.0.4402.78",
+    "ajustes": 27,
+    "altura": 1000,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": null,
+      "kit_oficial": null
+    },
+    "maior_regiao": null,
+    "ok": true,
+    "erros": [],
+    "total": 0,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 0,
+    "pct_fora": 0,
+    "pct_livre": 0,
+    "regioes": [],
+    "espera": null,
     "falta": null
   },
   {
@@ -1173,6 +1446,167 @@
     "pct_fora": 0,
     "pct_livre": 0,
     "regioes": [],
+    "espera": null,
+    "falta": null
+  },
+  {
+    "id": "38-historico-escuro-inverso",
+    "referencia": "kit",
+    "navegador": "159.0.4402.78",
+    "ajustes": 0,
+    "altura": 1292,
+    "bruto": {
+      "produto_oficial": null,
+      "produto_kit": 27219,
+      "kit_oficial": null
+    },
+    "maior_regiao": {
+      "id": "rodape-linha-1",
+      "pct": 1.0288742690058479
+    },
+    "ok": true,
+    "erros": [],
+    "total": 27219,
+    "fora": 0,
+    "oscilam": 0,
+    "repeticoes": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "repeticoes_kit": [
+      0,
+      0,
+      0,
+      0
+    ],
+    "curva": 0,
+    "pct_total": 1.4630095459236325,
+    "pct_fora": 0,
+    "pct_livre": 3.2096555727554184,
+    "regioes": [
+      {
+        "id": "dados-simulados",
+        "tipo": "vazio",
+        "pixels": 2642
+      },
+      {
+        "id": "contagem-moderacao",
+        "tipo": "texto",
+        "pixels": 292
+      },
+      {
+        "id": "menu-de-baixo",
+        "tipo": "do_kit",
+        "pixels": 1908
+      },
+      {
+        "id": "sair",
+        "tipo": "texto",
+        "pixels": 819
+      },
+      {
+        "id": "pessoa-nome",
+        "tipo": "texto",
+        "pixels": 583
+      },
+      {
+        "id": "pessoa-papel",
+        "tipo": "texto",
+        "pixels": 633
+      },
+      {
+        "id": "pessoa-inicial",
+        "tipo": "texto",
+        "pixels": 107
+      },
+      {
+        "id": "so-acoes-locais",
+        "tipo": "vazio",
+        "pixels": 749
+      },
+      {
+        "id": "etiqueta-detalhe",
+        "tipo": "vazio",
+        "pixels": 506
+      },
+      {
+        "id": "etiqueta-linha-1",
+        "tipo": "vazio",
+        "pixels": 512
+      },
+      {
+        "id": "etiqueta-linha-2",
+        "tipo": "vazio",
+        "pixels": 514
+      },
+      {
+        "id": "etiqueta-linha-3",
+        "tipo": "vazio",
+        "pixels": 505
+      },
+      {
+        "id": "etiqueta-linha-4",
+        "tipo": "vazio",
+        "pixels": 516
+      },
+      {
+        "id": "etiqueta-linha-5",
+        "tipo": "vazio",
+        "pixels": 505
+      },
+      {
+        "id": "etiqueta-linha-6",
+        "tipo": "vazio",
+        "pixels": 516
+      },
+      {
+        "id": "etiqueta-linha-7",
+        "tipo": "vazio",
+        "pixels": 519
+      },
+      {
+        "id": "etiqueta-linha-8",
+        "tipo": "vazio",
+        "pixels": 516
+      },
+      {
+        "id": "etiqueta-linha-9",
+        "tipo": "vazio",
+        "pixels": 511
+      },
+      {
+        "id": "etiqueta-linha-10",
+        "tipo": "vazio",
+        "pixels": 510
+      },
+      {
+        "id": "nome-do-dono-1",
+        "tipo": "texto",
+        "pixels": 1451
+      },
+      {
+        "id": "nome-do-dono-2",
+        "tipo": "texto",
+        "pixels": 1050
+      },
+      {
+        "id": "nome-do-dono-3",
+        "tipo": "texto",
+        "pixels": 1586
+      },
+      {
+        "id": "rodape-linha-1",
+        "tipo": "texto",
+        "pixels": 9166
+      },
+      {
+        "id": "rodape-linha-2",
+        "tipo": "texto",
+        "pixels": 603
+      }
+    ],
     "espera": null,
     "falta": null
   }
