@@ -320,8 +320,10 @@ class SilverNormalizerTestCase(unittest.TestCase):
             granularidade="anual",
         )
 
-        self.assertEqual(self.db.query(models.DespesaNormalizada).count(), 1)
-        self.assertGreaterEqual(result["registros_ignorados"], 1)
+        # Vale so a resposta mais recente da mesma consulta.
+        self.assertEqual(
+            [d.raw_response_id for d in self.db.query(models.DespesaNormalizada)], [raw_2.id]
+        )
         self.assertEqual(result["silver_despesa_deduplicacao"]["linhas_removidas"], 0)
 
     def test_reprocessar_silver_duas_vezes_com_raws_duplicados_nao_duplica(self):

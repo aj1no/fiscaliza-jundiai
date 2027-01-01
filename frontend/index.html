@@ -2,36 +2,78 @@
 <html lang="pt-br">
 <head>
     <meta charset="UTF-8">
+    <meta name="referrer" content="no-referrer">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Fiscaliza Jundiaí | Painel público</title>
     <meta name="description" content="Painel público para acompanhar documentos oficiais de Jundiaí/SP.">
-    <link rel="stylesheet" href="index.css?v=20260521-1">
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" href="marca/olho.svg">
+    <script>
+        // Aplica a preferência antes da primeira pintura, inclusive na prévia offline.
+        (() => {
+            let preferred;
+            try { preferred = localStorage.getItem('fiscaliza-tema'); } catch {}
+            const dark = preferred ? preferred === 'escuro' : matchMedia('(prefers-color-scheme: dark)').matches;
+            document.documentElement.classList.toggle('dark', dark);
+        })();
+    </script>
+    <link rel="stylesheet" href="index.css?v=niagara4">
+    <link rel="stylesheet" href="contas.css?v=15">
+    <link rel="stylesheet" href="documentos.css?v=3">
+    <link rel="stylesheet" href="vereadores.css?v=7">
+    <meta name="theme-color" content="#fcf9f4">
 </head>
 <body>
-    <header class="topbar">
-        <div>
-            <p class="eyebrow">Painel público</p>
-            <h1>Fiscaliza Jundiaí</h1>
-        </div>
+    <header class="topbar wrap">
+        <a href="./" class="brand"><img src="marca/olho.svg" alt="" width="53" height="44">Fiscaliza Jundiaí</a>
+        <button id="about" type="button">Sobre o projeto</button>
+        <button id="theme" type="button" aria-label="Modo escuro"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13A9 9 0 0 1 11 3a9 9 0 1 0 10 10Z"/></svg><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 12a5 5 0 1 0-10 0 5 5 0 1 0 10 0M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></svg></button>
     </header>
+    <dialog id="transparency" aria-labelledby="hub-title">
+        <form method="dialog"><button aria-label="Fechar central">×</button></form>
+        <h2 id="hub-title">Central de Transparência</h2>
+        <div id="hub-content"></div>
+    </dialog>
+    <dialog id="project" aria-labelledby="about-title">
+        <form method="dialog"><button aria-label="Fechar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></form>
+        <img src="marca/olho.svg" width="65" alt="">
+        <h2 id="about-title">Fiscaliza Jundiaí</h2>
+        <p><strong>O Fiscaliza Jundiaí informa, explica e apresenta as evidências. A conclusão pertence ao cidadão.</strong></p>
+        <p>Este é um projeto independente de fiscalização cidadã, sem vínculo com a Prefeitura ou a Câmara Municipal.</p>
+        <p>Reunimos dados do <a href="https://transparencia.jundiai.sp.gov.br/" target="_blank" rel="noopener">Portal da Transparência</a>, da <a href="https://transparencia.jundiai.sp.leg.br/" target="_blank" rel="noopener">Câmara</a> e da Imprensa Oficial. A cobertura varia conforme a fonte e o ano.</p>
+        <p>Indicamos quando um valor vem do portal e quando o Fiscaliza faz a soma. Resumos e temas são interpretações do projeto.</p>
+        <p><strong>Últimas verificações automáticas</strong><br>
+            <span id="about-finance"></span><br><span id="about-records"></span></p>
+        <p>A data da verificação indica quando comparamos os registros. Cada indicador tem seu próprio período de cobertura.</p>
+        <p><button type="button" id="about-sources" style="float:none" aria-controls="tab-documentos">Ir para Fontes</button></p>
+        <a href="https://github.com/aj1no/fiscaliza-jundiai" target="_blank" rel="noopener">Ver projeto no GitHub ↗</a>
+    </dialog>
 
     <main>
-        <nav class="tabs-nav" id="tabs-nav" aria-label="Seções do painel">
-            <button class="tab-button active" type="button" data-tab="prefeitura" aria-selected="true" aria-controls="tab-prefeitura">
-                Prefeitura
-            </button>
-            <button class="tab-button" type="button" data-tab="camara" aria-selected="false" aria-controls="tab-camara">
-                Câmara Municipal
-            </button>
-            <button class="tab-button" type="button" data-tab="documentos" aria-selected="false" aria-controls="tab-documentos">
-                Documentos oficiais
-            </button>
-        </nav>
+        <button id="data-notice" type="button" hidden></button>
+        <div class="cover wrap">
+            <div class="intro">
+                <h1>De olho nas<br>contas <span>públicas<svg viewBox="0 0 330 27" aria-hidden="true"><path fill="currentColor" d="M4 19Q145 -12 322 11Q338 14 323 21Q156 10 9 26Q-4 26 4 19"/></svg></span><b>.</b></h1>
+                <p>Acompanhe quanto Jundiaí arrecada, onde o dinheiro é gasto e consulte os documentos oficiais.</p>
+            </div>
+            <img class="art" src="marca/bairro.svg?v=ponte3" alt="" width="700" height="600">
+            <nav class="tabs-nav" id="tabs-nav" aria-label="Seções do painel">
+                <button class="tab-button active" type="button" data-tab="prefeitura" aria-pressed="true" aria-controls="tab-prefeitura">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 9 12 3l10 6H2Zm3 3v6m4.7-6v6m4.6-6v6m4.7-6v6M2 21h20"/></svg> Prefeitura
+                </button>
+                <button class="tab-button" type="button" data-tab="gestao" aria-pressed="false" aria-controls="tab-gestao">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4" width="16" height="18" rx="3"/><rect x="9" y="2" width="6" height="4" rx="1" fill="currentColor"/><path d="m8 13 3 3 5-6"/></svg> Gestão
+                </button>
+                <button class="tab-button" type="button" data-tab="camara" aria-pressed="false" aria-controls="tab-camara">
+                    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 21h18M5 18v-6h14v6M4 12h16M6 12a6 6 0 0 1 12 0M12 6V2h4M10 18v-3h4v3"/></svg> Câmara
+                </button>
 
-        <section class="ask-panel" aria-labelledby="ask-title">
+            </nav>
+        </div>
+        <svg class="wave" viewBox="0 0 1440 64" preserveAspectRatio="none" aria-hidden="true">
+            <path fill="currentColor" d="M0 35Q185 -19 470 28T944 29T1440 32V64H0Z"/>
+        </svg>
+
+        <section class="ask-panel" aria-labelledby="ask-title" hidden>
             <div class="ask-heading">
                 <div>
                     <p class="eyebrow">Pesquisa cidadã</p>
@@ -56,188 +98,318 @@
         <section class="finance-panel tab-panel active" id="tab-prefeitura" data-tab-panel="prefeitura" aria-labelledby="finance-title">
             <div class="finance-header">
                 <div>
-                    <p class="eyebrow">Portal da Transparência</p>
-                    <h2 id="finance-title">Arrecadação e gastos observados do município</h2>
+                    <h2 id="finance-title">Contas da Prefeitura</h2>
                 </div>
-                <div class="finance-year-controls">
-                    <select class="finance-year" id="finance-year-select" aria-label="Seleção de ano">
+                <div class="finance-year-controls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3M7 3v4m10-4v4M3 10h18M8 15h.1m4 0h.1m4 0h.1"/></svg>
+                    <select class="finance-year" id="finance-year-select" aria-label="Ano das contas da Prefeitura">
                         <option value="">Carregando...</option>
                     </select>
                 </div>
             </div>
+        </section>
 
-            <div class="finance-grid finance-grid-pair">
-                <article class="finance-card finance-revenue">
-                    <span class="finance-label">Valor coletado (arrecadação)</span>
-                    <strong id="finance-revenue">Carregando...</strong>
-                    <small id="finance-revenue-note">Receitas coletadas</small>
-                </article>
-                <article class="finance-card finance-expense">
-                    <span class="finance-label">Valor coletado (gasto pago)</span>
-                    <strong id="finance-paid">Carregando...</strong>
-                    <small id="finance-expense-note">Despesas por secretaria</small>
-                </article>
-                <article class="finance-card finance-balance finance-card-hidden" aria-hidden="true">
-                    <span class="finance-label">Execução financeira observada</span>
-                    <strong id="finance-balance">Carregando...</strong>
-                    <small id="finance-balance-note">Diferença entre valores coletados</small>
-                </article>
+        <template id="accounts-template">
+            <div class="city-accounts" id="city-accounts" hidden>
+                <div class="finance-grid">
+                    <article class="finance-card finance-revenue">
+                        <h3>Quanto entrou?</h3>
+                        <strong id="finance-revenue">Carregando…</strong>
+                        <small id="finance-revenue-note"></small>
+                        <svg class="money-art" aria-hidden="true" viewBox="0 0 116 105" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+                            <path fill="var(--coin)" d="M9 62v22c0 15 62 15 62 0V62Z"/>
+                            <path d="M9 73c0 15 62 15 62 0M20 74v7m8-6v8M21 86v6m8-5v7"/>
+                            <ellipse cx="40" cy="62" rx="31" ry="11" fill="#fff4dc"/>
+                            <g transform="rotate(14 73 53)">
+                                <circle cx="67" cy="50" r="34" fill="var(--coin)"/>
+                                <circle cx="74" cy="50" r="34" fill="#fff4dc"/>
+                                <circle cx="74" cy="50" r="26" fill="var(--coin)"/>
+                                <path d="M84 40c-6-9-24-5-20 5 3 6 22 3 20 13-2 8-16 9-21 1m11-29v40" stroke-width="4"/>
+                            </g>
+                            <path d="M22 11v24m-9-9 9 9 9-9M92 5v10m-5-5h10m2 80v10m-5-5h10"/>
+                        </svg>
+                    </article>
+                    <article class="finance-card finance-expense">
+                        <h3>Quanto foi pago?</h3>
+                        <strong id="finance-paid">Carregando…</strong>
+                        <small id="finance-expense-note"></small>
+                        <svg class="money-art" aria-hidden="true" viewBox="0 0 116 105" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linejoin="round" stroke-linecap="round">
+                            <g transform="rotate(-7 55 60)">
+                                <path d="M11 46q-1-10 10-12h65q10 0 10 11l-1 36H12Z" fill="var(--coin)"/>
+                                <path d="M25 43 46 6l39 24-11 16Z" fill="#fff4dc"/>
+                                <path d="M36 44 64 9l34 29-13 17Z" fill="#fff4dc"/>
+                                <path d="m49 42 16-21q2 4 7 4l12 10q-3 3-2 8l-5 6"/>
+                                <circle cx="64" cy="44" r="8" fill="var(--coin)"/>
+                                <path d="M11 42q2 7 12 7h64q10 0 10 10v28q0 9-9 9H22q-11 0-11-11Z" fill="var(--coin)"/>
+                                <path d="M98 60H79a11 11 0 0 0 0 22h19q6 0 6-6V66q0-6-6-6Z" fill="#fff4dc"/>
+                                <circle cx="80" cy="71" r="2" fill="currentColor"/>
+                                <path d="M22 60h26" stroke-dasharray="4 6"/>
+                            </g>
+                            <path d="M88 22 105 5M91 5h14v14M18 12v13m-6-6h12m78 71v9m-5-4h10"/>
+                        </svg>
+                    </article>
+                </div>
+                <div class="city-caption wrap">
+                    <p id="city-limit"></p>
+                    <button type="button" id="audit-values">Conferir com o portal</button>
+                    <button type="button" id="exact-values" aria-pressed="false">Ver valores exatos</button>
+                </div>
+                <div class="city-analysis">
+                    <div class="wrap">
+                        <section aria-labelledby="where-title">
+                            <div class="where-head">
+                                <h2 id="where-title">Para onde foi o dinheiro?</h2>
+                                <div class="money-mode" role="group" aria-label="Como mostrar os pagamentos">
+                                    <button type="button" aria-pressed="true" data-unit="share">A cada R$ 100</button>
+                                    <button type="button" aria-pressed="false" data-unit="total">Valor pago</button>
+                                </div>
+                            </div>
+                            <p class="city-insight" id="city-insight" aria-live="polite"></p>
+                            <div class="city-split" id="city-split">
+                                <div class="wheel" aria-hidden="true">
+                                    <svg class="city-ring" id="city-ring" viewBox="0 0 300 300"></svg>
+                                    <div class="wheel-center">
+                                        <img src="marca/olho.svg" width="55" height="46" alt="">
+                                        <strong></strong>
+                                        <span></span>
+                                    </div>
+                                </div>
+                                <div id="finance-ranking-list" role="group" aria-label="Pagamentos por área"></div>
+                            </div>
+                            <div class="city-others" id="city-others" hidden></div>
+                            <p class="rounding-note" id="rounding-note">Os valores são aproximados. A soma pode variar alguns centavos.</p>
+                        </section>
+                        <section class="council-budget" hidden aria-labelledby="budget-title">
+                            <h2 id="budget-title">Quanto a Câmara pode gastar?</h2>
+                            <p>O orçamento autoriza até <strong id="budget-limit"></strong> em despesas no ano. No portal, esse limite se chama “dotação atual”.</p>
+                            <div class="budget-paid">
+                                <div class="step-track" aria-hidden="true"><i></i></div>
+                                <p id="budget-share"></p>
+                            </div>
+                        </section>
+                        <section class="city-steps" id="city-steps" aria-labelledby="steps-title">
+                            <h2 id="steps-title">Como a <span class="issuer"></span> paga uma conta?</h2>
+                            <p>Os três valores mostram etapas da mesma despesa. Somá-los seria contar o mesmo dinheiro mais de uma vez.</p>
+                            <div id="steps-bars"></div>
+                        </section>
+                        <div class="city-source">
+                            <span id="city-date"></span>
+                            <a target="_blank" rel="noopener">Consultar o Portal da Transparência ↗</a>
+                        </div>
+                    </div>
+                </div>
+                <dialog class="city-dialog" id="city-dialog" aria-labelledby="area-title">
+                    <form method="dialog"><button aria-label="Fechar detalhes">×</button></form>
+                    <div class="city-area" id="city-area"></div>
+                </dialog>
             </div>
-            <div class="quality-warning" id="finance-quality-warning" hidden></div>
-            <div class="finance-details">
-                <div class="finance-kpis">
+            <div class="quality-warning wrap" id="finance-quality-warning" role="status">Carregando as contas…</div>
+        </template>
+
+        <section class="tab-panel" id="tab-camara" data-tab-panel="camara" aria-label="Câmara Municipal">
+            <div id="vereadores" class="wrap council-menu" role="group" aria-label="Seções da Câmara">
+                <button type="button" aria-controls="members" aria-pressed="true">Vereadores</button>
+                <button type="button" aria-controls="council-finance" aria-pressed="false">Contas da Câmara</button>
+            </div>
+            <section id="members" aria-labelledby="members-title">
+                <div class="wrap member-intro">
                     <div>
-                        <span>Reservado (empenhado)</span>
-                        <strong id="finance-committed">--</strong>
+                        <h2 id="members-title">Quem representa você?</h2>
+                        <p>19 vereadores de Jundiaí · Legislatura 2025–2028</p>
                     </div>
-                    <div>
-                        <span>Confirmado (liquidado)</span>
-                        <strong id="finance-liquidated">--</strong>
-                    </div>
-                    <div class="finance-health finance-health-kpi finance-health-unknown" id="finance-health-card">
-                        <span>
-                            Indicador de execução
-                            <small id="finance-health-note">Leitura de apoio</small>
-                        </span>
-                        <strong id="finance-health-status" class="finance-health-status">Avaliando...</strong>
+                    <div class="member-search">
+                        <label>
+                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                            <input type="search" id="find-member" aria-label="Buscar por nome ou partido" placeholder="Nome ou partido">
+                        </label>
+                        <button type="button" class="how-count">Como contamos?</button>
                     </div>
                 </div>
-                <div class="finance-ranking">
-                    <div class="ranking-title">
-                        <span>Maiores gastos pagos por secretaria</span>
-                    </div>
-                    <div id="finance-ranking-list" class="ranking-list">
-                        <p>Carregando secretarias...</p>
+                <div class="wrap council-actions">
+                    <button type="button" data-tool="compare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9m7 7V4m7 12v-5"/></svg>Comparar vereadores</button>
+                    <button type="button" data-tool="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z"/></svg>Panorama da Câmara</button>
+                    <button type="button" data-tool="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>No meu bairro</button>
+                </div>
+                <div class="directory">
+                    <div class="wrap">
+                        <div class="member-period">Projetos em primeira autoria de 01/01/2025 a 24/12/2026 · Comissões em 24/12/2026</div>
+                        <div class="board-header">
+                            <h3 id="board-title">Mesa Diretora</h3>
+                            <div class="board-switch" role="group" aria-label="Período da Mesa Diretora">
+                                <button type="button" data-board="2025–2026" aria-pressed="false">2025–2026</button>
+                                <button type="button" data-board="2027–2028" aria-pressed="true">2027–2028</button>
+                            </div>
+                        </div>
+                        <p id="board-note" role="status"></p>
+                        <div id="member-cards"></div>
+                        <p id="member-total" role="status"></p>
+                        <p class="member-sources">Dados e fotos da Câmara Municipal de Jundiaí · Consulta em 24/12/2026<br>
+                            <a href="https://jundiai.sp.leg.br/vereadores/por-ordem-alfabetica" target="_blank" rel="noopener">Vereadores ↗</a>
+                            <a href="https://jundiai.sp.leg.br/vereadores/mesa-diretora-2/membros-da-mesa" target="_blank" rel="noopener">Mesa Diretora ↗</a>
+                            <a href="https://jundiai.sp.leg.br/imprensa/noticias/camara-elege-a-mesa-diretora-do-bienio-2027-2028" target="_blank" rel="noopener">Eleição 2027–2028 ↗</a>
+                            <a href="https://jundiai.sp.leg.br/atividade-legislativa/relatorio" target="_blank" rel="noopener">Relatórios por autor ↗</a>
+                        </p>
                     </div>
                 </div>
+            </section>
+            <div id="council-finance" class="finance-panel" aria-labelledby="camara-finance-title" hidden>
+                <div class="finance-header">
+                    <div>
+                        <h2 id="camara-finance-title">Contas da Câmara</h2>
+                    </div>
+                    <div class="finance-year-controls"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 5h12q3 0 3 3v10q0 3-3 3H6q-3 0-3-3V8q0-3 3-3M7 3v4m10-4v4M3 10h18M8 15h.1m4 0h.1m4 0h.1"/></svg>
+                        <select class="finance-year camara-year" id="camara-finance-year-select" aria-label="Ano das contas da Câmara">
+                            <option value="">Carregando...</option>
+                        </select>
+                    </div>
+                </div>
+            </div>
+            <dialog id="council-tool" aria-labelledby="tool-title">
+                <form method="dialog"><button aria-label="Fechar painel">×</button></form>
+                <h2 id="tool-title"></h2>
+                <div id="tool-body"></div>
+            </dialog>
+            <dialog id="member-dialog" aria-labelledby="person-title">
+                <form method="dialog"><button aria-label="Fechar perfil">×</button></form>
+                <div id="member-head"></div>
+                <div class="member-menu" role="group" aria-label="Seções do perfil">
+                    <button type="button" data-view="work">Raio-X</button>
+                    <button type="button" data-view="projects">Projetos</button>
+                    <button type="button" data-view="attendance">Presença</button>
+                    <button type="button" data-view="votes">Votações</button>
+                    <button type="button" data-view="requests">Fiscalização</button>
+                    <button type="button" data-view="expenses">Gastos</button>
+                    <button type="button" data-view="profile">Perfil</button>
+                </div>
+                <div id="member-content"></div>
+            </dialog>
+            <dialog id="member-method" aria-labelledby="method-title">
+                <form method="dialog"><button aria-label="Fechar explicação">×</button></form>
+                <h2 id="method-title">Como contamos?</h2>
+                <p>Consultamos os projetos de lei (PL) e de lei complementar (PLC) apresentados de 1º de janeiro de 2025 a 24 de dezembro de 2026 pelos 19 vereadores em exercício na data da consulta.</p>
+                <p><strong>Cada projeto entra uma vez</strong> na conta de quem aparece primeiro na lista de autores. As coautorias ficam à parte. O relatório não mede a contribuição individual na redação de cada projeto.</p>
+                <section id="member-overview"></section>
+                <h3>Presença e votação</h3>
+                <p>Usamos as chamadas de abertura das 79 sessões ordinárias. Presença é o número de aberturas em que o nome consta como presente, dividido por 79. As justificativas ficam separadas. Essa medida não é a frequência oficial da sessão inteira.</p>
+                <p>Das 1.353 votações consultadas, 1.351 trazem listas nominais. Preservamos os registros de ausência, presidência e voto não informado. Um projeto pode ter várias votações, inclusive de emendas.</p>
+                <h3>Fiscalização e bairros</h3>
+                <p>Incluímos indicações e requerimentos de primeira autoria. A busca por pedidos de informação identifica os requerimentos que começam com “Informações”. Pode deixar outros pedidos de fora. O mapa procura nomes de bairros no texto. Pode haver coincidências e bairros citados de outras formas.</p>
+                <p>A média do comparador considera os 19 mandatos com início registrado em 01/01/2025. Ela não desconta licenças nem ajusta pelo tempo efetivo de trabalho. No panorama, cada projeto tem o mesmo peso. No comparador, cada vereador tem o mesmo peso.</p>
+                <h3>O que cada projeto propõe?</h3>
+                <p>Uma triagem automática procura expressões no resumo oficial de cada proposta, a ementa. Aplica as categorias abaixo em ordem e usa a primeira correspondência. Alguns casos mistos ficam separados para revisão. A classificação pode conter erros.</p>
+                <div id="method-kinds"></div>
+                <p>Dividimos a quantidade de cada grupo pelo total de projetos em primeira autoria, incluindo os que ainda precisam de revisão. As porcentagens são arredondadas.</p>
+                <h3>O que já virou lei?</h3>
+                <p>Contamos os projetos com uma lei pública vinculada na Câmara. Sem vínculo, o projeto pode estar em análise, ter sido retirado ou ter outro resultado. Abra a ficha oficial para verificar.</p>
+                <p><strong>Uma lei pode levar tempo para sair do papel.</strong> Para medir o efeito na cidade, ainda precisamos verificar a execução e os resultados, como quantas pessoas passaram a usar um serviço.</p>
+                <p>Uma homenagem pode ter valor para o bairro. Fiscalização, debates e trabalho nas comissões também fazem parte do mandato. Por isso, estes números não dão uma nota ao vereador.</p>
+                <a href="https://jundiai.sp.leg.br/atividade-legislativa/relatorio" target="_blank" rel="noopener">Conferir relatórios da Câmara ↗</a>
+            </dialog>
+        </section>
+
+        <section id="tab-gestao" data-tab-panel="gestao" class="tab-panel" aria-label="Gestão municipal">
+            <div class="wrap">
+                <div id="management-home">
+                    <h2>Acompanhando Jundiaí</h2>
+                    <p>Do que foi prometido ao que foi entregue.</p>
+                    <div class="management-grid"></div>
+                </div>
+                <button type="button" id="management-back" hidden>← Voltar à Gestão</button>
             </div>
         </section>
 
-        <section class="finance-panel finance-panel-camara tab-panel" id="tab-camara" data-tab-panel="camara" aria-labelledby="camara-finance-title">
-            <div class="finance-header">
-                <div>
-                    <p class="eyebrow">Transparência da Câmara</p>
-                    <h2 id="camara-finance-title">Receitas e gastos observados da Câmara Municipal</h2>
+        <section class="tab-panel documents-tab" id="tab-documentos" data-tab-panel="documentos" aria-labelledby="documents-title">
+            <div class="wrap" id="documentos">
+                <div id="fontes">
+                    <h2 tabindex="-1">Fontes</h2>
+                    <button id="sources-checks" type="button" aria-haspopup="dialog">Bases e conferências ↗</button>
                 </div>
-                <div class="finance-year-controls">
-                    <select class="finance-year camara-year" id="camara-finance-year-select" aria-label="Seleção de ano da Câmara">
-                        <option value="">Carregando...</option>
-                    </select>
+                <details id="quality-guide">
+                    <summary id="check-heading">Datas e critérios de conferência</summary>
+                    <p>Mostramos a data da consulta ou da última tentativa. Após 48 horas sem nova conferência, sinalizamos o atraso. Quando só há uma data, contamos a partir da meia-noite em Brasília.</p>
+                    <div id="check-list"></div>
+                    <p id="check-period"></p>
+                    <h3>Como ler os números</h3>
+                    <p>Somamos valores em centavos e arredondamos apenas para exibir. Em “A cada R$ 100”, dividimos o valor pago à área pelo total pago e multiplicamos por 100. Os valores arredondados podem somar alguns centavos a mais ou a menos.</p>
+                    <p>Uma receita mostra a entrada de dinheiro. O empenho reserva o recurso e o pagamento registra a saída. Para confirmar uma entrega, buscamos documentos como medições e termos de recebimento.</p>
+                    <p>Os temas e resumos são interpretações do Fiscaliza. No comparativo, só entram votos “Sim” ou “Não” registrados para os dois vereadores. Os percentuais variam conforme os filtros.</p>
+                    <p>Encontrou uma diferença? Abra “Bases e conferências” para consultar o histórico e informar uma correção.</p>
+                </details>
+                <div class="doc-heading">
+                    <h3 id="documents-title">Documentos oficiais</h3>
+                    <button type="button" id="clear-filters" hidden>Limpar filtros</button>
                 </div>
-            </div>
-
-            <div class="finance-grid finance-grid-pair">
-                <article class="finance-card finance-revenue">
-                    <span class="finance-label">Valor coletado (receita)</span>
-                    <strong id="camara-finance-revenue">Carregando...</strong>
-                    <small id="camara-finance-revenue-note">Receitas coletadas</small>
-                </article>
-                <article class="finance-card finance-expense">
-                    <span class="finance-label">Valor coletado (gasto pago)</span>
-                    <strong id="camara-finance-paid">Carregando...</strong>
-                    <small id="camara-finance-expense-note">Despesas por ação</small>
-                </article>
-                <article class="finance-card finance-balance finance-card-hidden" aria-hidden="true">
-                    <span class="finance-label">Execução financeira observada</span>
-                    <strong id="camara-finance-balance">Carregando...</strong>
-                    <small id="camara-finance-balance-note">Diferença entre valores coletados</small>
-                </article>
-            </div>
-            <div class="quality-warning" id="camara-finance-quality-warning" hidden></div>
-            <div class="finance-details">
-                <div class="finance-kpis">
-                    <div>
-                        <span>Dotação atual</span>
-                        <strong id="camara-finance-budget">--</strong>
+                <form id="doc-search" role="search">
+                    <div class="search-box">
+                        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
+                        <input type="search" id="main-search" aria-label="Buscar por assunto, empresa ou número" placeholder="Busque por assunto, empresa ou número" autocomplete="off">
+                        <button type="submit">Buscar</button>
                     </div>
-                    <div>
-                        <span>Reservado (empenhado)</span>
-                        <strong id="camara-finance-committed">--</strong>
-                    </div>
-                    <div>
-                        <span>Confirmado (liquidado)</span>
-                        <strong id="camara-finance-liquidated">--</strong>
-                    </div>
-                    <div class="finance-health finance-health-kpi finance-health-unknown" id="camara-finance-health-card">
-                        <span>
-                            Indicador de execução
-                            <small id="camara-finance-health-note">Leitura de apoio</small>
-                        </span>
-                        <strong id="camara-finance-health-status" class="finance-health-status">Avaliando...</strong>
-                    </div>
-                </div>
-                <div class="finance-ranking">
-                    <div class="ranking-title">
-                        <span>Maiores gastos pagos por ação orçamentária</span>
-                    </div>
-                    <div id="camara-finance-ranking-list" class="ranking-list">
-                        <p>Carregando ações...</p>
-                    </div>
+                    <label class="doc-select">
+                        <span>Fonte</span>
+                        <select id="filter-source" aria-label="Fonte dos documentos">
+                            <option value="">Todas as fontes</option>
+                            <option value="imprensa_oficial">Imprensa Oficial</option>
+                            <option value="camara_sessoes">Câmara Municipal</option>
+                            <option value="portal_transparencia">Portal da Transparência</option>
+                        </select>
+                    </label>
+                    <label class="doc-select">
+                        <span>Ano</span>
+                        <select id="filter-year" aria-label="Ano de referência"><option value="">Todos os anos</option></select>
+                    </label>
+                </form>
+                <div id="doc-examples" role="group" aria-label="Sugestões de busca">
+                    <span>Experimente</span>
+                    <button type="button">Saúde</button>
+                    <button type="button">Educação</button>
+                    <button type="button">Transporte</button>
+                    <button type="button">Festa da Uva</button>
                 </div>
             </div>
-        </section>
-
-        <div class="tab-panel documents-tab" id="tab-documentos" data-tab-panel="documentos">
-        <section id="documents-summary" class="summary-strip" aria-label="Resumo de documentos por fonte">
-            <article class="summary-card summary-total">
-                <span class="summary-label">Documentos carregados</span>
-                <strong id="total-docs">0</strong>
-            </article>
-            <article class="summary-card">
-                <span class="summary-label">Imprensa Oficial</span>
-                <strong id="count-imprensa_oficial">0</strong>
-            </article>
-            <article class="summary-card">
-                <span class="summary-label">Câmara Municipal</span>
-                <strong id="count-camara_sessoes">0</strong>
-            </article>
-            <article class="summary-card">
-                <span class="summary-label">Portal da Transparência</span>
-                <strong id="count-portal_transparencia">0</strong>
-            </article>
-        </section>
-        <section class="filters-bar" aria-label="Filtros de documentos">
-            <label class="field field-search">
-                <span>Busca</span>
-                <input type="search" id="main-search" placeholder="Título, fonte, tipo ou status">
-            </label>
-            <label class="field">
-                <span>Fonte</span>
-                <select id="filter-source">
-                    <option value="">Todas</option>
-                    <option value="imprensa_oficial">Imprensa Oficial</option>
-                    <option value="camara_sessoes">Câmara Municipal</option>
-                    <option value="portal_transparencia">Portal da Transparência</option>
-                </select>
-            </label>
-            <label class="field">
-                <span>Tipo</span>
-                <select id="filter-type">
-                    <option value="">Todos</option>
-                </select>
-            </label>
-            <button id="clear-filters" class="btn-secondary">Limpar</button>
-        </section>
-
-        <section class="results-header">
-            <div>
-                <p class="eyebrow">Documentos oficiais</p>
-                <h2>Registros recentes por fonte</h2>
+            <div class="doc-body">
+                <div class="wrap doc-layout">
+                    <aside aria-label="Filtros por tipo">
+                        <h3>Tipo de documento</h3>
+                        <div id="filter-type" role="group" aria-label="Tipo de documento"></div>
+                        <p class="doc-coverage" id="doc-coverage"></p>
+                    </aside>
+                    <div class="doc-results">
+                        <div class="doc-heading">
+                            <h3 id="result-count" tabindex="-1" aria-live="polite">Buscando documentos…</h3>
+                            <select id="doc-sort" aria-label="Ordenar resultados">
+                                <option value="new">Ano mais recente</option>
+                                <option value="old">Ano mais antigo</option>
+                                <option value="az">De A a Z</option>
+                            </select>
+                        </div>
+                        <p id="doc-groups" hidden></p>
+                        <div id="source-sections"></div>
+                    </div>
+                </div>
             </div>
-            <p id="result-count" class="result-count">Carregando...</p>
+            <dialog id="doc-dialog" aria-labelledby="doc-title">
+                <form method="dialog"><button aria-label="Fechar documento">×</button></form>
+                <div id="doc-detail"></div>
+            </dialog>
         </section>
-
-        <div id="source-sections" class="source-sections">
-            <div class="loading">Carregando documentos...</div>
-        </div>
-        </div>
     </main>
 
     <footer class="footer">
-        <p>Dados extraídos de fontes oficiais. A fonte primária continua sendo o órgão público responsável.</p>
+        <a href="#" class="brand"><img src="marca/olho.svg" alt="" width="43" height="36">Fiscaliza Jundiaí</a><p>Iniciativa independente. Consulte os dados nas fontes oficiais.</p>
+        <a id="footer-sources" href="#fontes" aria-controls="tab-documentos"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V10ZM13 3v7h7M8 14h8M8 17h5"/></svg> Fontes</a>
     </footer>
 
-    <script src="app.js?v=20260521-3"></script>
-</body>
+    <script src="registros.js?v=3"></script>
+    <script src="conferencia.js?v=2"></script>
+    <script src="contas.js?v=20"></script>
+    <script src="imprensa.js?v=1"></script>
+    <script src="documentos.js?v=6"></script>
+    <script src="mandatos.js?v=2"></script>
+    <script src="atividade.js?v=2"></script>
+    <script src="vereadores.js?v=10"></script>
+    <script src="app.js?v=niagara14"></script>
+    <script src="entidades.js?v=1"></script>
+    <script src="dae.js?v=1"></script>
+    <script src="indireta.js?v=5"></script>
+<!-- planos --><link rel="stylesheet" href="planos.css?v=5"><script src="planos-dados.js"></script><script src="planos.js?v=4"></script><!-- fim planos --><!-- emendas --><script src="repasses-dados.js"></script><script src="emendas-dados.js"></script><script src="emendas.js?v=4"></script><!-- fim emendas --></body>
 </html>
-

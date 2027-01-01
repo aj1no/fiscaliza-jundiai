@@ -1,0 +1,176 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 700 600" fill="none">
+<style>
+ .noite { display: none }
+ @media (prefers-color-scheme: dark) {
+  .ponte { filter: brightness(.83) saturate(.88) }
+  .noite { display: inline }
+  .ceu { fill: #544478 }
+  .morros { fill: #796298 }
+  .nuvens { fill: #746390 }
+  .cidade { fill: #46365f; stroke: #ae94cb }
+  .janelas { stroke: #ffddaa }
+  .torre { fill: #6a508a }
+  .arbustos { fill: #855887 }
+  .jardim { fill: #64436e }
+  .chao { fill: #97608c }
+  .sombras { fill: #341f43 }
+  #plant { fill: #d19fc8 }
+  #shine { fill: #ffe6bd }
+  .movimento { stroke: #e3bcf8 }
+  .gavinha { stroke: #d9adec }
+  .cabinho { fill: #bf8cc0 }
+  .passaro { display: none }
+  .membros { stroke: #321832 }
+ }
+</style>
+<defs>
+ <g id="shine" fill="#50204f"><path d="M0-28Q3-3 20 0Q3 3 0 28Q-3 3-20 0Q-3-3 0-28Z"/></g>
+ <g id="plant" stroke="#50204f" stroke-width="3" stroke-linecap="round" fill="#f5a6cb"><path d="M0 0C-37-6-48-34-36-36Q-28-38-10-14C-26-62-3-76 0-15Q16-60 26-48T0 0Z"/></g>
+ <g id="shoe" stroke="#50204f" stroke-width="4.5" fill="#fffbf5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M-22 1Q-22-7-12-6L12-5Q21-5 22 7C44 4 60 11 62 27Q63 38 51 39L-15 38Q-26 38-25 26Z"/>
+  <path d="M-25 25Q27 31 62 24L62 32Q61 40 46 40L-17 39Q-26 39-25 25Z" fill="#f5a6cb"/>
+  <path d="M-22 6L20 7M29 5L26 14M39 6L36 14"/>
+ </g>
+ <g id="glove" stroke="#50204f" stroke-width="4" fill="#fffbf5" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M-20 19C-38 9-46-16-35-19Q-28-21-22-10L-26-35C-27-50-12-51-10-37L-6-18L-4-48C-2-60 11-58 11-47L9-17L18-37C24-49 37-42 32-31L23-5Q20 14 10 21L-20 19Z"/>
+
+  <rect x="-24" y="16" width="40" height="13" rx="6"/>
+ </g>
+</defs>
+<!-- A linha de morros da Serra do Japi -->
+<g stroke-linecap="round" stroke-linejoin="round">
+<path class="ceu" d="M42 412Q-4 259 162 196C233 169 247 60 396 55C516 51 560 146 599 217C640 292 705 342 648 439Q615 501 386 490L122 485Z" fill="#f3e1f5"/>
+<path class="morros" d="M32 355Q112 293 154 302T302 320Q414 335 517 301T665 326L648 437H41Z" fill="#efc1e6"/>
+<g class="nuvens" fill="#fffbf5">
+ <path d="M106 228Q107 211 125 211C132 178 172 180 180 206Q210 197 215 228Z"/>
+ <path d="M456 129Q458 112 479 110C487 79 532 79 538 111Q558 112 561 129Z"/>
+ <path d="M237 146Q237 134 253 132C266 104 296 114 299 131Q315 132 318 146Z"/>
+</g>
+<!-- Silhuetas da cidade -->
+<g class="cidade" stroke="#a469a2" stroke-width="2.4" fill="#fcf1fe">
+<path d="M46 420V326H105V419M54 326V314H97V326M139 413V283H177V440"/>
+<path class="janelas" stroke-dasharray="5 10" stroke-width="6" stroke-linecap="butt" d="M60 342V399M76 342V399M92 342V399"/>
+<path class="torre" fill="#efc1e6" d="M90 427V306H120V424M90 306L105 244L120 306ZM105 249V236M99 240H111M118 347L148 321L184 346V424H117Z"/>
+<path d="M100 331V318Q105 309 110 318V331ZM99 370V354Q105 343 111 354V370Z"/>
+</g>
+<!-- Ponte Torta, vista pelo lado do arco -->
+<g class="ponte" transform="translate(409 307) skewY(-2)" stroke="#733859" stroke-width="3" stroke-linejoin="round">
+ <path fill="#b96267" d="M233 1l21 6v105l-21-4Z"/>
+ <path fill="#994d61" d="M25 108C46 7 196 7 211 108H190C179 37 76 38 55 108Z"/>
+ <path fill="#ee9379" d="M0 108V0H233V108H198C184 18 54 18 37 108Z"/>
+ <path fill="#ffb48e" d="M20 108C36-6 200-6 216 108H198C184 18 54 18 37 108Z"/>
+ <path stroke-width="2.2" d="M26 86l16 5M39 61l14 10M58 43l10 13M82 30l6 15M108 24l2 17M130 24l-2 17M157 31l-7 15M181 44l-12 13M199 63l-15 9M211 87l-17 5"/>
+ <path fill="#ffbd95" d="M-2-3H235V5H-2ZM235-3l21 6v8l-21-6Z"/>
+ <path stroke="#ae565a" stroke-width="2.4" d="M1 28h33m-19-10v10m12 0v10M1 51h16m-7 0v10M46 16h19m-8 0V6M177 19h38m-14-1V6m-11 13v9M216 37h17m-9 0v11M223 75h10M4 85h10"/>
+ <path stroke="#ffd3a7" stroke-width="4" d="M6 13h21m3 31h8m118-31h9m48 13h13M6 72h6"/>
+</g>
+<path class="arbustos" d="M30 422Q22 367 60 385Q71 354 94 393C100 326 158 356 162 392L585 406Q594 376 610 393C614 363 645 357 645 390Q675 373 670 437L653 460H37Z" fill="#f5a6cb"/>
+<path class="jardim" d="M25 449Q71 403 179 421Q276 430 368 412Q485 384 675 435L648 482L63 486Z" fill="#da7bab"/>
+<ellipse class="chao" cx="352" cy="473" rx="329" ry="66" fill="#f5a6cb"/>
+<path d="M25 462Q43 444 70 441M536 418Q612 411 672 449" stroke="#50204f" stroke-width="3"/>
+<g class="sombras" transform="translate(-10 69) scale(.86)" fill="#50204f">
+ <ellipse cx="204" cy="502" rx="124" ry="12"/><ellipse cx="459" cy="498" rx="140" ry="13"/>
+</g>
+<g stroke="#50204f" stroke-width="3">
+ <path d="M49 488l-7-7m15 5l4-8m570 1l5-8m-15 9l-5-6M371 527l4-8m-14 6l-4-7M117 526l6-5M104 525l-5-6"/>
+ <path class="passaro" d="M284 81q15-3 23 12q4-17 22-18" stroke-width="4"/>
+</g>
+<use href="#plant" transform="translate(47 465) rotate(-24) scale(.54)"/>
+<use href="#plant" transform="translate(611 448) scale(-1.2 1.2)"/>
+<use href="#shine" transform="translate(33 160) scale(.59)"/>
+<use href="#shine" transform="translate(635 246) scale(.65)"/>
+<use href="#shine" transform="translate(547 52) scale(.67)"/>
+<use href="#shine" transform="translate(242 158) scale(.4)"/>
+<g class="noite" fill="#ffe6bd">
+ <path d="M178 42A32 32 0 1 0 201 87A33 33 0 0 1 178 42Z"/>
+ <circle cx="99" cy="76" r="3.5"/><circle cx="235" cy="52" r="3"/>
+ <circle cx="316" cy="97" r="4"/><circle cx="276" cy="144" r="2.5"/>
+ <circle cx="593" cy="80" r="3.5"/><circle cx="660" cy="237" r="3"/>
+ <circle cx="55" cy="265" r="3"/><circle cx="133" cy="56" r="2"/>
+ <use href="#shine" transform="translate(290 65) scale(.32)"/>
+ <use href="#shine" transform="translate(625 53) scale(.34)"/>
+ <use href="#shine" transform="translate(68 97) scale(.29)"/>
+</g>
+<g transform="translate(-10 69) scale(.86)">
+<!-- Passos -->
+<g class="membros" stroke="#50204f" stroke-width="21">
+ <path d="M162 340Q166 401 125 443M206 340Q199 410 248 467M404 332Q414 400 363 464M455 329Q461 437 534 430"/>
+</g>
+<use href="#shoe" transform="translate(124 439) rotate(55) scale(.84)"/>
+<use href="#shoe" transform="translate(248 467) rotate(-4) scale(.86)"/>
+<use href="#shoe" transform="translate(360 457) rotate(4)"/>
+<use href="#shoe" transform="translate(530 429) rotate(-55)"/>
+<!-- Braços -->
+<g class="membros" stroke="#50204f" stroke-width="15">
+<path d="M131 299Q52 318 76 364M253 287Q278 345 317 365M340 286Q343 355 318 369M526 264Q593 302 616 219"/>
+</g>
+<use href="#glove" transform="translate(80 375) rotate(155) scale(.74)"/>
+<g transform="translate(628 198) rotate(24) scale(1.06)"><use href="#glove"/><path d="M-23-11Q-11-11-7 2" stroke="#50204f" stroke-width="4"/></g>
+<g stroke="#50204f" stroke-width="4.4" fill="#fffbf5">
+ <path d="M277 356q-4-5 2-10l13-10q6-4 10 3l4 8q14-2 19 10q20-7 22 11q1 17-24 23q-22 7-33-28Z"/>
+ <path d="M350 362q7-2 3-10l-8-12q-3-5-10-1l-16 8q-18-4-19 9q1 8 14 5q18 22 33 9Z"/>
+ <path d="M315 379l4 9m-16-12 4 10"/>
+</g>
+<!-- Flor do Juntos de Olho -->
+<g id="flor-juntos-de-olho" transform="translate(174 256) rotate(8) scale(-.745 .745) translate(-437 -226)" stroke="#50204f" stroke-width="6.5">
+ <title>Flor do Juntos de Olho</title>
+<path d="M388 120C375 62 458 39 475 108C507 51 576 104 538 155C609 137 618 227 555 230C620 262 576 331 524 302C548 375 458 388 446 328C421 394 345 356 369 304C312 348 263 269 323 241C251 230 280 145 338 171C297 123 364 73 388 120Z" fill="#82eda6"/>
+<g fill="#fffbf5" stroke-width="4.5">
+<ellipse cx="393" cy="204" rx="32" ry="48"/>
+<ellipse cx="454" cy="204" rx="32" ry="48"/>
+</g>
+<g stroke="none" fill="#50204f"><ellipse cx="380" cy="199" rx="15" ry="27"/><ellipse cx="441" cy="199" rx="15" ry="27"/></g>
+<g stroke="none" fill="#fffbf5"><circle cx="375" cy="187" r="4.5"/><circle cx="436" cy="187" r="4.5"/></g>
+<path d="M372 154q8-15 23-14m48 0q15-1 24 12" stroke-width="5"/>
+<path d="M386 267Q425 280 472 262Q447 327 400 289Z" fill="#50204f"/>
+<path d="M410 293Q426 279 448 290Q430 307 410 293Z" fill="#fffbf5" stroke="none"/>
+<path d="M379 272l11-11m74-5 13 12M349 247l-6 11m17-9-5 10m140-14-5 10m17-7-6 11" stroke-width="4"/>
+</g>
+<!-- Mascote do Fiscaliza Jundiaí · Niagara Rosada -->
+<g id="niagara-rosada" transform="translate(12 0) rotate(-8 437 226)" stroke="#50204f" stroke-width="5.5">
+ <title>Cacho de uva Niagara Rosada</title>
+ <!-- Gavinha, cabinho e folha de parreira -->
+ <path class="gavinha" d="M414 99C402 55 382 29 361 33C333 37 351 68 368 49C381 35 359 6 320 27" stroke-width="5"/>
+ <path class="cabinho" d="M409 111Q424 81 407 39Q404 31 414 29L426 28Q434 28 435 37Q441 77 426 117Z" fill="#50204f"/>
+ <path d="M431 84Q434 40 472 27L470 42Q493 19 531 25Q523 46 504 61L520 63Q506 86 479 88L486 98Q452 111 431 84Z" fill="#d6b7f7"/>
+ <path d="M431 84Q464 68 493 47M463 67L481 69" stroke-width="4.5"/>
+ <!-- Bagas em camadas, com o rosto no centro do cacho -->
+ <g fill="#e97eae">
+  <circle cx="430" cy="341" r="46"/>
+  <circle cx="386" cy="292" r="51"/>
+  <circle cx="475" cy="292" r="51"/>
+  <circle cx="349" cy="225" r="52"/>
+  <circle cx="514" cy="225" r="52"/>
+ </g>
+ <g fill="#f5a6cb">
+  <circle cx="350" cy="156" r="56"/>
+  <circle cx="511" cy="151" r="56"/>
+  <circle cx="429" cy="135" r="57"/>
+ </g>
+ <path d="M354 191C347 151 386 123 422 138C454 114 507 138 505 185C549 199 547 257 505 271C508 304 479 332 443 317C417 340 367 320 365 281C325 277 307 219 354 191Z" fill="#f5a6cb" stroke="none"/>
+ <g stroke-width="5">
+  <path d="M373 126Q370 137 373 145M485 124Q488 136 483 149M313 197Q331 212 351 210M544 196Q530 212 495 205"/>
+  <path d="M331 273Q354 281 372 267M531 274Q507 282 484 268M372 294Q389 324 416 325Q438 325 453 308"/>
+ </g>
+ <g stroke="#ffebf5" stroke-width="8">
+  <path d="M314 147Q318 128 336 122M400 108Q411 96 428 96M517 113Q534 114 542 129"/>
+ </g>
+ <g fill="#ffebf5" stroke="none">
+  <circle cx="314" cy="162" r="4.5"/><circle cx="444" cy="97" r="4"/>
+  <ellipse cx="320" cy="228" rx="5" ry="9"/><ellipse cx="545" cy="223" rx="5" ry="9"/>
+  <ellipse cx="358" cy="300" rx="4.5" ry="8"/><ellipse cx="411" cy="358" rx="5" ry="6"/>
+ </g>
+<g fill="#fffbf5" stroke-width="4.5">
+<ellipse cx="393" cy="204" rx="32" ry="48"/>
+<ellipse cx="454" cy="204" rx="32" ry="48"/>
+</g>
+<g stroke="none" fill="#50204f"><ellipse cx="380" cy="211" rx="15" ry="27"/><ellipse cx="441" cy="211" rx="15" ry="27"/></g>
+<g stroke="none" fill="#fffbf5"><circle cx="385" cy="199" r="4.5"/><circle cx="446" cy="199" r="4.5"/></g>
+<path d="M386 144q7-10 20-8m38-1q14 0 21 11" stroke-width="5"/>
+<path d="M386 267Q425 280 472 262Q447 327 400 289Z" fill="#50204f"/>
+<path d="M410 293Q426 279 448 290Q430 307 410 293Z" fill="#fffbf5" stroke="none"/>
+<path d="M379 272l11-11m74-5 13 12M349 247l-6 11m17-9-5 10m140-14-5 10m17-7-6 11" stroke-width="4"/>
+</g>
+<path class="movimento" d="M95 150l-21-22m48 7-9-27m-35 64-32-8M609 145l-12-19m72 1 10-20m-3 37 15-10" stroke="#50204f" stroke-width="5.5"/>
+<path class="movimento" d="M197 116q36-47 76-8q13 13-8 29q-20 13-30-4q-11-21 2-44q15-29 33-44" stroke="#50204f" stroke-width="3.5" stroke-dasharray="6 10"/>
+</g></g></svg>

@@ -1,0 +1,50 @@
+<!doctype html><html lang="pt-BR"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Conferência de CNPJ · Fiscaliza Jundiaí</title>
+<style>
+body{font:16px/1.55 system-ui;background:#fcf9f4;color:#50204f;margin:30px auto;max-width:980px;padding:0 16px}
+h1{line-height:1.1}nav,article{display:flex;align-items:center;flex-wrap:wrap;gap:10px 20px}
+article{background:white;border:1px solid #e3d6df;border-radius:18px;margin:10px 0;padding:16px}
+a{color:#752f78;font-weight:bold}select,input{padding:12px;border-radius:12px;border:1px solid #bb97b7;font:inherit;max-width:100%;box-sizing:border-box}
+small{display:block;color:#67496a}article div{flex:1 1 300px}p{max-width:75ch}
+</style>
+<b>Fiscaliza Jundiaí · Revisão local</b>
+<h1>CNPJ dos fornecedores</h1>
+<p>Empenhos da Prefeitura vinculados a contratos locais. <span id="periodo"></span> O cruzamento exige número, ano, nome normalizado, data, valor e dígitos válidos. O CNPJ vem do TCESP. Não houve consulta à situação cadastral na Receita Federal.</p>
+<p id="total"></p>
+<nav><select aria-label="Resultado"></select><input type="search" placeholder="CNPJ, empenho ou contrato" aria-label="Buscar registro"></nav>
+<p id="count" role="status"></p>
+<main></main>
+<script>
+const data=/*DATA*/;
+document.querySelector('#periodo').textContent='Meses consultados de '+data.report.year+' — '+data.report.months.map(m=>m.month).join(', ')+'.';
+const labels={press:'Com evidência na Imprensa',coincidente:'Dados coincidentes no TCESP',nome_divergente:'Nomes diferentes',sem_cnpj:'Sem CNPJ',nao_localizado:'Sem empenho correspondente',ambiguo:'Mais de um lançamento',digitos_invalidos:'Revisar dígitos',valor_ou_data_divergente:'Revisar valor ou data',conflito_no_contrato:'CNPJs distintos no contrato',all:'Todos os registros'};
+const select=document.querySelector('select'),q=document.querySelector('input'),main=document.querySelector('main');
+for(const [key,label] of Object.entries(labels)){
+ if(data.report.checks[key]||['press','all'].includes(key)) select.add(new Option(label,key));
+}
+document.querySelector('#total').textContent=data.report.checks.coincidente+' de '+data.records.length+' empenhos com dados coincidentes. Em '+data.report.checks.contratos_com_cnpj_na_imprensa+' contratos, a publicação também traz o mesmo CNPJ junto ao nome e ao valor original no trecho do processo. Isso não comprova pagamento.';
+function add(parent,tag,label){
+ const el=document.createElement(tag);el.textContent=label;parent.append(el);return el;
+}
+function link(parent,label,url){
+ if(!/^https:\/\/(web21\.cijun|transparencia\.tce|imprensaoficial\.jundiai)\.sp\.gov\.br\//.test(url))return;
+ const el=add(parent,'a',label+' ↗');el.href=url;el.target='_blank';el.rel='noopener noreferrer';
+}
+function render(){
+ main.replaceChildren();
+ for(const r of data.records){
+  if(select.value==='press'?!r.press:select.value!=='all'&&select.value!==r.status) continue;
+  const clean=s=>s.toUpperCase().replace(/[^A-Z0-9]/g,'');
+  if(![r.contract,r.empenho,r.cnpj||''].some(s=>clean(s).includes(clean(q.value))))continue;
+  const a=add(main,'article',''),d=add(a,'div','');
+  add(d,'strong','Empenho '+r.empenho);
+  add(d,'small',labels[r.status]+(r.cnpj?' · CNPJ '+r.cnpj:''));
+  link(a,'Contrato '+r.contract,r.portal);
+  if(r.tce)link(a,'TCESP · registro '+r.row,r.tce);
+  if(r.press)link(a,r.press.title+' · pág. '+r.press.page,r.press.url+'#page='+r.press.page);
+ }
+ document.querySelector('#count').textContent=main.children.length+' empenhos neste filtro. Um contrato pode ter vários empenhos.';
+}
+select.onchange=q.oninput=render;render();
+</script></html>
