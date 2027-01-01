@@ -31,7 +31,10 @@ const indirectReport = {"years":{"2025":[{"month":1,"url":"https://transparencia
     box.innerHTML=`
     <style>
     .indirect{border:1px solid var(--line);border-radius:24px;background:var(--paper);color:var(--ink);margin-bottom:28px;overflow:hidden}
-    #tab-entidades{min-height:60vh;padding-bottom:28px}
+    #tab-entidades{padding-bottom:28px}
+    .indirect .im-intro{display:grid;gap:10px;padding-bottom:16px;border-bottom:1px solid var(--line)}
+    .indirect .im-intro a{justify-self:start;font-size:.9rem}
+    .indirect article[hidden]{display:none}
     #tab-entidades>h2{margin-bottom:18px}
     .indirect .im-menu{display:flex;flex-wrap:wrap;gap:6px;padding:6px;border-radius:20px;background:var(--soft)}
     .indirect .im-menu button,.indirect .im-more{font:inherit;font-size:.92rem;font-weight:800;border:none;background:none;color:var(--ink);flex:1;padding:11px 8px;border-radius:16px;cursor:pointer}
@@ -81,10 +84,16 @@ const indirectReport = {"years":{"2025":[{"month":1,"url":"https://transparencia
     .indirect .im-note{border-top:1px solid var(--line);padding-top:14px}
     </style>
     <section>
+      <div class="im-intro">
+        <h3>O que isso quer dizer?</h3>
+        <p>Alguns serviços da cidade ficam a cargo de entidades ligadas à Prefeitura, mas com gestão e contas próprias. Juntas, elas formam a <strong>administração indireta</strong>.</p>
+        <p>Por exemplo, a DAE cuida da água e do esgoto. Já a Fundação Serra do Japi ajuda a preservar a serra.</p>
+        <p>Por isso, aqui você pode consultar as contas de cada entidade separadamente.</p>
+        <a href="https://transparencia.jundiai.sp.gov.br/administracao-indireta/" target="_blank" rel="noopener noreferrer">Ver no Portal da Transparência ↗</a>
+      </div>
       <label for="im-select"><strong>Qual entidade você quer acompanhar?</strong></label>
-      <select id="im-select"></select>
-      <p>As contas de cada entidade ficam separadas das contas da Prefeitura.</p>
-      <article></article>
+      <select id="im-select" autocomplete="off"><option value="">Escolha uma entidade</option></select>
+      <article hidden></article>
       <small class="im-note">Fonte dos pagamentos · <a href="https://transparencia.tce.sp.gov.br/apis" target="_blank" rel="noopener">TCESP ↗</a>. Cada barra soma os registros “Valor Pago” do mês informado pelo Tribunal. A data de emissão pode ser anterior. Clique no mês para consultar o arquivo de Jundiaí.</small>
     </section>`;
     const select=box.querySelector('select');
@@ -94,7 +103,7 @@ const indirectReport = {"years":{"2025":[{"month":1,"url":"https://transparencia
     let selectedYear=Math.max(...Object.keys(years));
     const monthNames=['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];
     for(const [id,title] of entities) select.add(new Option(title,id));
-    select.value='dae';
+    const note=box.querySelector('section > .im-note');
     function showDAE(article,url){
         const {date,contracts,bids,budget,annual,monthly,urls}=daeReport;
         const escape=value=>String(value).replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -398,13 +407,20 @@ const indirectReport = {"years":{"2025":[{"month":1,"url":"https://transparencia
     function render(){
         const article=box.querySelector('article');
         const id=select.value;
+        const entity=entities.find(([key])=>key===id);
+        article.hidden=!entity;
+        if(!entity){
+            article.replaceChildren();
+            note.hidden=true;
+            return;
+        }
         const special=['cijun','fumas','dae'].includes(id);
-        box.querySelector('section > .im-note').hidden=special;
+        note.hidden=special;
         if(['cijun','fumas'].includes(id)&&typeof entityReport!=='undefined'){
             showOther(article,id);
             return;
         }
-        const [,name,about,url]=entities[select.selectedIndex];
+        const [,name,about,url]=entity;
         if(id==='dae'&&typeof daeReport!=='undefined'){
             showDAE(article,url);
             return;
@@ -413,13 +429,21 @@ const indirectReport = {"years":{"2025":[{"month":1,"url":"https://transparencia
         if(!special)showPayments(article,id);
         article.insertAdjacentHTML('beforeend',`<nav>${link(url,'Portal da entidade')}</nav>`);
     }
+    function resetEntity(){
+        select.value='';
+        render();
+    }
     select.onchange=render;
-    render();
+    tab.addEventListener('click',resetEntity);
+    resetEntity();
     panel.innerHTML='<h2 class="wrap">Administração indireta</h2>';
     panel.append(box);
     function openEntity(){
         const target=location.hash.slice(1);
-        if(target==='entidades') switchTab('entidades');
+        if(target==='entidades'){
+            resetEntity();
+            switchTab('entidades');
+        }
         else if(entities.some(([id])=>target==='entidades-'+id)){
             select.value=target.slice('entidades-'.length);
             render();
