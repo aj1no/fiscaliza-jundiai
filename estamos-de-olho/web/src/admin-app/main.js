@@ -24,7 +24,7 @@ import { AREAS } from './permissoes.js'
 import { montarEstado } from './estados.js'
 import { criarRecorte, doLink, paraLink } from './filtros.js'
 import { diaDe } from './formato.js'
-import { abrirExportacao, tiposPermitidos } from './exportar.js'
+import { abrirExportacao, bairroDoArquivo, tiposPermitidos } from './exportar.js'
 import { montarEquipe } from './telas/administradores.js'
 import { montarHistorico } from './telas/historico.js'
 import { montarGeral } from './telas/geral.js'
@@ -162,7 +162,7 @@ function renderizar() {
       esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
       avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
       // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns. recorte nulo: o arquivo não tem período.
-      exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro((r ?? filtros).bairro) }) => {
+      exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro(bairroDoArquivo(d.tela, r, filtros)) }) => {
         abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro, total, dia, referencia, semTipos, aviso, avisar: shell.avisar })
       },
     })

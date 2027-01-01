@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baixarCSV, comRastro, exportar, juntarPaginas, montarArquivo, nomeDoArquivo, textoCSV, tiposPermitidos } from './exportar.js'
+import { bairroDoArquivo, baixarCSV, comRastro, exportar, juntarPaginas, montarArquivo, nomeDoArquivo, textoCSV, tiposPermitidos } from './exportar.js'
 import { ErroPainel, mensagemDe } from './erros.js'
 import { configurarDesmontagem, desmontarTudo } from './sessao.js'
 
@@ -362,6 +362,24 @@ describe('arquivos da Moderação e das Penalidades', () => {
     const historico = fila({ aba: 'historico', tipo: null, bairro: null, categoria: null, busca: null }, { de: '2026-12-01', ate: '2026-12-22' })
     expect(JSON.parse(historico.texto)).toMatchObject({ de: '2026-12-01', ate: '2026-12-22', aba: 'historico' })
     expect(historico.nome).toBe('juntos-moderacao-fila-2026-12-01_2026-12-22.json')
+  })
+})
+
+describe('o bairro que o cabeçalho diz', () => {
+  it('é o dos filtros do arquivo, também quando o recorte só tem o período; sem filtros próprios, o do recorte', () => {
+    const periodo = { de: '2026-12-01', ate: '2026-12-22' }
+    expect(bairroDoArquivo('moderacao', periodo, { ...periodo, aba: 'historico', bairro: 7 })).toBe(7)
+    expect(bairroDoArquivo('moderacao', null, { aba: 'pendentes', bairro: 7 })).toBe(7)
+    expect(bairroDoArquivo('comunidade', { ...periodo, bairro: 7 }, { bairro: 7 })).toBe(7)
+    expect(bairroDoArquivo('penalidades', null, { aba: 'ativas' })).toBe(null)
+    for (const area of ['geral', 'mapa', 'estatisticas', 'lista']) expect(bairroDoArquivo(area, RECORTE, undefined), area).toBe(3)
+  })
+  it('em toda área, sem o nome o número sai num campo que diz que é número', () => {
+    for (const [area, recorte, filtros] of [['moderacao', null, { aba: 'pendentes', bairro: 7 }], ['geral', { ...RECORTE, bairro: 7 }, {}], ['lista', { ...RECORTE, bairro: 7 }, {}], ['estatisticas', { ...RECORTE, bairro: 7 }, {}]]) {
+      const ler = (nomeBairro) => JSON.parse(montarArquivo({ area, tipo: 'x', formato: 'json', recorte, filtros, nomeBairro, colunas: [], linhas: [] }).texto)
+      expect([ler(null).bairro_id, 'bairro' in ler(null)], area).toEqual([7, false])
+      expect([ler('Centro').bairro, 'bairro_id' in ler('Centro')], area).toEqual(['Centro', false])
+    }
   })
 })
 

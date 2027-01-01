@@ -371,7 +371,7 @@ describe('exportar', () => {
     aoDialogo(exportado)
     const t = dialogo().textContent
     expect(t).toContain('12 penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões.')
-    expect(t).toContain('Inclui apelido e número da conta. Os motivos saem como a equipe os escreveu. CSV em UTF-8')
+    expect(t).toContain('Inclui apelido, número da conta e os motivos escritos pela equipe. CSV em UTF-8')
     expect(t).not.toMatch(/2026|ocorrência|Conteúdo|Recusadas/)
   })
   it('uma só, e a que ainda não foi lida', async () => {

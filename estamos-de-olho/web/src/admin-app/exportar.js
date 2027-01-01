@@ -81,16 +81,18 @@ const NOTA_DO_DIRETORIO = 'Relatos, consertos e apoios dos últimos 365 dias, in
 // A fila e as Penalidades dizem a aba; só o histórico da fila tem período.
 function daModeracao(area, recorte, { aba, tipo, categoria, busca }, bairro) {
   if (area === 'penalidades') return { aba, busca }
-  return { ...(recorte ? { de: recorte.de, ate: recorte.ate } : {}), aba, tipo, bairro, categoria: categoria == null ? null : rotuloCategoria(categoria), busca }
+  return { ...(recorte ? { de: recorte.de, ate: recorte.ate } : {}), aba, tipo, ...bairro, categoria: categoria == null ? null : rotuloCategoria(categoria), busca }
 }
 const DA_MODERACAO = ['moderacao', 'penalidades']
-const doRecorte = (area, recorte, filtros, bairro, nomeBairro, referencia) => (DA_MODERACAO.includes(area) ? daModeracao(area, recorte, filtros, bairro) : area === 'comunidade'
-  // Sem o nome do bairro, o número dele, num campo que diz que é número.
-  ? { ...(filtros.bairro != null && nomeBairro == null ? { bairro_id: filtros.bairro } : { bairro }), situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
+// O bairro escolhido. A Comunidade e a Moderação têm filtros próprios, e o recorte delas é nulo ou só o período.
+export const bairroDoArquivo = (area, recorte, filtros) => (area === 'comunidade' || DA_MODERACAO.includes(area) ? filtros : recorte).bairro ?? null
+// bairro: { bairro: nome ou nulo } ou, sem o nome, { bairro_id }.
+const doRecorte = (area, recorte, filtros, bairro, referencia) => (DA_MODERACAO.includes(area) ? daModeracao(area, recorte, filtros, bairro) : area === 'comunidade'
+  ? { ...bairro, situacao: filtros.situacao == null ? null : rotuloSituacaoConta(filtros.situacao), busca: filtros.busca, nota: NOTA_DO_DIRETORIO }
   : {
     de: recorte.de,
     ate: recorte.ate,
-    bairro,
+    ...bairro,
     categoria: recorte.categoria == null ? null : rotuloCategoria(recorte.categoria),
     situacao: recorte.situacao == null ? null : rotuloSituacao(recorte.situacao),
     ...(area === 'lista' ? soDaLista(filtros) : {}),
@@ -103,10 +105,11 @@ export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairr
   const corpo = linhas.map((l) => colunas.map((c) => valorDe(c, l)))
   // A tabela da tela tem a linha de totais; o servidor manda só os bairros.
   if (tipo === 'matrix' && corpo.length) corpo.push(colunas.map((c, i) => (i ? linhas.reduce((n, l) => n + l[c.chave], 0) : 'Total')))
-  const id = area === 'comunidade' || DA_MODERACAO.includes(area) ? filtros.bairro : recorte.bairro
-  const bairro = id == null ? null : nomeBairro ?? String(id)
+  const id = bairroDoArquivo(area, recorte, filtros)
+  // Sem o nome do bairro, o número dele, num campo que diz que é número.
+  const bairro = id != null && nomeBairro == null ? { bairro_id: id } : { bairro: id == null ? null : nomeBairro }
   const texto = formato === 'csv' ? textoCSV([cabecalho, ...corpo], colunas.flatMap((c, i) => (c.tipo === 'variacao' ? [i] : []))) : JSON.stringify({
-    ...doRecorte(area, recorte, filtros, bairro, nomeBairro, referencia),
+    ...doRecorte(area, recorte, filtros, bairro, referencia),
     tela: area,
     dados: corpo.map((l) => Object.fromEntries(cabecalho.map((h, i) => [h, l[i]]))),
   }, null, 2)
@@ -198,7 +201,7 @@ const DIZERES = {
   moderacao: ({ total, recorte }) => [`${recorte
     ? `${total == null ? 'Decisões' : contagem(total, 'decisão', 'decisões')} de ${dataDoDia(recorte.de)} a ${dataDoDia(recorte.ate)}`
     : `${total == null ? 'Pendências' : contagem(total, 'pendência', 'pendências')} de qualquer data`}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`, SEM_CONTATO],
-  penalidades: ({ total }) => [`${total == null ? 'Penalidades' : contagem(total, 'penalidade', 'penalidades')} do filtro atual, em todas as páginas. Inclui motivos e reversões.`, 'Inclui apelido e número da conta. Os motivos saem como a equipe os escreveu.'],
+  penalidades: ({ total }) => [`${total == null ? 'Penalidades' : contagem(total, 'penalidade', 'penalidades')} do filtro atual, em todas as páginas. Inclui motivos e reversões.`, 'Inclui apelido, número da conta e os motivos escritos pela equipe.'],
 }
 const opcoes = (id, rotulo, itens, escolhida) => {
   const s = no('select')
