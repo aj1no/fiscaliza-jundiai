@@ -104,3 +104,10 @@
 #revoke-form [aria-disabled=true]{opacity:.45;cursor:default}#decision [aria-disabled=true]{opacity:.5;cursor:not-allowed}
 /* No kit, .row>button dá a cor dos links ao texto: verde sobre verde, ilegível com o botão ligado. */
 #revoke-form .row .primary{color:#fff}.dark #revoke-form .row .primary{color:#063e36}
+
+/* ===== Relatórios (lote 08) ===== */
+.r-nota{display:block;color:var(--mute);font-size:12px;line-height:1.5;margin:2px 0 8px}
+.r-part+.r-nota,select+.r-nota{margin-top:0}
+.report-editor>.r-nota:last-child{margin-top:12px}
+.r-choose>div small{display:block;padding:8px;color:var(--mute);line-height:1.5}
+#r-msg button{text-decoration:underline;text-underline-offset:3px}

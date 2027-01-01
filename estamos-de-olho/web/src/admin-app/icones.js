@@ -82,6 +82,12 @@ import {
   Clock,
   Hourglass,
   ArrowLeftRight,
+  ChartNoAxesColumn,
+  ChartLine,
+  Columns2,
+  CalendarClock,
+  Sheet,
+  RotateCcw,
 } from 'lucide'
 
 const MAPA = {
@@ -165,6 +171,12 @@ const MAPA = {
   'clock': Clock,
   'hourglass': Hourglass,
   'arrow-left-right': ArrowLeftRight,
+  'chart-no-axes-column': ChartNoAxesColumn,
+  'chart-line': ChartLine,
+  'columns-2': Columns2,
+  'calendar-clock': CalendarClock,
+  'sheet': Sheet,
+  'rotate-ccw': RotateCcw,
 }
 // O kit usa "filter", hoje um apelido de "funnel" no Lucide.
 MAPA.filter = MAPA.funnel

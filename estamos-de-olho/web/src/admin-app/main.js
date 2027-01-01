@@ -8,6 +8,7 @@ import './css/historico.css'
 import './css/segunda-etapa.css'
 import './css/comunidade.css'
 import './css/inteligencia.css'
+import './css/relatorios.css'
 import './css/painel.css'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
@@ -33,10 +34,11 @@ import { montarModeracao } from './telas/moderacao.js'
 import { montarPenalidades } from './telas/penalidades.js'
 import { montarComunidade } from './telas/comunidade.js'
 import { montarEstatisticas } from './telas/estatisticas.js'
+import { montarRelatorios } from './telas/relatorios.js'
 import { criarContagem } from './contagem.js'
 
 // Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
-const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades, comunidade: montarComunidade, estatisticas: montarEstatisticas }
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades, comunidade: montarComunidade, estatisticas: montarEstatisticas, relatorios: montarRelatorios }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
@@ -154,7 +156,7 @@ function renderizar() {
     const pagina = no('div', 'pagina')
     work.replaceChildren(pagina)
     tela = montar({
-      raiz: pagina, dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada, aoDecidir,
+      raiz: pagina, cabecalho: shell.cabecalho(), dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada, aoDecidir,
       personalizarFiltros: shell.personalizarFiltros,
       // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
       esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
