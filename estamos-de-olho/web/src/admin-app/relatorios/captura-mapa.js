@@ -27,13 +27,13 @@ const objetos = ({ modo, areas, pontos }) => (modo === 'districts' || modo === '
   ? areas.map((a) => ({ type: 'Feature', geometry: a.geometria, properties: { cor: a.cor } }))
   : pontos.map((p) => ({ type: 'Feature', geometry: { type: 'Point', coordinates: p }, properties: {} })))
 
-function enquadrar(mapa, base, { areas, pontos }) {
+// O mapa já abre enquadrado: vindo de outro zoom, um nome do mapa de fundo às vezes ficava com o espaçamento de lá, e a folha mudava.
+function vistaDe(base, { areas, pontos }) {
   const limites = new base.maplibregl.LngLatBounds()
   const incluir = (c) => { if (typeof c[0] === 'number') limites.extend(c); else for (const x of c) incluir(x) }
   incluir(pontos)
   for (const a of areas) incluir(a.geometria.coordinates)
-  if (limites.isEmpty()) mapa.jumpTo({ center: CENTRO, zoom: 11 })
-  else mapa.fitBounds(limites, { padding: 20, duration: 0, maxZoom: 16 })
+  return limites.isEmpty() ? { center: CENTRO, zoom: 11 } : { bounds: limites, fitBoundsOptions: { padding: 20, maxZoom: 16 } }
 }
 
 // raiz: onde o mapa escondido fica enquanto é desenhado.
@@ -62,13 +62,12 @@ export function criarCaptura({ raiz, importar = () => import('../mapa-base.js') 
         if (fim) return
         base = modulo
         raiz.append(caixa)
-        mapa = base.criarMapaDoRelatorio(caixa)
+        mapa = base.criarMapaDoRelatorio(caixa, vistaDe(base, desenho))
         mapa.on('error', falha)
         mapa.on('load', () => {
           if (fim) return
           mapa.addSource('relatorio', { type: 'geojson', data: { type: 'FeatureCollection', features: objetos(desenho) } })
           for (const c of camadas(desenho)) mapa.addLayer(c)
-          enquadrar(mapa, base, desenho)
           mapa.once('idle', () => encerrar(() => {
             const imagem = document.createElement('canvas')
             imagem.width = LARGURA

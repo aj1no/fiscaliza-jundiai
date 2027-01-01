@@ -10,13 +10,13 @@ class Limites { pontos = []; extend(p) { this.pontos.push(p); return this } isEm
 const importar = async () => ({
   maplibregl: { LngLatBounds: Limites },
   esquecerCartografia: () => { esquecidos++ },
-  criarMapaDoRelatorio: () => {
+  criarMapaDoRelatorio: (caixa, vista) => {
     const ouvintes = {}
     const m = {
-      fontes: {}, camadas: [], removido: false,
+      vista, fontes: {}, camadas: [], removido: false,
       on: (e, f) => { (ouvintes[e] ??= []).push(f) }, once: (e, f) => m.on(e, f),
       soltar: (e) => { for (const f of ouvintes[e] ?? []) f({}) },
-      addSource: (k, v) => { m.fontes[k] = v }, addLayer: (c) => m.camadas.push(c), fitBounds: vi.fn(), jumpTo: vi.fn(),
+      addSource: (k, v) => { m.fontes[k] = v }, addLayer: (c) => m.camadas.push(c),
       getCanvas: () => 'tela', remove: () => { m.removido = true },
     }
     mapas.push(m)
@@ -48,7 +48,9 @@ describe('criarCaptura', () => {
     expect(mapas[0].removido).toBe(true)
     expect(raiz.children).toHaveLength(0)
     expect(mapas[0].camadas.map((x) => x.type)).toEqual(['fill', 'line'])
-    expect(mapas[0].fitBounds.mock.calls[0][0].pontos).toEqual(expect.arrayContaining([[1, 1], [6, 6], [9, 9]]))
+    // Já abre enquadrado: vindo de outro zoom, um nome do mapa de fundo às vezes ficava com o espaçamento de lá.
+    expect(mapas[0].vista.fitBoundsOptions).toEqual({ padding: 20, maxZoom: 16 })
+    expect(mapas[0].vista.bounds.pontos).toEqual(expect.arrayContaining([[1, 1], [6, 6], [9, 9]]))
   })
   it('o mesmo pedido não desenha de novo', async () => {
     const c = criarCaptura({ raiz, importar })
@@ -116,8 +118,7 @@ describe('criarCaptura', () => {
     await assentar()
     await abrir(mapas[0])
     await p
-    expect(mapas[0].fitBounds).not.toHaveBeenCalled()
-    expect(mapas[0].jumpTo).toHaveBeenCalled()
+    expect(mapas[0].vista).toEqual({ center: [-46.88, -23.187], zoom: 11 })
   })
   it('dispose solta o mapa em curso', async () => {
     const c = criarCaptura({ raiz, importar })

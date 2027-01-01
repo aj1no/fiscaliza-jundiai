@@ -61,7 +61,7 @@ export function criarMapaDaConta(caixa, ponto) {
 export const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
 
 // O mapa dos relatórios (relatorios/captura-mapa.js): sempre claro, parado e com a tela legível, para virar imagem.
-export const criarMapaDoRelatorio = (caixa) => criarMapa(caixa, { interactive: false, pixelRatio: 2, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true }, style: estiloCidade(false) })
+export const criarMapaDoRelatorio = (caixa, vista) => criarMapa(caixa, { ...vista, interactive: false, pixelRatio: 2, fadeDuration: 0, canvasContextAttributes: { preserveDrawingBuffer: true }, style: estiloCidade(false) })
 
 export function marcador(elemento, ponto, mapa) {
   return new maplibregl.Marker({ element: elemento }).setLngLat(ponto).addTo(mapa)
