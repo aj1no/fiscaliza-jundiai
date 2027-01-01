@@ -16,7 +16,7 @@ import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '
 import { CENARIO, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
 import { CONTAS, FIXTURE, matrizDe } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, codigoDe, entrar, subirPrevia } from '../previa.mjs'
-import { abrir, abrirDaFila, assentar, baixarPelaTela, comBancoDeVolta, criarConferencia, lerCSV, rpc, totalDaTela } from './apoio.mjs'
+import { abrir, abrirDaFila, assentar, baixarPelaTela, baixarRelatorio, comBancoDeVolta, criarConferencia, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela } from './apoio.mjs'
 
 const AREAS = FIXTURE.areas
 const TELAS = [...AREAS, 'administradores']
@@ -134,7 +134,7 @@ const POR_AREA = [...PRONTAS.flatMap((area) => [
   { nome: 'admin_mapa_bairros', rotulo: area, portoes: [[area, 'R']], args: () => ({ p_filtros: {}, p_area: area }), responde: 'ok' },
   ...['all', 'matrix', 'd', 'c', 'b'].flatMap((tipo) => daExportacao(area, tipo, [[area, 'X'], ...(tipo === 'all' ? [['lista', 'R']] : [])])),
 ]), ...daExportacao('comunidade', 'diretorio', [['comunidade', 'X']]),
-// Do servidor do lote 08; os botões vêm com as telas. Lista de ocorrências e fila levam protocolos: exigem lista R.
+// Os botões da Moderação e das Penalidades vêm no lote 08C. Lista de ocorrências e fila levam protocolos: exigem lista R.
 ...daExportacao('relatorios', 'relatorio', [['relatorios', 'X']]), ...daExportacao('relatorios', 'ocorrencias', [['relatorios', 'X'], ['lista', 'R']]),
 ...daExportacao('moderacao', 'fila', [['moderacao', 'X'], ['lista', 'R']]), ...daExportacao('penalidades', 'penalidades', [['penalidades', 'X']]),
 ...['insight', 'insight-groups', 'insight-days', 'insight-hours', 'insight-points', 'all'].flatMap((tipo) => daExportacao('estatisticas', tipo, [['estatisticas', 'X'], ...(['insight-points', 'all'].includes(tipo) ? [['lista', 'R']] : [])]))]
@@ -292,6 +292,18 @@ async function conteudoDasEstatisticas(s, page) {
   igual('#estatisticas: as duas fichas do par só com a Lista; o mapa do par só com o Mapa', [await page.locator('.point-facts button').count(), await page.locator('#repeat-map').isVisible()], [tem('lista', 'R') ? 2 : 0, tem('mapa', 'R')])
 }
 
+// Os Relatórios: o total do banco na prévia, baixar só com a letra, e o mapa só com o Mapa. Os arquivos são do E7.
+async function conteudoDosRelatorios(s, page) {
+  const tem = (a, l) => (letrasDe(s)[a] ?? '').includes(l)
+  await previaPronta(page)
+  igual('#relatorios: o total do banco na prévia', Number((await page.locator('#r-hits').textContent()).replace(/\D/g, '')), totalPadrao())
+  igual('#relatorios: baixar só com a letra', [await page.locator('#make-pdf').count(), await page.locator('#make-xlsx').count()], tem('relatorios', 'X') ? [1, 1] : [0, 0])
+  igual('#relatorios: sem período, filtros nem exportar do cabeçalho comum', await page.locator('#date:visible, #export:visible, .filter:visible').count(), 0)
+  igual('#relatorios: escolher o mapa só com o Mapa; sem ele, a explicação', [await page.locator('#r-map').isVisible(), await page.getByText('a tabela de bairros entra no lugar dele').count()], [tem('mapa', 'R'), tem('mapa', 'R') ? 0 : 1])
+  await page.waitForFunction(() => document.querySelector('.r-choose label'))
+  igual('#relatorios: todos os bairros na escolha', await page.locator('.r-choose').first().locator('label').count(), Number(sqlDescartavel('select count(*) from public.bairros')))
+}
+
 async function telasDaSessao(s, page, base) {
   const menu = menuDe(s)
   for (const alvo of [...TELAS, 'historico']) {
@@ -307,6 +319,7 @@ async function telasDaSessao(s, page, base) {
       else if (tela === 'penalidades') await conteudoDasPenalidades(s, page)
       else if (tela === 'comunidade') await conteudoDaComunidade(s, page)
       else if (tela === 'estatisticas') await conteudoDasEstatisticas(s, page)
+      else if (tela === 'relatorios') await conteudoDosRelatorios(s, page)
       else if (PRONTAS.includes(tela)) await conteudoDaArea(s, page, tela)
       else conferir(`#${alvo}: conteúdo da área`, tela === 'administradores' ? v.equipe : v.estado === 'indisponivel', v.estado ?? '')
     } else if (s.estado === 'pronto') {
@@ -445,6 +458,7 @@ async function percorrer({ contas, aoAbrir }) {
     await sessaoAberta({ contas, contexto, base: previa.base })
     await formularioAberto({ contas, contexto, base: previa.base })
     await semOMapa({ contas, contexto, base: previa.base })
+    await relatoriosPorLetra({ contas, contexto, base: previa.base })
     await outrosCaminhos({ contas, contexto, base: previa.base })
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
@@ -646,6 +660,48 @@ async function semOMapa({ contas, contexto, base }) {
   }
   igual('as permissões voltaram ao que a fixture diz', permissoes(), antes)
   await dono.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// Os Relatórios de quem tem menos letras: sem o Mapa nenhum ponto chega nem sai; sem a Lista o Excel vai sem as ocorrências; sem
+// Exportar fica só a prévia. As letras de personalizado_teste mudam direto no banco e voltam no fim.
+async function relatoriosPorLetra({ contas, contexto, base }) {
+  em('relatórios por letra')
+  const dele = "membro_id = (select id from app.admin_equipe where email = 'personalizado_teste@teste.local')"
+  const permissoes = () => sqlDescartavel(`select json_agg(p order by area) from app.admin_permissoes p where ${dele}`)
+  const antes = permissoes()
+  const membro = await contexto(await entrar(contas.personalizado_teste))
+  const { page } = membro
+  const respostas = []
+  page.on('response', (r) => {
+    const nome = /\/rpc\/(\w+)$/.exec(new URL(r.url()).pathname)?.[1]
+    if (nome && r.request().method() === 'POST') respostas.push(r.json().catch(() => null).then((corpo) => ({ nome, corpo })))
+  })
+  try {
+    await abrir(page, base, 'relatorios')
+    await previaPronta(page)
+    const comLista = await lerXLSX((await baixarRelatorio(page, 'xlsx')).bytes)
+    igual('sem o Mapa: a planilha de ocorrências vai sem coordenada', comLista['Ocorrências'].linhas[0], ['Protocolo', 'Data', 'Horário', 'Bairro', 'Categoria', 'Situação', 'Dias até conserto'])
+    conferir('sem o Mapa: a tabela de bairros no lugar dele', Boolean(comLista.Bairros))
+    const lidas = await Promise.all(respostas)
+    igual('sem o Mapa: nenhum contorno pedido e nenhum ponto nas respostas', [lidas.some((r) => r.nome === 'admin_bairros_contornos'), lidas.flatMap((r) => chavesDePonto(r.corpo, r.nome)), lidas.filter((r) => r.corpo?.mapa).length], [false, [], 0])
+
+    sqlDescartavel(`delete from app.admin_permissoes where ${dele} and area in ('lista', 'moderacao')`)
+    await abrir(page, base, 'relatorios')
+    await previaPronta(page)
+    igual('sem a Lista: a tela diz que o Excel vai sem as ocorrências', await page.getByText('o Excel sai sem a planilha com a lista delas').count(), 1)
+    igual('sem a Lista: as planilhas', Object.keys(await lerXLSX((await baixarRelatorio(page, 'xlsx')).bytes)).filter((n) => !n.startsWith('Página')), ['Resumo', 'Indicadores', 'Bairros', 'Categorias', 'Evolução'])
+
+    sqlDescartavel(`update app.admin_permissoes set exportar = false where ${dele} and area = 'relatorios'`)
+    await abrir(page, base, 'relatorios')
+    await previaPronta(page)
+    igual('sem Exportar: a prévia, sem os botões', await page.locator('#make-pdf, #make-xlsx').count(), 0)
+    igual('sem Exportar: negado no serviço', (await rpc(page, 'admin_exportacao_registrar', { p_operacao: randomUUID(), p_area: 'relatorios', p_tipo: 'relatorio', p_formato: 'pdf', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })).erro ?? 'PASSOU', 'sem_permissao')
+  } finally {
+    sqlDescartavel(`begin; delete from app.admin_permissoes where ${dele}; insert into app.admin_permissoes select * from json_populate_recordset(null::app.admin_permissoes, ${lit(antes)}); commit;`)
+  }
+  igual('as permissões voltaram ao que a fixture diz', permissoes(), antes)
+  await membro.ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
