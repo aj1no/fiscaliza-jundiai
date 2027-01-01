@@ -843,6 +843,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
   const guardado = await contexto(await entrar(contas.gestao_teste), { serviceWorkers: 'allow' })
   const { page } = guardado
   const FALHOU = 'Não foi possível abrir a administração. Confira a conexão e tente de novo.'
+  const DE_NOVO = 'Não foi possível abrir a administração. Se a conexão está boa, use uma janela anônima ou outro navegador.'
   const naTela = async () => [await page.locator('#tela [role=alert]').textContent(), await page.getByRole('button', { name: 'Tentar de novo' }).count(), new URL(page.url()).hash]
   await page.goto(`${base}#/sobre`)
   await page.evaluate(async () => { await navigator.serviceWorker.ready; if (!navigator.serviceWorker.controller) await new Promise((ok) => navigator.serviceWorker.addEventListener('controllerchange', ok, { once: true })) })
@@ -860,7 +861,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
   await page.getByRole('button', { name: 'Tentar de novo' }).click()
   await page.getByText('Abrindo a administração…').waitFor()
   await page.locator('#tela [role=alert]').waitFor()
-  igual('o worker novo não assume em 8 s: o aviso volta', await naTela(), [FALHOU, 1, '#/admin'])
+  igual('o worker novo não assume em 8 s: o aviso volta, e diz por onde abrir', await naTela(), [DE_NOVO, 1, '#/admin'])
   const antes = cargas
   await page.waitForTimeout(3000)
   igual('e a página não recarrega nem navega sozinha', cargas, antes)

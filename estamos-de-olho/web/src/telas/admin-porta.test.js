@@ -2,7 +2,7 @@
 // garantir, a tela diz e deixa tentar de novo: nunca em branco, nunca recarregando sozinha.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { assentar, instalarDom } from '../teste/dom-painel.js'
-import { criarPortaDoPainel, FALHA_AO_ABRIR, LIMITE } from './admin-porta.js'
+import { criarPortaDoPainel, FALHA_AO_ABRIR, FALHA_DE_NOVO, LIMITE } from './admin-porta.js'
 
 let el, local
 const montar = (sw, onde = el) => criarPortaDoPainel({ local, sw })(onde, {})
@@ -46,6 +46,20 @@ describe('#/admin', () => {
     await assentar()
     expect(idas()).toBe(4)
   })
+  it('o navegador recusa a consulta: sem service worker nesta página, vai direto; com um no comando, não arrisca', async () => {
+    const getRegistration = async () => { throw new DOMException('recusado', 'SecurityError') }
+    montar({ getRegistration, controller: null }); await assentar()
+    expect(idas()).toBe(1)
+    montar({ getRegistration, controller: operario('activated') }); await assentar()
+    expect([idas(), el.textContent.includes(FALHA_AO_ABRIR)]).toEqual([1, true])
+  })
+  it('o novo nunca instala: depois de tentar de novo, a tela diz por onde abrir, e não recarrega nem insiste', async () => {
+    const update = vi.fn(async () => {})
+    montar(registro({ installing: operario('redundant'), update })); await assentar()
+    expect(el.querySelector('p').textContent).toBe(FALHA_AO_ABRIR)
+    botao().click(); await assentar()
+    expect([el.querySelector('p').textContent, botao().textContent, update.mock.calls.length, idas()]).toEqual([FALHA_DE_NOVO, 'Tentar de novo', 2, 0])
+  })
   it('?antigo, guardado nos favoritos, também leva ao painel novo', async () => {
     local.hash = '#/admin?antigo'
     montar(undefined); await assentar()
@@ -83,7 +97,7 @@ describe('#/admin', () => {
     await vi.advanceTimersByTimeAsync(LIMITE)
     botao().click()
     await vi.advanceTimersByTimeAsync(LIMITE)
-    expect([el.textContent.includes(FALHA_AO_ABRIR), document.activeElement === botao()]).toEqual([true, true])
+    expect([el.textContent.includes(FALHA_DE_NOVO), document.activeElement === botao()]).toEqual([true, true])
     await vi.advanceTimersByTimeAsync(LIMITE * 5)
     expect([getRegistration.mock.calls.length, idas()]).toEqual([2, 0])
   })

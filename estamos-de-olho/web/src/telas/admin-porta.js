@@ -6,6 +6,8 @@ import { no } from '../dom.js'
 
 export const LIMITE = 8000
 export const FALHA_AO_ABRIR = 'Não foi possível abrir a administração. Confira a conexão e tente de novo.'
+// Numa janela anônima ou noutro navegador não há app guardado no caminho.
+export const FALHA_DE_NOVO = 'Não foi possível abrir a administração. Se a conexão está boa, use uma janela anônima ou outro navegador.'
 
 const assumir = (w) => new Promise((ok, falha) => {
   const ver = () => {
@@ -18,7 +20,10 @@ const assumir = (w) => new Promise((ok, falha) => {
   ver()
 })
 async function semWorkerAntigo(sw) {
-  const reg = await sw?.getRegistration()
+  let reg
+  try { reg = await sw?.getRegistration() } catch (e) {
+    if (sw.controller) throw e // recusou a consulta, mas esta página veio de um: admin.html também viria
+  }
   if (!reg?.active) return // nada no caminho: admin.html vem da rede
   await reg.update() // resolve quando o novo começa a instalar, e não quando assume
   await assumir(reg.installing ?? reg.waiting ?? reg.active)
@@ -30,7 +35,7 @@ export function criarPortaDoPainel({ local = globalThis.location, sw = globalThi
     let relogio
     function falhou(e, denovo) {
       console.error(e)
-      const aviso = no('p', 'aviso', FALHA_AO_ABRIR)
+      const aviso = no('p', 'aviso', denovo ? FALHA_DE_NOVO : FALHA_AO_ABRIR)
       aviso.setAttribute('role', 'alert')
       const botao = no('button', null, 'Tentar de novo')
       botao.type = 'button'
