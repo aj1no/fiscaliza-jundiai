@@ -1,0 +1,8 @@
+**
+!.dockerignore
+!Dockerfile
+!site.zip
+!extract.py
+!nginx.conf.template
+!railway.json
+!.railwayignore

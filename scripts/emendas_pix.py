@@ -24,6 +24,8 @@ def collect(folder):
             if page>1:url+='&pagina='+str(page)
             path=folder/(hashlib.sha256(url.encode()).hexdigest()+'.json')
             if not path.exists():
+                from modo_coleta import antes_de_baixar
+                antes_de_baixar(path)
                 with urllib.request.urlopen(url,timeout=25) as response:raw=response.read()
                 json.loads(raw)
                 path.write_bytes(raw)

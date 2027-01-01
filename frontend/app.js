@@ -20,8 +20,9 @@ const SOURCES = [
 ];
 
 const state = {
-    activeTab: ['#gestao','#planos','#planejamento','#repasses','#emendas'].includes(location.hash) ? 'gestao' : ['#fontes','#documentos'].includes(location.hash) ? 'documentos' : ['#vereadores','#comparar'].includes(location.hash) ? 'camara' : 'prefeitura',
+    activeTab: ['#gestao','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash) ? 'gestao' : ['#fontes','#documentos'].includes(location.hash) ? 'documentos' : ['#vereadores','#comparar'].includes(location.hash) ? 'camara' : 'prefeitura',
     selectedFinanceYear: null,
+    councilYear: null,
 };
 
 function getElement(id) {
@@ -34,72 +35,38 @@ async function fetchAvailableYears() {
         fetchJson(`${API_URL}/analytics/camara/anos-disponiveis`),
     ]);
 
-    const prefeituraYears = prefeituraResult.status === 'fulfilled'
-        ? (Array.isArray(prefeituraResult.value?.anos) ? prefeituraResult.value.anos : [])
-        : [];
-    const camaraYears = camaraResult.status === 'fulfilled'
-        ? (Array.isArray(camaraResult.value?.anos) ? camaraResult.value.anos : [])
-        : [];
-
-    const years = Array.from(new Set([
-        ...prefeituraYears.map(Number),
-        ...camaraYears.map(Number),
-    ].filter((year) => Number.isInteger(year)))).sort((a, b) => a - b);
-
-    const prefeituraDefault = prefeituraResult.status === 'fulfilled'
-        ? Number(prefeituraResult.value?.ano_padrao)
-        : null;
-    const camaraDefault = camaraResult.status === 'fulfilled'
-        ? Number(camaraResult.value?.ano_padrao)
-        : null;
-
-    let defaultYear = Number.isInteger(prefeituraDefault) && years.includes(prefeituraDefault)
-        ? prefeituraDefault
-        : null;
-    if (!defaultYear && Number.isInteger(camaraDefault) && years.includes(camaraDefault)) {
-        defaultYear = camaraDefault;
+    function available(result, extra = []) {
+        const payload = result.status==='fulfilled' ? result.value : null;
+        const years = Array.isArray(payload?.anos) ? payload.anos.map(Number).filter(Number.isInteger) : [];
+        const list = [...new Set([...years,...extra])].sort((a,b)=>b-a);
+        const year = Number(payload?.ano_padrao);
+        return {list, current:list.includes(year) ? year : list[0] ?? null};
     }
-    if (!defaultYear && years.length) {
-        defaultYear = years[years.length - 1];
-    }
-
-    return { anos: years, ano_padrao: defaultYear };
+    return {
+        city: available(prefeituraResult, Array.from({length:22}, (_,i)=>2003+i)),
+        council: available(camaraResult, [2021,2022,2023,2024])
+    };
 }
 
 async function initializeFinanceYearSwitcher() {
     const select = getElement('finance-year-select');
     const camaraSelect = getElement('camara-finance-year-select');
     if (!select && !camaraSelect) return;
-
+    function fill(element, years, accounts) {
+        if (!element) return;
+        element.disabled = !years.list.length;
+        element.replaceChildren(...years.list.map(y=>new Option('Ano '+y,String(y),y===years.current,y===years.current)));
+        if (!years.list.length) {
+            element.add(new Option('Sem anos disponíveis',''));
+            accounts.empty(null);
+        }
+    }
     try {
-        const data = await fetchAvailableYears();
-        const anos = Array.isArray(data?.anos) ? data.anos : [];
-        const defaultYear = data?.ano_padrao ? Number(data.ano_padrao) : null;
-
-        if (anos.length === 0) {
-            select.innerHTML = '<option value="">Sem anos disponíveis</option>';
-            select.disabled = true;
-            if (camaraSelect) {
-                camaraSelect.innerHTML = '<option value="">Sem anos disponíveis</option>';
-                camaraSelect.disabled = true;
-            }
-            state.selectedFinanceYear = null;
-            cityAccounts.empty(null);
-            councilAccounts.empty(null);
-            return;
-        }
-
-        select.innerHTML = anos.map((y) => `
-            <option value="${y}" ${y === defaultYear ? 'selected' : ''}>Ano ${y}</option>
-        `).join('');
-        select.disabled = false;
-        if (camaraSelect) {
-            camaraSelect.innerHTML = anos.map((y) => `
-                <option value="${y}" ${y === defaultYear ? 'selected' : ''}>Ano ${y}</option>
-            `).join('');
-            camaraSelect.disabled = false;
-        }
-        state.selectedFinanceYear = defaultYear;
+        const {city,council} = await fetchAvailableYears();
+        fill(select, city, cityAccounts);
+        fill(camaraSelect, council, councilAccounts);
+        state.selectedFinanceYear = city.current;
+        state.councilYear = council.current;
     } catch (error) {
         console.error('Erro ao buscar anos disponíveis:', error);
         select.innerHTML = '<option value="">Sem anos disponíveis</option>';
@@ -247,7 +214,9 @@ async function loadFinancialSummary(year = state.selectedFinanceYear) {
     panel.setAttribute('aria-busy', 'true');
 
     try {
-        const gold = await fetchJson(`${API_URL}/analytics/gold/financeiro?ano=${targetYear}&include_legacy_fallback=false`);
+        const gold = targetYear>=2003 && targetYear<=2024
+            ? await window.cityArchive(targetYear)
+            : await fetchJson(`${API_URL}/analytics/gold/financeiro?ano=${targetYear}&include_legacy_fallback=false`);
         if (state.selectedFinanceYear !== targetYear) return;
         if (gold?.metadados?.dados_disponiveis === false) {
             cityAccounts.empty(targetYear);
@@ -262,7 +231,7 @@ async function loadFinancialSummary(year = state.selectedFinanceYear) {
     }
 }
 
-async function loadCamaraFinancialSummary(year = state.selectedFinanceYear) {
+async function loadCamaraFinancialSummary(year = state.councilYear) {
     if (!year) {
         councilAccounts.empty(null);
         return;
@@ -273,7 +242,7 @@ async function loadCamaraFinancialSummary(year = state.selectedFinanceYear) {
         camaraYearSelect.value = String(targetYear);
     }
 
-    const cached = readCamaraSummaryCache(targetYear);
+    const cached = targetYear < 2025 ? null : readCamaraSummaryCache(targetYear);
     const panel = getElement('council-finance');
     panel.setAttribute('aria-busy', String(!cached?.data));
     if (cached?.data) {
@@ -285,11 +254,11 @@ async function loadCamaraFinancialSummary(year = state.selectedFinanceYear) {
     }
 
     try {
-        const summary = await fetchJson(
+        const summary = targetYear >= 2021 && targetYear < 2025 ? await window.cityArchive(targetYear,true) : await fetchJson(
             `${API_URL}/analytics/camara/financeiro?ano=${targetYear}`,
             CAMARA_FETCH_TIMEOUT_MS,
         );
-        if (state.selectedFinanceYear !== targetYear) return;
+        if (state.councilYear !== targetYear) return;
         const revenue = numberOrNull(summary?.receita?.total_arrecadado);
         const paid = numberOrNull(summary?.despesa?.total_pago);
         const actionRows = Array.isArray(summary?.acoes) ? summary.acoes : [];
@@ -300,15 +269,15 @@ async function loadCamaraFinancialSummary(year = state.selectedFinanceYear) {
             return;
         }
 
-        writeCamaraSummaryCache(targetYear, summary);
+        if (!summary.archive) { writeCamaraSummaryCache(targetYear, summary); }
         councilAccounts.render(summary);
     } catch (error) {
         console.error(error);
-        if (!cached?.data && state.selectedFinanceYear === targetYear) {
+        if (!cached?.data && state.councilYear === targetYear) {
             councilAccounts.empty(targetYear, true);
         }
     } finally {
-        if (state.selectedFinanceYear === targetYear) panel.removeAttribute('aria-busy');
+        if (state.councilYear === targetYear) panel.removeAttribute('aria-busy');
     }
 }
 
@@ -767,8 +736,8 @@ function switchTab(tabId) {
         item.classList.toggle('active', item.dataset.tabPanel === tabId);
     });
 
-    if (tabId === 'camara' && !getElement('council-finance').hidden && state.selectedFinanceYear && getElement('council-finance').getAttribute('aria-busy') !== 'true') {
-        loadCamaraFinancialSummary(state.selectedFinanceYear);
+    if (tabId === 'camara' && !getElement('council-finance').hidden && state.councilYear && getElement('council-finance').getAttribute('aria-busy') !== 'true') {
+        loadCamaraFinancialSummary(state.councilYear);
     }
 }
 
@@ -788,18 +757,21 @@ function verificationRows(now = Date.now()) {
             : !valid ? 'Revisão pendente' : age > 48*3600000 ? 'Atualização pendente' : 'Conferência recente';
         return {name, stamp, status, note, pending:status!=='Conferência recente'};
     }
+    const attempts = typeof pendingCollections === 'undefined' ? {} : pendingCollections;
     const rows = [
-        row('Contas da Prefeitura e da Câmara',finance?.time,finance?.status==='ok',
+        row('Contas da Prefeitura e da Câmara',attempts.finance || finance?.time,!attempts.finance && finance?.status==='ok',
             'A conferência compara as receitas e os pagamentos com o Portal da Transparência.'),
-        row('Documentos e atuação parlamentar',records?.time,records?.ok && audit?.documents && audit?.legislature,
-            'A conferência cobre os campos indicados nas fichas. Projetos e pedidos vão até 24/12/2026.'),
+        row('Documentos do Portal da Transparência',attempts.records || records?.time,!attempts.records && records?.ok && audit?.documents && audit?.legislature,
+            'A conferência cobre os campos indicados nas fichas.'),
+        row('Atuação parlamentar',audit?.parliamentChecked || audit?.localChecked || records?.time,!audit?.parliamentChecked && records?.ok && audit?.legislature,
+            (audit?.parliamentChecked ? 'A fonte não respondeu à coleta. Mantivemos a última verificação bem-sucedida. ' : '')+'Projetos e pedidos vão até 24/12/2026.'),
         row('Emendas Pix',pix?.date,!transfers?.pixPending && pix?.items?.length,
             'O Transferegov informa os planos e as movimentações. Crédito em conta e entrega são etapas diferentes.')
     ];
     for(const [key,name] of [['city','Receitas de transferências'],['sp','Emendas estaduais']]){
         const groups=['2025','2026'].map(y=>transfers?.[key+y]);
         const dates=groups.map(g=>g?.date?.split('/').reverse().join('-')||'').sort();
-        rows.push(row(name,dates[0] && dates[0]+'T00:00:00-03:00',groups.every(g=>g?.rows && !g.pending),
+        rows.push(row(name,dates[0] && dates[0]+'T00:00:00-03:00',groups.every(g=>g?.rows?.length && !g.pending),
             'Exercícios de 2025 e 2026. Mostramos a coleta mais antiga dos dois anos.'));
     }
     return rows;
@@ -807,6 +779,16 @@ function verificationRows(now = Date.now()) {
 
 function refreshVerification() {
     const rows=verificationRows();
+    const review=document.getElementById('source-review');
+    const interrupted=typeof pendingCollections!=='undefined' && Object.keys(pendingCollections).length>0;
+    const released=typeof packagedReview==='string' && packagedReview;
+    review.hidden=false;
+    review.textContent=interrupted
+        ? 'Há uma coleta em andamento ou interrompida. Os números podem ser da consulta anterior.'
+        : released
+        ? 'Em '+new Date(released).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})+
+          ', refizemos os cálculos das contas e dos repasses e conferimos os registros com os arquivos guardados. Esta versão não acompanha mudanças em tempo real.'
+        : 'Prévia local. As datas abaixo indicam as consultas de cada fonte. A conferência final ocorre ao preparar a publicação.';
     const delayed=rows.filter(r=>r.pending);
     const banner=document.getElementById('data-notice');
     banner.hidden=!delayed.length;
@@ -829,7 +811,7 @@ function refreshVerification() {
     const last=press?.last?.split('-').reverse().join('/');
     document.getElementById('check-period').textContent='Imprensa Oficial · '+(last?'última edição pesquisada em '+last:'período indisponível')+
         (typeof repassesDados==='undefined'||repassesDados.pressPending?' · cruzamento pendente':'')+
-        '. As entidades têm períodos próprios, indicados em cada ficha. O balanço de propostas é uma revisão manual.';
+        '. Cada entidade tem seu próprio período. Meses sem registros não significam gasto zero. Os temas, resumos e vínculos entre promessas e entregas são interpretações do Fiscaliza.';
     const heading=document.getElementById('check-heading');
     heading.textContent=delayed.length?'Consultas pendentes · '+delayed.length+' de '+rows.length:'Datas e critérios de conferência';
 }
@@ -859,8 +841,9 @@ function bindEvents() {
                 ? when + (ok ? ' · concluída' : ' · com pendências')
                 : 'sem registro de conferência');
         }
-        showCheck('about-finance', 'Contas', finance, finance?.status === 'ok');
-        showCheck('about-records', 'Documentos e vereadores', records, records?.ok === true);
+        const pending = typeof pendingCollections==='undefined' ? {} : pendingCollections;
+        showCheck('about-finance', 'Contas', pending.finance ? {time:pending.finance} : finance, !pending.finance && finance?.status === 'ok');
+        showCheck('about-records', 'Documentos do Portal', pending.records ? {time:pending.records} : records, !pending.records && records?.ok === true);
         getElement('project').showModal();
     });
     refreshVerification();
@@ -907,27 +890,13 @@ function bindEvents() {
         switchTab(button.dataset.tab);
         requestAnimationFrame(()=>scrollToTab(button.dataset.tab));
     });
-    const onYearChange = async (event) => {
-        const year = Number(event.target.value);
-        if (!Number.isInteger(year) || year === state.selectedFinanceYear) return;
-
-        state.selectedFinanceYear = year;
-        getElement('council-finance').removeAttribute('aria-busy');
-        const mainYearSelect = getElement('finance-year-select');
-        const camaraYearSelect = getElement('camara-finance-year-select');
-        if (mainYearSelect && mainYearSelect.value !== String(year)) {
-            mainYearSelect.value = String(year);
-        }
-        if (camaraYearSelect && camaraYearSelect.value !== String(year)) {
-            camaraYearSelect.value = String(year);
-        }
-        await Promise.all([
-            loadFinancialSummary(year),
-            state.activeTab === 'camara' && !getElement('council-finance').hidden && loadCamaraFinancialSummary(year),
-        ]);
-    };
-    getElement('finance-year-select')?.addEventListener('change', onYearChange);
-    getElement('camara-finance-year-select')?.addEventListener('change', onYearChange);
+    getElement('finance-year-select')?.addEventListener('change', event => {
+        loadFinancialSummary(Number(event.target.value));
+    });
+    getElement('camara-finance-year-select')?.addEventListener('change', event => {
+        state.councilYear = Number(event.target.value);
+        loadCamaraFinancialSummary();
+    });
     documentBrowser.bind();
     setupCouncilMembers();
 }
@@ -940,7 +909,7 @@ async function initApp() {
     if (state.selectedFinanceYear) {
         await Promise.all([
             loadFinancialSummary(state.selectedFinanceYear),
-            state.activeTab === 'camara' && !getElement('council-finance').hidden && loadCamaraFinancialSummary(state.selectedFinanceYear)
+            state.activeTab === 'camara' && !getElement('council-finance').hidden && loadCamaraFinancialSummary(state.councilYear)
         ]);
     }
 }

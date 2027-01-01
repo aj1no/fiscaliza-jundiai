@@ -25,7 +25,7 @@ function setupCouncilMembers() {
     const activity = councilActivity;
     const audit = typeof recordAudit === 'undefined' ? null : recordAudit.mandate;
     const verification = key => audit?.[key]
-        ? 'Conferido em ' + new Date(audit.time).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}) + '.'
+        ? 'Conferido em ' + new Date(audit.parliamentChecked || audit.time).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'}) + '.'
         : 'Conferência pendente. Os dados exibidos são da coleta anterior.';
     const {sessions, votes, requests, districts, details} = activity;
     const alpha = [...councilMembers].sort((a,b) => a.name.localeCompare(b.name,'pt-BR'));
@@ -252,7 +252,7 @@ function setupCouncilMembers() {
     }
     function overview(){
         const total=sum(s=>s.bills);
-        body.innerHTML=intro('19 vereadores · 1º de janeiro de 2025 a 24 de dezembro de 2026')+
+        el('panorama-summary').innerHTML=intro('19 vereadores · 1º de janeiro de 2025 a 24 de dezembro de 2026')+
             `<div class="overview-top"><div><strong>${total}</strong>projetos em primeira autoria</div><div><strong>${sum(s=>s.law)}</strong>com lei vinculada</div><div><strong>${percentage(sum(s=>s.attendance)/alpha.length)}</strong>de presença nas aberturas</div></div>
             <h3>O que foi proposto?</h3>${composition(allBills,false)}
             ${intro('Cada proposta entra uma vez. A lei vinculada indica um registro oficial. A execução precisa ser verificada separadamente.')}
@@ -380,10 +380,28 @@ function setupCouncilMembers() {
             ${more('Receitas de campanha em 2024',Object.entries(d.funds).map(([s,n])=>line(s,money(n))).join('')+line('Total declarado',money(Object.values(d.funds).reduce((a,b)=>a+b,0)))+intro('Inclui valores estimados em dinheiro. Os recursos são da campanha eleitoral.')+link('https://dadosabertos.tse.jus.br/dataset/prestacao-de-contas-eleitorais-2024','Prestação de contas no TSE'))}`;
     }
     function openTool(name,start){
-        el('tool-title').textContent={compare:'Comparar vereadores',overview:'Panorama da Câmara',map:'No meu bairro'}[name];
-        if(name==='compare')compare(start);
-        if(name==='overview')overview();
-        if(name==='map')neighborhood();
+        const menu = el('panorama-menu');
+        const summary = el('panorama-summary');
+        menu.hidden = name === 'map';
+        el('tool-title').textContent = menu.hidden ? 'No meu bairro' : 'Panorama da Câmara';
+        if (menu.hidden) {
+            summary.hidden = true;
+            body.hidden = false;
+            neighborhood();
+        } else {
+            overview();
+            body.replaceChildren();
+            const buttons = menu.querySelectorAll('button');
+            function showPanel(id) {
+                summary.hidden = id !== summary.id;
+                body.hidden = id !== body.id;
+                buttons.forEach(b => b.setAttribute('aria-pressed', String(b.getAttribute('aria-controls') === id)));
+                if (!body.hidden && !body.firstChild) compare(start);
+                tool.scrollTop = 0;
+            }
+            buttons.forEach(b => b.onclick = () => showPanel(b.getAttribute('aria-controls')));
+            showPanel(name === 'compare' ? body.id : summary.id);
+        }
         tool.showModal();
         tool.scrollTop=0;
     }
@@ -409,13 +427,43 @@ function setupCouncilMembers() {
             .map(p => ({...p, role: ''}))
             .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'));
         members = [...directors, ...others];
-        document.querySelectorAll('.board-switch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.board === years)));
+        el('board-period').value = years;
         el('board-title').textContent = latest && beforeTerm ? 'Mesa Diretora eleita' : 'Mesa Diretora';
         el('board-note').textContent = latest
             ? (beforeTerm ? 'Posse em 1º de janeiro de 2027. Até lá, Edicarlos Vieira preside a Câmara.' : 'Mandato de 1º de janeiro de 2027 a 31 de dezembro de 2028.')
             : 'Mandato de 1º de janeiro de 2025 a 31 de dezembro de 2026.';
         el('board-note').textContent += ' '+verification(latest?'election':'board');
         cards();
+    }
+
+    // Identificador parlamentar do SAPL. A composição coletiva não cria novas cadeiras.
+    const collective = p => p.id === 276 ? {
+        name: 'Coletivo Cardume',
+        members: [
+            {name:'Patrícia Torricelli', photo:'vereadores/cardume-patricia.jpg', key:'patricia'},
+            {name:'Carol Lemos', photo:'vereadores/cardume-carol.jpg', key:'carol'}
+        ],
+        source: 'https://tribunadejundiai.com.br/mais/entrevistao/mandato-coletivo-jundiai-cardume/'
+    } : null;
+
+    function collectiveInfo(p, compact = false) {
+        const team = collective(p);
+        if (!team) return '';
+        const photo = member => `<span class="collective-photo ${member.key}"><img loading="lazy" src="${member.photo}" alt="" width="72" height="72"></span>`;
+        if (compact) return `<span class="collective-line"><b>Mandato coletivo</b>
+            <span class="collective-mini">${team.members.map(photo).join('')}
+            <span>Covereadoras · ${team.members.map(m=>esc(m.name)).join(' e ')}</span></span></span>`;
+        return `<section class="bill-example collective-info">
+            <h3>${esc(team.name)}</h3>
+            <div class="collective-pair">${team.members.map(m=>`<div>${photo(m)}
+                <strong>${esc(m.name)}</strong><small>Covereadora</small></div>`).join('')}</div>
+            <p>Patrícia e Carol participam das decisões do mandato com Henrique Parra.</p>
+            <details><summary>Como funciona o mandato coletivo?</summary>
+                <p>Segundo o Cardume, o grupo discute as propostas e toma decisões por consenso. Henrique do Cardume ocupa a cadeira na Câmara. Os votos e as autorias que aparecem aqui seguem os registros da Câmara em nome dele.</p>
+                ${link(team.source,'Entrevista com o coletivo')} · ${link(profile(p),'Ficha na Câmara')}
+                <small class="collective-credit">Fotos das covereadoras · Arquivo pessoal / Movimento Cardume, via Tribuna de Jundiaí.</small>
+            </details>
+        </section>`;
     }
 
     function card(p) {
@@ -427,6 +475,7 @@ function setupCouncilMembers() {
                 <strong>${esc(p.name)}</strong>
                 <span class="party">${esc(p.party)}</span>
             </span>
+            ${collectiveInfo(p, true)}
             ${lead ? `<span class="president-note"><b>Uma das propostas</b>${esc(p.summary)}</span>` : ''}
             <span class="member-numbers">
                 <span><b>${p.bills.length}</b>Projetos</span>
@@ -438,16 +487,12 @@ function setupCouncilMembers() {
     }
 
     function cards() {
-        const term = normalize(el('find-member').value.trim());
-        const visible = members.filter(p => normalize(p.name + ' ' + p.full).includes(term) || normalize(p.party).startsWith(term));
         const section = (title, list) => list.length ? `<section class="member-group">
-            ${title ? `<h3>${title}<span>${list.length}</span></h3>` : ''}
+            ${title ? `<h3>${esc(title)}<span>${list.length}</span></h3>` : ''}
             <div class="member-grid">${list.map(card).join('')}</div>
         </section>` : '';
-        el('member-cards').innerHTML = section('', visible.filter(p => p.role))
-            + section('Demais vereadores', visible.filter(p => !p.role));
-        el('member-total').textContent = !visible.length ? 'Nenhum vereador encontrado. Tente outro nome ou partido.'
-            : term ? visible.length + (visible.length === 1 ? ' perfil encontrado' : ' perfis encontrados') : '';
+        el('member-cards').innerHTML = section('', members.filter(p => p.role))
+            + section('Demais vereadores', members.filter(p => !p.role));
     }
 
     function composition(bills, interactive) {
@@ -471,6 +516,7 @@ function setupCouncilMembers() {
         const total = current.bills.length;
         const example = current.bills.find(b => b.id === current.example);
         content.innerHTML = `
+            ${collectiveInfo(current)}
             <div class="member-stats">
                 <button type="button" data-kind="all"><strong>${total}</strong>Primeira autoria</button>
                 <button type="button" data-kind="co"><strong>${current.co.length}</strong>Coautorias</button>
@@ -564,6 +610,7 @@ function setupCouncilMembers() {
         const committee = c => `<li><b>${esc(c.name)}</b><br>${esc(c.role)} · ${esc(c.seat)}${c.start ? ' · Desde ' + c.start.split('-').reverse().join('/') : ''}</li>`;
         content.innerHTML = `<h3>Dados do mandato</h3>
             <p>${esc(p.full)} · ${esc(p.party)}<br>${Number(p.votes).toLocaleString('pt-BR')} votos na eleição de 2024</p>
+            ${collectiveInfo(p)}
             ${history(p)}
             <h3>Contato do gabinete</h3>
             <p><a href="mailto:${esc(p.email)}">${esc(p.email)}</a><br><a href="tel:+55${p.phone.replace(/\D/g,'')}">${esc(p.phone)}</a></p>
@@ -637,17 +684,77 @@ function setupCouncilMembers() {
     }
     el('method-kinds').innerHTML = [1,2,3,0,4].map(i => `<p>${dot(i)}<b>${kinds[i]}.</b> ${descriptions[i]}</p>`).join('');
     document.querySelector('.how-count').addEventListener('click', showMethod);
-    el('find-member').addEventListener('input', cards);
     document.querySelectorAll('.council-menu button').forEach(btn => btn.addEventListener('click', () => {
         const show = btn.getAttribute('aria-controls') === 'members';
         if (btn.getAttribute('aria-pressed') === 'true') return;
         el('members').hidden = !show;
         finance.hidden = show;
         document.querySelectorAll('.council-menu button').forEach(b => b.setAttribute('aria-pressed', String(btn === b)));
-        if (!show && state.selectedFinanceYear && finance.getAttribute('aria-busy') !== 'true') {
+        if (!show && state.councilYear && finance.getAttribute('aria-busy') !== 'true') {
             loadCamaraFinancialSummary();
         }
     }));
-    document.querySelectorAll('.board-switch button').forEach(b => b.addEventListener('click', () => selectBoard(b.dataset.board)));
-    selectBoard('2027–2028');
+    const legislature = el('legislature');
+    const past = el('past-members');
+    const photoRoot = new URL('legislaturas/', document.baseURI);
+    const offlinePhotos = null;
+    let request;
+    function loadCouncils(){
+        if (!request) request = new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            script.src='legislaturas.js';
+            script.onload=()=>window.pastCouncils ? resolve(window.pastCouncils) : reject();
+            script.onerror=()=>{script.remove();reject();};
+            document.head.append(script);
+        }).catch(error=>{request=null;throw error;});
+        return request;
+    }
+    async function selectLegislature(){
+        const id=legislature.value;
+        const currentTerm=id==='19';
+        el('members-title').textContent=currentTerm?'Quem representa você?':'Quem representou Jundiaí?';
+        el('current-members').hidden=!currentTerm;
+        el('past-directory').hidden=currentTerm;
+        if (currentTerm) {
+            past.replaceChildren();
+            return;
+        }
+        past.textContent='Carregando legislatura…';
+        try {
+            const {terms,people}=await loadCouncils();
+            if (legislature.value!==id) return;
+            const term=terms[id];
+            const date=s=>s.split('-').reverse().join('/');
+            const profile=([key,role])=>{
+                const [name,full,photo]=people[key];
+                const src=offlinePhotos ? offlinePhotos[key] : new URL(key+'.webp',photoRoot).href;
+                return `<a class="past-person" href="https://sapl.jundiai.sp.leg.br/consultas/parlamentar/parlamentar_mostrar_proc?cod_parlamentar=${key}" target="_blank" rel="noopener noreferrer">
+                    <span class="past-face">${photo?`<img loading="lazy" decoding="async" width="64" height="64" alt="" src="${esc(src)}">`:esc(name[0])}</span>
+                    <span><strong>${esc(name)}</strong>
+                    ${normalize(name)!==normalize(full)?`<small>${esc(full)}</small>`:''}
+                    ${role.includes('/')?'<small>Também consta como suplente</small>':''}</span>
+                    <span aria-hidden="true">↗</span></a>`;
+            };
+            const group=(title,role)=>{
+                const list=term.members.filter(([,r])=>r.startsWith(role))
+                    .sort(([a],[b])=>people[a][0].localeCompare(people[b][0],'pt-BR'));
+                return list.length ? `<section class="member-group"><h3>${title}<span>${list.length}</span></h3>
+                    <div class="member-grid">${list.map(profile).join('')}</div></section>` : '';
+            };
+            past.innerHTML=`<h3>${id}ª Legislatura</h3>
+                <p>${date(term.start)} a ${date(term.end)}</p>
+                <p>Abra um nome para consultar o perfil na Câmara. Cada pessoa aparece uma vez, mesmo que tenha assumido em mais de uma ocasião.</p>
+                ${group('Titulares','Titular')}${group('Suplentes','Suplente')}
+                <p class="member-sources">Nomes e fotos da Câmara Municipal de Jundiaí · Consulta em ${date(term.date)}. As fotos são do cadastro e podem ser de outra época.<br>
+                <a href="https://sapl.jundiai.sp.leg.br/consultas/parlamentar?num_legislatura_sel=${id}" target="_blank" rel="noopener noreferrer">Conferir legislatura na Câmara ↗</a></p>`;
+        } catch {
+            if (legislature.value!==id) return;
+            past.innerHTML='<p>Não foi possível abrir a legislatura.</p><button class="method-link" type="button">Tentar novamente</button>';
+            past.querySelector('button').onclick=selectLegislature;
+        }
+    }
+    legislature.addEventListener('change',selectLegislature);
+    selectLegislature();
+    el('board-period').addEventListener('change', event => selectBoard(event.target.value));
+    selectBoard(Date.now() < Date.parse('2027-01-01T00:00:00-03:00') ? '2025–2026' : '2027–2028');
 }

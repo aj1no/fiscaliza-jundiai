@@ -36,24 +36,43 @@ A [metodologia](docs/metodologia.md) explica os cálculos em centavos, a correç
 
 ## Para quem desenvolve
 
-O [site publicado](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website/public) é estático. A rotina de coleta e conferência roda separadamente. O [manifesto da publicação](https://fiscalizajundiai.com.br/conferencia.json) informa as consultas, a cobertura e os hashes dos arquivos.
+A branch **main** reúne o código do Fiscaliza Jundiaí, com a interface Niagara Rosada, os coletores, as verificações e a documentação. O painel usa HTML, CSS e JavaScript. O processamento dos dados usa Python e SQLite.
 
-| Referência | Conteúdo |
+| Onde consultar | Conteúdo |
 | --- | --- |
-| [deploy/website](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website) | Pacote validado servido pelo Railway. Pode ser atualizado automaticamente. |
-| [fiscaliza/niagara-rosada](https://github.com/aj1no/fiscaliza-jundiai/tree/fiscaliza/niagara-rosada) | Versão de referência do código Niagara, com rotinas de coleta e testes. Pode diferir da publicação atual. |
-| [main](https://github.com/aj1no/fiscaliza-jundiai/tree/main) | Apresentação do projeto e código da arquitetura original. As [instruções de execução da versão original](https://github.com/aj1no/fiscaliza-jundiai/blob/83b64512442a7a4999f1ad9f05ef7ebb3d87881d/README.pt-br.md#como-rodar) se aplicam a esse código. |
+| [Interface](frontend/) | Gráficos, navegação, perfis, histórico e documentos. |
+| [Backend](backend/) | API FastAPI, coleta e organização dos dados. |
+| [Rotinas](scripts/) | Conferência, comparação de exercícios, cruzamento de registros e geração dos arquivos estáticos. |
+| [Versão publicada](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website/public) | Arquivos entregues pelo Railway. O [manifesto](https://fiscalizajundiai.com.br/conferencia.json) identifica a versão e a cobertura das consultas. |
 
-### Abrir uma cópia do painel publicado
+### Testar o código atual com dados públicos
 
-Com Git e Python 3 instalados, execute em uma pasta de trabalho. A cópia usa os dados já publicados, sem exigir credenciais de coleta.
+Com Git e Python 3.11 ou superior, execute na raiz do repositório clonado. O primeiro comando baixa apenas a versão publicada mais recente dessa branch. A prévia usa o código local e os dados da publicação, sem acesso ao banco privado. A geração da prévia não publica nada.
 
 ```sh
-git clone --depth 1 --single-branch --branch deploy/website https://github.com/aj1no/fiscaliza-jundiai.git fiscaliza-painel
-cd fiscaliza-painel
-python -m http.server 8080 --bind 127.0.0.1 --directory public
+git fetch --depth=1 origin deploy/website:refs/remotes/origin/deploy/website
+python scripts/previa.py
+python -m http.server 8080 --bind 127.0.0.1 --directory build/previa
 ```
 
-Abra [localhost na porta 8080](http://127.0.0.1:8080/). Para encerrar, pressione Ctrl+C.
+Abra [a prévia na porta 8080](http://127.0.0.1:8080/). Para encerrar, pressione Ctrl+C. Após alterar a interface, gere a prévia novamente.
+
+### Executar os testes
+
+Em um ambiente virtual, instale as dependências e rode as duas suítes.
+
+```sh
+python -m pip install -r backend/requirements.txt
+python -m unittest discover -s scripts
+cd backend
+python -m unittest discover -s tests
+```
+
+### Publicação e histórico
+
+A [automação de testes](.github/workflows/ci.yml) verifica o código. A coleta de produção roda separadamente em ambiente privado, com as evidências originais e as credenciais de publicação. Só o pacote validado segue para a branch de distribuição. Uma mudança na main precisa ser incorporada à rotina de publicação para aparecer no site.
+
+- [Arquitetura e coleta local](docs/arquitetura.md) · [Conferência dos valores](docs/conferencia.md) · [Geração do pacote](docs/pre-publicacao.md)
+- [Histórico anterior à integração](https://github.com/aj1no/fiscaliza-jundiai/tree/6e04b96261b4e1e91623a70fe09a2ee05e09f2cf) · [Primeira versão pública Niagara](https://github.com/aj1no/fiscaliza-jundiai/tree/6cf88654822d9e18bead76533b871e5a0b7475ef)
 
 [Contribuições](CONTRIBUTING.md) · [Segurança](SECURITY.md) · [Licença MIT](LICENSE)

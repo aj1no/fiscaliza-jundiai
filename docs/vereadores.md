@@ -74,3 +74,9 @@ def classify(text):
 ## Como avaliar efeitos
 
 Cada exemplo inclui uma pergunta que pode ser verificada com registros de execução. Para avançar, associar a cada norma o órgão responsável, a data de implantação e uma evidência de entrega, como relatório de atendimento, contrato executado ou dados de cobertura. Para avaliar resultados, definir antes o indicador, período, linha de base, população atendida e comparação possível. Diferenciar ausência de informação de ausência de execução. Uma melhora observada após uma lei, isoladamente, não demonstra causalidade.
+
+## Mandato coletivo do Cardume
+
+A [entrevista com o Cardume](https://tribunadejundiai.com.br/mais/entrevistao/mandato-coletivo-jundiai-cardume/) identifica Patrícia Torricelli e Carol Lemos como covereadoras e descreve a tomada de decisões. Usamos os nomes públicos adotados pelo grupo. A identificação do coletivo é editorial e fica vinculada à [ficha de Henrique do Cardume no SAPL](https://sapl.jundiai.sp.leg.br/consultas/parlamentar/parlamentar_mostrar_proc?cod_parlamentar=276). As integrantes não geram novas cadeiras, votos ou autorias nas contagens. Revisar a composição quando houver mudanças no mandato.
+
+As imagens de [Patrícia Torricelli](https://tribunadejundiai.com.br/wp-content/uploads/2025/10/cardume-6-421x237.jpg) e [Carol Lemos](https://tribunadejundiai.com.br/wp-content/uploads/2025/10/cardume-7-421x237.jpg) são do arquivo pessoal do Movimento Cardume, conforme as legendas da entrevista da Tribuna de Jundiaí.

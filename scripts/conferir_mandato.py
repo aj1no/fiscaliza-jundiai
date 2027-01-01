@@ -32,6 +32,8 @@ def check(cache, frontend, plain, errors):
     def read(file,url,form=None):
         path=cache/file
         if not path.exists():
+            from modo_coleta import antes_de_baixar
+            antes_de_baixar(path)
             args=['curl.exe' if sys.platform=='win32' else 'curl','-fsSL','--max-time','30','--retry','1']
             raw=subprocess.check_output(args+(['-d',form] if form else [])+[url])
             path.write_bytes(raw)

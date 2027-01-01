@@ -26,6 +26,7 @@ function createAccounts(panelId) {
         });
     } else {
         template.querySelector('.council-budget').remove();
+        template.querySelector('.council-trend').remove();
     }
     template.querySelector('.issuer').textContent = issuer;
     template.querySelector('.city-source a').href = council
@@ -83,11 +84,13 @@ function createAccounts(panelId) {
         const totals = visible(despesas) ? payment(despesas) : unavailable;
         const income = visible(receitas) ? rankingValue(receitas, 'valor_arrecadado_coletado', 'total_arrecadado') : null;
         const budget = council && visible(despesas) ? numberOrNull(despesas.dotacao) : null;
-        const rows = (Array.isArray(items) ? items : []).map(row => {
+        const allRows = (Array.isArray(items) ? items : []).map(row => {
             const title = String((council ? row.descricao : row.secretaria) || 'Sem identificação');
             const name = council ? councilCategory(title) : areaName(title);
-            return { ...(visible(row) ? payment(row) : unavailable), title, name, url: row.url_origem };
+            return { ...(visible(row) ? payment(row) : unavailable), title, name, allocation:numberOrNull(row.dotacao), url: row.url_origem };
         }).sort((a, b) => (b.paid ?? -Infinity) - (a.paid ?? -Infinity));
+        const inactive = r => council && r.paid===0 && r.booked===0 && r.checked===0;
+        const rows = allRows.filter(r => !inactive(r));
         const cents = n => Math.round(n * 100);
         const split = despesas.status_reconciliacao !== 'divergente' && totals.paid > 0 && rows.length > 0
             && rows.every(r => r.paid !== null && r.paid >= 0)
@@ -99,8 +102,9 @@ function createAccounts(panelId) {
                 paid: rest.reduce((sum, r) => sum + cents(r.paid), 0) / 100 });
         }
         return { year: Number(payload.ano) || state.selectedFinanceYear,
+            archive: payload.archive,
             declaredConflict: [receitas,despesas,metadados].some(r=>r.status_reconciliacao==='divergente'),
-            date: council ? metadados.data_ultima_coleta : metadados.gerado_em, budget, income, totals, rows, groups, split,
+            date: council ? metadados.data_ultima_coleta : metadados.gerado_em, budget, income, totals, allRows, rows, groups, split,
             incomeConfirmed: income !== null && confirmed(receitas), paymentsConfirmed: totals.paid !== null && confirmed(despesas) };
     }
 
@@ -115,18 +119,44 @@ function createAccounts(panelId) {
         el('finance-expense-note').textContent = totals.paid === null ? 'Não há um valor seguro para mostrar.'
             : paymentsConfirmed ? 'Total confirmado pela ' + issuer + '.'
                 : data.split && rows.length > 1 ? 'Valor parcial dos pagamentos de ' + rows.length + ' ' + category + 's.' : 'Valor parcial dos pagamentos registrados.';
+        if(data.year>=2027 && paymentsConfirmed) el('finance-expense-note').textContent = 'As somas por área e por ação coincidem no portal.';
         el('city-limit').textContent = incomeConfirmed && paymentsConfirmed
             ? 'Valores do Portal da Transparência da ' + issuer + ' de Jundiaí.'
             : 'Com dados parciais, ainda não dá para saber se sobrou dinheiro em caixa.';
+        if (council) {
+            root.querySelector('.finance-revenue h3').textContent = data.archive?.statement ? 'Quanto recebeu em repasses?' : 'Quanto entrou?';
+            el('budget-title').textContent = data.archive ? 'Quanto a Câmara podia gastar?' : 'Quanto a Câmara pode gastar?';
+            const link = root.querySelector('.city-source a');
+            link.href = data.archive?.statement ? data.archive.paid.url : 'https://transparencia.jundiai.sp.leg.br/';
+            link.textContent = data.archive?.statement ? 'Abrir balanço da Câmara ↗' : 'Consultar o Portal da Transparência ↗';
+        }
+        if (council && data.archive) {
+            const pdf = data.archive.statement;
+            el('finance-revenue-note').textContent = pdf ? 'Transferências financeiras recebidas pela Câmara.' : 'Total geral das receitas, incluindo entradas extraorçamentárias.';
+            el('finance-expense-note').textContent = pdf ? 'Despesas pagas segundo o balanço orçamentário.' : 'Pagamentos conferidos com a soma das ações.';
+            el('city-limit').textContent = 'Valores originais de '+data.year+', sem correção pela inflação. '+(pdf
+                ? 'O balanço mostra pagamentos por grupo de despesa. Os repasses não incluem as demais entradas que aparecem no total de receitas a partir de 2023.'
+                : 'O total pago confere com a soma das ações do mesmo portal.');
+        } else if (data.archive) {
+            el('finance-revenue-note').textContent = 'Receita orçamentária registrada pela Prefeitura.';
+            el('finance-expense-note').textContent = 'Soma dos pagamentos de ' + rows.length + ' áreas.';
+            const {byAction, totals} = data.archive.paid;
+            const stage = {paid:'pagamentos',booked:'empenhos',checked:'liquidações',budget:'dotação orçamentária'};
+            const note = byAction.differences.filter(k=>k!=='budget').map(k=>'Diferença de '+formatMoney(Math.abs(totals[k]-byAction.totals[k])/100)+' em '+stage[k]+' entre as consultas por área e por ação.').join(' ');
+            el('city-limit').textContent = (note ? note+' Usamos a soma por área. ' : 'Os pagamentos por área e por ação somam o mesmo valor no Portal. ')+'Valores originais de '+data.year+', sem correção pela inflação.';
+        }
         el('exact-values').textContent = exact ? 'Ver valores resumidos' : 'Ver valores exatos';
         el('exact-values').setAttribute('aria-pressed', String(exact));
         for (const [id,partial] of [['finance-revenue-note',!incomeConfirmed],['finance-expense-note',!paymentsConfirmed]]) {
             const badge=document.createElement('span');
             badge.className='seal '+(partial?'partial':'pass');
-            badge.textContent=partial?'Parcial':'Conferido';
+            if (data.archive) {
+                badge.className='seal partial';
+                badge.textContent=!council && id==='finance-expense-note' && data.archive.paid.byAction.differences.some(k=>k!=='budget') ? 'Divergência' : 'Histórico';
+            } else badge.textContent=partial?'Parcial':'Conferido';
             el(id).prepend(badge);
         }
-        if (transparency.last && transparency.last.status!=='ok') {
+        if (!data.archive && transparency.last && transparency.last.status!=='ok') {
             el('city-limit').textContent='A última atualização falhou. Estes valores são da coleta anterior.';
         }
         root.classList.toggle('city-exact', exact);
@@ -138,6 +168,15 @@ function createAccounts(panelId) {
         section.hidden = budget === null;
         if (section.hidden) return;
         el('budget-limit').textContent = formatMoney(budget);
+        const idle = data.allRows.filter(r => !data.rows.includes(r) && r.allocation > 0);
+        const note = el('unused-budget');
+        note.hidden = idle.length===0;
+        note.replaceChildren(...idle.map(r => {
+            const p = document.createElement('p');
+            const name = r.title.toLocaleLowerCase('pt-BR');
+            p.textContent = name[0].toUpperCase()+name.slice(1)+' · '+formatMoney(r.allocation)+' autorizados e '+formatMoney(r.paid)+' pagos. Essa ação fica fora do gráfico de pagamentos.';
+            return p;
+        }));
         const bar = section.querySelector('.budget-paid');
         bar.hidden = !(budget > 0 && totals.paid !== null && totals.paid >= 0 && totals.paid <= budget);
         if (bar.hidden) return;
@@ -362,8 +401,21 @@ function createAccounts(panelId) {
 
     function receipt(kind, row) {
         const revenue=kind==='revenue';
-        const evidence=typeof portalCheck==='undefined' ? null : portalCheck[(council?'camara':'PMJ')+data.year];
+        const evidence=data.archive ?? (typeof portalCheck==='undefined' ? null : portalCheck[(council?'camara':'PMJ')+data.year]);
         const source=row && council ? evidence?.actions : evidence?.[kind];
+        if (council && evidence?.statement) {
+            const label = revenue ? 'Transferências Financeiras Recebidas (II)' : row?.title || 'TOTAL (XIV)';
+            const amount = revenue ? data.income : row ? row.paid : data.totals.paid;
+            const location = revenue ? 'Página 1 · Balanço financeiro · Exercício atual' : 'Página 2 · Balanço orçamentário · Despesas pagas';
+            return `<section class="proof">
+                <h3>${revenue?'Repasses recebidos':'Despesas pagas'}</h3>
+                <strong>${formatMoney(amount)}</strong>
+                <p>${location}</p><p>Procure a linha “${escapeHtml(label)}”.</p>
+                ${!revenue && !row ? '<p>Somamos pessoal e encargos sociais, outras despesas correntes e investimentos. O resultado confere com o total pago.</p>' : ''}
+                <a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">Abrir balanço de ${data.year} (PDF) ↗</a>
+                <details><summary>Identificação do arquivo</summary><p>SHA-256</p><code>${source.sha256}</code></details>
+            </section>`;
+        }
         const entries=source?.rows || [];
         const found=row ? entries.filter(r=>r.label===row.title) : [];
         const value=row ? row.paid : revenue ? data.income : data.totals.paid;
@@ -377,16 +429,23 @@ function createAccounts(panelId) {
             council?'CÂMARA MUNICIPAL':'Todas as secretarias');
         const summed=!row&&!council&&!revenue;
         const title=revenue?'Quanto entrou':row?'Pagamento da área':'Quanto foi pago';
-        const status=diff===null?'Sem comparação disponível':diff!==0?'Valores diferentes':summed?'Soma confere':'Valor confere';
+        const status=summed && data.archive && source.byAction.differences.includes('paid')?'Consultas divergentes':diff===null?'Sem comparação disponível':diff!==0?'Valores diferentes':summed?'Soma confere':'Valor confere';
         const when=source ? new Date(source.time).toLocaleString('pt-BR',{timeZone:'America/Sao_Paulo'}) : '';
         const cash=n=>n==null?'Indisponível':formatMoney(n/100);
         const field=(name,v)=>`<div class="proof-row"><span>${name}</span><b>${escapeHtml(v)}</b></div>`;
         return `<section class="proof">
             <h3>${title}</h3>
-            <strong class="proof-state ${diff===0?'matched':''}">${status}</strong>
+            <strong class="proof-state ${diff===0 && status!=='Consultas divergentes'?'matched':''}">${status}</strong>
             ${field('Painel',value==null?'Indisponível':formatMoney(value))}
             ${field(summed?'Soma das linhas do portal':'Linha do portal',cash(reference))}
-            ${field('Diferença absoluta',cash(diff===null?null:Math.abs(diff)))}
+            ${summed && data.archive && diff===0 ? '' : field('Diferença absoluta',cash(diff===null?null:Math.abs(diff)))}
+            ${summed && data.archive ? `${field('Por ação no Portal',cash(source.byAction.totals.paid))}
+                ${field('Diferença entre consultas',cash(Math.abs(reference-source.byAction.totals.paid)))}
+                ${source.byAction.differences.includes('budget') ? `<p>A dotação orçamentária diverge entre consultas. Essa diferença não entra no total pago.</p>
+                    ${field('Dotação por área',cash(source.totals.budget))}
+                    ${field('Dotação por ação',cash(source.byAction.totals.budget))}
+                    ${field('Diferença na dotação',cash(Math.abs(source.totals.budget-source.byAction.totals.budget)))}` : ''}
+                <a target="_blank" rel="noopener noreferrer" href="${escapeHtml(source.byAction.url)}">Ver as ${source.byAction.count} ações no Portal ↗</a>` : ''}
             ${diff!==null&&diff!==0?'<p>Confira as datas das duas consultas antes de interpretar a diferença.</p>':''}
             <p>${summed?'Somamos a coluna “Pago” de cada secretaria, em centavos. A soma não confirma que o portal publicou todas as despesas.':revenue?(council?'A Câmara usa o total geral, incluindo receitas extraorçamentárias.':'A Prefeitura usa a receita orçamentária, sem os valores extraorçamentários.'):'Usamos somente a coluna “Pago”. Valores empenhados e liquidados não são somados a ela.'}</p>
             ${summed&&entries.length?`<details><summary>Ver a soma das ${entries.length} secretarias</summary>${entries.map(r=>field(escapeHtml(r.label),cash(r.paid))).join('')}</details>`:''}
@@ -426,6 +485,43 @@ function createAccounts(panelId) {
         areaDialog.scrollTop = 0;
     }
 
+    function showPeriod() {
+        const now = Number(new Intl.DateTimeFormat('pt-BR',{year:'numeric',timeZone:'America/Sao_Paulo'}).format(new Date()));
+        const org = council ? 'camara' : 'PMJ';
+        const last = transparency.last;
+        const latest = Number(el('finance-year-select')?.options[0]?.value);
+        const status = el('year-status');
+        status.hidden = data.year !== latest || now < 2027;
+        const box = el('period-check');
+        box.hidden = true;
+        if (status.hidden) return;
+        const current = data.year === now;
+        const review = last?.time?.startsWith(String(now)) && last?.pendingYears?.[org] === 'review';
+        status.textContent = current ? now + ' em andamento · Valores acumulados até a última consulta.'
+            : now + (review ? ' · Conferência pendente.' : ' · Aguardando publicação oficial.') + ' Mostramos as contas de ' + data.year + '.';
+        if (!current) return;
+        const periods = last?.periods?.[org+now];
+        if (!periods || periods.length !== 2) {
+            status.textContent += last?.time?.slice(5,7) === '01'
+                ? ' A comparação com janeiro do ano passado começa após o fim do mês.'
+                : ' Aguardando dados comparáveis do mesmo período.';
+            return;
+        }
+        const [before,after] = periods;
+        const month = new Intl.DateTimeFormat('pt-BR',{month:'long'}).format(new Date(2000,after.month-1,15));
+        const range = after.month === 1 ? 'janeiro' : 'janeiro a ' + month;
+        box.hidden = false;
+        box.querySelector('summary').textContent = 'Comparar ' + range + ' de ' + before.year + ' e ' + after.year;
+        const line = (key,title) => {
+            const a = before[key].value, b = after[key].value;
+            const change = a > 0 ? ((b-a)/a).toLocaleString('pt-BR',{style:'percent',signDisplay:'exceptZero',maximumFractionDigits:2}) : '';
+            return '<h3>'+title+' '+change+'</h3>'+periods.map(p =>
+                '<a target="_blank" rel="noopener noreferrer" href="'+escapeHtml(p[key].url)+'"><span>'+p.year+' ↗</span><strong>'+formatMoney(p[key].value/100)+'</strong></a>').join('');
+        };
+        box.querySelector('div').innerHTML = line('revenue','Receitas')+line('paid','Pagamentos')
+            +'<p>Mesmos meses encerrados nos dois anos, sem correção pela inflação. Toque no valor para consultar o portal.</p>';
+    }
+
     function render(payload) {
         const keepExpanded = data?.year === Number(payload.ano) && !el('city-others').hidden;
         data = readData(payload);
@@ -445,6 +541,7 @@ function createAccounts(panelId) {
         }
         el('finance-quality-warning').hidden = true;
         root.hidden = false;
+        showPeriod();
         summary();
         if (council) showBudget();
         chart.classList.remove('fan-open');
@@ -458,6 +555,11 @@ function createAccounts(panelId) {
         el('city-date').textContent = data.date && !isNaN(date)
             ? 'Dados consultados em ' + date.toLocaleDateString('pt-BR') : 'Dados de ' + data.year;
     }
+
+    // A aba pode continuar aberta durante a virada, mesmo com o celular bloqueado.
+    document.addEventListener('visibilitychange', () => {
+        if (data && !document.hidden) showPeriod();
+    });
 
     function empty(year, failed = false) {
         data = null;
@@ -688,7 +790,7 @@ const transparency = (function central(){
             ${Object.entries(labels).map(([kind,name])=>line(name,documents.filter(d=>d.kind===kind).reduce((s,d)=>s+d.count,0))).join('')}
             <p>Comparamos os dados de identificação e objeto nas licitações, fornecedor, empenho e valor nos contratos e valores por rubrica ou secretaria nas contas. Linhas repetidas com os mesmos campos entram uma vez.</p>`:offline}
             <h4>Atividade dos vereadores</h4>
-            ${l?`${chip('pass','Registros conferidos')} ${l.members} mandatos
+            ${l?`${recordAudit.parliamentChecked ? chip('error','Atualização pendente')+' Última consulta à Câmara em '+stamp(recordAudit.parliamentChecked)+'. Arquivos anteriores conferidos.' : chip('pass','Registros conferidos')+(recordAudit.localChecked?' Câmara consultada em '+stamp(recordAudit.localChecked)+'.':'')} ${l.members} mandatos
             ${line('Projetos em primeira autoria',l.bills)}${line('Coautorias',l.co)}
             ${line('Indicações e requerimentos',l.requests)}
             ${line('Chamadas de abertura',l.sessions)}${line('Listas nominais',l.votes)}
@@ -705,11 +807,11 @@ const transparency = (function central(){
             ${line('Adiantamentos em nome de vereador',m.advances?.count??'Pendente')}
             ${m.advances?`<p>Das ${m.advances.pages} prestações consultadas em 2025 e 2026, conferimos os valores das que identificam vereador como destinatário. Em cada uma, o utilizado mais o devolvido corresponde ao recebido.</p>`:''}`:offline}
             <p>${chip('partial','Revisão separada')} O custo total por gabinete, os resumos, os temas, a execução das leis e os dados eleitorais do TSE ficam fora desta verificação automática.</p>
-            <details><summary>Histórico dos registros</summary>${[...recordRuns].reverse().map(r=>`<p>${stamp(r.time)} · ${r.ok?'Conferência concluída':'Verificação pendente'} · ${r.added} inclusões e ${r.updated} atualizações no catálogo.</p>`).join('')}</details>`;
+            <details><summary>Histórico dos registros</summary>${[...recordRuns].reverse().map(r=>`<p>${stamp(r.time)} · ${r.parliamentChecked?'Câmara pendente · ':''}${r.ok?(r.parliamentChecked?'Catálogo conferido':'Conferência concluída'):'Verificação pendente'} · ${r.added} inclusões e ${r.updated} atualizações no catálogo.</p>`).join('')}</details>`;
 }
     function verify(data,council){
         const key=(council?'camara':'PMJ')+data.year;
-        const source=sources[key];
+        const source=data.archive ?? sources[key];
         const fields=['paid','checked','booked'];
         const value=x=>Number.isFinite(x)?Math.round(x*100):null;
         let status='ok';
@@ -717,15 +819,15 @@ const transparency = (function central(){
         else {
             const rows=(source.actions||source.paid).rows;
             const matched=new Set();
-            const rowMatches=data.rows.every(r=>{
+            const rowMatches=data.allRows.every(r=>{
                 const ref=rows.find(e=>e.label===r.title);
                 if(!ref||matched.has(r.title))return false;
                 matched.add(r.title);
-                return fields.every(f=>value(r[f])===ref[f]);
+                return (!council || value(r.allocation)===ref.budget) && fields.every(f=>value(r[f])===ref[f]);
             });
             if(!rowMatches || data.declaredConflict || value(data.income)!==source.revenue.value ||
                 (council && value(data.budget)!==source.paid.rows[0].budget) ||
-                rows.some(r=>!matched.has(r.label)&&fields.some(f=>r[f]!==0)) ||
+                rows.some(r=>!matched.has(r.label)) ||
                 fields.some(f=>value(data.totals[f])!==source.paid.rows.reduce((s,r)=>s+r[f],0) ||
                     value(data.totals[f])!==data.rows.reduce((s,r)=>s+value(r[f]),0))) status='diff';
         }
@@ -744,7 +846,8 @@ const transparency = (function central(){
                 <a href="${escapeHtml(ref.url)}" target="_blank" rel="noopener noreferrer">Consultar dados atuais (JSON) ↗</a></div>`;
             return `<details class="hub-year" ${key===order[0]?'open':''}><summary>${label(key)}</summary>
                 ${seen==='diff'?chip('error','Divergência no painel · publicação bloqueada'):seen==='missing'?chip('partial','Dados insuficientes no painel'):''}
-                ${detail('Pagamentos',s.paid,city?'Soma de '+lines.length+' secretarias, sem total independente':'Total da Câmara comparado às ações',city)}
+                ${detail('Pagamentos',s.paid,city?'Soma de '+lines.length+' secretarias'+(s.paid.byAction?' comparada a '+s.paid.byAction.count+' ações do mesmo portal':', sem total independente'):'Total da Câmara comparado às ações',city)}
+                ${city && s.paid.byAction ? `<a href="${escapeHtml(s.paid.byAction.url)}" target="_blank" rel="noopener">Conferir por ação da Prefeitura ↗</a>` : ''}
                 ${detail('Receitas',s.revenue,city?'Somente orçamentárias':'Total geral, incluindo extraorçamentárias',false)}
                 <details><summary>Linhas que compõem os pagamentos</summary>
                 ${lines.map(r=>`<div class="proof-row"><span>${escapeHtml(r.label)}</span><b>${money(r.paid)}</b></div>`).join('')}
@@ -764,8 +867,8 @@ const transparency = (function central(){
             <a class="hub-download" href="data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify({consultas:sources,historico:sourceHistory,registros:typeof recordAudit==='undefined'?null:recordAudit,verificacoes:typeof recordRuns==='undefined'?[]:recordRuns},null,2))}" download="conferencia-jundiai.json">Baixar referências e histórico (JSON) ↓</a>
             <details class="hub-year"><summary>Histórico de conferências</summary>
             ${[...sourceHistory].reverse().map(run=>`<div class="hub-entry"><b>${run.status==='initial'?'23 → 24/12/2026':stamp(run.time)}</b>
-                ${run.status==='offline'?'Fonte indisponível. Mantivemos a coleta anterior.':run.status==='blocked'?'Inconsistência. Atualização bloqueada.':run.changes.length?run.changes.map(c=>`<span>${label(c.key)} · ${c.mode==='paid'?'Pagamentos':'Receita'}<br>${money(c.before)} → ${money(c.after)}</span>`).join(''):'Totais de receita e pagamento sem alteração.'}</div>`).join('')||'Histórico indisponível.'}</details>
-            <details class="hub-year"><summary>Documentos e vereadores ${typeof recordAudit!=='undefined' && (!recordAudit.documents || !recordAudit.legislature)?chip('error','Revisão pendente'):''}</summary>
+                ${run.status==='offline'?'Fonte indisponível. Mantivemos a coleta anterior.':run.status==='blocked'?'Inconsistência. Atualização bloqueada.':run.changes.length?run.changes.map(c=>`<span>${label(c.key)} · ${({paid:'Pagamentos',revenue:'Receitas',booked:'Empenhos',checked:'Liquidações',budget:'Dotação'})[c.mode]}<br>${money(c.before)} → ${money(c.after)}</span>`).join(''):'Totais de receita e pagamento sem alteração.'}</div>`).join('')||'Histórico indisponível.'}</details>
+            <details class="hub-year"><summary>Documentos e vereadores ${typeof recordAudit!=='undefined' && (!recordAudit.documents || !recordAudit.legislature || recordAudit.parliamentChecked)?chip('error','Revisão pendente'):''}</summary>
             <p>Os documentos têm data de coleta própria. Um contrato pode aparecer em vários empenhos. Não somamos o valor do contrato repetido.</p>
             <p>Projetos e votações vêm da Câmara. Presença considera a abertura das sessões ordinárias. A classificação por assunto é uma estimativa. Uma lei vinculada não comprova execução.</p>
             ${recordSection()}

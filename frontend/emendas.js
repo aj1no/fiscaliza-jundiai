@@ -207,6 +207,48 @@ function setupManagement(){
     const back=document.getElementById('management-back');
     const plans=document.getElementById('planos');
     const transfers=document.getElementById('emendas');
+    const timeline=document.createElement('section');
+    timeline.id='historico';
+    transfers.after(timeline);
+    let archive;
+    function loadHistory(){
+        if (!archive) archive = new Promise((resolve,reject)=>{
+            const script=document.createElement('script');
+            script.src='historico.js';
+            script.onload=()=>timeline.accounts ? resolve(timeline.accounts) : reject(new Error('Histórico incompleto'));
+            script.onerror=()=>{
+                script.remove();
+                reject(new Error('Histórico indisponível'));
+            };
+            document.head.append(script);
+        }).catch(error=>{archive=null;throw error;});
+        return archive;
+    }
+    window.cityArchive = async (year,council=false) => (await loadHistory())(year,council);
+    const historyPanel=document.querySelector('#council-finance .council-trend');
+    historyPanel.addEventListener('toggle',async()=>{
+        if (!historyPanel.open || historyPanel.dataset.ready) return;
+        const container = historyPanel.querySelector('div');
+        container.textContent='Carregando pagamentos…';
+        try {
+            await loadHistory();
+            timeline.renderCouncilTrend(container);
+            historyPanel.dataset.ready='true';
+        } catch {
+            container.textContent='Não foi possível carregar. Feche e abra novamente para tentar.';
+        }
+    });
+    async function showHistory(){
+        if(timeline.childElementCount)return;
+        timeline.innerHTML='<div class="plan-content" role="status">Carregando o histórico…</div>';
+        try {
+            await loadHistory();
+            timeline.renderSeries();
+        } catch(error) {
+            timeline.innerHTML='<div class="plan-content">Histórico indisponível. <button type="button">Tentar novamente</button></div>';
+            timeline.querySelector('button').onclick=()=>{timeline.replaceChildren();showHistory();};
+        }
+    }
     const face=document.querySelector('.brand img').getAttribute('src');
     const topics=[
         ['planos','Promessas de governo','O que o prefeito propôs e o que já tem comprovação?',
@@ -215,6 +257,8 @@ function setupManagement(){
          '<path fill="#fffcf4" d="M33 18 50 9l19 10 18-9v53L69 73 50 63 33 73Z"/><path d="M50 9v54m19-44v54" stroke="#ba9bbd"/><path d="M49 49q12-14 19 0l10-9" stroke-dasharray="3 5"/><path fill="#83d6b9" d="M70 39q-21-20-7-28a13 13 0 0 1 19 11q0 6-12 17Z"/><circle cx="70" cy="21" r="4" fill="#fff"/>'],
         ['repasses','Emendas e repasses','De onde veio o dinheiro e para que foi destinado?',
          '<g transform="rotate(14 60 40)"><rect x="28" y="17" width="59" height="39" rx="6" fill="#87d8ba"/><circle cx="57" cy="36" r="12" fill="#ebffe5"/><path d="M36 35h3m36 0h4"/></g><circle cx="70" cy="55" r="17" fill="#ffcb6b"/><path d="M75 49c-11-7-15 6-5 6s1 13-6 5m6-15v20"/>'],
+        ['historico','Jundiaí ao longo do tempo','Compare receitas e pagamentos desde 2003.',
+         '<rect x="31" y="10" width="58" height="60" rx="9" fill="#fffcf4"/><path d="M43 56V45h9v11m7 0V35h9v21m7 0V24h8v32" fill="#bc94ec"/><path d="M40 37l15-13 6 3 10-10m-7 0h7v7" stroke="#c84c80"/>'],
         [null,'Obras públicas','Custos, prazos e andamento das obras.',
          '<path d="M32 66h56M44 66V19h10v47m1-47 11-8 20 12H28l16-12 10 8M77 24v17m-4 0a5 5 0 1 0 8 0"/><rect x="63" y="51" width="24" height="15" rx="2" fill="#fbb566"/>']
     ];
@@ -228,7 +272,9 @@ function setupManagement(){
     function display(hash){
         const showPlans=['#planos','#planejamento'].includes(hash);
         const showTransfers=['#repasses','#emendas'].includes(hash);
-        home.hidden=showPlans||showTransfers;
+        timeline.hidden=hash!=='#historico';
+        if(!timeline.hidden)showHistory();
+        home.hidden=showPlans||showTransfers||!timeline.hidden;
         back.hidden=!home.hidden;
         plans.hidden=!showPlans;
         transfers.hidden=!showTransfers;
@@ -239,7 +285,7 @@ function setupManagement(){
         if(showTransfers)transfers.querySelector(hash==='#emendas'?'[data-which="2"]':'[data-which="0"]').click();
     }
     function follow(){
-        if(!['#gestao','#planos','#planejamento','#repasses','#emendas'].includes(location.hash))return;
+        if(!['#gestao','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash))return;
         switchTab('gestao');
         display(location.hash);
         requestAnimationFrame(()=>scrollToTab('gestao'));

@@ -1,14 +1,10 @@
 # Conferência das contas
 
-## Rotina diária local
+## Produção e execução local
 
-A tarefa do Windows `Fiscaliza Jundiai - Conferencia financeira` executa às 08h15 na sessão do usuário. Se o computador estiver indisponível, a tarefa está configurada para iniciar quando possível. A pasta de evidências é `%LOCALAPPDATA%\FiscalizaJundiai\evidencias`. A tarefa usa o caminho absoluto da cópia HTML e do projeto. Atualize os argumentos se mudar a pasta. Para interromper, desabilite essa tarefa no Agendador de Tarefas.
+O painel publicado recebe dados após a conferência em ambiente privado. Contas da Prefeitura e da Câmara têm exercícios independentes. A cada ano, a rotina consulta as duas fontes e preserva o último exercício válido enquanto o novo ainda não tem execução verificável. O histórico registra até 90 verificações.
 
-O comando equivalente é `python scripts/conferir_portal.py PASTA_DE_EVIDENCIAS --daily --preview "CAMINHO_DO_HTML"`. Cada execução cria uma pasta datada com as respostas consultadas e o resultado. A Central oferece as últimas 90 verificações e uma exportação com as referências. Os arquivos originais ficam na máquina. O histórico inicial registra apenas a mudança documentada dos pagamentos da Prefeitura em 2026.
-
-A rotina atualiza as referências do frontend e a prévia HTML. Não atualiza o banco, o catálogo dos documentos, a atividade dos vereadores ou o GitHub. O túnel temporário serve uma cópia carregada na inicialização. Os anos cobertos estão definidos na referência inicial. Um novo exercício exige validação de escopo antes de entrar.
-
-Em caso de falha de coleta, duplicidade, mudança na lista de áreas ou divergência entre ações e totais da Câmara, a referência anterior permanece. Compare os arquivos da tentativa com a última execução aceita antes de alterar a referência. Os cartões também verificam os dados recebidos pela API e deixam de exibir o exercício do órgão quando faltam dados ou os indicadores não coincidem. Não há validação independente da completude da fonte municipal. Rode `python scripts/test_conferir_portal.py` para simular uma indisponibilidade, uma secretaria ausente e um centavo divergente nas ações.
+Para conferir uma cópia de trabalho com a base e as evidências configuradas, execute `python scripts/conferir_portal.py PASTA_DE_EVIDENCIAS --daily --preview CAMINHO_DO_HTML`. O comando altera as referências financeiras da interface local e o HTML indicado. Ele não publica o site. Para apenas explorar a interface, use a [prévia](../README.md#testar-o-código-atual-com-dados-públicos).
 
 ## Conferência com arquivos existentes
 
@@ -27,7 +23,7 @@ Em 24/12/2026 a nova consulta de pagamentos municipais de 2026 totalizou R$ 3.15
 
 Execute `python scripts/conferir_registros.py PASTA_DE_EVIDENCIAS "CAMINHO_DA_PREVIA.html" --daily` depois da conferência financeira. Cada execução diária usa uma subpasta nova. Guarde as respostas brutas localmente, pois podem conter dados pessoais. O relatório público inclui URLs e SHA-256. Para reproduzir a conferência de uma coleta, use uma cópia isolada do projeto e da prévia correspondente e passe a subpasta daquela coleta sem --daily. Arquivos ausentes serão consultados novamente.
 
-O catálogo local cobre 2025 e 2026. Linhas oficiais repetidas nos campos comparados contam uma vez. Um contrato pode ter vários empenhos. O relatório distingue linhas da fonte e registros do catálogo. A rotina pode incorporar licitações novas e atualizar despesas por secretaria compatíveis com a referência financeira. Confira anteriores.json na pasta da coleta para revisar alterações. O banco online permanece independente.
+O catálogo do Portal da Transparência cobre 2025 e 2026. Linhas oficiais repetidas nos campos comparados contam uma vez. Um contrato pode ter vários empenhos. O relatório distingue linhas da fonte e registros do catálogo. A rotina pode incorporar licitações novas e atualizar despesas por secretaria compatíveis com a referência financeira. Confira anteriores.json na pasta da coleta para revisar alterações. O banco online permanece independente.
 
 Os projetos, indicações e requerimentos têm recorte fixo de 01/01/2025 a 24/12/2026. Atualizar o recorte exige revisar os dados legislativos e a indicação de período na interface. Chamadas de abertura não comprovam permanência durante a sessão. Votações sem identificação individual ficam fora das contagens nominais. Resumos, classificações, composição da Mesa e das comissões e execução das leis exigem revisão separada.
 
@@ -47,3 +43,47 @@ A rotina diária de `conferir_registros.py` grava a URL, o instante de coleta e 
 - `docTrace[id]` guarda arquivo, posições na resposta (começando em 1) e SHA-256 da ficha exibida. O navegador compara a ficha ao abrir o detalhe. Sem Web Crypto ou sem correspondência, não exibe confirmação. Linhas com os mesmos campos comparados ficam agrupadas e todas as posições são preservadas.
 - `memberTrace` usa o par vereador e matéria nas chaves de `bills`, `co` e `requests`. Em `sessions`, usa o código da sessão e a chamada de abertura. Em `votes`, usa o código da votação, a posição e um indicador de informação individual ausente. `unreported` conta listas inteiramente sem informação, `partial` as incompletas e `unnamed` os registros sem lista. O placar nunca preenche votos individuais.
 - Um erro bloqueia as confirmações do conjunto afetado (catálogo ou atividade legislativa). A conferência de autoria cobre 01/01/2025 a 24/12/2026. Temas, resumos editoriais, execução das leis e efeitos na cidade ficam fora dessa validação.
+
+## Edições e sessões em Fontes
+
+A rotina com `--imprensa` também gera `frontend/acervo.js` a partir das edições processadas e sessões completas no SQLite local. O índice inclui títulos, datas e links oficiais. Para edições, guarda também a data de coleta e o SHA-256 do PDF. A busca não percorre o texto integral dos PDFs. A atualização do índice depende da coleta do banco e não consulta automaticamente novas edições.
+
+A preparação da versão estática verifica as duas fontes, os domínios, a presença das referências dos PDFs e a unicidade das URLs. O relatório separa essas contagens das linhas conferidas diretamente no Portal. As sessões do acervo podem incluir outros anos e tipos de reunião além das chamadas de abertura usadas nos perfis.
+
+## Histórico das contas da Prefeitura
+
+De 2003 a 2024, a Prefeitura e a série de Gestão compartilham um arquivo carregado na primeira consulta histórica. O seletor da Câmara usa apenas os anos da Câmara. Os totais de 2025 e 2026 continuam na referência atual do painel.
+
+Para reprocessar os anos antigos, rode `python scripts/historico.py <pasta>` com a pasta de evidências `historico/2003-2024`. Para cada ano guardamos as respostas da receita, das despesas por secretaria e das despesas por ação. Conferimos o período e os códigos, usamos a linha TOTAL RECEITA ORÇAMENTÁRIA e somamos em centavos as etapas da despesa separadamente. O gráfico de pagamentos usa a soma por secretaria. Se a consulta por ação divergir, o painel informa a diferença. São dois agrupamentos do mesmo portal, sem conciliação independente com o balanço anual.
+
+A aba Prefeitura apresenta os valores originais. Em Gestão, a série corrigida usa o quociente entre a média mensal dos números-índice do IPCA de 2025 e a média do ano escolhido (IBGE, tabela 1737, variável 2266). É uma aproximação anual. Os dados parciais de 2026 aparecem somente no modo original.
+
+Para gerar uma nova referência, execute `python scripts/historico.py PASTA_PRIVADA` com uma pasta vazia. Para reproduzir a leitura, use a pasta com as respostas guardadas. Confira as diferenças antes de montar o pacote. Os exercícios de 2025 e 2026 vêm da conferência financeira regular. A série considera 2026 parcial e precisa de revisão no fechamento do exercício. A diferença entre anos encerrados é (B ÷ A − 1) × 100, em valores nominais, com arredondamento apenas na apresentação. Revise os anos e os textos ao mudar a cobertura.
+
+## Recuperar arquivos das novas conferências diárias
+
+Depois de cada execução diária bem-sucedida, os JSONs da raiz da nova pasta de conferência passam por compactação. O manifesto `evidencias.json` registra nome, SHA-256 e horário original. O conteúdo comprimido em gzip é compartilhado entre datas em `objetos` na pasta superior. Antes de liberar cada cópia temporária, o programa descompacta o objeto e compara os bytes. Falhas de coleta preservam a pasta de diagnóstico. Os diretórios antigos permanecem como estavam.
+
+Para recuperar os JSONs, execute `python scripts/evidencias.py PASTA_DA_EXECUCAO NOVA_PASTA`. Use o destino recuperado nos comandos de reprodução. Mantenha nos backups a árvore inteira de cada rotina, inclusive objetos, manifestos e subpastas de relatórios. O mesmo objeto pode ser necessário para várias datas.
+
+### Retratos dos prefeitos
+
+A [Galeria de Prefeitos](https://galeriadeprefeitos.jundiai.sp.gov.br/) identifica [Pedro Bigardi](https://galeriadeprefeitos.jundiai.sp.gov.br/prefeitos/mini27.jpg) e [Luiz Fernando Machado](https://galeriadeprefeitos.jundiai.sp.gov.br/prefeitos/mini28.jpg). O perfil da [Casa Civil](https://jundiai.sp.gov.br/casa-civil/prefeito/) fornece o retrato de [Gustavo Martinelli](https://jundiai.sp.gov.br/casa-civil/wp-content/uploads/sites/6/2025/05/visc_reuniao_prefeito_palacio_bandeirantes-80-1-300x378.jpg). As miniaturas ficam em `frontend/prefeitos`. A interface aplica tons de cinza aos mandatos encerrados. Revise o vínculo entre prefeito e mandato em caso de sucessão.
+
+## Ações e secretarias
+
+Para Prefeitura e Câmara em 2025 e 2026, a rotina compara dotação, empenho, liquidação e pagamento por dois agrupamentos do Portal. Uma diferença de um centavo bloqueia o lote. Ações sem movimentação permanecem no controle da dotação. Se não houve empenho, liquidação ou pagamento, a interface explica o orçamento autorizado separadamente do gráfico de pagamentos. Os dois agrupamentos vêm do mesmo portal e não substituem um balanço independente.
+
+## Contas históricas da Câmara
+
+Para 2021 e 2022, usamos as [demonstrações contábeis](https://transparencia.jundiai.sp.leg.br/prestacao-de-contas/demonstracoes-contabeis/). Na página 1, lemos as transferências recebidas do exercício atual. Na página 2, comparamos as somas de pessoal e encargos, outras despesas correntes e investimentos com o total do balanço orçamentário. A consulta por classificação de 2022 não reproduziu o total de pagamentos do balanço, por isso não foi usada para aquele ano.
+
+Em 2023 e 2024, conferimos a soma por ação com o total da Câmara e usamos o total geral de receitas. A série comum compara somente pagamentos. Os números originais e os corrigidos usam os mesmos critérios de período do histórico da Prefeitura.
+
+Execute `python scripts/camara_historico.py` para obter as fontes que faltam e depois regenere o histórico com `scripts/historico.py`. A verificação da publicação reprocessa os PDFs com PyMuPDF e as respostas JSON locais. Os originais ficam na pasta privada `historico/camara`. O arquivo público contém somente os agregados e suas referências.
+
+## Legislaturas encerradas
+
+A galeria histórica usa os identificadores da [Câmara](https://sapl.jundiai.sp.leg.br/consultas/parlamentar). Para cada legislatura de 1 a 18, comparamos a galeria pública com os registros de mandato do SAPL. Cada pessoa entra uma vez por período. Havendo dois tipos de vínculo, fica em Titulares com uma indicação de suplência. Não inferimos cadeiras simultâneas, filiações da época ou presença a partir da lista.
+
+O comando `python scripts/legislaturas.py` coleta arquivos ausentes em `historico/legislaturas` no cache privado e gera miniaturas WebP com Pillow. A publicação recompõe os registros e confere os identificadores SHA-256 das respostas, imagens de origem e miniaturas. Os retratos são do cadastro atual da Câmara e podem ter sido tirados fora do período selecionado.

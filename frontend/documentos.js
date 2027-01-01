@@ -161,15 +161,13 @@ const documentBrowser = (() => {
         const title = description(doc);
         const contract = type === 'contrato' && number != null && year && doc.fornecedor && doc.titulo
             ? JSON.stringify([doc.fonte, year, number, doc.titulo, doc.fornecedor, doc.objeto]) : null;
-        const search = normalize([title, label, typeName(type), doc.titulo, doc.objeto, doc.fornecedor, doc.modalidade, doc.secretaria,
-            doc.numero_empenho, sourceLabel(doc.fonte), doc.status_processamento, date(doc.data_publicacao)].join(' '));
-        return { doc, title, label, year, type, search, contract };
+        return { doc, title, label, year, type, contract };
     }
 
     async function load() {
         if (loading || records) return;
         loading = true;
-        el('result-count').textContent = 'Buscando documentos…';
+        el('result-count').textContent = 'Carregando documentos…';
         el('doc-sort').hidden = true;
         el('source-sections').replaceChildren();
         try {
@@ -184,11 +182,17 @@ const documentBrowser = (() => {
                 preview = batch.previa;
                 after = batch.proximo;
             } while (after != null);
+            // A API pode fornecer parte do acervo já incluído na versão estática.
+            const seen = new Set(items.map(doc => doc.url_origem));
+            if (typeof archiveDocs !== 'undefined') {
+                for (const doc of archiveDocs) if (!seen.has(doc.url_origem)) items.push(doc);
+            }
             records = items.map(prepare);
-            const sources = [...new Set(records.map(row => row.doc.fonte))];
-            el('doc-coverage').textContent = (preview ? 'Prévia de ' + preview + '. ' : '')
-                + (sources.length === 1 ? 'Fonte disponível — ' + sourceLabel(sources[0]) + '.'
-                    : 'A cobertura varia conforme o ano e a fonte.');
+            el('doc-coverage').textContent = (preview ? 'Portal da Transparência · prévia de ' + preview + '. ' : '')
+                + 'O texto completo das edições e sessões está na fonte oficial.';
+            for (const option of el('filter-source').options) {
+                option.disabled = !!option.value && !records.some(row => row.doc.fonte === option.value);
+            }
             const found = new Set(records.map(row => row.type));
             availableTypes = [...new Set([...Object.keys(types), ...found])].filter(type => found.has(type));
             const years = [...new Set(records.map(item => item.year).filter(Boolean))].sort().reverse();
@@ -225,17 +229,17 @@ const documentBrowser = (() => {
         const order = el('doc-sort').value;
         if (order === 'az') return list.sort((a, b) => alphabet.compare(a.title, b.title));
         // Intercala os tipos quando o portal só informa o ano, sem supor uma data de publicação.
+        const dir = order === 'old' ? 1 : -1;
+        list.sort((a, b) => dir * (a.doc.data_publicacao || '').localeCompare(b.doc.data_publicacao || ''));
         const ranks = new Map();
         for (const item of list) {
             const key = item.year + '-' + item.type;
             item.rank = ranks.get(key) || 0;
             ranks.set(key, item.rank + 1);
         }
-        const dir = order === 'old' ? 1 : -1;
         return list.sort((a, b) => {
             if (Boolean(a.year) !== Boolean(b.year)) return a.year ? -1 : 1;
             return dir * (a.year - b.year)
-                || dir * (a.doc.data_publicacao || '').localeCompare(b.doc.data_publicacao || '')
                 || a.rank - b.rank;
         });
     }
@@ -243,21 +247,19 @@ const documentBrowser = (() => {
     function render() {
         if (!records) return;
         page = 1;
-        const input = el('main-search').value;
-        const ref = input.match(/\b(\d+)\s*\/\s*(\d{4})\b/);
-        const reference = ref && ' ' + normalize(ref[0]) + ' ';
-        const query = normalize(input);
-        const words = query.split(' ').filter(term => !/^(d[eao]|das|dos|e|a|o|em|para)$/.test(term));
-        const terms = words.length ? words : [query];
         const source = el('filter-source').value;
-        const year = el('filter-year').value;
-        el('clear-filters').hidden = !(el('main-search').value || source || year || selected);
-        const matching = records.filter(row => (!source || row.doc.fonte === source) && (!year || row.year === year)
-            && (!reference || (' ' + row.search + ' ').includes(reference))
-            && terms.every(term => row.search.includes(term)));
-        const counts = new Map(availableTypes.map(type => [type, 0]));
+        const years = new Set(records.filter(row => !source || row.doc.fonte === source).map(row => row.year));
+        const yearFilter = el('filter-year');
+        for (const option of yearFilter.options) option.disabled = !!option.value && !years.has(option.value);
+        if (!years.has(yearFilter.value)) yearFilter.value = '';
+        const year = yearFilter.value;
+        el('clear-filters').hidden = !(source || year || selected);
+        const matching = records.filter(row => (!source || row.doc.fonte === source) && (!year || row.year === year));
+        const compatible = new Set(records.filter(row => !source || row.doc.fonte === source).map(row => row.type));
+        if (selected && !compatible.has(selected)) selected = '';
+        const counts = new Map(availableTypes.filter(type => compatible.has(type)).map(type => [type, 0]));
         for (const row of matching) counts.set(row.type, counts.get(row.type) + 1);
-        const buttons = [['', matching.length], ...counts];
+        const buttons = [['', matching.length], ...[...counts].filter(([type,n]) => n || type === selected)];
         const hasFocus = el('filter-type').contains(document.activeElement);
         el('filter-type').innerHTML = buttons.map(([type, n]) => `
             <button type="button" class="kind-${group(type)}" data-type="${escapeHtml(type)}" aria-pressed="${type === selected}">
@@ -277,7 +279,7 @@ const documentBrowser = (() => {
     }
 
     function rowCard({ doc, title, label, type, entries }, index) {
-        const extra = doc.modalidade === 'ADESÃO ARP' ? 'Adesão a uma ata de registro de preços'
+        const extra = doc.data_publicacao ? date(doc.data_publicacao) : doc.modalidade === 'ADESÃO ARP' ? 'Adesão a uma ata de registro de preços'
             : doc.modalidade ? readable(doc.modalidade) : doc.fornecedor ? displayName(doc.fornecedor) : sourceLabel(doc.fonte);
         return `<article class="document-card kind-${group(type)}">
             <button type="button" class="open-doc" data-index="${index}" aria-haspopup="dialog">
@@ -299,8 +301,8 @@ const documentBrowser = (() => {
             const source = el('filter-source').value;
             const empty = source && !records.some(row => row.doc.fonte === source);
             root.innerHTML = `<div class="doc-empty"><img width="58" src="marca/olho.svg" alt="">
-                <h3>${empty ? 'Ainda não há registros desta fonte.' : 'Nenhum resultado para essa busca.'}</h3>
-                <p>${empty ? 'Outras fontes podem ter informações sobre o assunto.' : 'Tente menos palavras ou retire um dos filtros.'}</p>
+                <h3>${empty ? 'Ainda não há registros desta fonte.' : 'Nenhum documento com esses filtros.'}</h3>
+                <p>Escolha outra fonte ou limpe os filtros.</p>
                 <button type="button" data-reset>Ver todos os registros</button></div>`;
             return;
         }
@@ -373,7 +375,7 @@ const documentBrowser = (() => {
         money('Reservado', doc.valor_empenhado);
         money('Conferido', doc.valor_liquidado);
         money('Pago', doc.valor_pago);
-        field('Publicado em', date(doc.data_publicacao));
+        field(type === 'sessao_plenaria' ? 'Data da sessão' : 'Publicado em', date(doc.data_publicacao));
         field('Fonte', sourceLabel(doc.fonte));
         const route = {
             contrato: ['Despesas → Contratos', doc.numero_contrato, doc.fornecedor],
@@ -404,7 +406,13 @@ const documentBrowser = (() => {
                 <p>Confira o título e a data da coleta. O portal pode ter recebido atualizações.</p></section>` : ''}
             ${officialSourceUrl(doc.url_origem) ? `<a href="${escapeHtml(officialSourceUrl(doc.url_origem))}" target="_blank" rel="noopener noreferrer">Abrir na fonte oficial ↗</a>` : '<p>Link oficial indisponível.</p>'}
         </div>`;
-        showDocumentEvidence(el('doc-detail').querySelector('[data-doc-proof]'), doc);
+        const proof = el('doc-detail').querySelector('[data-doc-proof]');
+        if (doc.sha256) {
+            proof.innerHTML = '<details><summary>Identificação do PDF coletado</summary><small style="overflow-wrap:anywhere">SHA-256 · '
+                + escapeHtml(doc.sha256) + '</small></details>';
+        } else if (type === 'sessao_plenaria') {
+            proof.textContent = 'Abra a ficha da sessão no SAPL para consultar a pauta e os registros disponíveis.';
+        } else showDocumentEvidence(proof, doc);
         const dialog = el('doc-dialog');
         if (dialog.open) {
             el('doc-detail').querySelector('select').focus();
@@ -416,10 +424,10 @@ const documentBrowser = (() => {
 
     function reset() {
         selected = '';
-        el('doc-search').reset();
+        el('doc-filters').reset();
         el('doc-sort').value = 'new';
         render();
-        el('main-search').focus();
+        el('filter-source').focus();
     }
 
     function toResults() {
@@ -428,27 +436,8 @@ const documentBrowser = (() => {
     }
 
     function bind() {
-        const compact = matchMedia('(max-width: 760px)');
-        const placeholder = () => {
-            el('main-search').placeholder = compact.matches ? 'Assunto ou nº' : 'Busque por assunto, empresa ou número';
-        };
-        placeholder();
-        compact.addEventListener('change', placeholder);
-        el('main-search').addEventListener('input', render);
         for (const id of ['filter-source', 'filter-year', 'doc-sort']) el(id).addEventListener('change', render);
-        el('doc-search').addEventListener('submit', event => {
-            event.preventDefault();
-            render();
-            toResults();
-        });
         el('clear-filters').addEventListener('click', reset);
-        el('doc-examples').addEventListener('click', event => {
-            const button = event.target.closest('button');
-            if (!button) return;
-            el('main-search').value = button.textContent;
-            render();
-            toResults();
-        });
         el('filter-type').addEventListener('click', event => {
             const button = event.target.closest('button');
             if (!button) return;

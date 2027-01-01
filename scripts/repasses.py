@@ -53,6 +53,8 @@ def state(cache,year):
         body=dict(tipoConcedidaRealizada='Concedidas',beneficiario='JUNDIA',anoReferencia=str(year),page=page,pageSize=100,totalItens=0)
         path=cache/f'estado-{year}-{page}.json'
         if not path.exists():
+            from modo_coleta import antes_de_baixar
+            antes_de_baixar(path)
             request=urllib.request.Request(SP,encode(body).encode(),{'Content-Type':'application/json'})
             with urllib.request.urlopen(request,timeout=25) as response:raw=response.read()
             json.loads(raw)

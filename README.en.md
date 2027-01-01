@@ -16,7 +16,9 @@ Fiscaliza Jundiaí is an independent civic project covering public spending and 
 
 ## Repository guide
 
-The [published branch](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website) contains the static site and its [verification manifest](https://fiscalizajundiai.com.br/conferencia.json). The [Niagara branch](https://github.com/aj1no/fiscaliza-jundiai/tree/fiscaliza/niagara-rosada) is a reference implementation. The original backend remains on main. See the [original development instructions](https://github.com/aj1no/fiscaliza-jundiai/blob/83b64512442a7a4999f1ad9f05ef7ebb3d87881d/README.md#how-to-run) for that version.
+The **main** branch contains the current [frontend](frontend/), [backend](backend/) and [verification scripts](scripts/). Follow the [local preview instructions](README.md#testar-o-código-atual-com-dados-públicos) to use published data without a private database.
+
+The [deployment branch](https://github.com/aj1no/fiscaliza-jundiai/tree/deploy/website) contains the static site and its [verification manifest](https://fiscalizajundiai.com.br/conferencia.json). Production collection runs separately. The [previous version](https://github.com/aj1no/fiscaliza-jundiai/tree/6e04b96261b4e1e91623a70fe09a2ee05e09f2cf) remains available in Git history.
 
 To [report a discrepancy](https://github.com/aj1no/fiscaliza-jundiai/issues/new), include the organization, period, filters and official source. Please omit private information.
 

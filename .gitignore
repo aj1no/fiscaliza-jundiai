@@ -42,3 +42,6 @@ htmlcov/
 .DS_Store
 Thumbs.db
 celerybeat-schedule
+railway/site.zip
+*.db-journal
+.venv/

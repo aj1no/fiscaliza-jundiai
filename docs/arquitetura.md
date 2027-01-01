@@ -1,6 +1,6 @@
 # Arquitetura do Fiscaliza Jundiaí
 
-Um programa de linha de comando coleta e trata os dados e grava tudo em um arquivo SQLite. Não há servidor de banco, fila nem processo ligado o tempo todo. A API e o painel só leem esse arquivo.
+O backend local coleta e organiza os registros em SQLite. A API permite consultar esse banco. O site público recebe uma versão estática validada, sem acesso direto ao SQLite. O [guia de desenvolvimento](../README.md#para-quem-desenvolve) mostra como testar a interface com os dados publicados.
 
 ```text
 fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> relatório
@@ -32,7 +32,7 @@ fontes oficiais -> coletores -> Bronze -> Prata -> Ouro -> Reconciliação -> re
 - **PDF não é guardado.** Ficam texto por página, SHA-256, tamanho, número de páginas e link oficial. PDF escaneado fica com `tem_texto = 0`.
 - **O texto existe uma vez só**, em `documento_paginas`. O índice de busca lê dessa tabela.
 - **A folha de pagamento não entra na busca textual**: ela já vira linhas em `servidores_remuneracao`.
-- **Banco publicado sem salários**: no GitHub Actions, `COLETAR_REMUNERACAO=0` faz a folha nem ser baixada, e `app/publicacao.py` recusa a publicação se ela aparecer. No uso local a folha continua sendo coletada.
+- **Dados pessoais.** O exemplo de configuração local define `COLETAR_REMUNERACAO=0`. Mantenha os bancos, as respostas originais e as credenciais fora do repositório.
 - **Respostas do Portal**: cada versão diferente é guardada na Bronze; a Prata usa só a mais recente de cada consulta.
 - **Contratos**: o Portal repete o contrato a cada termo aditivo. Guardamos um documento por contrato, com a lista `termos`.
 - **Sem Alembic**: a tabela `schema_versao` impede o código de abrir um banco de versão diferente. Ao mudar tabelas, aumente `SCHEMA_VERSAO` e escreva a migração.

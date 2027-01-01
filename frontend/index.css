@@ -206,3 +206,40 @@ dt { font-weight: 800 }
 .tabs-nav { scroll-margin-top: 18px }
 .finance-panel[aria-busy="true"] > :not(.finance-header) { display: none }
 .finance-panel[aria-busy="true"]::after { content: "Consultando os dados do ano selecionado…"; display: block; padding: 30px 6vw 60px; text-align: center }
+
+/* Sobre o projeto */
+#project { width:min(94%,620px); max-height:88dvh; padding:0; overscroll-behavior:contain; overflow:auto; font-size:.96rem; --gutter:clamp(16px,4vw,28px) }
+#project .about-head { display:flex; align-items:center; gap:10px; padding:16px var(--gutter) 10px; background:var(--paper) }
+#project h2 { font:800 clamp(1.48rem,5vw,2rem)/1 var(--title); margin:0; letter-spacing:-.035em }
+#project form { margin-left:auto }
+#project button { float:none; width:auto; height:auto; min-height:42px; padding:9px 12px; font-size:.9rem; line-height:1.2 }
+#project form button { width:42px; font-size:1.5rem; padding:0; border-color:var(--line) }
+#project .about-switch { display:flex; gap:4px; background:var(--paper); padding:8px var(--gutter) 13px; border-bottom:1px solid var(--line) }
+#project .about-switch button { flex:1; transition:none; font-size:clamp(.78rem,3.4vw,.93rem); padding-inline:4px; border:none; background:var(--soft); color:var(--ink) }
+#project .about-switch button:last-child { flex-grow:1.45 }
+#project .about-switch button[aria-pressed=true],#project #about-sources { background:var(--ink); color:var(--paper); border:none }
+#project .about-body { padding:20px var(--gutter) 32px; overflow-wrap:anywhere }
+#project h3 { font:800 1.65rem/1.1 var(--title); letter-spacing:-.025em }
+#project h4 { margin:20px 0 6px; font-size:1rem }
+#project p { margin:10px 0 15px; color:var(--muted) }
+#project p strong { color:var(--ink) }
+#project .about-note { background:var(--soft); padding:14px 16px; border-radius:16px; margin:12px 0 }
+#project #about-finance,#project #about-records { font-size:.87rem; margin:4px 0 }
+#project .about-foot { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px; margin-top:18px; font-size:.86rem }
+#project #about-sources { width:100%; min-height:48px }
+#project details { border-top:1px solid var(--line) }
+#project summary { display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:50px; padding:13px 0; text-decoration:none; list-style:none }
+#project summary::-webkit-details-marker { display:none }
+#project summary::after { content:'+'; font-size:1.35rem; line-height:1 }
+#project details[open]>summary::after { content:'−' }
+#project details p { margin:0 0 14px }
+#project details a { display:block; padding:11px 0; font-size:.92rem; text-underline-offset:3px }
+#project details a:last-child { margin-bottom:10px }
+#project small { display:block; font-size:.8rem; color:var(--muted); font-weight:600 }
+#project :is(a,button,summary,input){scroll-margin:74px 0 22px}
+@media(max-width:380px){#project .about-head img{width:36px;height:auto}#project{font-size:.91rem}}
+
+#project[open] { display:flex; flex-direction:column; max-height:min(92dvh,860px); overflow:hidden }
+#project .about-body { overflow:auto; overscroll-behavior:contain; scrollbar-width:thin }
+#project .about-head,#project .about-switch { flex-shrink:0 }
+@media(max-height:510px){#project .about-head{padding-block:4px}#project .about-switch{padding-block:4px}}

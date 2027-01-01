@@ -16,10 +16,10 @@
             document.documentElement.classList.toggle('dark', dark);
         })();
     </script>
-    <link rel="stylesheet" href="index.css?v=niagara4">
-    <link rel="stylesheet" href="contas.css?v=15">
-    <link rel="stylesheet" href="documentos.css?v=3">
-    <link rel="stylesheet" href="vereadores.css?v=7">
+    <link rel="stylesheet" href="index.css?v=niagara6">
+    <link rel="stylesheet" href="contas.css?v=16">
+    <link rel="stylesheet" href="documentos.css?v=4">
+    <link rel="stylesheet" href="vereadores.css?v=13">
     <meta name="theme-color" content="#fcf9f4">
 </head>
 <body>
@@ -34,18 +34,122 @@
         <div id="hub-content"></div>
     </dialog>
     <dialog id="project" aria-labelledby="about-title">
-        <form method="dialog"><button aria-label="Fechar"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M6 18 18 6"/></svg></button></form>
-        <img src="marca/olho.svg" width="65" alt="">
-        <h2 id="about-title">Fiscaliza Jundiaí</h2>
-        <p><strong>O Fiscaliza Jundiaí informa, explica e apresenta as evidências. A conclusão pertence ao cidadão.</strong></p>
-        <p>Este é um projeto independente de fiscalização cidadã, sem vínculo com a Prefeitura ou a Câmara Municipal.</p>
-        <p>Reunimos dados do <a href="https://transparencia.jundiai.sp.gov.br/" target="_blank" rel="noopener">Portal da Transparência</a>, da <a href="https://transparencia.jundiai.sp.leg.br/" target="_blank" rel="noopener">Câmara</a> e da Imprensa Oficial. A cobertura varia conforme a fonte e o ano.</p>
-        <p>Indicamos quando um valor vem do portal e quando o Fiscaliza faz a soma. Resumos e temas são interpretações do projeto.</p>
-        <p><strong>Últimas verificações automáticas</strong><br>
-            <span id="about-finance"></span><br><span id="about-records"></span></p>
-        <p>A data da verificação indica quando comparamos os registros. Cada indicador tem seu próprio período de cobertura.</p>
-        <p><button type="button" id="about-sources" style="float:none" aria-controls="tab-documentos">Ir para Fontes</button></p>
-        <a href="https://github.com/aj1no/fiscaliza-jundiai" target="_blank" rel="noopener">Ver projeto no GitHub ↗</a>
+        <header class="about-head">
+            <img src="marca/olho.svg" width="50" height="42" alt="">
+            <h2 id="about-title">Fiscaliza Jundiaí</h2>
+            <form method="dialog"><button aria-label="Fechar" autofocus>×</button></form>
+        </header>
+        <div class="about-switch" role="group" aria-label="Sobre o projeto">
+            <button type="button" data-about="intro" aria-pressed="true">Projeto</button>
+            <button type="button" data-about="sources" aria-pressed="false">Fontes</button>
+            <button type="button" data-about="method" aria-pressed="false">Metodologia</button>
+        </div>
+        <div class="about-body">
+            <section id="about-intro">
+                <h3>De onde vêm os dados?</h3>
+                <p>O Fiscaliza Jundiaí reúne e organiza <strong>dados de fontes públicas</strong> para mostrar como o dinheiro da cidade é usado e como atuam os representantes eleitos.</p>
+                <p>Somos uma iniciativa independente de fiscalização cidadã, sem vínculo com a Prefeitura ou a Câmara Municipal.</p>
+                <div class="about-note">Você pode acessar os principais portais em <b>Fontes</b> e entender como chegamos aos números em <b>Metodologia</b>.</div>
+                <h4>Privacidade e acessos</h4>
+                <p>Na versão online, usamos o <a href="https://developers.cloudflare.com/web-analytics/about/" target="_blank" rel="noopener noreferrer">Cloudflare Web Analytics ↗</a> para contar visitas e entender a origem dos acessos, os tipos de dispositivo e o tempo de carregamento. Os relatórios são agregados. Não criamos perfis individuais sobre os vereadores ou temas que você consulta.</p>
+                <h4>Últimas verificações automáticas</h4>
+                <p id="about-finance"></p>
+                <p id="about-records"></p>
+                <p>A data da consulta pode ser posterior ao último mês disponível. As fontes podem corrigir valores depois da coleta.</p>
+                <button type="button" id="about-sources" aria-controls="tab-documentos">Ver documentos e conferências →</button>
+                <div class="about-foot"><a href="https://github.com/aj1no/fiscaliza-jundiai" target="_blank" rel="noopener noreferrer">Código no GitHub ↗</a>
+                <a href="https://github.com/aj1no/fiscaliza-jundiai/issues/new" target="_blank" rel="noopener noreferrer">Informar erro ↗</a></div>
+            </section>
+            <section id="about-sources-panel" hidden>
+                <h3>Principais portais públicos</h3>
+                <p>Escolha um assunto para consultar as fontes. Para conferir um registro específico, use o link junto ao dado no painel.</p>
+                <div id="about-groups">
+                    <details>
+                        <summary>Prefeitura e orçamento</summary>
+                        <a href="https://transparencia.jundiai.sp.gov.br/" target="_blank" rel="noopener noreferrer">Portal da Transparência de Jundiaí&nbsp;↗</a>
+                        <a href="https://transparencia.jundiai.sp.gov.br/financeiro/orcamentos-e-contas/" target="_blank" rel="noopener noreferrer">Orçamentos e contas&nbsp;↗</a>
+                        <a href="https://imprensaoficial.jundiai.sp.gov.br/" target="_blank" rel="noopener noreferrer">Imprensa Oficial · edições e publicações&nbsp;↗</a>
+                        <a href="https://jundiai.sp.gov.br/ppa/" target="_blank" rel="noopener noreferrer">PPA · planejamento de quatro anos&nbsp;↗</a>
+                    </details>
+                    <details>
+                        <summary>Entidades municipais</summary>
+                        <a href="https://cijun.sp.gov.br/transparencia/" target="_blank" rel="noopener noreferrer">CIJUN&nbsp;↗</a>
+                        <a href="https://daejundiai.com.br/transparencia/" target="_blank" rel="noopener noreferrer">DAE Jundiaí&nbsp;↗</a>
+                        <a href="https://egp.jundiai.sp.gov.br/transparencia/" target="_blank" rel="noopener noreferrer">Escola de Gestão Pública&nbsp;↗</a>
+                        <a href="https://esef.br/portal-da-transparencia/" target="_blank" rel="noopener noreferrer">Escola Superior de Educação Física&nbsp;↗</a>
+                        <a href="https://fmj.br/portal-da-transparencia/" target="_blank" rel="noopener noreferrer">Faculdade de Medicina de Jundiaí&nbsp;↗</a>
+                        <a href="https://cultura.jundiai.sp.gov.br/transparencia/" target="_blank" rel="noopener noreferrer">Fundação Casa da Cultura e Esportes&nbsp;↗</a>
+                        <a href="https://tvtecjundiai.com.br/transparencia/" target="_blank" rel="noopener noreferrer">Fundação Escola TVTEC&nbsp;↗</a>
+                        <a href="https://serradojapi.jundiai.sp.gov.br/transparencia/" target="_blank" rel="noopener noreferrer">Fundação Serra do Japi&nbsp;↗</a>
+                        <a href="https://iprejun.sp.gov.br/x/menu?p=29" target="_blank" rel="noopener noreferrer">IPREJUN&nbsp;↗</a>
+                    </details>
+                    <details>
+                        <summary>Repasses, fiscalização e eleições</summary>
+                        <a href="https://www.gov.br/transferegov/pt-br" target="_blank" rel="noopener noreferrer">Transferegov · repasses federais&nbsp;↗</a>
+                        <a href="https://www.transparencia.sp.gov.br/EmendasParlamentares/Concedidas" target="_blank" rel="noopener noreferrer">Estado de São Paulo · emendas concedidas&nbsp;↗</a>
+                        <a href="https://transparencia.tce.sp.gov.br/" target="_blank" rel="noopener noreferrer">Tribunal de Contas do Estado de São Paulo&nbsp;↗</a>
+                        <a href="https://sidra.ibge.gov.br/tabela/1737" target="_blank" rel="noopener noreferrer">IBGE · inflação (IPCA) ↗</a>
+                        <a href="https://dadosabertos.tse.jus.br/" target="_blank" rel="noopener noreferrer">TSE · dados eleitorais&nbsp;↗</a>
+                    </details>
+                    <details>
+                        <summary>Câmara e vereadores</summary>
+                        <a href="https://jundiai.sp.leg.br/" target="_blank" rel="noopener noreferrer">Câmara Municipal de Jundiaí&nbsp;↗</a>
+                        <a href="https://transparencia.jundiai.sp.leg.br/" target="_blank" rel="noopener noreferrer">Transparência da Câmara&nbsp;↗</a>
+                        <a href="https://sapl.jundiai.sp.leg.br/" target="_blank" rel="noopener noreferrer">SAPL · leis, projetos e sessões&nbsp;↗</a>
+                    </details>
+                </div>
+            </section>
+            <section id="about-method" hidden>
+                <h3>Do registro ao gráfico</h3>
+                <p>O órgão publica os registros. O Fiscaliza organiza os dados, refaz as contas e escreve os resumos. A conclusão cabe a você.</p>
+                <details open><summary>1. Como coletamos os dados?</summary>
+                    <p>Programas consultam portais públicos por órgão, assunto e período. Lemos tabelas, páginas da internet, arquivos PDF e dados que os órgãos disponibilizam para sistemas.</p>
+                    <p>Nas conferências, guardamos o endereço, a data da consulta e uma impressão digital do arquivo, chamada SHA-256. Ela permite verificar se duas cópias são iguais. A fonte ainda pode conter erros.</p>
+                </details>
+                <details><summary>2. Como funciona a mineração?</summary>
+                    <p>Extraímos campos como número do contrato, ano, fornecedor e valor. Nos PDFs da Imprensa Oficial, procuramos referências a processos e empenhos e guardamos a página onde aparecem.</p>
+                    <p>Regras de texto e um dicionário de abreviações ajudam a reconhecer grafias diferentes. Conferimos os dígitos do CNPJ quando disponível. Nomes parecidos são pistas para revisão, sem comprovar o vínculo.</p>
+                    <p>Quando um PDF não tem texto legível, a busca pode perder ocorrências. Uma busca vazia, por si só, não indica irregularidade.</p>
+                </details>
+                <details><summary>3. Como somamos e comparamos?</summary>
+                    <p>A partir de 2027, cada órgão muda de ano quando o portal traz o total de receitas e há execução de despesas conferida por área e por ação. Um orçamento previsto, sozinho, não ativa o novo ano. Se faltar a publicação, mantemos o último ano disponível.</p>
+                    <p>Na comparação do ano em andamento, usamos de janeiro até o último mês encerrado nos dois anos, em valores originais, sem corrigir pela inflação. A variação é a diferença dividida pelo valor do ano anterior. Com base zero, mostramos apenas os valores. O portal pode revisar meses anteriores.</p>
+                    <p>Separamos órgãos e anos. No catálogo, linhas repetidas nos campos comparados contam uma vez. Um contrato pode ter vários empenhos. Somar o valor inteiro do contrato em cada linha inflaria o gasto.</p>
+                    <p>Somamos em centavos e arredondamos para exibir. O empenho reserva orçamento, a liquidação reconhece o valor devido e o pagamento registra a saída do dinheiro. São etapas da mesma despesa.</p>
+                    <p>Na Prefeitura, de 2003 a 2024, usamos o total da receita orçamentária e somamos os pagamentos por área. Conferimos os totais empenhados, liquidados e pagos também por ação no mesmo portal. Isso verifica a soma, sem comprovar que todos os registros foram publicados. As secretarias podem mudar entre anos.</p>
+                    <p>Na Câmara, em 2021 e 2022, usamos as transferências recebidas do balanço financeiro e os pagamentos por grupo do balanço orçamentário. A soma dos três grupos deve bater com o total pago. A partir de 2023, usamos o total geral das receitas e os pagamentos por ação do Portal. Os repasses dos dois primeiros anos têm alcance diferente do total de receitas dos anos seguintes.</p>
+                    <p>Nos gráficos, dividimos o valor pago à área pelo total pago pelo órgão no período. Multiplicamos por 100 para obter a porcentagem.</p>
+                    <div class="about-note"><b>Exemplo ilustrativo</b><br>Se a cidade pagou R$ 1.000 e destinou R$ 300 à saúde, a saúde recebeu 30% do total, ou R$ 30 de cada R$ 100.</div>
+                </details>
+                <details id="about-ipca">
+                    <summary>4. Como corrigimos os valores pela inflação?</summary>
+                    <p>Em <strong>Jundiaí ao longo do tempo</strong>, o gráfico e a comparação de mandatos começam com os valores corrigidos pelo IPCA, o Índice Nacional de Preços ao Consumidor Amplo. Isso ajuda a comparar o poder de compra de anos diferentes em reais de 2025.</p>
+                    <p>Para cada ano encerrado, calculamos a média dos 12 números-índice mensais publicados pelo IBGE. Usamos os níveis do índice, sem somar as taxas de inflação.</p>
+                    <div class="about-note"><strong>Valor em reais de 2025</strong><br>Total original do ano × média do IPCA de 2025 ÷ média do IPCA do ano escolhido.</div>
+                    <p>Aplicamos a fórmula à arrecadação e aos pagamentos e arredondamos o resultado para centavos. É uma estimativa anual, pois o dinheiro entra e sai em meses diferentes e os custos da Prefeitura podem variar de forma diferente dos preços ao consumidor.</p>
+                    <p>No gráfico, a variação usa o ano anterior como base. Entre mandatos, comparamos o mesmo ano de cada gestão e usamos o primeiro mandato selecionado como base. Os percentuais seguem a opção escolhida.</p>
+                    <p>Em <strong>Valor original</strong>, mostramos os totais da época, sem correção. O parcial de 2026 aparece apenas nessa opção e fica fora das variações percentuais.</p>
+                    <a href="https://sidra.ibge.gov.br/tabela/1737" target="_blank" rel="noopener noreferrer">IPCA do Brasil no IBGE · tabela 1737, variável 2266 ↗</a>
+                </details>
+                <details><summary>5. Como verificamos os resultados?</summary>
+                    <p>Em 2025 e 2026, comparamos as despesas por secretaria e por ação no mesmo portal. Uma diferença de um centavo entre os totais bloqueia a atualização. A receita da Prefeitura usa a linha de receita orçamentária.</p>
+                    <p>Antes de gerar a versão pública, refazemos os cálculos com as respostas guardadas. O histórico anterior usa consultas anuais. As entidades têm contas e datas próprias. Um mês sem dados não equivale a gasto zero.</p>
+                    <p>As conferências principais têm uma janela de 48 horas para gerar o pacote. O painel mostra uma versão dos dados, sem atualização em tempo real.</p>
+                </details>
+                <details><summary>6. Como analisamos os vereadores?</summary>
+                    <p>Nas legislaturas encerradas desde 1948, cruzamos a galeria da Câmara com os registros de mandato pelo identificador de cada vereador. Contamos cada pessoa uma vez por legislatura. Quem foi titular e suplente aparece em Titulares, com os dois vínculos indicados. Os números representam pessoas ao longo do período, não cadeiras simultâneas.</p>
+                    <p>Separamos primeira autoria de coautoria e usamos a ementa para estimar o assunto. Os resumos e as categorias são interpretações do Fiscaliza. A quantidade de projetos não mede o impacto de um mandato.</p>
+                    <p>Comparamos votos nominais na matéria principal de projetos de lei e de lei complementar aprovados ou rejeitados. Só entram os casos em que ambos votaram Sim ou Não. Dividimos os votos iguais pelo total comparável.</p>
+                    <p>A chamada inicial indica presença na abertura. As comissões e os cargos se referem às datas exibidas nas fichas.</p>
+                </details>
+                <details><summary>7. Como acompanhamos entregas?</summary>
+                    <p>Comparamos trechos do plano de governo com metas do planejamento municipal e publicações sobre a execução. A ligação entre uma promessa e uma entrega exige revisão humana.</p>
+                    <p>Para emendas, buscamos o beneficiário, o plano, as datas e os valores. Um crédito em conta mostra que o recurso chegou. Confirmar seu uso exige documentos de despesa e evidências da entrega.</p>
+                </details>
+                <p>Encontrou uma diferença? Informe o órgão, o ano, os filtros, o valor e o link oficial. Evite enviar dados pessoais.</p>
+                <a href="https://github.com/aj1no/fiscaliza-jundiai/issues/new" target="_blank" rel="noopener noreferrer">Solicitar correção ↗</a>
+            </section>
+        </div>
     </dialog>
 
     <main>
@@ -110,6 +214,7 @@
 
         <template id="accounts-template">
             <div class="city-accounts" id="city-accounts" hidden>
+                <p class="wrap year-status" id="year-status" role="status" hidden></p>
                 <div class="finance-grid">
                     <article class="finance-card finance-revenue">
                         <h3>Quanto entrou?</h3>
@@ -155,6 +260,10 @@
                 </div>
                 <div class="city-analysis">
                     <div class="wrap">
+                        <details class="period-check" id="period-check" hidden>
+                            <summary>Comparar com o ano anterior</summary>
+                            <div></div>
+                        </details>
                         <section aria-labelledby="where-title">
                             <div class="where-head">
                                 <h2 id="where-title">Para onde foi o dinheiro?</h2>
@@ -178,9 +287,14 @@
                             <div class="city-others" id="city-others" hidden></div>
                             <p class="rounding-note" id="rounding-note">Os valores são aproximados. A soma pode variar alguns centavos.</p>
                         </section>
+                        <details class="council-trend">
+                            <summary>Pagamentos da Câmara desde 2021</summary>
+                            <div></div>
+                        </details>
                         <section class="council-budget" hidden aria-labelledby="budget-title">
                             <h2 id="budget-title">Quanto a Câmara pode gastar?</h2>
                             <p>O orçamento autoriza até <strong id="budget-limit"></strong> em despesas no ano. No portal, esse limite se chama “dotação atual”.</p>
+                            <div id="unused-budget" hidden></div>
                             <div class="budget-paid">
                                 <div class="step-track" aria-hidden="true"><i></i></div>
                                 <p id="budget-share"></p>
@@ -214,34 +328,54 @@
                 <div class="wrap member-intro">
                     <div>
                         <h2 id="members-title">Quem representa você?</h2>
-                        <p>19 vereadores de Jundiaí · Legislatura 2025–2028</p>
                     </div>
-                    <div class="member-search">
-                        <label>
-                            <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                            <input type="search" id="find-member" aria-label="Buscar por nome ou partido" placeholder="Nome ou partido">
-                        </label>
-                        <button type="button" class="how-count">Como contamos?</button>
-                    </div>
+                    <label class="term-picker">Legislatura
+                        <select id="legislature">
+                        <option value="19">2025–2028 · Atual</option>
+                        <option value="18">2021–2024</option>
+                        <option value="17">2017–2020</option>
+                        <option value="16">2013–2016</option>
+                        <option value="15">2009–2012</option>
+                        <option value="14">2005–2008</option>
+                        <option value="13">2001–2004</option>
+                        <option value="12">1997–2000</option>
+                        <option value="11">1993–1996</option>
+                        <option value="10">1989–1992</option>
+                        <option value="9">1983–1988</option>
+                        <option value="8">1977–1983</option>
+                        <option value="7">1973–1977</option>
+                        <option value="6">1969–1973</option>
+                        <option value="5">1964–1969</option>
+                        <option value="4">1960–1963</option>
+                        <option value="3">1956–1959</option>
+                        <option value="2">1952–1955</option>
+                        <option value="1">1948–1951</option>
+                        </select>
+                    </label>
                 </div>
+                <div class="directory" id="past-directory" hidden>
+                    <div class="wrap" id="past-members" aria-live="polite"></div>
+                </div>
+                <div id="current-members">
                 <div class="wrap council-actions">
-                    <button type="button" data-tool="compare"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 20h18M5 16V9m7 7V4m7 12v-5"/></svg>Comparar vereadores</button>
-                    <button type="button" data-tool="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z"/></svg>Panorama da Câmara</button>
+                    <button type="button" data-tool="overview"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10 3a9 9 0 1 0 11 11H10zM14 2v8h8a9 9 0 0 0-8-8Z"/></svg>Panorama</button>
                     <button type="button" data-tool="map"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 10c0 6-8 12-8 12S4 16 4 10a8 8 0 1 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>No meu bairro</button>
                 </div>
                 <div class="directory">
                     <div class="wrap">
-                        <div class="member-period">Projetos em primeira autoria de 01/01/2025 a 24/12/2026 · Comissões em 24/12/2026</div>
-                        <div class="board-header">
-                            <h3 id="board-title">Mesa Diretora</h3>
-                            <div class="board-switch" role="group" aria-label="Período da Mesa Diretora">
-                                <button type="button" data-board="2025–2026" aria-pressed="false">2025–2026</button>
-                                <button type="button" data-board="2027–2028" aria-pressed="true">2027–2028</button>
+                        <div id="board-context">
+                            <div class="board-header">
+                                <h3 id="board-title">Mesa Diretora</h3>
+                                <select id="board-period" aria-label="Período da Mesa Diretora">
+                                    <option>2025–2026</option>
+                                    <option>2027–2028</option>
+                                </select>
                             </div>
+                            <p id="board-note" role="status"></p>
                         </div>
-                        <p id="board-note" role="status"></p>
                         <div id="member-cards"></div>
-                        <p id="member-total" role="status"></p>
+                        <div class="member-period">Projetos em primeira autoria de 01/01/2025 a 24/12/2026 · Comissões em 24/12/2026</div>
+                        <button type="button" class="how-count">Como contamos?</button>
                         <p class="member-sources">Dados e fotos da Câmara Municipal de Jundiaí · Consulta em 24/12/2026<br>
                             <a href="https://jundiai.sp.leg.br/vereadores/por-ordem-alfabetica" target="_blank" rel="noopener">Vereadores ↗</a>
                             <a href="https://jundiai.sp.leg.br/vereadores/mesa-diretora-2/membros-da-mesa" target="_blank" rel="noopener">Mesa Diretora ↗</a>
@@ -249,6 +383,7 @@
                             <a href="https://jundiai.sp.leg.br/atividade-legislativa/relatorio" target="_blank" rel="noopener">Relatórios por autor ↗</a>
                         </p>
                     </div>
+                </div>
                 </div>
             </section>
             <div id="council-finance" class="finance-panel" aria-labelledby="camara-finance-title" hidden>
@@ -266,6 +401,11 @@
             <dialog id="council-tool" aria-labelledby="tool-title">
                 <form method="dialog"><button aria-label="Fechar painel">×</button></form>
                 <h2 id="tool-title"></h2>
+                <div id="panorama-menu" class="scope-toggle" role="group" aria-label="Panorama da Câmara" hidden>
+                    <button type="button" aria-controls="panorama-summary">Visão geral</button>
+                    <button type="button" aria-controls="tool-body">Comparar votos</button>
+                </div>
+                <div id="panorama-summary" hidden></div>
                 <div id="tool-body"></div>
             </dialog>
             <dialog id="member-dialog" aria-labelledby="person-title">
@@ -326,6 +466,7 @@
                 <details id="quality-guide">
                     <summary id="check-heading">Datas e critérios de conferência</summary>
                     <p>Mostramos a data da consulta ou da última tentativa. Após 48 horas sem nova conferência, sinalizamos o atraso. Quando só há uma data, contamos a partir da meia-noite em Brasília.</p>
+                    <p id="source-review" hidden></p>
                     <div id="check-list"></div>
                     <p id="check-period"></p>
                     <h3>Como ler os números</h3>
@@ -338,12 +479,7 @@
                     <h3 id="documents-title">Documentos oficiais</h3>
                     <button type="button" id="clear-filters" hidden>Limpar filtros</button>
                 </div>
-                <form id="doc-search" role="search">
-                    <div class="search-box">
-                        <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>
-                        <input type="search" id="main-search" aria-label="Buscar por assunto, empresa ou número" placeholder="Busque por assunto, empresa ou número" autocomplete="off">
-                        <button type="submit">Buscar</button>
-                    </div>
+                <form id="doc-filters" aria-label="Filtros de documentos">
                     <label class="doc-select">
                         <span>Fonte</span>
                         <select id="filter-source" aria-label="Fonte dos documentos">
@@ -358,13 +494,6 @@
                         <select id="filter-year" aria-label="Ano de referência"><option value="">Todos os anos</option></select>
                     </label>
                 </form>
-                <div id="doc-examples" role="group" aria-label="Sugestões de busca">
-                    <span>Experimente</span>
-                    <button type="button">Saúde</button>
-                    <button type="button">Educação</button>
-                    <button type="button">Transporte</button>
-                    <button type="button">Festa da Uva</button>
-                </div>
             </div>
             <div class="doc-body">
                 <div class="wrap doc-layout">
@@ -375,7 +504,7 @@
                     </aside>
                     <div class="doc-results">
                         <div class="doc-heading">
-                            <h3 id="result-count" tabindex="-1" aria-live="polite">Buscando documentos…</h3>
+                            <h3 id="result-count" tabindex="-1" aria-live="polite">Carregando documentos…</h3>
                             <select id="doc-sort" aria-label="Ordenar resultados">
                                 <option value="new">Ano mais recente</option>
                                 <option value="old">Ano mais antigo</option>
@@ -400,16 +529,19 @@
     </footer>
 
     <script src="registros.js?v=3"></script>
+    <script src="coleta.js"></script>
     <script src="conferencia.js?v=2"></script>
-    <script src="contas.js?v=20"></script>
+    <script src="contas.js?v=23"></script>
     <script src="imprensa.js?v=1"></script>
-    <script src="documentos.js?v=6"></script>
+    <script src="acervo.js"></script>
+    <script src="documentos.js?v=10"></script>
     <script src="mandatos.js?v=2"></script>
     <script src="atividade.js?v=2"></script>
-    <script src="vereadores.js?v=10"></script>
-    <script src="app.js?v=niagara14"></script>
+    <script src="vereadores.js?v=17"></script>
+    <script src="app.js?v=niagara19"></script>
     <script src="entidades.js?v=1"></script>
     <script src="dae.js?v=1"></script>
     <script src="indireta.js?v=5"></script>
-<!-- planos --><link rel="stylesheet" href="planos.css?v=5"><script src="planos-dados.js"></script><script src="planos.js?v=4"></script><!-- fim planos --><!-- emendas --><script src="repasses-dados.js"></script><script src="emendas-dados.js"></script><script src="emendas.js?v=4"></script><!-- fim emendas --></body>
+<!-- planos --><link rel="stylesheet" href="planos.css?v=10"><script src="planos-dados.js"></script><script src="planos.js?v=4"></script><!-- fim planos --><!-- emendas --><script src="repasses-dados.js"></script><script src="emendas-dados.js"></script><script src="emendas.js?v=7"></script><!-- fim emendas -->    <script src="sobre.js?v=3"></script>
+</body>
 </html>

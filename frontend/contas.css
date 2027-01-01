@@ -257,3 +257,19 @@ body:has(#transparency[open]) { overflow:hidden }
 .wheel-center .percent-action:disabled { opacity:1; cursor:default; pointer-events:none }
 .wheel-center .percent-action:enabled strong { text-decoration:underline; text-decoration-thickness:1.5px; text-underline-offset:4px; text-decoration-color:var(--c0) }
 .wheel-center .percent-action:focus-visible { outline:2px solid var(--c0); border-radius:10px }
+
+.council-trend { border-top:1px solid var(--line); margin-top:26px; padding-top:20px; color:var(--ink) }
+.council-trend summary { font:800 1.35rem/1.2 var(--title); cursor:pointer }
+.council-trend .money-mode { margin:18px 0 12px; width:100% }
+.council-trend p { color:var(--muted); font-size:.9rem }
+.annual-payments>div { display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between; margin:16px 0; font-size:.91rem }
+.annual-payments a { color:var(--ink); font-weight:800 }
+.annual-payments span { flex:1 0 100%; background:var(--soft); border-radius:9px }
+.annual-payments i { display:block; height:10px; background:#9551bb; border-radius:9px }
+
+.year-status { color:#fae9f5; font-size:.95rem; line-height:1.45; padding-bottom:16px }
+.period-check { margin-bottom:28px; border:1px solid var(--muted); border-radius:20px; padding:16px 20px }
+.period-check summary { cursor:pointer; font-weight:700 }
+.period-check h3 { margin:18px 0 6px; font-size:1.1rem }
+.period-check a { display:flex; flex-wrap:wrap; justify-content:space-between; gap:4px; padding:7px 0; color:inherit; font-variant-numeric:tabular-nums }
+.period-check p { color:var(--muted); font-size:.92rem; margin:12px 0 0 }

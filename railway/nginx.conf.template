@@ -1,0 +1,46 @@
+worker_processes 1;
+pid /tmp/fiscaliza.pid;
+error_log /dev/stderr warn;
+events { worker_connections 1024; }
+http {
+    include /etc/nginx/mime.types;
+    default_type application/octet-stream;
+    server_tokens off;
+    client_body_temp_path /tmp/client;
+    proxy_temp_path /tmp/proxy;
+    fastcgi_temp_path /tmp/fastcgi;
+    uwsgi_temp_path /tmp/uwsgi;
+    scgi_temp_path /tmp/scgi;
+    log_format minimal '$request_method $uri $status $body_bytes_sent';
+    access_log /dev/stdout minimal;
+    sendfile on;
+    gzip_static on;
+    gzip_vary on;
+    gzip_proxied any;
+    keepalive_timeout 30;
+
+    server {
+        listen 0.0.0.0:${PORT} default_server;
+        server_name _;
+        if ($host = www.fiscalizajundiai.com.br) {
+            return 308 https://fiscalizajundiai.com.br$request_uri;
+        }
+        root /srv/fiscaliza;
+        index index.html;
+        add_header X-Content-Type-Options nosniff always;
+        add_header X-Frame-Options DENY always;
+        add_header Content-Security-Policy "frame-ancestors 'none'" always;
+        add_header Referrer-Policy no-referrer always;
+        add_header Permissions-Policy "camera=(), microphone=(), geolocation=()" always;
+        add_header Cache-Control "no-cache" always;
+        location = /healthz {
+            access_log off;
+            default_type text/plain;
+            if (!-f $document_root/index.html) { return 503; }
+            return 200 "ok\n";
+        }
+        location = / { try_files /index.html =404; }
+        location ~ \.gz$ { return 404; }
+        location / { try_files $uri =404; }
+    }
+}

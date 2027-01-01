@@ -1,4 +1,4 @@
-from conferir_portal import atomic,encode,root
+from conferir_portal import atomic,encode,root,mark_attempt
 import base64,json, pathlib,sys,subprocess,time,hashlib,datetime,unicodedata,collections
 from urllib.parse import urlencode
 from pathlib import Path
@@ -9,8 +9,16 @@ def query(cache,name,url):
     file=cache/(name+'.json')
     links[file.name]=url
     if not file.exists():
-        raw=subprocess.check_output(['curl.exe' if sys.platform=='win32' else 'curl','-fsSL','--max-time','40','--retry','1',url])
-        json.loads(raw)
+        from modo_coleta import antes_de_baixar
+        antes_de_baixar(file)
+        for attempt in range(3):
+            try:
+                raw=subprocess.check_output(['curl.exe' if sys.platform=='win32' else 'curl','-fsSL','--max-time','40',url])
+                json.loads(raw)
+                break
+            except (subprocess.CalledProcessError,json.JSONDecodeError,UnicodeDecodeError):
+                if attempt==2:raise
+                time.sleep(2**(attempt+1))
         file.write_bytes(raw)
         time.sleep(.45)
     return json.loads(file.read_bytes())
@@ -95,6 +103,51 @@ def check_docs(cache,docs,trace=None):
 def preview_docs(html):
     return json.loads(html.split('const snapshot = ',1)[1].split(';\n',1)[0])['/documents/catalogo?apos=0']['itens']
 
+def sync_catalog(docs,prior,contracts,receipts,y,cache,changed):
+    def stamp(name):
+        return datetime.datetime.fromtimestamp((cache/name).stat().st_mtime).astimezone().isoformat()
+    kind='receita_classificacao'
+    income={signature(kind,r,True)[:2]:r for r in receipts}
+    if len(income)!=len(receipts):raise ValueError('Rubrica ambígua')
+    current={signature('contrato',r,True):r for r in contracts}
+    existing=set()
+    retired=[]
+    for d in prior:
+        if d['tipo_documento']==kind:
+            key=signature(kind,d,False)
+            row=income.pop(key[:2],None)
+            if row is None:raise ValueError('Rubrica ausente')
+            if key!=signature(kind,row,True):
+                changed.append(d.copy())
+                d.update(valor_arrecadado=row['arrecadado'],valor_orcado=row['orcado'],data_coleta=stamp(f'receitas{y}.json'))
+        elif d['tipo_documento']=='contrato':
+            key=signature('contrato',d,False)
+            existing.add(key)
+            if key in current:continue
+            # O portal substitui a ficha sem empenho por uma linha por empenho.
+            params=parse_qs(urlsplit(d['url_origem']).query)
+            matches=[r for k,r in current.items() if k[0]==key[0] and k[1] and k[3:]==key[3:]
+                     and params.get('secretaria')==[str(r['codigo_Secretaria'])]
+                     and params.get('tipo_contrato')==[str(r['tipo_contrato'])]]
+            if key[1] or not matches or len({norm(r['nome_fornecedor']) for r in matches})!=1:
+                raise ValueError('Contrato requer revisão')
+            retired.append(d)
+    for key,r in current.items():
+        if key in existing:continue
+        n=r['numero_contrato']
+        if int(r['ano_contrato'])!=y or not n or not all(key[2:4]) or not key[-1]:
+            raise ValueError('Contrato incompleto')
+        params=urlencode(dict(tipo='C',ano=y,secretaria=r['codigo_Secretaria'],contrato=n,
+            tipo_contrato=r['tipo_contrato'],empenho=r['numero_empenho'] or ''))
+        docs.append(dict(id=max(x['id'] for x in docs)+1,fonte='portal_transparencia',tipo_documento='contrato',
+            titulo=f"Contrato {n}/{y} - {r['nome_fornecedor']} - {r['desc_resu_contrato']}",ano_referencia=y,
+            data_publicacao=None,data_coleta=stamp(f'contrato{y}_0.json'),status_processamento='processado',
+            url_origem=city+'Despesas/Contrato?'+params,objeto=r['desc_resu_contrato'],fornecedor=r['nome_fornecedor'],
+            secretaria=r['desc_dotacao'],numero_contrato=n,numero_empenho=r['numero_empenho'],valor_atual_contrato=r['valor_atual_contrato']))
+    for d in retired:
+        changed.append(d)
+        docs.remove(d)
+
 def refresh(html,cache):
     start=html.index('const snapshot = ')+len('const snapshot = ')
     end=html.index(';\n',start)
@@ -102,12 +155,13 @@ def refresh(html,cache):
     docs=payload['/documents/catalogo?apos=0']['itens']
     changed=[]
     for y in (2025,2026):
-        bids,_,_,paid=documents(cache,y)
+        bids,contracts,receipts,paid=documents(cache,y)
         reference=payload[f'/analytics/gold/financeiro?ano={y}&include_legacy_fallback=false']['secretarias']
         by_name={norm(x['secretaria']):x for x in reference}
         names={norm(x['descricao']):x for x in paid}
         if names.keys()!=by_name.keys():raise ValueError('Secretarias incompatíveis')
         prior=[d for d in docs if d['ano_referencia']==y]
+        sync_catalog(docs,prior,contracts,receipts,y,cache,changed)
         for d in prior:
             if d['tipo_documento']!='despesa_secretaria':continue
             key=norm(d['secretaria'])
@@ -136,7 +190,7 @@ def refresh(html,cache):
     payload['/documents/catalogo?apos=0']['previa']=datetime.datetime.now().strftime('%d/%m/%Y')
     return html[:start]+encode(payload)+html[end:]
 
-def members(cache):
+def members(cache,start='2025-01-01',end='2026-12-24'):
     people=query(cache,'vereadores',sapl+'@@vereadores')['items']
     for p in people:
         i=int(p['id'])
@@ -146,7 +200,7 @@ def members(cache):
             rows=[]
             page=1
             while True:
-                params={'dat_inicio':'2025-01-01','dat_fim':'2026-12-24','hdn_cod_autor':a,'lst_tip_materia':types,
+                params={'dat_inicio':start,'dat_fim':end,'hdn_cod_autor':a,'lst_tip_materia':types,
                         ('chk_primeiro_autor' if paper=='primeiro' else 'chk_coautor'):1,'incluir_detalhe':1,'itens_por_pagina':100,'pagina':page}
                 result=query(cache,f'{mode}{i}_{page}',sapl+'@@materia_autor_relatorio_json?'+urlencode(params,doseq=True))
                 filters=result['filtros']
@@ -166,8 +220,8 @@ def members(cache):
             if len(rows)!=block['total_materias']:raise ValueError('Relatório incompleto')
             yield i,mode,detail,rows
 
-def sessions(cache):
-    for year in (2025,2026):
+def sessions(cache,years=(2025,2026)):
+    for year in years:
         calendar=query(cache,f'ord{year}',sapl+f'@@calendario_sessao?op=list&ano_sessao_sel={year}&tip_sessao_sel=1&step=100')
         if len(calendar['items'])!=calendar['pagination']['total']:raise ValueError('Calendário parcial')
         for session in calendar['items']:
@@ -176,9 +230,9 @@ def sessions(cache):
             if int(row['cod_sessao_plen'])!=sid:raise ValueError('Agenda de outra sessão')
             yield row
 
-def votes(cache):
+def votes(cache,years=(2025,2026)):
     seen=set()
-    for year in (2025,2026):
+    for year in years:
         page=1
         count=0
         while True:
@@ -290,6 +344,28 @@ def check_members(cache,frontend,proofs=None,trace=None,html=None):
     if local:raise ValueError('Votações ausentes')
     return checked
 
+def reuse_portal(folder, view):
+    """Usa os mesmos quatro retornos financeiros no catálogo da rodada diária."""
+    from evidencias import unpack
+    import os
+    base=folder.parent.parent/'evidencias'
+    batches=[p for p in base.glob('????????-??????-??????') if p.is_dir()]
+    if not batches:
+        return  # Instalações que executam apenas o catálogo.
+    batch=max(batches)
+    index=json.loads((batch/'evidencias.json').read_bytes())
+    reference=json.JSONDecoder().raw_decode(view.read_text(encoding='utf8').split('const portalCheck = ',1)[1])[0]
+    folder.mkdir(parents=True,exist_ok=True)
+    for year in (2025,2026):
+        for mode,prefix in [('paid','pagos'),('revenue','receitas')]:
+            digest,stamp=index[f'PMJ{year}{mode}.json']
+            if not -300 <= time.time()-stamp/1e9 <= 3600 or digest!=reference['PMJ'+str(year)][mode]['sha256']:
+                raise ValueError('Repetir a conferência financeira antes do catálogo')
+            path=folder/f'{prefix}{year}.json'
+            path.write_bytes(unpack(batch,digest))
+            os.utime(path,ns=(stamp,stamp))
+
+
 def run_checks(cache,view):
     links.clear()
     frontend=root/'frontend'
@@ -328,12 +404,18 @@ def run_checks(cache,view):
         errors.append('Mandatos: '+repr(exc))
         report['mandate']=None
     report['time']=datetime.datetime.now().astimezone().isoformat(timespec='seconds')
+    if (cache/'camara-local.txt').exists():
+        report['localChecked']=(cache/'camara-local.txt').read_text().strip()
+        report['mandate']['time']=report['localChecked']
+    if (cache/'camara-anterior.txt').exists():
+        report['parliamentChecked']=(cache/'camara-anterior.txt').read_text().strip()
+        report['mandate']['time']=report['parliamentChecked']
     report['files']={p.name:dict(url=links[p.name],collected=datetime.datetime.fromtimestamp(p.stat().st_mtime).astimezone().isoformat(timespec='seconds'),sha256=hashlib.sha256(p.read_bytes()).hexdigest()) for p in cache.glob('*.json') if p.name in links}
     dest=frontend/'registros.js'
     runs=[]
     if dest.exists():
         runs=json.loads(dest.read_text(encoding='utf8').split('const recordRuns = ')[1].split(';\n')[0])
-    runs.append(dict(time=report['time'],ok=not errors,updated=report.get('updated',0),added=report.get('added',0)))
+    runs.append(dict(time=report['time'],parliamentChecked=report.get('parliamentChecked'),ok=not errors,updated=report.get('updated',0),added=report.get('added',0)))
     script='const recordAudit = '+encode(report)+';\nconst recordRuns = '+encode(runs[-90:])+';\n'
     anchor='<script>const recordAudit = '
     if anchor in html:
@@ -353,6 +435,11 @@ if __name__=='__main__':
     if '--daily' in sys.argv:
         cache=cache/datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
     view=Path(sys.argv[2])
+    if '--daily' in sys.argv:
+        mark_attempt(root/'frontend',view,'records',True)
+        reuse_portal(cache,view)
+        from camara_nuvem import restore_if_unavailable
+        restore_if_unavailable(cache,view)
     try:
         run_checks(cache,view)
     finally:
@@ -361,6 +448,8 @@ if __name__=='__main__':
             database=Path(sys.argv[sys.argv.index('--imprensa')+1])
             try:
                 build(database,cache/'imprensa',frontend=True,preview=view)
+                from acervo import refresh as refresh_archive
+                refresh_archive(database, view)
                 from fila_equivalencias import build_queue
                 review = Path(sys.argv[1]).parent/'imprensa'/'revisao' if '--daily' in sys.argv else cache/'revisao'
                 build_queue(database, review)
@@ -401,3 +490,7 @@ if __name__=='__main__':
                 update_errors.append(exc)
             if update_errors:
                 raise RuntimeError('Falha ao atualizar entidades', update_errors)
+    if '--daily' in sys.argv:
+        from evidencias import archive
+        archive(cache)
+        mark_attempt(root/'frontend',view,'records',False)
