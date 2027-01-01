@@ -65,6 +65,19 @@ describe('abrir, navegar e fechar', () => {
     expect(sheet().textContent).toContain('1 de 3')
     expect(sheet().getAttribute('aria-labelledby')).toBe('case-title')
   })
+  it('na prévia, sem saber o que a pessoa acompanha, não há marcador', async () => {
+    abrir()
+    await assentar()
+    expect(sheet().querySelectorAll('.mark')).toHaveLength(1)
+    fecharTodos()
+    await assentar()
+    const antes = responder
+    responder = (nome, a) => ({ ...antes(nome, a), acompanhando: null })
+    abrir()
+    await assentar()
+    expect(sheet().textContent).toContain('JO-00001')
+    expect(sheet().querySelectorAll('.mark')).toHaveLength(0)
+  })
   it('com Penalidades, a ficha é lida uma vez e o que há a devolver é outra leitura', async () => {
     const antes = responder
     responder = (nome, a) => (nome === 'admin_devolucao_ocorrencia' ? { pode_devolver: true, casos: [] } : antes(nome, a))

@@ -9,8 +9,8 @@ import { isolarCaches } from './sessao.js'
 // ===== o que o servidor tira da resposta, pela permissão de quem pede (app.membro_tem) =====
 const semFoto = (can) => (x) => (can('lista', 'r') ? x : { ...x, foto_path: null })
 const semPonto = (x) => ({ ...x, lat: null, lng: null })
-// As marcas são de quem está na sessão. As da pessoa, a prévia não sabe.
-const semMarca = (x) => ({ ...x, acompanhando: false })
+// As marcas são de quem está na sessão. As da pessoa, a prévia não sabe: null, e a tela não desenha o marcador.
+const semMarca = (x) => ({ ...x, acompanhando: null })
 const semW = (area, chave) => (r, can) => ({ ...r, [chave]: r[chave] && can(area, 'w') })
 
 function daLista(r, can) {

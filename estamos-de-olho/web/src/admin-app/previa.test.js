@@ -102,8 +102,8 @@ describe('o que o servidor esconderia', () => {
   const SEM_MAPA = { lista: 'RW', moderacao: 'RW', penalidades: 'RW', comunidade: 'R', estatisticas: 'R', relatorios: 'R' }
   it('a lista: sem Moderação, nada sinalizado; e o que o dono acompanha não é da pessoa', async () => {
     const r = { itens: [{ protocolo: 1, sinalizada: true, motivo_sinal: 'Denúncia', acompanhando: true }], total: 1, abas: {} }
-    expect((await pedir(so('lista'), 'admin_ocorrencias_listar', r)).itens).toEqual([{ protocolo: 1, sinalizada: false, motivo_sinal: null, acompanhando: false }])
-    expect((await pedir(SEM_MAPA, 'admin_ocorrencias_listar', r)).itens).toEqual([{ protocolo: 1, sinalizada: true, motivo_sinal: 'Denúncia', acompanhando: false }])
+    expect((await pedir(so('lista'), 'admin_ocorrencias_listar', r)).itens).toEqual([{ protocolo: 1, sinalizada: false, motivo_sinal: null, acompanhando: null }])
+    expect((await pedir(SEM_MAPA, 'admin_ocorrencias_listar', r)).itens).toEqual([{ protocolo: 1, sinalizada: true, motivo_sinal: 'Denúncia', acompanhando: null }])
   })
   it('"só as que acompanho" não mostra as do dono: diz que a prévia não sabe', async () => {
     const { dados, cliente } = ligar(TUDO)
@@ -118,8 +118,8 @@ describe('o que o servidor esconderia', () => {
   })
   it('a ficha: a moderação só com R, decidir só com W, e a marca não é a do dono', async () => {
     const r = { moderacao: { itens: [1], pode_decidir: true }, acompanhando: true, notas: ['n'] }
-    expect(await pedir(so('lista'), 'admin_ocorrencia_ficha', r)).toEqual({ moderacao: null, acompanhando: false, notas: ['n'] })
-    expect(await pedir(so('lista', 'moderacao'), 'admin_ocorrencia_ficha', r)).toEqual({ moderacao: { itens: [1], pode_decidir: false }, acompanhando: false, notas: ['n'] })
+    expect(await pedir(so('lista'), 'admin_ocorrencia_ficha', r)).toEqual({ moderacao: null, acompanhando: null, notas: ['n'] })
+    expect(await pedir(so('lista', 'moderacao'), 'admin_ocorrencia_ficha', r)).toEqual({ moderacao: { itens: [1], pode_decidir: false }, acompanhando: null, notas: ['n'] })
     expect((await pedir(SEM_MAPA, 'admin_ocorrencia_ficha', r)).moderacao.pode_decidir).toBe(true)
     expect((await pedir(so('lista', 'moderacao'), 'admin_ocorrencia_ficha', { ...r, moderacao: null })).moderacao).toBe(null)
   })
@@ -249,7 +249,7 @@ describe('entrar e sair', () => {
     const p = dados.rpc('admin_ocorrencia_ficha', {})
     previa.sair()
     responder({ data: { moderacao: {}, acompanhando: true } })
-    expect(await p).toEqual({ moderacao: null, acompanhando: false })
+    expect(await p).toEqual({ moderacao: null, acompanhando: null })
   })
 })
 

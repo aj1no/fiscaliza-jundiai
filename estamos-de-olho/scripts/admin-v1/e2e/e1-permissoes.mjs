@@ -826,8 +826,10 @@ async function verComo({ contas, contexto, base }) {
   // O que não age diz por quê.
   await irPara(page, 'lista')
   await totalDaTela(page, 'lista')
+  const marcas = [await page.locator('.cases .mark').count()]
   await page.locator('.opencase').first().click()
   await page.locator('#sheet .casebody:not([aria-busy])').waitFor()
+  igual('sem saber o que a pessoa acompanha, nem a lista nem a ficha têm o marcador', [...marcas, await page.locator('#sheet .mark').count()], [0, 0])
   await page.locator('#sheet [data-pane="Notas"]').click()
   await page.locator('#draft textarea').fill('Nota que a prévia não grava')
   await page.locator('#draft button').click()

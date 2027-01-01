@@ -100,6 +100,20 @@ describe('o pedido', () => {
   })
 })
 
+describe('na prévia "Ver como"', () => {
+  it('sem saber o que a pessoa acompanha, a tabela é a de quem não tem o marcador', async () => {
+    const tabela = () => { const t = raiz.querySelector('table'); return { marcas: t.querySelectorAll('.mark').length, acoes: t.querySelectorAll('th').at(-1).colSpan, celulas: t.querySelector('tbody').children[0].children.length } }
+    abrir()
+    await assentar()
+    expect(tabela()).toMatchObject({ acoes: 2, celulas: 8 })
+    tela.dispose()
+    responder = (nome) => { if (nome !== 'admin_ocorrencias_listar') return []; const r = resposta(); return { ...r, itens: r.itens.map((x) => ({ ...x, acompanhando: null })) } }
+    abrir()
+    await assentar()
+    expect(tabela()).toEqual({ marcas: 0, acoes: 1, celulas: 7 })
+  })
+})
+
 describe('abas, busca e filtros', () => {
   it('seis abas com as contagens; a escolhida muda o recorte e volta à página 1', async () => {
     abrir()

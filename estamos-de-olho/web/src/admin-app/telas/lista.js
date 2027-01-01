@@ -185,13 +185,15 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
       topo.append(th)
     }
     const acoes = no('th')
-    acoes.colSpan = altera ? 2 : 1
+    // Sem o marcador na prévia "Ver como", que não sabe o que a pessoa acompanha: a tabela fica como a de quem só lê.
+    const comMarca = altera && itens.every((x) => x.acompanhando != null)
+    acoes.colSpan = comMarca ? 2 : 1
     acoes.setAttribute('aria-label', 'Ações')
     topo.append(acoes)
     const thead = no('thead')
     thead.append(topo)
     const tbody = no('tbody')
-    tbody.append(...itens.map(pintarLinha))
+    tbody.append(...itens.map((x) => pintarLinha(x, comMarca)))
     const t = no('table', 'cases')
     t.append(thead, tbody)
     const rolagem = no('div', 'scroll')
@@ -199,7 +201,7 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
     return rolagem
   }
 
-  function pintarLinha(x) {
+  function pintarLinha(x, comMarca) {
     const jo = protocoloTexto(x.protocolo)
     const tr = no('tr')
     tr.dataset.record = jo
@@ -226,7 +228,7 @@ export function montarLista({ raiz, dados, cliente, can, recorte, rota, mudar, a
       [principal], [no('b', null, x.bairro ?? SEM_BAIRRO)], [registro],
       [duracao(x.duracao_min, x.situacao), pendente && x.duracao_min >= DEMORA ? 'old' : null],
       [apoios], [etiqueta(x.situacao)],
-      ...(altera ? [[comFoco(botaoMarca(x.protocolo, x.acompanhando, (b) => marcar(x, b)), 'marca-' + x.problema_id)]] : []),
+      ...(comMarca ? [[comFoco(botaoMarca(x.protocolo, x.acompanhando, (b) => marcar(x, b)), 'marca-' + x.problema_id)]] : []),
       [seta],
     ]
     for (const [conteudo, classe] of celulas) {

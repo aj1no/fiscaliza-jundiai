@@ -259,8 +259,8 @@ export function abrirFicha(primeiro, {
     pintarMarca()
   }
   function pintarMarca() {
-    marca.hidden = !altera
-    if (!altera) return
+    marca.hidden = !altera || ficha.acompanhando == null // null: a prévia "Ver como" não sabe
+    if (marca.hidden) return marca.replaceChildren()
     const focada = marca.contains(document.activeElement)
     marca.replaceChildren(botaoMarca(ficha.protocolo, ficha.acompanhando, marcar))
     if (focada) marca.children[0].focus({ preventScroll: true })
