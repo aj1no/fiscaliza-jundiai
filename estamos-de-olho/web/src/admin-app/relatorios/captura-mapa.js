@@ -44,7 +44,6 @@ export function criarCaptura({ raiz, importar = () => import('../mapa-base.js') 
     let largar
     const promessa = new Promise((ok, falhar) => {
       let mapa = null
-      let base = null
       let fim = false
       const caixa = no('div', 'r-hidden-map')
       const encerrar = (fn) => {
@@ -52,15 +51,14 @@ export function criarCaptura({ raiz, importar = () => import('../mapa-base.js') 
         fim = true
         clearTimeout(prazo)
         try { fn() } catch (e) { falhar(e) }
-        mapa?.remove()
+        mapa?.remove() // largado ou com falha, é aqui que a leitura guardada do mapa de fundo é esquecida (mapa-base.js)
         caixa.remove()
       }
-      const falha = () => encerrar(() => { base?.esquecerCartografia(); falhar(new Error('mapa indisponível')) })
+      const falha = () => encerrar(() => falhar(new Error('mapa indisponível')))
       const prazo = setTimeout(falha, PRAZO_MS)
       largar = () => encerrar(() => falhar(velha()))
-      importar().then((modulo) => {
+      importar().then((base) => {
         if (fim) return
-        base = modulo
         raiz.append(caixa)
         mapa = base.criarMapaDoRelatorio(caixa, vistaDe(base, desenho))
         mapa.on('error', falha)

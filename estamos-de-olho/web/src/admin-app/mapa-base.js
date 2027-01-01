@@ -23,11 +23,13 @@ const link = (texto, href) => {
 }
 
 // O pmtiles guarda até a leitura do cabeçalho que falhou: sem um leitor novo, todo mapa aberto depois repete o erro até recarregar a página.
-export const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
-// Todo mapa do painel nasce aqui: o que falhar numa leitura não estraga o próximo.
+const esquecerCartografia = () => maplibregl.addProtocol('pmtiles', new Protocol().tile)
+// Todo mapa do painel nasce aqui: o que falhar numa leitura não estraga o próximo. Também ao sair: quem sai no meio da carga não fica sabendo
+// se a leitura falhou depois.
 function criarMapa(caixa, opcoes) {
   const m = criarMapaDoApp(caixa, opcoes)
   m.on('error', (e) => { console.error(e.error); esquecerCartografia() })
+  m.on('remove', esquecerCartografia)
   return m
 }
 
