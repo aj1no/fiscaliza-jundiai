@@ -169,6 +169,18 @@
         {"id": "lados-sem-rua", "tipo": "dado", "motivo": "D7: o serviço não guarda a rua, só o bairro.", "arquivo": "recorrencias.js", "de": "<small>'+street(v)+' · '+bairros[v.b]+'</small>", "para": "<small>'+bairros[v.b]+'</small>"},
         {"id": "sem-pontos-simulados", "tipo": "texto", "motivo": "Sai \"Pontos simulados\": rótulo de simulação. Os pontos são os reais.", "arquivo": "recorrencias.js", "de": "'</div><small class=\"recur-hint\">Pontos simulados · A proximidade não confirma que o problema voltou.</small>'", "para": "'</div><small class=\"recur-hint\">A proximidade não confirma que o problema voltou.</small>'"},
         {"id": "sem-repeticoes-por-rua", "tipo": ["dado", "layout"], "motivo": "D15: sai o quadro inteiro \"Repetições por rua\", e o que vem embaixo sobe.", "arquivo": "inteligencia.js", "de": "return repeat.html+'<details class=\"box street-list\"><summary>Repetições por rua · '+n(places.length)+' grupos</summary><p>Contagem por via aproximada, bairro e categoria no período, sem filtrar por distância.</p>'+(places.length?table(['Via aproximada','Bairro','Categoria','Relatos','Após conserto'],places.map((d,i)=>'<tr><td><button data-road=\"'+i+'\">'+d.road+' ↗</button></td><td>'+bairros[d.b]+'</td><td>'+cats[d.c]+'</td><td>'+d.list.length+'</td><td>'+d.repeated+'</td></tr>').join('')):missing)+'</details>'", "para": "return repeat.html+''"}
+      ],
+      "configuracoes": [
+        {"id": "salvo-no-servidor", "tipo": "texto", "motivo": "Sai \"Somente neste navegador\": no painel as regras são do servidor e valem para todo o app.", "arquivo": "configuracoes.js", "de": "' Somente neste navegador'", "para": "' Salvo no servidor'"},
+        {"id": "ajuda-chance-ampliada", "tipo": "texto", "motivo": "A ajuda do kit é falsa: o servidor não dobra a chance nos casos antigos, e sim para contas com mais de 30 dias e relato que já deu pontos.", "arquivo": "configuracoes.js", "de": "'Teto para a chance dobrada nos casos antigos.'", "para": "'Teto da chance dobrada: contas com mais de 30 dias e relato que já deu pontos.'"},
+        {"id": "ajuda-ampliar-apos", "tipo": "texto", "motivo": "O valor tem dois efeitos no servidor, e a ajuda diz os dois. No kit, só um.", "arquivo": "configuracoes.js", "de": "'Tempo de espera para aumentar a chance.'", "para": "'Espera para a pendência ter 100% de chance e para perguntar de novo sobre um caso no mapa.'"}
+      ],
+      "metas-dos-emblemas": [
+        {"id": "pessoas-em-cada-nivel", "tipo": "layout", "motivo": "D21: a distribuição dos emblemas, que o kit não tem, numa linha sob as metas. É o mesmo elemento da nota de cima. O número é o da semente.", "arquivo": "configuracoes.js", "de": "' distintas.</small><div class=\"cfg-test\"><h3>Simular progresso</h3>'", "para": "' distintas.</small><small>Pessoas em cada nível: 1.303 sem nível, 559 no nível 1, 0 no nível 2 e 0 no nível 3.</small><div class=\"cfg-test\"><h3>Simular progresso</h3>'"}
+      ],
+      "revisar-regras": [
+        {"id": "consequencia-de-salvar", "tipo": "texto", "motivo": "Sai \"apenas nesta prévia\" e \"ao abrir a Comunidade\": salvar vale para todo o app, e os níveis são recalculados no servidor.", "arquivo": "configuracoes.js", "de": "'<div class=\"cfg-review\"><p>As regras valem apenas nesta prévia. Os níveis dos perfis serão recalculados ao abrir a Comunidade.</p>'", "para": "'<div class=\"cfg-review\"><p>As regras valem para todo o app assim que forem salvas. Os níveis dos emblemas são recalculados aos poucos.</p>'"},
+        {"id": "salvar-no-servidor", "tipo": "texto", "motivo": "Sai \"Salvar neste navegador\": salva no servidor. O rótulo é o do botão do cabeçalho.", "arquivo": "configuracoes.js", "de": "'<label>Motivo (opcional)<input id=\"cfg-reason\" maxlength=\"180\" placeholder=\"Por que mudar essas regras?\"></label><button class=\"primary\" id=\"cfg-confirm\">Salvar neste navegador</button></div>'", "para": "'<label>Motivo (opcional)<input id=\"cfg-reason\" maxlength=\"180\" placeholder=\"Por que mudar essas regras?\"></label><button class=\"primary\" id=\"cfg-confirm\">Salvar alterações</button></div>'"}
       ]
     },
     "telas": {
@@ -197,8 +209,12 @@
       "23-recorrencias": ["menu", "contagem", "pontos", "estatisticas", "recorrencias"],
       "24-relatorios": ["menu", "contagem", "pontos", "bairros", "relatorio"],
       "25-pagina-2": ["menu", "contagem", "pontos", "bairros", "relatorio"],
+      "26-validacao": ["menu", "contagem", "configuracoes"],
+      "27-metas": ["menu", "contagem", "configuracoes", "metas-dos-emblemas"],
+      "28-revisar": ["menu", "contagem", "configuracoes", "revisar-regras"],
       "35-geral-escuro": ["menu", "contagem", "geral"],
-      "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"]
+      "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"],
+      "37-metas-escuro": ["menu", "contagem", "configuracoes", "metas-dos-emblemas"]
     }
   },
   "telas": {
@@ -315,6 +331,27 @@
       {"id": "tipos-na-folha", "motivo": "Texto do lote 08, sem aprovação: \"Ocorrências recebidas\", no lugar de \"Relatos recebidos\".", "no_kit_ajustado": true, "ajuste": "tipos-na-folha"},
       {"id": "bairros-na-folha", "motivo": "Texto do lote 08, sem aprovação: \"Situação atual das ocorrências\", no lugar de \"Situação atual dos relatos\".", "no_kit_ajustado": true, "ajuste": "bairros-na-folha"},
       {"id": "rodape-da-folha", "motivo": "Texto do lote 08, sem aprovação: \"Gerado em … às … · Recusadas não entram\", no pé da folha, no lugar de \"Dados simulados\".", "no_kit_ajustado": true, "ajuste": "rodape-da-folha"}
+    ],
+    "26-validacao": [
+      {"id": "salvo-no-servidor", "motivo": "Texto do lote 09, sem aprovação: \"Salvo no servidor\", no lugar de \"Somente neste navegador\".", "no_kit_ajustado": true, "ajuste": "salvo-no-servidor"},
+      {"id": "ajuda-chance-ampliada", "motivo": "Texto do lote 09, sem aprovação: \"Teto da chance dobrada: contas com mais de 30 dias e relato que já deu pontos.\", no lugar de \"Teto para a chance dobrada nos casos antigos.\"", "no_kit_ajustado": true, "ajuste": "ajuda-chance-ampliada"},
+      {"id": "ajuda-ampliar-apos", "motivo": "Texto do lote 09, sem aprovação: \"Espera para a pendência ter 100% de chance e para perguntar de novo sobre um caso no mapa.\", no lugar de \"Tempo de espera para aumentar a chance.\"", "no_kit_ajustado": true, "ajuste": "ajuda-ampliar-apos"},
+      {"id": "bloco-das-perguntas", "motivo": "Bloco do lote 09 (D21), sem aprovação: \"Como as perguntas estão funcionando\", fechado, embaixo do simulador; o kit não tem esse bloco.", "x": 971, "y": 996, "w": 426, "h": 61}
+    ],
+    "27-metas": [
+      {"id": "salvo-no-servidor", "motivo": "Texto do lote 09, sem aprovação: \"Salvo no servidor\", no lugar de \"Somente neste navegador\".", "no_kit_ajustado": true, "ajuste": "salvo-no-servidor"},
+      {"id": "pessoas-em-cada-nivel", "motivo": "Texto do lote 09, sem aprovação: \"Pessoas em cada nível: …\", sob as metas; o kit não tem essa linha.", "no_kit_ajustado": true, "ajuste": "pessoas-em-cada-nivel"}
+    ],
+    "28-revisar": [
+      {"id": "consequencia-de-salvar", "motivo": "Texto do lote 09, sem aprovação: \"As regras valem para todo o app assim que forem salvas. Os níveis dos emblemas são recalculados aos poucos.\", no lugar do aviso de que só valem na prévia.", "no_kit_ajustado": true, "ajuste": "consequencia-de-salvar"},
+      {"id": "salvar-no-servidor", "motivo": "Texto do lote 09, sem aprovação: \"Salvar alterações\", no botão da revisão, no lugar de \"Salvar neste navegador\".", "no_kit_ajustado": true, "ajuste": "salvar-no-servidor"},
+      {"id": "ajuda-chance-ampliada", "motivo": "Texto do lote 09, sem aprovação: \"Teto da chance dobrada: contas com mais de 30 dias e relato que já deu pontos.\", no lugar de \"Teto para a chance dobrada nos casos antigos.\"", "no_kit_ajustado": true, "ajuste": "ajuda-chance-ampliada"},
+      {"id": "ajuda-ampliar-apos", "motivo": "Texto do lote 09, sem aprovação: \"Espera para a pendência ter 100% de chance e para perguntar de novo sobre um caso no mapa.\", no lugar de \"Tempo de espera para aumentar a chance.\"", "no_kit_ajustado": true, "ajuste": "ajuda-ampliar-apos"},
+      {"id": "bloco-das-perguntas", "motivo": "Bloco do lote 09 (D21), sem aprovação: a borda de cima de \"Como as perguntas estão funcionando\", desfocada atrás do diálogo, no fim da janela; o kit não tem esse bloco.", "x": 977, "y": 989, "w": 414, "h": 11}
+    ],
+    "37-metas-escuro": [
+      {"id": "salvo-no-servidor", "motivo": "Texto do lote 09, sem aprovação: \"Salvo no servidor\", no lugar de \"Somente neste navegador\".", "no_kit_ajustado": true, "ajuste": "salvo-no-servidor"},
+      {"id": "pessoas-em-cada-nivel", "motivo": "Texto do lote 09, sem aprovação: \"Pessoas em cada nível: …\", sob as metas; o kit não tem essa linha.", "no_kit_ajustado": true, "ajuste": "pessoas-em-cada-nivel"}
     ]
   }
 }

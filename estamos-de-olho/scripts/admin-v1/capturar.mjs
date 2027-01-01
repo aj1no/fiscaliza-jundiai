@@ -372,7 +372,7 @@ async function capturarCaso(page, base, caso, passos, arquivo, alvo, inverso, ve
   for (const passo of passos) {
     await fichaPronta()
     try {
-      if (passo === 'editar') { await page.fill('[data-val=presence]', '180'); await page.click('#cfg-save') } else if (/^#[\w-]+=\d+$/.test(passo)) await page.selectOption(...passo.split('=')); else await page.locator(passo).first().click()
+      if (passo === 'editar') { await page.fill('[data-val=presence], [data-val=raio_presenca_m]', '180'); await page.click('#cfg-save') } else if (/^#[\w-]+=\d+$/.test(passo)) await page.selectOption(...passo.split('=')); else await page.locator(passo).first().click()
     } catch {
       if (alvo === 'produto') throw new TelaAusente(`o passo ${passo} ainda não existe`)
       throw new ErroCurto(`${caso.id}: o passo ${passo} falhou no kit`)

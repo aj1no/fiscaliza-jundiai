@@ -34,7 +34,7 @@ O kit tem estes dados, e a semente base não. Os da Moderação e das Penalidade
 | Histórico de decisões e "Recusado" | 0 no estado inicial | feito no cenário à parte | 05 |
 | Notas e "Acompanhar" | 0 no estado inicial | nada: as tabelas existem desde o lote 04 e começam vazias, como no kit | 04 |
 | Equipe e histórico de auditoria do kit | 4 membros e 17 atividades | feito só para as capturas, por `equipe-kit.mjs`; no uso normal valem as 8 contas de teste | 02 |
-| Versões de configuração | as do kit | versionamento de config | 09 |
+| Versões de configuração | as do kit | nada: o servidor versiona desde o lote 09, e a semente começa só com a versão inicial | 09 |
 
 As fotos entraram no lote 04: `admin-v1:semear -- --aplicar` envia nove desenhos sintéticos ao bucket privado da pilha descartável, antes dos dados: se o envio falhar, basta repetir o comando.
 
@@ -119,7 +119,7 @@ As diferenças que já existem estão em `divergencias.md`.
 ## Lote 05, parte C2B (suspender, banir e Penalidades)
 
 - **Redirecionamento de `#/admin`, feito (aprovado pelo proprietário em 25/12/2026):** `#/admin` leva ao painel novo e `#/admin?antigo` mantém a tela anterior. A troca espera o service worker novo assumir; se ele não assume a tempo, abre a tela anterior. Os pares 17 e 18 de `v5:final` só mudaram de endereço.
-- **Tirar no lote 09:** a tela anterior, o `?antigo` e o link "Métricas das perguntas (tela anterior)" de Configurações, quando as métricas das perguntas estiverem no painel novo (D21).
+- **Tirar no lote 09, parte C:** a tela anterior, o `?antigo` e o link "Métricas das perguntas (tela anterior)" de Configurações. As métricas das perguntas já estão no painel novo (D21).
 - **Na publicação: o `sw.js` não pode ficar em cache.** A hospedagem precisa servi-lo com `Cache-Control: no-cache`, e a rede de entrega não pode guardar cópia dele. Um `sw.js` velho faria a página achar que já está em dia, e o service worker anterior poderia responder a `admin.html` com o app do cidadão. `web/public/_headers` ainda não diz isso: acrescentar e conferir no endereço publicado.
 - **`da_equipe` na ficha:** é o que o servidor diz na hora da leitura. Se a pessoa entrar na equipe depois, a sanção é recusada com o texto próprio.
 - **Banimentos sem linha em `app.penalidades`** (os da semente, gravados direto no perfil): a ficha não os vê e ofereceria a sanção, que o servidor recusa. Contas banidas não entram na fila, então o caso é raro.
@@ -143,6 +143,12 @@ As diferenças que já existem estão em `divergencias.md`.
   - compatibilidade: `core-js`, `regenerator-runtime`;
   - módulos do Node para o navegador: `readable-stream`, `string_decoder`, `safe-buffer`, `safer-buffer`, `buffer`, `base64-js`, `ieee754`, `inherits`, `isarray`, `core-util-is`, `process`, `process-nextick-args`, `util-deprecate`, e os que atendem por `crypto`, `stream`, `events`, `timers` e `util`;
   - criptografia: `asn1.js`, `bn.js`, `brorand`, `browserify-aes`, `browserify-cipher`, `browserify-des`, `browserify-rsa`, `browserify-sign`, `buffer-xor`, `cipher-base`, `create-ecdh`, `create-hash`, `create-hmac`, `des.js`, `diffie-hellman`, `elliptic`, `evp_bytestokey`, `hash-base`, `hash.js`, `hmac-drbg`, `md5.js`, `miller-rabin`, `minimalistic-assert`, `minimalistic-crypto-utils`, `parse-asn1`, `pbkdf2`, `public-encrypt`, `randombytes`, `randomfill`, `ripemd160`, `sha.js`.
+
+## Lote 09 (Configurações)
+
+- **Textos à espera do proprietário:** os da tabela "Textos novos" do lote 09, parte B, em `divergencias.md`. Os que aparecem nas telas 26, 27, 28 e 37 estão em `pendentes`. Com a decisão: tirar a pendência, escrever "Aprovado pelo proprietário em …" no motivo do ajuste (o bloco das perguntas vira região) e rodar os pares com `--gravar`.
+- **Faixas dos campos:** são as propostas, provisórias até o proprietário confirmar. A tela lê as do servidor: mudar uma delas não mexe na tela.
+- **Prévia do conserto na semente:** a base de prova não tem confirmação de conserto em aberto, e por isso o `admin-v1:e6` só vê a prévia com zero. Os outros casos estão no pgTAP do servidor e no teste da tela.
 
 ## Lançamento
 

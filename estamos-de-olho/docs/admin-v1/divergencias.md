@@ -396,8 +396,8 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 
 **Endereço antigo do painel (aprovado pelo proprietário em 25/12/2026)**
 - **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, abre a tela anterior.
-- **`#/admin?antigo` mantém a tela anterior até o lote 09,** porque as métricas das perguntas só existem nela (D21).
-- **"Métricas das perguntas (tela anterior)", em Configurações:** link temporário, que não existe no kit e sai no lote 09. Só aparece para quem lê Configurações, a mesma permissão que o servidor exige para as métricas.
+- **`#/admin?antigo` mantém a tela anterior até o lote 09, parte C,** porque as métricas das perguntas só existem nela (D21).
+- **"Métricas das perguntas (tela anterior)", em Configurações:** link temporário, que não existe no kit e sai no lote 09, parte C. Está no bloco "Como as perguntas estão funcionando". Só aparece para quem lê Configurações, a mesma permissão que o servidor exige para as métricas.
 
 **Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
 
@@ -445,7 +445,7 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Nas telas 09 a 23, nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C). Nas telas 24 e 25 esperam os textos do lote 08: ver a parte C dele.
+Nas telas 09 a 23, nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C). Nas telas 24 e 25 esperam os textos do lote 08: ver a parte C dele. Nas telas 26, 27, 28 e 37 esperam os do lote 09: ver a parte B dele.
 
 Uma diferença nova sem decisão entra em `pendentes`, em `divergencias.json`. Não é região e não está aceita: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
@@ -751,3 +751,73 @@ Valem também os ajustes já usados nas outras telas (menu, contagem, pontos e b
 ### Conferência independente dos arquivos
 
 `npm run admin-v1:arquivos` baixa o PDF e o Excel pela tela em nove casos e passa cada par por `conferir-arquivos.py`, que os lê sem o ExcelJS nem o código do painel. Ele compara tudo com a resposta do servidor e conta de novo, a partir das linhas, os totais por bairro, categoria, situação, intervalo e horário. Com `KIT`, compara também a estrutura com a do `Panorama.xlsx` do kit: as planilhas e a ordem delas, cabeçalhos, larguras, painel congelado e formatos. As diferenças aceitas são as da parte B. As planilhas das seções pedidas e a Ocorrências são exigidas: a falta de uma delas só é aceita quando o caso diz (`--sem-bairros`, `--sem-ocorrencias`). Os filtros do Resumo são conferidos pelo nome, e cada página do PDF tem de ser a mesma imagem do Excel, ponto a ponto.
+
+## Lote 09, parte B (tela de Configurações e pares 26, 27, 28 e 37)
+
+A tela segue a do kit: as três abas, as 13 regras, os 13 emblemas, o rascunho com descartar, os erros que levam ao campo, a revisão com antes e depois e o histórico. As regras, as faixas, as metas e as versões vêm do servidor, e só "Salvar alterações", na revisão, grava.
+
+### O que é diferente, e por quê
+
+| Onde | O que mudou | Motivo |
+|---|---|---|
+| Limites dos campos | os que o servidor entrega (por exemplo, raio de 1 a 500 e conserto a partir de 2) | no kit quase tudo vai até 2.147.483.647 |
+| Simulador, decisões | a conta é a do servidor: a chance de 100% ao fim da espera, o dobro só para contas antigas com relato pontuado, e o que vai antes para análise | a conta do kit é outra |
+| Simulador, sorteio desligado | diz que não há perguntas e com quantos relatos o caso é publicado | no kit o sorteio está sempre ligado |
+| Revisão | quantas pessoas ganham e perdem nível e, se muda a confirmação de conserto, quantas ocorrências são resolvidas ou vão para análise. Se a conta não fica pronta, a tela diz e deixa salvar | salvar tem efeito real |
+| Depois de salvar metas | uma linha com o andamento do recálculo, até acabar | o kit recalcula na hora, no navegador |
+| Outra aba salvou | a frase do kit fica na tela, com "Recarregar", que traz os valores novos e mantém o que a pessoa mudou | no kit é só um aviso, e recarregar perde o rascunho |
+| "Recuperar versão anterior" | carrega os valores com que aquela versão ficou, e não aparece na versão em vigor | no kit carrega os de antes dela; a versão inicial, que aqui está na lista, não teria o que recuperar |
+| Histórico | a versão inicial entra na lista depois do primeiro salvamento; cada versão diz quem salvou | há equipe de verdade |
+| Unidades | concordam com o número: "1 voto" | no kit sai "1 votos" |
+| Sem permissão de alterar | campos parados, sem os botões, e a tela diz por quê. O simulador continua | o kit não tem permissões |
+| Trocar de emblema | redesenha só o lado direito | o foco do teclado não se perde |
+| Embaixo do simulador | bloco "Como as perguntas estão funcionando", lido só ao abrir (D21) | vem da tela anterior |
+| Emblemas | linha "Pessoas em cada nível" (D21), só para quem vê a Comunidade | vem da tela anterior do servidor, que não tinha lugar |
+
+O link "Métricas das perguntas (tela anterior)" passou para dentro do bloco das perguntas. Ele e `#/admin?antigo` saem na parte C.
+
+### Textos novos
+
+Provisórios: o proprietário ainda não os viu.
+
+| Onde | Texto novo | No kit |
+|---|---|---|
+| Canto, sem mudanças | "Salvo no servidor" | "Somente neste navegador" |
+| Canto, sem permissão | "Seu acesso não inclui alterar as Configurações." | não tem permissões |
+| Ajuda de Chance ampliada | "Teto da chance dobrada: contas com mais de 30 dias e relato que já deu pontos." | "Teto para a chance dobrada nos casos antigos." |
+| Ajuda de Ampliar após | "Espera para a pendência ter 100% de chance e para perguntar de novo sobre um caso no mapa." | "Tempo de espera para aumentar a chance." |
+| Erro de faixa | "Use um inteiro de 1 a 500.", com os limites de cada campo | "Informe um inteiro positivo válido." |
+| Sorteio desligado, na seção | "O sorteio está desligado. Estas regras só valem quando ele for ligado, e isso não é feito pelo painel." | não acontece |
+| Simulador, publicação | "Sem respostas negativas, o caso seria publicado. Só com contas novas, iria antes para análise." | "Votos suficientes para publicação." |
+| Simulador, chance | "Chance de sorteio de 50%, ou de 75% para contas com mais de 30 dias e relato que já deu pontos." | "Chance de sorteio de 50%." |
+| Simulador, conserto | "Conserto confirmado. Só com contas novas, iria antes para análise." | "Conserto confirmado." |
+| Simulador, sorteio desligado | "O sorteio está desligado: o caso é publicado com N relatos." e "O sorteio está desligado: não há perguntas nem votos." | não acontece |
+| Perguntas | "Como as perguntas estão funcionando", "Sorteio ligado. Perguntas dos últimos 30 dias.", "Geradas", "Exibidas", "Respondidas", "Dispensadas", "Vencidas", "Exibidas: contadas a partir desta versão do app." | não tem; os nomes e a nota são os da tela anterior |
+| Emblemas | "Pessoas em cada nível: N sem nível, N no nível 1, N no nível 2 e N no nível 3."; no de etapa única, "N sem a conquista e N com ela."; "carregando…" e "indisponível agora." | não tem |
+| Revisão | "As regras valem para todo o app assim que forem salvas. Os níveis dos emblemas são recalculados aos poucos." | "As regras valem apenas nesta prévia. Os níveis dos perfis serão recalculados ao abrir a Comunidade." |
+| Revisão, botão | "Salvar alterações" | "Salvar neste navegador" |
+| Revisão, regras de voto | "Os casos de hoje não são reavaliados: a regra de votos vale a partir da próxima resposta." | não avisa |
+| Revisão, impacto | "Calculando o impacto…", "12 pessoas ganham · 1 pessoa perde", "Ninguém ganha nem perde nível agora.", "Impacto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
+| Revisão, conserto | "Contando os consertos…", "Ao salvar, 1 ocorrência é resolvida e 2 vão para análise.", "Ao salvar, nenhuma ocorrência de hoje muda de situação.", "Prévia do conserto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
+| Depois de salvar | "Configurações salvas" e, com consertos, "2 ocorrências resolvidas e 1 enviada para análise." | "Configurações salvas neste navegador" |
+| Recálculo | "Os níveis dos emblemas começam a ser recalculados em até 1 minuto.", "Recalculando os níveis dos emblemas: 110 de 320 contas conferidas.", "O recálculo dos níveis parou em 110 de 320 contas. O servidor tenta de novo a cada minuto.", "Níveis dos emblemas recalculados: 320 contas conferidas." | não tem |
+| Conflito | o botão "Recarregar", depois da frase do kit | só a frase |
+| Histórico | "Últimas 30 versões salvas." e "Valores iniciais" | "Últimas 30 versões salvas neste navegador." |
+| Recusas do servidor | "Uma destas regras não pode ser mudada pelo painel. Recarregue a página.", "Um dos valores está fora do limite. Confira os campos e tente de novo.", "As metas de um dos emblemas não valem. Confira os níveis e tente de novo.", "Escreva o motivo com até 180 caracteres.", "Estes valores já estão em vigor. Nada foi salvo." | não tem |
+
+### Pares 26, 27, 28 e 37
+
+O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas, com cinco capturas de cada lado.
+
+| Ajuste no kit | Tipo | Telas | Por quê |
+|---|---|---|---|
+| `salvo-no-servidor` | texto | 26, 27 e 37 | não é mais "neste navegador" |
+| `ajuda-chance-ampliada`, `ajuda-ampliar-apos` | texto | 26 e, atrás do diálogo, 28 | a regra do servidor é outra |
+| `pessoas-em-cada-nivel` | layout | 27 e 37 | D21: uma linha a mais, com os números da semente |
+| `consequencia-de-salvar`, `salvar-no-servidor` | texto | 28 | salvar vale para todo o app |
+
+Valem também o menu e a contagem das outras telas. Fora disso há uma região só, `bloco-das-perguntas`: o bloco do D21, fechado, na 26, e a borda de cima dele, desfocada atrás do diálogo, na 28. O resto das quatro telas tem 0 px de diferença nos dois temas.
+
+**À espera do proprietário:** tudo isso está em `pendentes`. Os quatro pares saem como "ESPERA O PROPRIETÁRIO" e não são gravados. Nenhuma das quatro imagens mostra o mapa da Prefeitura: o desenho do simulador é um esquema.
+
+**Provas no navegador:** `admin-v1:e6` (editar, simular, cancelar, salvar, recuperar, restaurar, duas abas, resposta perdida, recálculo até o fim, o raio valendo no relato do morador e as permissões) e as partes novas do `admin-v1:e1`.

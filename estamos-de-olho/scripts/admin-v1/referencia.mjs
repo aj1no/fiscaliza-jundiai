@@ -19,7 +19,7 @@
 //    A folha de fotos (FOLHA) é a única imagem que se troca, sempre como `dado`.
 import { ErroCurto } from './comum.mjs'
 
-const ARQUIVOS = ['index.html', 'dash.js', 'inteligencia.js', 'recorrencias.js', 'relatorios.js']
+const ARQUIVOS = ['index.html', 'dash.js', 'inteligencia.js', 'recorrencias.js', 'relatorios.js', 'configuracoes.js']
 // A folha de fotos ilustrativas do kit: trocada inteira pelas fotos sintéticas que estão no banco (fotos-prova.mjs).
 export const FOLHA = 'exemplos.png'
 const vezesEm = (texto, de) => texto.split(de).length - 1
