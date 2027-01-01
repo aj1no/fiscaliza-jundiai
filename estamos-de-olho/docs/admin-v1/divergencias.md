@@ -395,7 +395,7 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **Aviso no fim:** se a conta ficou em observação, o aviso diz isso no lugar de "Veja em Encerradas".
 
 **Endereço antigo do painel (aprovado pelo proprietário em 25/12/2026)**
-- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, ou se faltar rede, a tela diz "Não foi possível abrir a administração. Confira a conexão e tente de novo.", com o botão "Tentar de novo". São textos que o app já tinha. Nada recarrega sozinho.
+- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, ou se faltar rede, a tela diz "Não foi possível abrir a administração. Confira a conexão e tente de novo.", com o botão "Tentar de novo". São textos que o app já tinha. Se a segunda tentativa também falhar, a frase passa a ser "Não foi possível abrir a administração. Se a conexão está boa, use uma janela anônima ou outro navegador." (lote 08, parte D; provisória: o proprietário ainda não a viu). Se o navegador recusa a consulta e a página não veio de um app guardado, ela segue direto para o painel. Nada recarrega sozinho.
 - **A tela anterior saiu no lote 09, parte C,** com o link temporário das Configurações. `#/admin?antigo` leva ao painel novo. As métricas das perguntas estão em Configurações, no bloco "Como as perguntas estão funcionando" (D21).
 
 **Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
@@ -663,7 +663,7 @@ A tela segue a do kit: quatro modelos, sete seções, quatro mapas, prévia ao v
 
 ### Textos novos
 
-Provisórios: o proprietário ainda não os viu.
+Aprovados pelo proprietário em 01/01/2027.
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -706,7 +706,7 @@ O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúd
 | CSV | todo texto que parece fórmula leva o apóstrofo, também "+30%" num motivo | só a coluna da variação, nas Estatísticas, fica sem ele |
 | Nome do arquivo e JSON | sem "simulado" | rótulo de simulação |
 
-**Textos novos.** Provisórios: o proprietário ainda não os viu.
+**Textos novos.** Aprovados pelo proprietário em 01/01/2027.
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -726,7 +726,7 @@ A frase das Penalidades ("N penalidades do filtro atual, em todas as páginas. I
 
 ### Mapa de fundo que não voltava
 
-Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte, também para quem saiu da tela no meio da carga. O conserto é um só, em `mapa-base.js`, e vale para todos os mapas do painel. Não há texto novo na tela. O app dos moradores tem o mesmo defeito e não foi mudado: ver `pendencias.md`.
+Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte, também para quem saiu da tela no meio da carga. O app dos moradores tinha o mesmo defeito, no Mapa e no mapa de relatar, e o proprietário aprovou o conserto em 01/01/2027 (lote 08, parte D). O conserto é um só, em `web/src/v5/base.js`, e vale para os mapas do app e do painel: a leitura que falha troca o leitor. Nada tenta sozinho, e o mapa que já veio não é lido de novo. Não há texto novo na tela. Com o mapa aberto, a volta da rede não o redesenha: é preciso sair e voltar à tela, ou recarregar.
 
 ### Pares 24 e 25
 
@@ -737,13 +737,13 @@ O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas,
 | `sem-etiqueta-na-folha` | dado | 24 | sai "DADOS SIMULADOS" |
 | `contornos-no-relatorio` | dado | 24 | os contornos que o servidor entrega, como nas telas 05 e 06 |
 | `mapa-ja-enquadrado` | estado | 24 | o kit abre o mapa noutro lugar e um nome de bairro às vezes fica com o espaçamento de antes. Confirmado pelo controlador do lote; o proprietário ainda não o viu |
-| `secao-da-evolucao`, `evolucao-na-folha`, `maior-bairro-da-folha`, `tipos-na-folha`, `bairros-na-folha` | texto, e dado numa palavra solta | 24 e 25 | D24, à espera do proprietário |
-| `rodape-da-folha` | texto | 24 e 25 | no lugar de "Dados simulados", à espera do proprietário |
-| `credito-na-folha` | dado | 24 | a linha com o crédito dos contornos, à espera do proprietário |
+| `secao-da-evolucao`, `evolucao-na-folha`, `maior-bairro-da-folha`, `tipos-na-folha`, `bairros-na-folha` | texto, e dado numa palavra solta | 24 e 25 | D24, aprovado em 01/01/2027 |
+| `rodape-da-folha` | texto | 24 e 25 | no lugar de "Dados simulados", aprovado em 01/01/2027 |
+| `credito-na-folha` | dado | 24 | a linha com o crédito dos contornos, aprovada em 01/01/2027 |
 
 Valem também os ajustes já usados nas outras telas (menu, contagem, pontos e bairros).
 
-**À espera do proprietário:** as sete frases acima estão em `pendentes`. Os dois pares saem como "ESPERA O PROPRIETÁRIO", com 0 px de diferença, e não são gravados. A 24 mostra o mapa da Prefeitura e fica só no computador, também depois da decisão. A 25 não o mostra.
+**Gravados em 01/01/2027,** nos dois temas, com 0 px de diferença e nenhuma pendência. A 24 mostra o mapa da Prefeitura: a imagem fica só no computador. A 25 não o mostra e está no repositório.
 
 **Consertado:** na folha, "Árvore (queda/risco/poda)" era espremida em menos de um pixel, sem precisar.
 
@@ -800,8 +800,8 @@ Provisórios: o proprietário ainda não os viu.
 | Revisão, regras de voto | "A regra de votos não reavalia os casos de hoje ao salvar: entra na próxima avaliação de cada um." | não avisa |
 | Revisão, impacto | "Calculando o impacto…", "12 pessoas ganham · 1 pessoa perde", "Ninguém ganha nem perde nível agora.", "Impacto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
 | Revisão, conserto | "Contando os consertos…", "Ao salvar, 1 ocorrência é resolvida e 2 vão para análise.", "Ao salvar, nenhuma ocorrência de hoje muda de situação.", "Prévia do conserto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
-| Salvar sem resposta certa | "Não foi possível confirmar se as alterações foram salvas.", o botão "Conferir agora" e, quando o servidor mostra que não salvou, "As alterações não foram salvas. Tente de novo.". Com outra alteração já em andamento, "As alterações anteriores foram salvas." ou "As alterações anteriores não foram salvas." | não acontece |
-| Depois de salvar | "Configurações salvas" e, com consertos, "2 ocorrências resolvidas e 1 enviada para análise." | "Configurações salvas neste navegador" |
+| Salvar sem resposta certa | "Não foi possível confirmar se as alterações foram salvas.", o botão "Conferir agora" e, quando o servidor mostra que não salvou, "As alterações não foram salvas. Tente de novo.", sem a segunda frase se a pessoa já descartou tudo. Com outra alteração já em andamento, "As alterações anteriores foram salvas." ou "As alterações anteriores não foram salvas." | não acontece |
+| Depois de salvar | "Configurações salvas" e, com consertos, "2 ocorrências resolvidas e 1 enviada para análise."; se outra alteração ficou pendente, "As alterações anteriores foram salvas." no lugar da primeira frase | "Configurações salvas neste navegador" |
 | Recálculo | "Os níveis dos emblemas começam a ser recalculados em até 1 minuto.", "Recalculando os níveis dos emblemas: 110 de 320 contas conferidas.", "O recálculo dos níveis parou em 110 de 320 contas. O servidor tenta de novo a cada minuto.", "Níveis dos emblemas recalculados: 320 contas conferidas.", "Andamento do recálculo indisponível agora. O painel continua tentando." | não tem |
 | Conflito | "As configurações mudaram enquanto você editava. Recarregue antes de salvar." e o botão "Recarregar" | "Outra aba salvou alterações. Recarregue antes de editar." |
 | Histórico, versão com uma regra que o painel não muda | "A recuperação não inclui "Relatos para publicar sem sorteio": o painel não muda essa regra." | não acontece |

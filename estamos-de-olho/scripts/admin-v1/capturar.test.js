@@ -113,16 +113,17 @@ it('09 a 15: nada espera o proprietário, e o que ele aprovou em 25/12/2026 est�
   expect(COM_CENARIO).toHaveLength(6)
 })
 
-it('24 e 25: todo texto novo da folha espera o proprietário, e está no kit ajustado', () => {
+it('24 e 25: nada espera o proprietário, e o motivo de cada texto novo da folha diz quando foi aprovado', () => {
   const e = lerExplicacoes()
-  const quais = new Set(['24-relatorios', '25-pagina-2'].flatMap((id) => pendentesDe(e, id)).map((p) => p.ajuste))
-  expect(e.ajustes.grupos.relatorio.map((a) => a.id).filter((id) => !quais.has(id))).toEqual(['sem-etiqueta-na-folha', 'contornos-no-relatorio', 'mapa-ja-enquadrado'])
+  expect(['24-relatorios', '25-pagina-2'].flatMap((id) => [...pendentesDe(e, id), ...pendentesDe(e, id, true)])).toEqual([])
+  const semData = e.ajustes.grupos.relatorio.filter((a) => !a.motivo.startsWith('Aprovado pelo proprietário em 01/01/2027: '))
+  expect(semData.map((a) => a.id)).toEqual(['contornos-no-relatorio', 'mapa-ja-enquadrado'])
 })
 
-it('26 a 28 e 37: todo texto novo das Configurações espera o proprietário, e nenhuma outra tela além da 24 e da 25', () => {
+it('26 a 28 e 37: todo texto novo das Configurações espera o proprietário, e nenhuma outra tela', () => {
   const e = lerExplicacoes()
   const telas = ['26-validacao', '27-metas', '28-revisar', '37-metas-escuro']
-  expect(Object.keys(e.pendentes)).toEqual(['24-relatorios', '25-pagina-2', ...telas])
+  expect(Object.keys(e.pendentes)).toEqual(telas)
   for (const id of telas) {
     const postos = e.ajustes.telas[id].filter((g) => !['menu', 'contagem'].includes(g)).flatMap((g) => e.ajustes.grupos[g]).map((a) => a.id)
     const esperam = pendentesDe(e, id)
