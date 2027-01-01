@@ -161,6 +161,7 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 10, parte B (histórico e "Ver como")
 
-- **Textos provisórios:** a tabela está em `divergencias.md`, "Lote 10, parte B". Espera o proprietário.
+- **Textos novos e os dois ajustes do kit (`seta-de-voltar` e `acompanhar-na-decisao`): aprovados pelo proprietário em 01/01/2027.** A tabela está em `divergencias.md`, "Lote 10, parte B".
+- **O histórico não conta tudo de um banimento:** banir também desliga a observação e encerra a suspensão da conta, e reverter as religa. A linha do histórico não diz isso. O que ela mostra continua certo.
 - **Leitura nova no servidor:** uma função que o painel passe a ler precisa entrar em `LEITURAS` (`previa.js`), com a área e o que o servidor esconde. Sem isso, a prévia a recusa. O teste `previa.test.js` reprova se uma função passar a olhar a permissão de quem pede e não estiver na lista dele.
 - **Filtro do tipo de ação:** o servidor também grava `expiracao` (suspensão que chegou ao fim). Ela aparece na lista, mas não há opção para filtrar só por ela: o kit não tem.

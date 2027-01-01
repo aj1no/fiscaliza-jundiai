@@ -868,7 +868,7 @@ A prévia usa o rascunho do editor, mesmo sem salvar. Quem está na sessão cont
 
 ### Textos novos
 
-Provisórios: o proprietário ainda não os viu. Nenhum aparece nas imagens dos pares.
+**Aprovados pelo proprietário em 01/01/2027, como estão escritos.** Nenhum aparece nas imagens dos pares.
 
 | Onde | Aqui | No kit |
 |---|---|---|
@@ -880,13 +880,14 @@ Provisórios: o proprietário ainda não os viu. Nenhum aparece nas imagens dos 
 | Histórico, campo desconhecido | "Há outra mudança registrada que o painel ainda não sabe nomear." e "Valor sem nome no painel" | não acontece |
 | Histórico, ficha sem permissão | "Você não tem permissão para ver esta ficha." | não acontece |
 | Histórico, atividade que não é decisão | "Esta atividade não é uma aprovação nem uma recusa de ocorrência." | não acontece |
-| Histórico, nomes dos campos | "Regra", "Em análise", "Motivo da análise", "Ciclo", "Decisão", "Oculto no aplicativo", "Denúncias abertas", "Em observação", "Sinais revisados", "Ocorrências que mudaram de situação", "Conta banida", "Penalidade", "Duração", "Término", "Ocorrências em que a conta participou", "Pessoas que receberam pontos", "Pontos recebidos", "Proprietário" | não tem |
+| Histórico, nomes dos campos | "Regra", "Em análise", "Motivo da análise", "Ciclo", "Decisão", "Oculto no aplicativo", "Denúncias abertas", "Em observação", "Sinais revisados", "Ocorrências que mudaram de situação", "Conta banida", "Penalidade", "Duração", "Término", "Ocorrências em que a conta participou", "Pessoas que receberam pontos", "Pontos recebidos", "Proprietário", "Acesso", "Primeiro acesso", "Acompanhando" | não tem |
+| Histórico, valores de Acesso e de Primeiro acesso | "Ativo" e "Desativado"; "Aguardando" e "Feito" | não tem |
 | Histórico, as duas regras das funções antigas | "Relatos para publicar sem sorteio" e "Confirmar conserto" | não tem |
 | Histórico, valores de Decisão | "Aprovar", "Recusar", "Continua aberto", "Resolvido", "Falso", "Relato ocultado", "Denúncia dispensada", "Conta liberada", "Observação mantida", "Sinal revisado, sem restrição" e "Conta colocada em observação" | não tem |
 | Histórico, valores de Motivo da análise | "Publicação", "Conserto" e "Verificação" | não tem |
 | Histórico, valores de Penalidade | "Suspensão" e "Banimento" | não tem |
 | Histórico, conta excluída | "Conta excluída" | não acontece |
-| Histórico, alvo de uma exportação | o título da tela, o conteúdo e o formato: "Central de ocorrências · Ocorrências detalhadas · CSV". Os conteúdos são os do diálogo de exportar. Do relatório, "Central de Relatórios · PDF" e "Central de Relatórios · Ocorrências · Excel" | um nome de exemplo |
+| Histórico, alvo de uma exportação | o título da tela, o conteúdo e o formato: "Central de ocorrências · Ocorrências detalhadas · CSV". Os conteúdos são os do diálogo de exportar. Do relatório, "Central de Relatórios · PDF", "Central de Relatórios · Excel" e "Central de Relatórios · Ocorrências · Excel" (o relatório completo com a planilha de ocorrências a mais) | um nome de exemplo |
 
 ### Pares 31, 32, 33, 34 e 38
 
@@ -899,11 +900,11 @@ O método é o dos outros pares: tolerância zero, nos dois temas, com cinco cap
 | `ocorrencia-da-decisao`, `protocolo-…`, `autor-da-decisao` | dado | 33 e 34 | cada decisão abre uma ocorrência que existe na semente (JO-43638, JO-43747 e JO-43326). As três do kit só existem no histórico dele |
 | `nome-do-dono` | texto | 33 e 34 | o nome da conta de teste |
 | `ponto-do-relato` | texto | 33 e 34 | sai "Ponto simulado": rótulo de simulação |
-| `seta-de-voltar` (a aprovar) | estado | 33 e 34 | o kit escreve o botão depois de desenhar os ícones, e a seta some. Nas outras fichas dele ela aparece |
-| `acompanhar-na-decisao` (a aprovar) | estado | 33 e 34 | o marcador que o kit esconde só nos exemplos |
+| `seta-de-voltar` | estado | 33 e 34 | o kit escreve o botão depois de desenhar os ícones, e a seta some. Nas outras fichas dele ela aparece |
+| `acompanhar-na-decisao` | estado | 33 e 34 | o marcador que o kit esconde só nos exemplos |
 | `autor-no-historico`, `sem-validacao-na-recusada`, `decisao-na-linha-do-tempo` | texto e dado | 34 | a aba Histórico com eventos de verdade (lote 04) |
 
-- **A aprovar pelo proprietário:** `seta-de-voltar` e `acompanhar-na-decisao`. As imagens 33 e 34 do kit não têm a seta nem o marcador, e o painel tem.
+- **Aprovados pelo proprietário em 01/01/2027:** `seta-de-voltar` e `acompanhar-na-decisao`. As imagens 33 e 34 do kit não têm a seta nem o marcador, e o painel tem.
 - **Regiões:** só uma, na 31: "Ver em tabela", a mesma da 01.
 - **A recusada da 34** só é recusada durante a captura: a semente não tem nenhuma, e o banco volta ao que era no fim.
 - **29 e 30:** "Ver como" está ativo, e a região dele saiu. Continuam a 0 px.
