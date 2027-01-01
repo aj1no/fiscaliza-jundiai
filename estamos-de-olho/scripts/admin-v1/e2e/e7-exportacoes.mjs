@@ -13,7 +13,8 @@
 // 11. Moderação e Penalidades, com o cenário da Moderação: o arquivo tem as linhas que a tela mostra em todas as páginas, na ordem dela; o
 //     texto que parece fórmula é neutralizado; as três fases, a falha no meio, dois cliques, quem não tem a letra, e a letra retirada com o
 //     diálogo aberto ou no meio da leitura.
-// 12. O mapa que não veio volta na abertura seguinte, sem recarregar a página, também quando se sai no meio da carga.
+// 12. O mapa que não veio volta na abertura seguinte, sem recarregar a página, também quando se sai no meio da carga. No painel e no app
+//     dos moradores (o Mapa e o de relatar), onde o mapa que já veio não é lido de novo.
 // As datas são fixas, dentro da semente. O relógio só é fixado entre o CSV e o JSON de "Ocorrências detalhadas" da lista: a
 // "Duração em dias" das que estão em aberto corre até agora. O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
@@ -116,7 +117,7 @@ export async function e7(so = []) {
   return { total: contador.total, falhas, porParte }
 }
 const COM_CENARIO = { moderacao, penalidades, moderacaoNegada, exportarRetirado }
-const PARTES = [...Object.keys(COM_CENARIO), 'mapaVolta', 'tipos', 'totais', 'formulas', 'falha', 'muda', 'estatisticas', 'relatorios', 'filtrado', 'semMapa', 'lista', 'diretorio', 'negadas']
+const PARTES = [...Object.keys(COM_CENARIO), 'mapaVolta', 'mapaDoApp', 'tipos', 'totais', 'formulas', 'falha', 'muda', 'estatisticas', 'relatorios', 'filtrado', 'semMapa', 'lista', 'diretorio', 'negadas']
 async function exportacoes(so) {
   const quer = (nome) => !so.length || so.includes(nome)
   const contas = await contasDeTeste()
@@ -145,7 +146,8 @@ async function exportacoes(so) {
     const analise = await contexto('analise_teste')
     const o = { page: analise.page, base: previa.base, total, quem: nomeDe('analise_teste') }
     for (const [nome, parte] of [['tipos', () => todosOsTipos(o, AREAS)], ['totais', () => mesmosTotais(o)], ['formulas', () => formulas(o)], ['falha', () => falhaNoMeio(o)], ['muda', () => listaMuda(o)],
-      ['estatisticas', () => estatisticas(o)], ['relatorios', () => relatorios(o)], ['filtrado', () => relatorioFiltrado(o)], ['semMapa', async () => relatorioSemMapa(await contexto('analise_teste'), previa.base)], ['mapaVolta', async () => mapaVolta(await contexto('analise_teste'), previa.base)]]) if (quer(nome)) await parte()
+      ['estatisticas', () => estatisticas(o)], ['relatorios', () => relatorios(o)], ['filtrado', () => relatorioFiltrado(o)], ['semMapa', async () => relatorioSemMapa(await contexto('analise_teste'), previa.base)], ['mapaVolta', async () => mapaVolta(await contexto('analise_teste'), previa.base)],
+      ['mapaDoApp', async () => mapaDoApp(await contexto('analise_teste'), previa.base)]]) if (quer(nome)) await parte()
     // Análise lê Ocorrências, mas só exporta as outras duas.
     if (quer('negadas')) await negada(analise, previa.base, 'Análise', ['lista'])
     const gestao = await contexto('gestao_teste')
@@ -701,6 +703,68 @@ async function mapaVolta({ ctx, page }, base) {
     if (area !== 'relatorios' || vieram.length < 2) continue
     await previaPronta(page)
     igual('relatorios, sair no meio: a prévia sai com o mapa', await page.getByText('Mapa indisponível.').count(), 0)
+  }
+  await ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// O mesmo no app dos moradores, nas duas telas com mapa: falha com ele aberto, saída no meio da carga e, com a rede boa, nenhuma releitura do
+// começo do arquivo.
+async function mapaDoApp({ ctx, page }, base) {
+  em('mapa do app dos moradores')
+  await ctx.grantPermissions(['geolocation'], { origin: new URL(base).origin })
+  await ctx.setGeolocation({ latitude: -23.189, longitude: -46.8858, accuracy: 10 })
+  const lidos = []
+  page.on('response', (r) => { if (r.url().includes('.pmtiles')) lidos.push([r.status(), r.request().headers().range ?? '']) })
+  const ir = (h) => page.evaluate((x) => { location.hash = x }, h)
+  const sair = async (mapa) => { await ir('#/sobre'); await page.locator(mapa).waitFor({ state: 'detached' }) }
+  const ate = async (vale, vezes = 200) => { for (let i = 0; i < vezes && !vale(); i++) await page.waitForTimeout(100) }
+  const DO_COMECO = (x) => x[1].startsWith('bytes=0-')
+  for (const [nome, hash, mapa] of [['Mapa', '#/mapa', '#mapa canvas'], ['relatar', '#/mapa/relatar', '.relatar-mapa canvas']]) {
+    const voltaInteiro = async (quando) => {
+      lidos.length = 0
+      await ir(hash)
+      await page.locator(mapa).waitFor()
+      await ate(() => lidos.length > 2)
+      conferir(`${nome}, ${quando}: na volta, o mapa de fundo é lido, do começo e os pedaços`, lidos.length > 2 && lidos.some(DO_COMECO) && lidos.every(([s]) => s === 206), JSON.stringify(lidos))
+      await page.waitForTimeout(1000)
+    }
+    const abrirApp = async () => { await page.goto('about:blank'); await page.goto(base + '#/sobre'); await page.locator('#sobre, main, #app').first().waitFor() }
+
+    await abrirApp()
+    let recusadas = 0
+    await ctx.route('**/*.pmtiles*', (rota) => { recusadas++; return rota.abort() })
+    await ir(hash)
+    await page.locator(mapa).waitFor()
+    await ate(() => recusadas)
+    await page.waitForTimeout(1000)
+    const tentativas = recusadas
+    await page.waitForTimeout(2000)
+    igual(`${nome}: com a falha, nada tenta sozinho`, [tentativas > 0, recusadas - tentativas], [true, 0])
+    await sair(mapa)
+    await ctx.unroute('**/*.pmtiles*')
+    await voltaInteiro('depois da falha')
+
+    // Já carregado: ir e voltar não lê o começo do arquivo outra vez.
+    await sair(mapa)
+    lidos.length = 0
+    await ir(hash)
+    await page.locator(mapa).waitFor()
+    await page.waitForTimeout(2500)
+    igual(`${nome}: já carregado, ir e voltar não relê o começo do arquivo`, lidos.filter(DO_COMECO), [])
+
+    await abrirApp()
+    const presas = []
+    await ctx.route('**/*.pmtiles*', (rota) => { presas.push(rota) })
+    await ir(hash)
+    await ate(() => presas.length)
+    conferir(`${nome}, sair no meio: a leitura estava pendente`, presas.length > 0)
+    await page.locator(mapa).waitFor()
+    await sair(mapa)
+    for (const rota of presas) await rota.abort()
+    await ctx.unroute('**/*.pmtiles*')
+    await page.waitForTimeout(300)
+    await voltaInteiro('sair no meio')
   }
   await ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
