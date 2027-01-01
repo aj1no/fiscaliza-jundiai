@@ -105,6 +105,8 @@ select is((select count(*)::int from app.recalculos_metas), 0, 'só regras: nenh
 select is(app.recalcular_metas_lote(3), false, 'sem recálculo, o lote não faz nada');
 select (tests.salvar(tests.metas('passo_seguro', '[{"q": 2, "v": 0}, {"q": 3, "v": 2}, {"q": 12, "v": 3}]'))->>'recalculo_id')::bigint as r1 \gset
 select is((select (versao = (select max(versao) from app.config_versoes), estado, feitos)::text from app.recalculos_metas where id = :r1), '(t,pendente,0)', 'metas: cria o recálculo da versão');
+set constraints all immediate; -- o que um commit faria
+set constraints all deferred;
 select is(tests.niveis(), 'a0 b1 c2 d0 e0 f0', 'metas: ninguém mudou de nível ao salvar');
 select is(tests.situacao(:r1), jsonb_build_object('id', :r1, 'versao', 2, 'estado', 'pendente', 'total', null, 'feitos', 0, 'iniciado_em', null, 'concluido_em', null), 'situação: pendente');
 select count(*)::int as contas from perfis \gset
