@@ -140,7 +140,7 @@ export function desenharFolha(m, composicao, indice, { mapa, logo } = {}) {
       const maior = m.categorias[0]?.atual.recebidos || 1
       m.categorias.forEach((v, i) => {
         const t = y + 55 + i * 26
-        texto(v.nome, 44, t, { max: 192 })
+        texto(v.nome, 44, t, { max: 196 })
         caixa(245, t - 11, 448, 11, LAVADO, 6)
         caixa(245, t - 11, (448 * v.atual.recebidos) / maior, 11, VERDE, 6)
         texto(numero(v.atual.recebidos), 756, t, { peso: 800, lado: 'right' })
