@@ -310,10 +310,19 @@ function respostas(arquivo, filtro) {
   if (diferentes.length) throw new ErroCurto('A resposta mudou: ' + diferentes.join('; '))
 }
 
+// Os planos mais demorados de uma chamada. Da consulta fica o começo, para achá-la na função; o resto dela está na migração.
+const PLANOS = 6
+export function maioresPlanos(saida) {
+  return saida.split(/^(?=LOG:  duration: )/m).filter((p) => p.startsWith('LOG:')).map((p) => ({ ms: Number(p.match(/duration: ([\d.]+)/)[1]), p }))
+    .sort((a, b) => b.ms - a.ms).slice(0, PLANOS)
+    .map(({ p }) => p.replace(/^Query Text:([\s\S]*?)(?=^(Query Parameters:|\S.*\(cost=))/m, (_, q) => `Consulta: ${q.replace(/\s+/g, ' ').trim().slice(0, 160)}\n`)
+      .split('\n').map((l) => (l.length > 240 ? l.slice(0, 240) + '…' : l)).join('\n')).join('\n')
+}
+
 // auto_explain mostra o plano de cada consulta de dentro das funções; só supabase_admin o liga.
 function planos(rotulo, filtro) {
   const [ids, metas] = [daEquipe(), metasDeAgora()]
-  const partes = [`EXPLAIN (ANALYZE, BUFFERS) das consultas de dentro das funções, de 20 ms para cima. Relógio ${AGORA_FIXA}.\n`]
+  const partes = [`EXPLAIN (ANALYZE, BUFFERS) das ${PLANOS} consultas mais demoradas de dentro de cada função, de 20 ms para cima. Relógio ${AGORA_FIXA}.\n`]
   for (const c of chamadas(alvos()).filter(filtro)) {
     const q = emSql(c, ids, metas)
     const saida = sqlDescartavel(`load 'auto_explain'; set auto_explain.log_min_duration = 20; set auto_explain.log_analyze = on; set auto_explain.log_buffers = on;
@@ -325,7 +334,7 @@ begin;
 ${q.antes}reset role; set local client_min_messages = log; set local role authenticated;
 select ${q.uma} \\g /dev/null
 rollback;`, { usuario: 'supabase_admin', comAvisos: true })
-    partes.push(`\n${'='.repeat(100)}\n${c.nome} (${c.rpc})\n${'='.repeat(100)}\n${saida.replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')}\n`)
+    partes.push(`\n${'='.repeat(100)}\n${c.nome} (${c.rpc})\n${'='.repeat(100)}\n${maioresPlanos(saida).replace(/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/g, '<id>')}\n`)
     console.log(`plano: ${c.nome}`)
   }
   mkdirSync(PASTA, { recursive: true })
