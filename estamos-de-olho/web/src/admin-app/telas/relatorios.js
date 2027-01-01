@@ -311,7 +311,10 @@ export function montarRelatorios({ raiz, cabecalho, dados, can, recorte, avisar 
       if (m.blocos.includes('map')) { pintar(); dizer('Preparando mapa…') }
       folha.mapa = await espera
     } catch {
-      if (vale()) dizer('Mapa indisponível.', atualizar)
+      if (!vale()) return
+      folha.mapa = { falhou: true }
+      pintar()
+      dizer('Mapa indisponível.', atualizar)
       return
     }
     if (!vale()) return
@@ -347,7 +350,7 @@ export function montarRelatorios({ raiz, cabecalho, dados, can, recorte, avisar 
       if (!sinal.aborted) avisar(`Relatório gerado em ${NOME_DO_FORMATO[formato]}`)
     } catch (e) {
       if (!sinal.aborted) avisar(e instanceof ErroPainel ? e.message : 'Falha ao gerar arquivo. Tente novamente.')
-      mudaram = e.codigo === 'recorte_mudou'
+      mudaram = e.codigo === 'recorte_mudou' || e.codigo === 'relatorio_nao_fecha'
     } finally {
       ocupado = false
       if (!sinal.aborted) {
@@ -355,7 +358,7 @@ export function montarRelatorios({ raiz, cabecalho, dados, can, recorte, avisar 
         editor.inert = false
         pronta(true)
         if (document.activeElement === document.body) b.focus()
-        if (mudaram) { lido = null; atualizar() } // a prévia também é de antes da mudança
+        if (mudaram) { lido = null; atualizar() } // a prévia pode ser de antes da mudança
       }
     }
   }

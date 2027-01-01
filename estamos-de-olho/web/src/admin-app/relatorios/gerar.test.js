@@ -18,7 +18,8 @@ beforeEach(() => {
   configurarDesmontagem({ esvaziar: () => {}, esvaziarShell: () => {}, fecharDialogos: () => {}, revogar: () => {} })
 })
 // totais: o que cada leitura dos números devolve; listas: o que cada leitura da lista devolve.
-function rodar({ formato = 'xlsx', comLista = true, totais = [3], listas = [3], falhar = () => null, sinal } = {}) {
+// paginada: a lista vem em duas páginas, e a segunda nunca é da mesma leitura.
+function rodar({ formato = 'xlsx', comLista = true, totais = [3], listas = [3], paginada = false, falhar = () => null, sinal } = {}) {
   let [i, j] = [0, 0]
   const dados = { rpc: vi.fn(async (nome, args) => {
     chamadas.push([nome, args])
@@ -27,7 +28,7 @@ function rodar({ formato = 'xlsx', comLista = true, totais = [3], listas = [3], 
     if (nome === 'admin_exportacao_registrar') return null
     if (nome === 'admin_relatorio_dados') return respostaCom(totais[Math.min(i++, totais.length - 1)])
     const n = listas[Math.min(j++, listas.length - 1)]
-    return { colunas: COLUNAS, linhas: linhasDe(n), total: n, pagina: 1, paginas: 1, impressao: 'a' }
+    return { colunas: COLUNAS, linhas: linhasDe(n), total: paginada ? 2 * n : n, pagina: args.p_pagina, paginas: paginada ? 2 : 1, impressao: paginada ? `${j}` : 'a' }
   }) }
   const desenhar = vi.fn(async (m) => [`folha de ${m.total}`])
   const pdf = vi.fn(async () => 'bytes do pdf')
@@ -74,13 +75,23 @@ describe('gerarRelatorio', () => {
     expect(fases().at(-1)).toEqual(['concluida', 'ocorrencias', 'xlsx', 4])
     expect(desenhar).toHaveBeenCalledTimes(1)
   })
-  it('se nunca fecha, falha dizendo por quê, e nada sai', async () => {
+  it('se nunca fecha, falha sem afirmar que os dados mudaram, e nada sai', async () => {
     const { p, desenhar } = rodar({ totais: [3], listas: [2] })
-    await expect(p).rejects.toMatchObject({ codigo: 'recorte_mudou' })
+    await expect(p).rejects.toMatchObject({ codigo: 'relatorio_nao_fecha', message: 'Os totais e a lista de ocorrências não fecharam entre si. Nada foi baixado. Tente de novo.' })
     expect(chamadas.filter(([n]) => n === 'admin_relatorio_dados')).toHaveLength(4)
     expect(fases().map(([f]) => f)).toEqual(['solicitada', 'falhou'])
     expect(desenhar).not.toHaveBeenCalled()
     expect(entregar).not.toHaveBeenCalled()
+  })
+  it('a lista que muda entre as páginas gasta do mesmo limite: quatro leituras ao todo, e não quatro vezes quatro', async () => {
+    const { p } = rodar({ totais: [6], paginada: true })
+    await expect(p).rejects.toMatchObject({ codigo: 'relatorio_nao_fecha' })
+    expect(chamadas.filter(([n]) => n === 'admin_relatorio_dados')).toHaveLength(4)
+    expect(chamadas.filter(([n]) => n === 'admin_exportar')).toHaveLength(8)
+  })
+  it('um erro do serviço na lista não é repetido: sai com o motivo dele', async () => {
+    await expect(rodar({ falhar: (n) => (n === 'admin_exportar' ? 'rede' : null) }).p).rejects.toMatchObject({ codigo: 'rede' })
+    expect(chamadas.filter(([n]) => n === 'admin_exportar')).toHaveLength(1)
   })
   it('recorte que ficou vazio não vira arquivo', async () => {
     await expect(rodar({ formato: 'pdf', totais: [0] }).p).rejects.toMatchObject({ codigo: 'recorte_mudou' })

@@ -31,6 +31,7 @@ const MENSAGENS = {
   tipo_invalido: 'Esta área não exporta este conteúdo.',
   exportacao_nao_registrada: 'Esta exportação não está mais aberta. Comece de novo.',
   recorte_mudou: 'Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo.',
+  relatorio_nao_fecha: 'Os totais e a lista de ocorrências não fecharam entre si. Nada foi baixado. Tente de novo.',
   mapa_indisponivel: 'O mapa não pôde ser desenhado. Nada foi baixado. Tente de novo.',
   conclusao_incerta: 'A conexão caiu na hora de concluir. O arquivo não foi baixado, mas a exportação pode aparecer como concluída no histórico. Tente de novo.',
   tempo_esgotado: 'O servidor demorou demais para responder. Tente de novo.',

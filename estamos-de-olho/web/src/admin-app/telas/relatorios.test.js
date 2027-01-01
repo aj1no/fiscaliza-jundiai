@@ -105,6 +105,7 @@ describe('a prévia', () => {
     falso.captura = async () => { throw new Error('x') }
     await abrir()
     expect(recado()).toBe('Mapa indisponível. Tentar novamente')
+    expect(folha().mapa).toEqual({ falhou: true })
     expect(id('make-pdf').disabled).toBe(true)
     falso.captura = async () => 'imagem'
     comTexto(id('r-msg'), 'button', 'Tentar').click()
@@ -278,6 +279,11 @@ describe('baixar', () => {
     await assentar()
     expect(avisos[0]).toMatch(/^Os dados mudaram/)
     expect(de('admin_relatorio_dados')).toHaveLength(2)
+    falso.gerar = async () => { throw new ErroPainel('relatorio_nao_fecha') }
+    id('make-xlsx').click()
+    await assentar()
+    expect(avisos.pop()).toMatch(/^Os totais e a lista/)
+    expect(de('admin_relatorio_dados')).toHaveLength(3)
     falso.gerar = async () => { throw new TypeError('x') }
     id('make-pdf').click()
     await assentar()
