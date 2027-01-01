@@ -9,6 +9,7 @@ import './css/segunda-etapa.css'
 import './css/comunidade.css'
 import './css/inteligencia.css'
 import './css/relatorios.css'
+import './css/configuracoes.css'
 import './css/painel.css'
 import { supabase } from '../supabase.js'
 import { no } from '../dom.js'
@@ -35,10 +36,11 @@ import { montarPenalidades } from './telas/penalidades.js'
 import { montarComunidade } from './telas/comunidade.js'
 import { montarEstatisticas } from './telas/estatisticas.js'
 import { montarRelatorios } from './telas/relatorios.js'
+import { montarConfiguracoes } from './telas/configuracoes.js'
 import { criarContagem } from './contagem.js'
 
-// Telas com período e filtros já prontas; as outras áreas chegam nos próximos lotes.
-const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades, comunidade: montarComunidade, estatisticas: montarEstatisticas, relatorios: montarRelatorios }
+// Uma tela por área. Administradores e Histórico são montados à parte (renderizar).
+const TELAS_PRONTAS = { geral: montarGeral, mapa: montarMapa, lista: montarLista, moderacao: montarModeracao, penalidades: montarPenalidades, comunidade: montarComunidade, estatisticas: montarEstatisticas, relatorios: montarRelatorios, configuracoes: montarConfiguracoes }
 
 const work = document.getElementById('work')
 let estado = { tipo: 'carregando' }
@@ -138,7 +140,7 @@ function renderizar() {
   telaAtual = area ? d.tela : null
   const montar = TELAS_PRONTAS[d.tela]
   const { can } = estado
-  shell.pintar({ tela: d.tela, historico: d.historico, can, membro, area, exporta: Boolean(montar) && tiposPermitidos(d.tela, can).length > 0 })
+  shell.pintar({ tela: d.tela, historico: d.historico, can, membro, area, exporta: tiposPermitidos(d.tela, can).length > 0 })
   pendencias.carregar(can)
   window.scrollTo(0, 0)
   // Como no kit (dash.js:438), Administradores e Histórico vivem em #team: o CSS deles é escopado a ele.
@@ -152,31 +154,19 @@ function renderizar() {
     return
   }
   registrarVisita(AREAS.includes(d.tela) ? d.tela : null)
-  if (montar) {
-    const pagina = no('div', 'pagina')
-    work.replaceChildren(pagina)
-    tela = montar({
-      raiz: pagina, cabecalho: shell.cabecalho(), dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada, aoDecidir,
-      personalizarFiltros: shell.personalizarFiltros,
-      // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
-      esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
-      avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
-      // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns. recorte nulo: o arquivo não tem período.
-      exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro(bairroDoArquivo(d.tela, r, filtros)) }) => {
-        abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro, total, dia, referencia, semTipos, aviso, avisar: shell.avisar })
-      },
-    })
-    return
-  }
-  // As outras áreas chegam nos próximos lotes: o shell com período e filtros, e o aviso honesto.
-  const espera = montarEstado('indisponivel')
-  if (d.tela === 'configuracoes') {
-    // Até o lote 09 (D21), as métricas das perguntas só existem na tela anterior.
-    const a = no('a', 'btn', 'Métricas das perguntas (tela anterior)')
-    a.href = './#/admin?antigo'
-    espera.append(a)
-  }
-  work.replaceChildren(espera)
+  const pagina = no('div', 'pagina')
+  work.replaceChildren(pagina)
+  tela = montar({
+    raiz: pagina, cabecalho: shell.cabecalho(), dados, cliente: supabase, can, recorte, rota, navegar, mudar, guardarCamada, aoDecidir,
+    personalizarFiltros: shell.personalizarFiltros,
+    // O protocolo do endereço já abriu a ficha (ou não foi achado): recarregar não repete.
+    esquecerParametros: () => historia.trocar(paraLink(d.tela, recorte.atual())),
+    avisar: shell.avisar, definirBairros: shell.definirBairros, travarSituacao: shell.travarSituacao,
+    // recorte e nomeBairro: os da tela que não usa o período e os filtros comuns. recorte nulo: o arquivo não tem período.
+    exportarDados: ({ total, tipo, filtros, dia, referencia, semTipos, aviso, recorte: r = recorte.atual(), nomeBairro = shell.nomeDoBairro(bairroDoArquivo(d.tela, r, filtros)) }) => {
+      abrirExportacao({ area: d.tela, tipo, dados, can, recorte: r, filtros, nomeBairro, total, dia, referencia, semTipos, aviso, avisar: shell.avisar })
+    },
+  })
 }
 
 function aoMudar(e) {

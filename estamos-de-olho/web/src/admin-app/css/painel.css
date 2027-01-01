@@ -110,3 +110,17 @@
 .r-part+.r-nota,select+.r-nota{margin-top:0}
 .report-editor>.r-nota:last-child{margin-top:12px}
 .r-choose>div small{display:block;padding:8px;color:var(--mute);line-height:1.5}
+
+/* ===== Configurações (lote 09) ===== */
+/* O bloco das perguntas fica embaixo do simulador, e os dois acompanham a rolagem juntos. */
+.cfg-side{display:grid;gap:20px;min-width:0;position:sticky;top:15px}
+.cfg-side:has(details[open]),#settings .cfg-side>.cfg-sim{position:static}
+#settings details.cfg-questions{border:1px solid var(--edge);padding:20px 24px}
+.cfg-questions .btn{margin-top:18px}
+.cfg-questions summary+div{margin-top:10px}
+.cfg-questions .estado,.cfg-history .estado{border:0;margin:0;max-width:none;padding:22px 6px}
+#cfg-recalculo:empty,.cfg-review .exp-erro:empty{display:none}
+#cfg-recalculo{margin:0 0 18px}
+#cfg-reload{text-decoration:underline;text-underline-offset:3px}
+.cfg-input input:disabled{cursor:default}
+.cfg-review .cfg-impacto .cfg-diff b{white-space:normal;text-align:right}
