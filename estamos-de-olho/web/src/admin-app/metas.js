@@ -59,8 +59,8 @@ export function errosDoRascunho(rascunho, faixas) {
 }
 
 export const diferencas = (a, b) => Object.keys(a).filter((k) => a[k] !== b[k])
-// O que eu mudei, sobre os valores que outra pessoa acabou de salvar.
-export const rebasear = (base, rascunho, novo) => ({ ...novo, ...Object.fromEntries(diferencas(base, rascunho).map((k) => [k, rascunho[k]])) })
+// O que eu mudei, sobre os valores que outra pessoa acabou de salvar. fixas: o que pedi também quando era igual à base.
+export const rebasear = (base, rascunho, novo, fixas = []) => ({ ...novo, ...Object.fromEntries([...diferencas(base, rascunho), ...fixas].map((k) => [k, rascunho[k]])) })
 
 // Os argumentos de admin_config_salvar, só com o que muda.
 export function pedidoDe(atual, rascunho) {

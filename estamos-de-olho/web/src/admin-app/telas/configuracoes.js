@@ -28,7 +28,7 @@ const GRUPOS = [
   ['shuffle', 'Sorteio de validação', {
     sorteio_chance_pct: 'Probabilidade inicial de receber uma pergunta.',
     sorteio_chance_max_pct: 'Teto da chance dobrada: contas com mais de 30 dias e relato que já deu pontos.',
-    dias_ampliar_sorteio: 'Espera para a pendência ter 100% de chance e para perguntar de novo sobre um caso no mapa.',
+    dias_ampliar_sorteio: 'Espera para a pendência ter 100% de chance e para perguntar de novo à mesma pessoa sobre um caso no mapa.',
     sorteio_validade_min: 'Validade da pergunta sorteada.',
     sorteio_max_dia: 'Máximo de perguntas sorteadas em 24 horas.',
   }],
@@ -41,16 +41,26 @@ const GRUPOS = [
 ]
 const REGRAS_DE_VOTO = ['confirmacoes_sorteadas_publicar', 'nao_para_descartar', 'nao_para_analise']
 const SEM_ALTERAR = 'Seu acesso não inclui alterar as Configurações.'
-const CONFLITO = 'Outra aba salvou alterações. Recarregue antes de editar.'
-const SO_NOVAS = ' Só com contas novas, iria antes para análise.'
+const CONFLITO = 'As configurações mudaram enquanto você editava. Recarregue antes de salvar.'
+const SEM_CONFIRMAR = 'Não foi possível confirmar se as alterações foram salvas.'
+// A regra só vale com contas antigas em número suficiente, e a tela não sabe se está valendo: "pode ir".
+const soNovas = (quem) => ` Se só contas novas ${quem}, pode ir antes para análise.`
+// O que o aparelho do morador também confere, com o valor lido quando o app abriu a tela.
+const REGRAS_DO_APARELHO = ['raio_presenca_m', 'precisao_max_m', 'idade_max_s']
+// Sem resposta certa: vale tentar de novo. Os outros códigos são recusas, ou perda de acesso (dados.js).
+const PASSAGEIROS = new Set(['rede', 'tempo_esgotado', 'desconhecido'])
+// Leituras iguais, uma a cada intervalo, para dar um salvamento sem resposta como não feito: somam mais que o limite de tempo do servidor.
+const LEITURAS_IGUAIS = 3
+const FALHAS_ATE_DIZER = 3
 const MOTIVO_MAXIMO = 180
 const AMOSTRA = { distance: 120, error: 35, seconds: 12, near: 65, votes: 1, days: 2, negative: 0, repairs: 2, elapsed: 4, received: 1, amount: 12, spread: 4 }
 const maiuscula = (t) => t[0].toUpperCase() + t.slice(1)
 const comId = (e, id) => { e.id = id; return e }
 
 // Vale enquanto o painel está aberto, como no kit, e some na troca de conta. atual e versao: o que o servidor tinha quando o
-// rascunho começou.
-const guardado = registrarCache({ clear() { Object.assign(this, { atual: null, rascunho: null, versao: null, aba: 0, emblema: ORDEM_DO_PAINEL[0], amostra: { ...AMOSTRA } }) } })
+// rascunho começou. enviado: os valores de um salvamento ainda sem resposta certa. fixas: o que foi restaurado ou recuperado, que
+// continua pedido mesmo onde já era igual.
+const guardado = registrarCache({ clear() { Object.assign(this, { atual: null, rascunho: null, versao: null, enviado: null, fixas: [], aba: 0, emblema: ORDEM_DO_PAINEL[0], amostra: { ...AMOSTRA } }) } })
 guardado.clear()
 
 export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisar, aoDecidir, intervalo = 5000 }) {
@@ -62,9 +72,12 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
   const g = guardado
   let config = null // admin_config_ler: as faixas e a chave do sorteio
   let conflito = false
-  let pessoas = null // admin_distribuicao_emblemas, ou 'erro'
+  let pessoas = null // admin_distribuicao_emblemas, 'lendo' ou 'erro'
   let espera // a próxima consulta do recálculo
   let enviando = false
+  let semConfirmar = false // a última releitura falhou
+  let revisao = null // a aberta: { fechar, dizer }
+  let conferencia // a próxima releitura
 
   // ===== moldura =====
   const raiz = comId(no('div'), 'settings')
@@ -209,12 +222,12 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
         decisaoDaPendencia({ sim: 0, nao: negative }, r) === 'descartar' ? 'Sem votos positivos, a pendência seria descartada.' : 'Sem votos positivos, o caso continuaria pendente.',
         publicadoVaiParaAnalise(negative, r) ? 'Caso publicado iria para análise.' : 'Caso publicado seguiria no mapa.',
       ] : ['O sorteio está desligado: não há perguntas nem votos.']),
-      consertado(repairs, r) ? 'Conserto confirmado.' + SO_NOVAS : 'Faltam confirmações de conserto.',
+      consertado(repairs, r) ? 'Conserto confirmado.' + soNovas('confirmaram') : 'Faltam confirmações de conserto.',
     ].join(' ') : 'Revise os valores.'
   }
   function publicacao(votos, dias, r) {
-    if (!config.sorteio_ativo) return `O sorteio está desligado: o caso é publicado com ${contagem(config.relatos_para_publicar, 'relato', 'relatos')}.`
-    if (decisaoDaPendencia({ sim: votos, nao: 0 }, r) === 'publicar') return 'Sem respostas negativas, o caso seria publicado.' + SO_NOVAS
+    if (!config.sorteio_ativo) return `O sorteio está desligado: o caso é publicado com ${contagem(config.relatos_para_publicar, 'relato', 'relatos')}.` + soNovas('relataram')
+    if (decisaoDaPendencia({ sim: votos, nao: 0 }, r) === 'publicar') return 'Sem respostas negativas, o caso seria publicado.' + soNovas('relataram')
     const { inicial, ampliada } = chances(dias, r)
     return `Em validação. Chance de sorteio de ${inicial}%${ampliada === inicial ? '' : `, ou de ${ampliada}% para contas com mais de 30 dias e relato que já deu pontos`}.`
   }
@@ -232,8 +245,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       pedir: (s) => dados.rpc('admin_metricas_perguntas', { p_dias: 30 }, { sinal: s }),
       pintar: (m) => lugar.replaceChildren(
         no('small', null, `Sorteio ${config.sorteio_ativo ? 'ligado' : 'desligado'}. Perguntas dos últimos 30 dias.`),
-        ...[['Geradas', m.geradas], ['Exibidas', m.exibidas], ['Respondidas', m.respondidas], ['Dispensadas', m.dispensadas], ['Vencidas', m.vencidas]].map(([t, n]) => linhaDaMudanca(t, numero(n))),
-        no('small', null, 'Exibidas: contadas a partir desta versão do app.')),
+        ...[['Geradas', m.geradas], ['Exibidas', m.exibidas], ['Respondidas', m.respondidas], ['Dispensadas', m.dispensadas], ['Vencidas', m.vencidas]].map(([t, n]) => linhaDaMudanca(t, numero(n)))),
       aoFalhar: (e, outra) => lugar.replaceChildren(estadoDoErro(e, outra)),
     })
     let pediu = false
@@ -268,12 +280,12 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     function abrirEmblema() {
       for (const b of botoes) b.setAttribute('aria-pressed', String(b.dataset.badge === g.emblema))
       detalhe.replaceChildren(...metasDoEmblema(g.emblema))
+      if (vePessoas && (!pessoas || pessoas === 'erro')) { pessoas = 'lendo'; lerPessoas.carregar() }
       preencher()
     }
     lista.append(topo, ...botoes)
     const grade = no('div', 'cfg-grid cfg-badges')
     grade.append(lista, detalhe)
-    if (vePessoas && !pessoas) lerPessoas.carregar()
     return [grade, abrirEmblema]
   }
 
@@ -295,7 +307,12 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     topo.append(no('h3', null, 'Metas por nível'))
     if (altera) {
       const b = comId(botao('', icone('rotate-ccw'), 'Restaurar metas'), 'cfg-original')
-      b.addEventListener('click', () => { Object.assign(g.rascunho, metasPadraoDe(codigo)); preencher() })
+      b.addEventListener('click', () => {
+        const metas = metasPadraoDe(codigo)
+        Object.assign(g.rascunho, metas)
+        g.fixas = [...g.fixas, ...Object.keys(metas)]
+        preencher()
+      })
       topo.append(b)
     }
     const cabeca = no('div', 'cfg-level')
@@ -338,7 +355,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     const linha = $('cfg-people')
     if (!linha) return
     const n = Array.isArray(pessoas) ? pessoas.filter((x) => x.codigo === g.emblema).sort((a, b) => a.nivel - b.nivel).map((x) => numero(x.pessoas)) : null
-    linha.textContent = 'Pessoas em cada nível: ' + (!n ? (pessoas ? 'indisponível agora.' : 'carregando…')
+    linha.textContent = 'Pessoas em cada nível: ' + (!n ? (pessoas === 'erro' ? 'indisponível agora.' : 'carregando…')
       : SELOS[g.emblema].unica ? `${n[0]} sem a conquista e ${n[1]} com ela.`
         : `${n[0]} sem nível, ${n[1]} no nível 1, ${n[2]} no nível 2 e ${n[3]} no nível 3.`)
   }
@@ -357,7 +374,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     criarBloco({
       alvos: [lugar], sinal: lugarAtual.signal,
       pedir: (sinalDaLeitura) => dados.rpc('admin_config_historico', { p_limite: 30 }, { sinal: sinalDaLeitura }),
-      pintar: ({ itens }) => lugar.replaceChildren(...(itens.some((i) => !i.inicial) ? itens.map(versaoSalva) : [semHistorico()])),
+      pintar: ({ itens }) => lugar.replaceChildren(...(itens.some((i) => !i.inicial) ? itens.map((v, i) => versaoSalva(v, i, foraDoPainel(itens, i))) : [semHistorico()])),
       aoFalhar: (e, outra) => lugar.replaceChildren(estadoDoErro(e, outra)),
     }).carregar()
     return s
@@ -367,7 +384,15 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     d.append(icone('history'), no('h3', null, 'Nenhuma alteração salva'), no('p', null, 'Ao salvar, você poderá consultar os valores anteriores e recuperá-los aqui.'))
     return d
   }
-  function versaoSalva(v, i) {
+  // As regras que o painel não muda (a versão só guarda as 13) e que a recuperação desta versão não traria de volta, pelo nome.
+  function foraDoPainel(itens, i) {
+    const de = (v) => v.mudancas.filter((m) => m.tipo === 'regra' && !config.faixas.some((f) => f.chave === m.chave))
+    const depois = itens.slice(0, i).flatMap(de) // da mais nova para a mais antiga
+    const chaves = [...new Set([...de(itens[i]), ...depois].map((m) => m.chave))]
+    return chaves.filter((k) => de(itens[i]).some((m) => m.chave === k) || depois.find((m) => m.chave === k).depois !== depois.findLast((m) => m.chave === k).antes)
+      .map((k) => [...de(itens[i]), ...depois].find((m) => m.chave === k).rotulo)
+  }
+  function versaoSalva(v, i, fora) {
     const d = dobra([`${data(v.criado_em)}, ${hora(v.criado_em)}`, v.inicial ? 'Valores iniciais' : v.ator_nome, v.atual && 'Atual'].filter(Boolean).join(' · '))
     d.open = i === 0
     if (v.motivo) d.append(no('p', null, v.motivo))
@@ -376,7 +401,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       const b = botao('btn', icone('undo-2'), 'Recuperar versão anterior')
       b.dataset.revert = String(v.versao)
       b.addEventListener('click', () => substituir(planificar(v.valores, v.metas)))
-      d.append(b)
+      d.append(...(fora.length ? [no('p', null, `A recuperação não inclui ${fora.map((n) => `"${n}"`).join(' e ')}: o painel não muda ${plural(fora.length, 'essa regra', 'essas regras')}.`)] : []), b)
     }
     return d
   }
@@ -412,13 +437,21 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     salvar.disabled = !mudam || ruins.length > 0 || conflito || enviando
     if (mudam) {
       const b = comId(botao('', `Descartar ${contagem(mudam, 'alteração', 'alterações')}`), 'cfg-discard')
-      b.addEventListener('click', () => { g.rascunho = { ...g.atual }; preencher(); botoesDasAbas[g.aba].focus() })
+      b.addEventListener('click', descartar)
       situacao.replaceChildren(b)
-    } else situacao.replaceChildren(icone(altera ? 'hard-drive' : 'lock-keyhole'), document.createTextNode(altera ? 'Salvo no servidor' : SEM_ALTERAR))
+    } else {
+      const [desenho, texto] = !altera ? ['lock-keyhole', SEM_ALTERAR] : conflito ? ['circle-alert', 'Valores desatualizados']
+        : g.enviado ? ['refresh-cw', enviando ? 'Salvando…' : 'Conferindo o que está em vigor…'] : ['hard-drive', 'Salvo no servidor']
+      situacao.replaceChildren(icone(desenho), document.createTextNode(texto))
+    }
     if (conflito) {
       const b = comId(botao('', 'Recarregar'), 'cfg-reload')
       b.addEventListener('click', () => { b.disabled = true; carregar({ porCima: true }) })
       falha.replaceChildren(document.createTextNode(CONFLITO + ' '), b)
+    } else if (semConfirmar) {
+      const b = comId(botao('', 'Conferir agora'), 'cfg-check')
+      b.addEventListener('click', () => { b.disabled = true; conferir() })
+      falha.replaceChildren(document.createTextNode(SEM_CONFIRMAR + ' '), b)
     } else if (ruins.length) {
       const b = comId(botao('', `${nome(ruins[0])} · ${comErro[ruins[0]]}`), 'cfg-find')
       b.addEventListener('click', () => irPara(ruins[0]))
@@ -438,6 +471,13 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     if (g.aba === 0) pintarSimulacao(!ruins.some((k) => !emblemaDa(k)))
     else if (g.aba === 1) pintarProgresso(ruins)
   }
+  // No conflito, o que estava na tela já não vale: descartar é ficar com o que o servidor tem.
+  function descartar() {
+    Object.assign(g, { rascunho: { ...g.atual }, fixas: [] })
+    preencher()
+    botoesDasAbas[g.aba].focus()
+    if (conflito) carregar({ porCima: true })
+  }
   function irPara(chave) {
     const codigo = emblemaDa(chave)
     g.aba = codigo ? 1 : 0
@@ -454,7 +494,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     d.append(paragrafo('Seu rascunho será substituído. Você poderá revisar os valores antes de salvar.'), b)
     const { fechar } = abrirDialogo({ titulo: 'Substituir as regras em edição?', corpo: [d], reserva: () => botoesDasAbas[0] })
     b.addEventListener('click', () => {
-      g.rascunho = { ...valores }
+      Object.assign(g, { rascunho: { ...valores }, fixas: Object.keys(valores) })
       g.aba = 0
       fechar()
       mostrar()
@@ -504,20 +544,26 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     const recusa = no('p', 'exp-erro')
     recusa.setAttribute('role', 'alert')
     d.append(
-      paragrafo('As regras valem para todo o app assim que forem salvas. Os níveis dos emblemas são recalculados aos poucos.'),
+      paragrafo([
+        pedido.p_valores ? 'As regras passam a valer ao salvar.' : 'As metas passam a valer ao salvar.',
+        mudam.some((k) => REGRAS_DO_APARELHO.includes(k)) && 'Quem já está com o app aberto pode seguir com a regra antiga por um tempo.',
+        pedido.p_metas && 'Os níveis dos emblemas são recalculados aos poucos.',
+      ].filter(Boolean).join(' ')),
       ...mudam.map((k) => linhaDaMudanca(nome(k), `${numero(g.atual[k])} → ${numero(g.rascunho[k])}`)),
-      ...(mudam.some((k) => REGRAS_DE_VOTO.includes(k)) ? [paragrafo('Os casos de hoje não são reavaliados: a regra de votos vale a partir da próxima resposta.')] : []),
+      ...(mudam.some((k) => REGRAS_DE_VOTO.includes(k)) ? [paragrafo('Salvar não reavalia os casos de hoje: a regra de votos entra na próxima avaliação de cada um.')] : []),
       ...(pedido.p_metas ? [impacto(pedido.p_metas, daRevisao.signal)] : []),
       ...(mudam.includes('confirmacoes_para_resolver') ? [conserto(g.rascunho.confirmacoes_para_resolver, daRevisao.signal)] : []),
       rotulo, recusa, enviar)
-    const { fechar } = abrirDialogo({ titulo: 'Revisar alterações', corpo: [d], aoFechar: () => { daRevisao.abort(); aberta = false }, reserva: () => botoesDasAbas[g.aba] })
-    let aberta = true
+    const { fechar } = abrirDialogo({ titulo: 'Revisar alterações', corpo: [d], aoFechar: () => { daRevisao.abort(); if (revisao === esta) revisao = null }, reserva: () => botoesDasAbas[g.aba] })
+    const esta = revisao = { fechar, dizer: (texto) => { recusa.textContent = texto } }
     enviar.addEventListener('click', async () => {
       if (enviando) return
       enviando = enviar.disabled = true
       enviar.setAttribute('aria-busy', 'true')
       recusa.textContent = ''
-      const rascunho = { ...g.rascunho }
+      clearTimeout(conferencia)
+      const fixas = g.fixas
+      const rascunho = g.enviado = { ...g.rascunho }
       const args = { ...pedido, p_motivo: motivo.value?.trim() || null, p_versao_esperada: g.versao }
       try {
         const r = await dados.rpc('admin_config_salvar', args, { sinal, escrita: true, operacao: operacao.operacao(JSON.stringify(args)) })
@@ -525,32 +571,80 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
         enviando = false
         if (sinal.aborted) return
         // Fechado no meio, o salvamento segue: o que foi mexido depois continua no rascunho.
-        Object.assign(g, { rascunho: rebasear(rascunho, g.rascunho, rascunho), atual: rascunho, versao: r.versao })
+        Object.assign(g, { rascunho: rebasear(g.atual, g.rascunho, rascunho, g.fixas === fixas ? [] : g.fixas), fixas: g.fixas === fixas ? [] : g.fixas, atual: rascunho, versao: r.versao, enviado: null })
+        semConfirmar = false
         fechar()
         mostrar()
         const casos = [r.resolvidos && `${contagem(r.resolvidos, 'ocorrência resolvida', 'ocorrências resolvidas')}`, r.em_analise && (r.resolvidos ? contagem(r.em_analise, 'enviada', 'enviadas') : contagem(r.em_analise, 'ocorrência enviada', 'ocorrências enviadas')) + ' para análise'].filter(Boolean)
         avisar('Configurações salvas' + (casos.length ? `. ${casos.join(' e ')}.` : ''))
         aoDecidir()
-        if (r.recalculo_id) acompanhar(r.recalculo_id)
+        if (r.recalculo_id) acompanhar(r.recalculo_id, { novo: true })
       } catch (e) {
         enviando = false
         if (sinal.aborted || e.codigo === 'abortado') return
-        conflito = e.codigo === 'versao_conflito'
+        if (e.codigo === 'versao_conflito') return entrarEmConflito()
+        const incerto = PASSAGEIROS.has(e.codigo)
+        if (!incerto) Object.assign(g, { enviado: null })
+        semConfirmar = false
         atualizar()
-        if (conflito) {
-          fechar()
-          return avisar(CONFLITO)
-        }
         enviar.disabled = false
         enviar.removeAttribute('aria-busy')
-        const texto = e instanceof ErroPainel ? e.message : mensagemDe('desconhecido')
-        if (aberta) recusa.textContent = texto
+        const texto = (incerto ? SEM_CONFIRMAR + ' ' : '') + (e instanceof ErroPainel ? e.message : mensagemDe('desconhecido'))
+        if (revisao === esta) recusa.textContent = texto
         else avisar(texto)
+        if (incerto) conferir()
       }
     })
   }
 
+  function entrarEmConflito() {
+    conflito = true
+    semConfirmar = false
+    g.enviado = null
+    revisao?.fechar()
+    atualizar()
+    avisar(CONFLITO)
+  }
+
+  // Um salvamento sem resposta pode ter valido. Até a releitura dizer, a tela não afirma nada.
+  async function conferir(iguais = 0) {
+    clearTimeout(conferencia)
+    const enviado = g.enviado
+    const vale = () => !sinal.aborted && !enviando && g.enviado === enviado
+    if (!enviado || !vale()) return
+    const depois = (n) => { conferencia = setTimeout(() => conferir(n), intervalo) }
+    let lido
+    try { lido = await lerDoServidor() } catch (e) {
+      if (!vale() || e.codigo === 'abortado') return
+      semConfirmar = true
+      atualizar()
+      if (PASSAGEIROS.has(e.codigo)) depois(iguais)
+      return
+    }
+    if (!vale()) return
+    semConfirmar = false
+    if (!lido.inteiro) { atualizar(); return depois(iguais) }
+    if (lido.versao === g.versao) {
+      if (iguais + 1 < LEITURAS_IGUAIS) { atualizar(); return depois(iguais + 1) }
+      g.enviado = null
+      atualizar()
+      return revisao?.dizer('As alterações não foram salvas. Tente de novo.')
+    }
+    const salvou = !diferencas(enviado, lido.valores).length
+    if (!salvou && temRascunho()) return entrarEmConflito()
+    const mudouMetas = diferencas(g.atual, lido.valores).some(emblemaDa)
+    receber(lido)
+    operacao.concluir()
+    revisao?.fechar()
+    mostrar()
+    if (!salvou) return
+    avisar('Configurações salvas')
+    aoDecidir()
+    acompanhar(null, { novo: mudouMetas })
+  }
+
   // ===== o recálculo dos níveis =====
+  let falhas = 0 // consultas seguidas sem resposta
   let rodada = 0 // um salvamento novo troca quem é acompanhado
   let seguindo = false // só conta que acabou a quem viu começar
   function pintarRecalculo(r) {
@@ -558,22 +652,28 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     const texto = {
       rodando: `Recalculando os níveis dos emblemas: ${contas} ${plural(r.total, 'conferida', 'conferidas')}.`,
       falhou: `O recálculo dos níveis parou em ${contas}. O servidor tenta de novo a cada minuto.`,
+      indisponivel: 'Andamento do recálculo indisponível agora. O painel continua tentando.',
       concluido: `Níveis dos emblemas recalculados: ${contagem(r.total ?? 0, 'conta conferida', 'contas conferidas')}.`,
     }[r.estado] ?? 'Os níveis dos emblemas começam a ser recalculados em até 1 minuto.'
     const t = no('span', null, texto)
     recalculo.className = 'info'
     recalculo.replaceChildren(icone(r.estado === 'concluido' ? 'circle-check' : 'refresh-cw'), t)
   }
-  async function acompanhar(qual = null) {
+  // novo: de um salvamento de agora. A conclusão dele é dita mesmo que as primeiras consultas falhem, e a linha do anterior sai.
+  async function acompanhar(qual = null, { novo = false } = {}) {
     clearTimeout(espera)
+    if (novo) { seguindo = true; falhas = 0; recalculo.replaceChildren() }
     const minha = ++rodada
     const vale = () => !sinal.aborted && minha === rodada
     let r
     try { r = await dados.rpc('admin_recalculo_situacao', { p_recalculo: qual }, { sinal }) } catch (e) {
-      if (!vale() || !['rede', 'tempo_esgotado'].includes(e.codigo)) return
-      r = { id: qual, estado: null }
+      if (!vale() || !PASSAGEIROS.has(e.codigo)) return
+      if (++falhas >= FALHAS_ATE_DIZER && seguindo) pintarRecalculo({ estado: 'indisponivel' })
+      espera = setTimeout(() => acompanhar(qual), intervalo)
+      return
     }
     if (!vale() || !r) return
+    falhas = 0
     if (r.estado === 'concluido') {
       if (!seguindo) return
       seguindo = false
@@ -581,44 +681,68 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       if (vePessoas && pessoas) lerPessoas.carregar()
       return
     }
-    if (r.estado) { seguindo = true; pintarRecalculo(r) }
+    seguindo = true
+    pintarRecalculo(r)
     espera = setTimeout(() => acompanhar(r.estado === 'substituido' ? null : r.id), intervalo)
   }
 
   // ===== leitura =====
+  const temRascunho = () => Boolean(g.rascunho) && altera && diferencas(g.atual, g.rascunho).length > 0
+  // inteiro: ninguém salvou entre as duas leituras. Se salvou, fica a versão menor, e o servidor recusa o salvamento.
+  async function lerDoServidor() {
+    const [lida, metas] = await Promise.all([dados.rpc('admin_config_ler', {}, { sinal }), dados.rpc('admin_metas_ler', {}, { sinal })])
+    return { config: lida, valores: planificar(lida.valores, metas.metas), versao: Math.min(lida.versao, metas.versao), inteiro: lida.versao === metas.versao }
+  }
+  // O que o servidor tem passa a ser a base, e o que a pessoa mudou fica por cima.
+  function receber({ config: lida, valores, versao }) {
+    config = lida
+    const pendente = temRascunho()
+    Object.assign(g, { rascunho: pendente ? rebasear(g.atual, g.rascunho, valores, g.fixas) : { ...valores }, fixas: pendente ? g.fixas : [], atual: valores, versao, enviado: null })
+  }
   // porCima: depois de um conflito, o que a pessoa mudou fica sobre os valores novos.
   async function carregar({ porCima = false } = {}) {
-    let metas
-    try {
-      const lidos = await Promise.all([dados.rpc('admin_config_ler', {}, { sinal }), dados.rpc('admin_metas_ler', {}, { sinal })])
-      if (sinal.aborted) return
-      ;[config, metas] = lidos
-    } catch (e) {
+    let lido
+    try { lido = await lerDoServidor() } catch (e) {
       if (sinal.aborted || e.codigo === 'abortado') return
       if (porCima) { avisar(e.message); return atualizar() }
       raiz.replaceChildren(estadoDoErro(e, () => { raiz.replaceChildren(montarEstado('carregando')); carregar() }))
       return
     }
-    const novo = planificar(config.valores, metas.metas)
-    // Alguém salvou entre as duas leituras: fica a versão menor, e o servidor recusa o salvamento.
-    const versao = Math.min(config.versao, metas.versao)
-    const pendente = g.rascunho && altera && diferencas(g.atual, g.rascunho).length > 0
-    conflito = Boolean(pendente) && !porCima && g.versao !== versao
-    if (!conflito) Object.assign(g, { rascunho: pendente ? rebasear(g.atual, g.rascunho, novo) : { ...novo }, atual: novo, versao })
+    if (sinal.aborted) return
+    // Saiu da tela com um salvamento no ar: se é ele que está em vigor, não há conflito.
+    const { enviado } = g
+    const meu = enviado && !diferencas(enviado, lido.valores).length
+    conflito = temRascunho() && !porCima && !meu && g.versao !== lido.versao
+    if (conflito) Object.assign(g, { enviado: null })
+    else receber(lido)
+    config = lido.config
+    // Nada mudou ainda: ele pode estar terminando.
+    if (enviado && !meu && !conflito && !porCima) {
+      g.enviado = enviado
+      conferencia = setTimeout(() => conferir(1), intervalo)
+    }
+    if (porCima) {
+      mostrar()
+      botoesDasAbas[g.aba].focus()
+      if (vePessoas && Array.isArray(pessoas)) lerPessoas.carregar()
+      return acompanhar()
+    }
     raiz.replaceChildren(barra, falha, recalculo, corpo)
     restaurar.disabled = false
     mostrar()
+    acompanhar()
   }
 
   restaurar.addEventListener('click', () => substituir(padroes()))
   salvar.addEventListener('click', revisar)
   raiz.append(montarEstado('carregando'))
-  carregar().then(() => { if (config && !sinal.aborted) acompanhar() })
+  carregar()
 
   return {
     dispose() {
       controle.abort()
       clearTimeout(espera)
+      clearTimeout(conferencia)
       acoes.remove()
       document.body.classList.remove('settings-mode')
     },

@@ -23,7 +23,7 @@ const LUZ = 'luz_na_rua/0/0'
 const versao = (n, resto = {}) => ({ versao: n, criado_em: '2026-12-22T18:30:00+00:00', ator_nome: 'Pessoa de teste', motivo: null, atual: false, inicial: false, mudancas: [], valores: configDe().valores, metas: METAS, ...resto })
 const SALVO = { versao: 1, recalculo_id: null, publicados: 0, resolvidos: 0, em_analise: 0 }
 
-async function abrir({ nega = [] } = {}) {
+async function abrir({ nega = [], intervalo = 1 } = {}) {
   raiz?.remove(); cabecalho?.remove()
   raiz = document.createElement('div')
   cabecalho = document.createElement('header')
@@ -35,7 +35,7 @@ async function abrir({ nega = [] } = {}) {
   } }
   tela = montarConfiguracoes({
     raiz, cabecalho, dados: criarDados({ cliente }), avisar: (t) => avisos.push(t), aoDecidir: () => { decidiu++ },
-    can: (a, l) => !nega.includes(a + l), intervalo: 1,
+    can: (a, l) => !nega.includes(a + l), intervalo,
   })
   await assentar()
 }
@@ -114,7 +114,7 @@ describe('o rascunho', () => {
     respostas.admin_config_ler = configDe({ idade_max_s: 45 }, { versao: 1 })
     respostas.admin_metas_ler = { versao: 1, metas: METAS }
     await abrir()
-    expect([id('cfg-error').textContent.includes('Outra aba salvou alterações. Recarregue antes de editar.'), id('cfg-save').disabled]).toEqual([true, true])
+    expect([id('cfg-error').textContent.includes('As configurações mudaram enquanto você editava. Recarregue antes de salvar.'), id('cfg-save').disabled]).toEqual([true, true])
     id('cfg-reload').click(); await assentar()
     expect([campo('raio_presenca_m').value, campo('idade_max_s').value, estadoDoTopo(), id('cfg-save').disabled]).toEqual(['180', '45', 'Descartar 1 alteração', false])
   })
@@ -151,15 +151,15 @@ describe('simulador', () => {
     await abrir()
     expect(id('cfg-decisions').textContent).toBe('Pode receber outra pergunta. Resposta dentro do prazo. Sem votos positivos, o caso continuaria pendente. Caso publicado seguiria no mapa. Faltam confirmações de conserto.')
     for (const [k, v] of [['received', 5], ['elapsed', 10], ['negative', 3], ['repairs', 3], ['votes', 2]]) arrastar(k, v)
-    expect(id('cfg-decisions').textContent).toBe('Limite diário atingido. Pergunta expirada. Sem votos positivos, a pendência seria descartada. Caso publicado iria para análise. Conserto confirmado. Só com contas novas, iria antes para análise.')
-    expect(id('cfg-votes').textContent).toBe('Criar um novo caso. Sem respostas negativas, o caso seria publicado. Só com contas novas, iria antes para análise.')
+    expect(id('cfg-decisions').textContent).toBe('Limite diário atingido. Pergunta expirada. Sem votos positivos, a pendência seria descartada. Caso publicado iria para análise. Conserto confirmado. Se só contas novas confirmaram, pode ir antes para análise.')
+    expect(id('cfg-votes').textContent).toBe('Criar um novo caso. Sem respostas negativas, o caso seria publicado. Se só contas novas relataram, pode ir antes para análise.')
     expect(id('out-votes').textContent).toBe('2 votos')
   })
   it('sorteio desligado: diz isso, e não fala em chance', async () => {
     respostas.admin_config_ler = configDe({}, { sorteio_ativo: false })
     await abrir()
     expect(raiz.textContent).toContain('O sorteio está desligado. Estas regras só valem quando ele for ligado, e isso não é feito pelo painel.')
-    expect(id('cfg-votes').textContent).toBe('Criar um novo caso. O sorteio está desligado: o caso é publicado com 3 relatos.')
+    expect(id('cfg-votes').textContent).toBe('Criar um novo caso. O sorteio está desligado: o caso é publicado com 3 relatos. Se só contas novas relataram, pode ir antes para análise.')
     expect(id('cfg-decisions').textContent).toBe('O sorteio está desligado: não há perguntas nem votos. Faltam confirmações de conserto.')
   })
   it('emblema: o nível com as metas em edição', async () => {
@@ -200,11 +200,11 @@ describe('revisão e salvamento', () => {
     espera.ok(SALVO); await assentar()
   })
   it('resposta perdida: o diálogo fica, diz o erro, e a nova tentativa leva o mesmo uuid', async () => {
-    await abrir()
+    await abrir({ intervalo: 60000 })
     respostas.admin_config_salvar = erro('Failed to fetch')
     escrever('raio_presenca_m', 180)
     await revisar(); await confirmar()
-    expect([dialogo().textContent.includes('Sem conexão. Confira sua internet e tente de novo.'), id('cfg-confirm').disabled, estadoDoTopo()]).toEqual([true, false, 'Descartar 1 alteração'])
+    expect([dialogo().textContent.includes('Não foi possível confirmar se as alterações foram salvas. Sem conexão. Confira sua internet e tente de novo.'), id('cfg-confirm').disabled, estadoDoTopo()]).toEqual([true, false, 'Descartar 1 alteração'])
     respostas.admin_config_salvar = SALVO
     await confirmar()
     const [a, b] = de('admin_config_salvar')
@@ -221,7 +221,7 @@ describe('revisão e salvamento', () => {
     escrever('idade_max_s', 20)
     expect(id('cfg-save').disabled).toBe(true)
     resposta.ok(erro('Failed to fetch')); await assentar()
-    expect([avisos, id('cfg-save').disabled]).toEqual([['Sem conexão. Confira sua internet e tente de novo.'], false])
+    expect([avisos, id('cfg-save').disabled]).toEqual([['Não foi possível confirmar se as alterações foram salvas. Sem conexão. Confira sua internet e tente de novo.'], false])
   })
   it('fechada no meio do salvamento, que dá certo: o que foi mexido depois continua no rascunho', async () => {
     await abrir()
@@ -240,7 +240,7 @@ describe('revisão e salvamento', () => {
     respostas.admin_config_salvar = erro('versao_conflito')
     escrever('raio_presenca_m', 180)
     await revisar(); await confirmar()
-    expect([dialogo(), id('cfg-save').disabled, id('cfg-error').textContent]).toEqual([null, true, 'Outra aba salvou alterações. Recarregue antes de editar. Recarregar'])
+    expect([dialogo(), id('cfg-save').disabled, id('cfg-error').textContent]).toEqual([null, true, 'As configurações mudaram enquanto você editava. Recarregue antes de salvar. Recarregar'])
     respostas.admin_config_ler = configDe({ raio_presenca_m: 200 }, { versao: 1 })
     respostas.admin_metas_ler = { versao: 1, metas: METAS }
     id('cfg-reload').click(); await assentar()
@@ -309,15 +309,188 @@ describe('revisão e salvamento', () => {
     segunda.ok([{ codigo: 'cacador_buracos', nivel: 1, ganham: 5, perdem: 0 }]); await assentar()
     expect(id('cfg-impact').textContent).toBe('Caçador de buracos · Nível 15 pessoas ganham')
   })
-  it('regra de voto: diz que vale a partir da próxima resposta', async () => {
+  it('regra de voto: diz quando vale para os casos de hoje', async () => {
     await abrir()
     escrever('nao_para_descartar', 3)
     await revisar()
-    expect(dialogo().textContent).toContain('Os casos de hoje não são reavaliados: a regra de votos vale a partir da próxima resposta.')
+    expect(dialogo().textContent).toContain('Salvar não reavalia os casos de hoje: a regra de votos entra na próxima avaliação de cada um.')
+  })
+})
+
+const FRASE = { regras: 'As regras passam a valer ao salvar.', metas: 'As metas passam a valer ao salvar.', aberto: 'Quem já está com o app aberto pode seguir com a regra antiga por um tempo.', niveis: 'Os níveis dos emblemas são recalculados aos poucos.' }
+describe('a frase da revisão diz só o que vai acontecer', () => {
+  it.each([
+    ['só uma regra do aparelho', ['idade_max_s'], ['regras', 'aberto']], ['só o raio', ['raio_presenca_m'], ['regras', 'aberto']], ['só a precisão', ['precisao_max_m'], ['regras', 'aberto']],
+    ['só outra regra', ['sorteio_max_dia'], ['regras']], ['só metas', ['cacador_buracos/0/0'], ['metas', 'niveis']], ['as duas', ['sorteio_max_dia', 'cacador_buracos/0/0'], ['regras', 'niveis']],
+  ])('%s', async (_, chaves, frases) => {
+    await abrir()
+    for (const k of chaves) { await aba(k.includes('/') ? 1 : 0); escrever(k, 2) }
+    await revisar()
+    expect(dialogo().querySelector('.cfg-review').querySelector('p').textContent).toBe(frases.map((f) => FRASE[f]).join(' '))
+  })
+})
+
+describe('resposta perdida: o que está em vigor é o que o servidor diz', () => {
+  const salvou = (valores = { raio_presenca_m: 180 }, n = 1) => { respostas.admin_config_ler = configDe(valores, { versao: n }); respostas.admin_metas_ler = { versao: n, metas: METAS } }
+  const perder = async (o) => {
+    await abrir(o)
+    respostas.admin_config_salvar = () => { salvou(); return erro('Failed to fetch') }
+    escrever('raio_presenca_m', 180)
+    await revisar(); await confirmar()
+  }
+  it('a releitura mostra que salvou: fecha a revisão e diz', async () => {
+    await perder()
+    expect([dialogo(), avisos, campo('raio_presenca_m').value, estadoDoTopo(), decidiu]).toEqual([null, ['Configurações salvas'], '180', 'Salvo no servidor', 1])
+    escrever('raio_presenca_m', 170)
+    await revisar(); await confirmar()
+    expect(de('admin_config_salvar')[1].p_versao_esperada).toBe(1)
+  })
+  it('fechar a revisão e descartar não mostra o valor velho como salvo; a releitura que falha é dita, e a seguinte acerta', async () => {
+    await abrir({ intervalo: 60000 })
+    respostas.admin_config_salvar = () => { respostas.admin_config_ler = erro('Bad Gateway'); return erro('Bad Gateway') }
+    escrever('raio_presenca_m', 180)
+    await revisar(); await confirmar()
+    document.teclarEscape(); await assentar()
+    id('cfg-discard').click()
+    expect(estadoDoTopo()).toBe('Conferindo o que está em vigor…')
+    expect(id('cfg-error').textContent).toBe('Não foi possível confirmar se as alterações foram salvas. Conferir agora')
+    salvou()
+    id('cfg-check').click(); await assentar()
+    expect([campo('raio_presenca_m').value, estadoDoTopo(), id('cfg-error').textContent]).toEqual(['180', 'Salvo no servidor', ''])
+  })
+  it('a releitura que falha tenta de novo sozinha', async () => {
+    await abrir()
+    respostas.admin_config_salvar = () => { respostas.admin_config_ler = erro('Failed to fetch'); return erro('Failed to fetch') }
+    escrever('raio_presenca_m', 180)
+    await revisar(); await confirmar()
+    salvou()
+    await vi.waitFor(() => expect([estadoDoTopo(), campo('raio_presenca_m').value, dialogo()]).toEqual(['Salvo no servidor', '180', null]))
+  })
+  it('o servidor continua como estava: o rascunho fica, e a revisão diz que não salvou', async () => {
+    await abrir()
+    respostas.admin_config_salvar = erro('Failed to fetch')
+    escrever('raio_presenca_m', 180)
+    await revisar(); await confirmar()
+    await vi.waitFor(() => expect(dialogo().textContent).toContain('As alterações não foram salvas. Tente de novo.'))
+    expect([id('cfg-confirm').disabled, estadoDoTopo()]).toEqual([false, 'Descartar 1 alteração'])
+    const n = de('admin_config_ler').length
+    await new Promise((ok) => setTimeout(ok, 15))
+    expect(de('admin_config_ler')).toHaveLength(n)
+  })
+  it('outra pessoa salvou outra coisa: é conflito', async () => {
+    await abrir()
+    respostas.admin_config_salvar = () => { salvou({ idade_max_s: 45 }); return erro('Failed to fetch') }
+    escrever('raio_presenca_m', 180)
+    await revisar(); await confirmar()
+    expect([dialogo(), id('cfg-error').textContent]).toEqual([null, 'As configurações mudaram enquanto você editava. Recarregue antes de salvar. Recarregar'])
+  })
+  it('sair da tela com o salvamento no ar e voltar: o que salvou não é conflito', async () => {
+    await abrir()
+    const resposta = adiada()
+    respostas.admin_config_salvar = () => resposta.promessa
+    escrever('raio_presenca_m', 180)
+    await revisar()
+    id('cfg-confirm').click(); await assentar()
+    tela.dispose(); fecharTodos()
+    salvou()
+    await abrir()
+    expect([id('cfg-error').textContent, campo('raio_presenca_m').value, estadoDoTopo()]).toEqual(['', '180', 'Salvo no servidor'])
+    resposta.ok(SALVO)
+  })
+  it('voltar antes de o servidor terminar: a tela continua conferindo, e não chama o valor velho de salvo', async () => {
+    await abrir()
+    const resposta = adiada()
+    respostas.admin_config_salvar = () => resposta.promessa
+    escrever('raio_presenca_m', 180)
+    await revisar()
+    id('cfg-confirm').click(); await assentar()
+    tela.dispose(); fecharTodos()
+    await abrir({ intervalo: 20 })
+    id('cfg-discard').click()
+    expect([estadoDoTopo(), campo('raio_presenca_m').value]).toEqual(['Conferindo o que está em vigor…', '150'])
+    salvou()
+    await vi.waitFor(() => expect([estadoDoTopo(), campo('raio_presenca_m').value]).toEqual(['Salvo no servidor', '180']))
+    resposta.ok(SALVO)
+  })
+  it('recálculo: o salvamento confirmado pela releitura também é acompanhado até o fim', async () => {
+    await abrir(); await aba(1)
+    const metas = METAS.map((m) => (m.codigo === 'cacador_buracos' ? { ...m, niveis: [{ q: 2, v: 0 }, ...m.niveis.slice(1)] } : m))
+    respostas.admin_config_salvar = () => {
+      respostas.admin_config_ler = configDe({}, { versao: 1 }); respostas.admin_metas_ler = { versao: 1, metas }
+      respostas.admin_recalculo_situacao = { id: 7, estado: 'concluido', total: 320, feitos: 320 }
+      return erro('Failed to fetch')
+    }
+    escrever('cacador_buracos/0/0', 2)
+    await revisar(); await confirmar()
+    await vi.waitFor(() => expect(id('cfg-recalculo').textContent).toBe('Níveis dos emblemas recalculados: 320 contas conferidas.'))
+  })
+})
+
+describe('conflito: o que foi pedido continua completo', () => {
+  const outra = (valores) => { respostas.admin_config_ler = configDe(valores, { versao: 1 }); respostas.admin_metas_ler = { versao: 1, metas: METAS } }
+  const cair = async () => { respostas.admin_config_salvar = erro('versao_conflito'); await revisar(); await confirmar() }
+  it('Restaurar padrões: o que já era padrão também volta, sobre o que a outra pessoa salvou', async () => {
+    respostas.admin_config_ler = configDe({ idade_max_s: 45 })
+    await abrir()
+    id('cfg-reset').click(); id('cfg-recover').click(); await assentar()
+    await cair()
+    outra({ idade_max_s: 45, raio_presenca_m: 200 })
+    id('cfg-reload').click(); await assentar()
+    expect([campo('raio_presenca_m').value, campo('idade_max_s').value, estadoDoTopo()]).toEqual(['150', '30', 'Descartar 2 alterações'])
+    await revisar()
+    expect(dialogo().textContent).toContain('Raio de presença200 → 150')
+  })
+  it('depois de descartar, só vale o que for mexido', async () => {
+    respostas.admin_config_ler = configDe({ idade_max_s: 45 })
+    await abrir()
+    id('cfg-reset').click(); id('cfg-recover').click(); await assentar()
+    id('cfg-discard').click()
+    escrever('precisao_max_m', 90)
+    await cair()
+    outra({ raio_presenca_m: 200 })
+    id('cfg-reload').click(); await assentar()
+    expect([campo('raio_presenca_m').value, estadoDoTopo()]).toEqual(['200', 'Descartar 1 alteração'])
+  })
+  it('Restaurar metas: as do emblema também continuam completas', async () => {
+    await abrir(); await aba(1)
+    escrever('cacador_buracos/0/0', 2)
+    id('cfg-original').click()
+    escrever('cacador_buracos/2/0', 40)
+    await cair()
+    outra({})
+    respostas.admin_metas_ler.metas = METAS.map((m) => (m.codigo === 'cacador_buracos' ? { ...m, niveis: [m.niveis[0], { q: 12, v: 3 }, m.niveis[2]] } : m))
+    id('cfg-reload').click(); await assentar()
+    expect(campo('cacador_buracos/1/0').value).toBe('10')
+  })
+  it('descartar durante o conflito traz o que está em vigor, e nunca chama o valor velho de salvo', async () => {
+    await abrir()
+    escrever('raio_presenca_m', 180)
+    await cair()
+    respostas.admin_config_ler = erro('Failed to fetch')
+    id('cfg-discard').click(); await assentar()
+    expect([estadoDoTopo(), id('cfg-reload').disabled]).toEqual(['Valores desatualizados', false])
+    outra({ raio_presenca_m: 200 })
+    id('cfg-reload').click(); await assentar()
+    expect([campo('raio_presenca_m').value, estadoDoTopo(), id('cfg-error').textContent]).toEqual(['200', 'Salvo no servidor', ''])
+  })
+  it('descartar durante o conflito, com o servidor respondendo: recarrega sozinho', async () => {
+    await abrir()
+    escrever('raio_presenca_m', 180)
+    await cair()
+    outra({ raio_presenca_m: 200 })
+    id('cfg-discard').click(); await assentar()
+    expect([campo('raio_presenca_m').value, estadoDoTopo(), id('cfg-error').textContent]).toEqual(['200', 'Salvo no servidor', ''])
   })
 })
 
 describe('padrões e histórico', () => {
+  it('a versão em que outra regra era diferente diz que essa não volta', async () => {
+    const mudou = (n, antes, depois, resto) => versao(n, { mudancas: [{ tipo: 'regra', chave: 'relatos_para_publicar', rotulo: 'Relatos para publicar sem sorteio', unidade: 'relatos', antes, depois }], ...resto })
+    respostas.admin_config_historico = { versao: 2, itens: [mudou(2, 4, 3, { atual: true }), mudou(1, 3, 4), versao(0, { inicial: true, ator_nome: null })] }
+    await abrir(); await aba(2)
+    const nota = 'A recuperação não inclui "Relatos para publicar sem sorteio": o painel não muda essa regra.'
+    expect(raiz.querySelectorAll('details').map((d) => [d.textContent.includes(nota), Boolean(comDado(d, 'revert'))])).toEqual([[false, false], [true, true], [false, true]])
+  })
   it('Restaurar padrões carrega no rascunho, sem salvar', async () => {
     respostas.admin_config_ler = configDe({ raio_presenca_m: 300 })
     await abrir(); await aba(1)
@@ -384,6 +557,23 @@ describe('o que veio da tela anterior (D21)', () => {
     expect(de('admin_metricas_perguntas')).toHaveLength(1)
     expect(comTexto(bloco, 'a', 'Métricas das perguntas (tela anterior)').href).toBe('./#/admin?antigo')
   })
+  it('o bloco não diz desde quando as exibidas são contadas: o servidor não informa', async () => {
+    await abrir()
+    const bloco = id('cfg-questions')
+    bloco.open = true; bloco.disparar('toggle'); await assentar()
+    expect(bloco.textContent).not.toContain('versão do app')
+  })
+  it('pessoas em cada nível: depois de um erro, abrir outro emblema tenta de novo', async () => {
+    const certa = respostas.admin_distribuicao_emblemas
+    respostas.admin_distribuicao_emblemas = erro('Failed to fetch')
+    await abrir(); await aba(1)
+    expect(id('cfg-people').textContent).toBe('Pessoas em cada nível: indisponível agora.')
+    respostas.admin_distribuicao_emblemas = certa
+    comDado(raiz, 'badge', 'primeiro_relato').click(); await assentar()
+    expect(id('cfg-people').textContent).toBe('Pessoas em cada nível: 200 sem a conquista e 105 com ela.')
+    comDado(raiz, 'badge', 'cacador_buracos').click(); await assentar()
+    expect(de('admin_distribuicao_emblemas')).toHaveLength(2)
+  })
   it('pessoas em cada nível do emblema aberto', async () => {
     await abrir(); await aba(1)
     expect(id('cfg-people').textContent).toBe('Pessoas em cada nível: 290 sem nível, 12 no nível 1, 3 no nível 2 e 0 no nível 3.')
@@ -415,4 +605,49 @@ it('recálculo que falha segue sendo tentado; o que foi trocado por outro é con
   await vi.waitFor(() => expect(id('cfg-recalculo').textContent).toBe('Níveis dos emblemas recalculados: 320 contas conferidas.'))
   expect(vistos[1]).toBe('O recálculo dos níveis parou em 110 de 320 contas. O servidor tenta de novo a cada minuto.')
   expect(de('admin_recalculo_situacao')).toEqual([{ p_recalculo: null }, { p_recalculo: 7 }, { p_recalculo: null }])
+})
+it('recálculo: um erro passageiro qualquer tenta de novo; se continua, a linha diz que o andamento está indisponível, e volta', async () => {
+  respostas.admin_recalculo_situacao = { id: 7, estado: 'rodando', total: 320, feitos: 110 }
+  await abrir()
+  respostas.admin_recalculo_situacao = erro('Bad Gateway')
+  await vi.waitFor(() => expect(id('cfg-recalculo').textContent).toBe('Andamento do recálculo indisponível agora. O painel continua tentando.'))
+  respostas.admin_recalculo_situacao = { id: 7, estado: 'concluido', total: 320, feitos: 320 }
+  await vi.waitFor(() => expect(id('cfg-recalculo').textContent).toBe('Níveis dos emblemas recalculados: 320 contas conferidas.'))
+})
+it('recálculo: a perda de acesso não fica tentando', async () => {
+  respostas.admin_recalculo_situacao = { id: 7, estado: 'rodando', total: 320, feitos: 110 }
+  await abrir()
+  respostas.admin_recalculo_situacao = erro('sem_permissao')
+  await new Promise((ok) => setTimeout(ok, 15))
+  const n = de('admin_recalculo_situacao').length
+  await new Promise((ok) => setTimeout(ok, 15))
+  expect(de('admin_recalculo_situacao')).toHaveLength(n)
+})
+it('recálculo: as primeiras consultas depois de salvar falham, e a conclusão ainda é dita', async () => {
+  await abrir(); await aba(1)
+  escrever('cacador_buracos/0/0', 2)
+  let n = 0
+  respostas.admin_recalculo_situacao = () => (++n < 3 ? erro('Bad Gateway') : { id: 7, estado: 'concluido', total: 320, feitos: 320 })
+  respostas.admin_config_salvar = { ...SALVO, recalculo_id: 7 }
+  await revisar(); await confirmar()
+  await vi.waitFor(() => expect(id('cfg-recalculo').textContent).toBe('Níveis dos emblemas recalculados: 320 contas conferidas.'))
+  expect(de('admin_distribuicao_emblemas')).toHaveLength(2)
+})
+it('recálculo: é acompanhado depois de a primeira leitura falhar, e depois de Recarregar', async () => {
+  const rodando = { id: 7, estado: 'rodando', total: 320, feitos: 110 }
+  respostas.admin_recalculo_situacao = rodando
+  respostas.admin_metas_ler = erro('Failed to fetch')
+  await abrir()
+  respostas.admin_metas_ler = { versao: 0, metas: METAS }
+  comTexto(raiz, 'button', 'Tentar novamente').click(); await assentar()
+  expect(id('cfg-recalculo').textContent).toContain('110 de 320')
+  tela.dispose(); desmontarTudo()
+  respostas.admin_recalculo_situacao = null
+  await abrir()
+  escrever('raio_presenca_m', 180)
+  respostas.admin_config_salvar = erro('versao_conflito')
+  await revisar(); await confirmar()
+  respostas.admin_recalculo_situacao = rodando
+  id('cfg-reload').click(); await assentar()
+  expect(id('cfg-recalculo').textContent).toContain('110 de 320')
 })
