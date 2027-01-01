@@ -82,7 +82,7 @@ As diferenças que já existem estão em `divergencias.md`.
 - **"Sinalizadas" na lista segue o período:** a lista de ocorrências é do recorte. Uma pendência antiga aparece na fila, mas só entra na lista com um período que a alcance.
 - **Marcador da conta:** toda sanção nova sobre uma conta precisa gravar a auditoria com `objeto_tipo` conta e área `penalidades`, com a linha da conta travada. É o que avisa uma tela antiga da Moderação (`app.conta_marcador`). Só contam as ações `decisao`, `suspensao`, `banimento`, `reversao` e `expiracao`. Outra ação precisa entrar nessa lista, na função.
 - **Provas da Moderação no navegador:** feitas na parte D1: `admin-v1:e1` (todas as funções, cada papel, e a permissão tirada com o formulário aberto), `admin-v1:e2` (as decisões) e a parte `decisao` do `admin-v1:e4` (o que cada papel vê). Os pares 09 a 15 foram feitos na parte D2, nos dois temas, sem diferença à espera de decisão: ver o fim de `divergencias.md`.
-- **Exportação da Moderação e de Penalidades (trabalho do lote 08):** no kit, as duas telas têm "Exportar dados". O proprietário aprovou em 25/12/2026 fechar o lote 05 sem o botão, e não dispensou a exportação: o lote 08 cria os tipos no servidor, põe o botão nas duas telas, tira o ajuste `sem-exportar` de `divergencias.json` e acrescenta os tipos ao E7.
+- **Exportação da Moderação e de Penalidades: feita no lote 08.** O botão está nas duas telas, o ajuste `sem-exportar` saiu de `divergencias.json`, e o E1 e o E7 conferem os dois tipos.
 - **Sair da conta:** a tela some no clique, e a sessão deste navegador é apagada mesmo que o servidor não responda ou falhe. A saída em todos os aparelhos é pedida, mas, sem resposta do servidor, os outros aparelhos podem continuar com a conta aberta até a sessão deles acabar. Desde o fecho do lote 06, o aplicativo do morador faz o mesmo, no "Sair" e depois de excluir a conta.
 - **Recarregar depois de cada decisão:** feito na parte C1. Vale para as telas seguintes: a mesma conta pode aparecer em dois itens da mesma ficha, e ocultar um relato muda o estado esperado da ocorrência dele. Suspender, banir e reverter também chamam `aoDecidir` (parte C2B).
 - **Conta excluída depois da decisão:** a fila e o histórico dela não mostram o número. A linha de auditoria guarda o id interno, porque não se apaga. Vale conferir no lote 10 como o Histórico de atividades mostra essas linhas.
@@ -130,8 +130,19 @@ As diferenças que já existem estão em `divergencias.md`.
 ## Lotes 06 e 07 (Comunidade e Estatísticas)
 
 - **Decisões do proprietário, 31/12/2026:** aprovados os textos novos das duas telas, a coluna "Última revisão" na Moderação, "Em análise" só com caso aberto na fila e o conserto do "Sair". Nenhum texto dessas telas espera resposta.
-- **Textos à espera do proprietário (lote 08, só no arquivo exportado):** "Data do alerta ou do registro", a coluna "Apelido" e "Decisão da equipe".
 - **Imagens 19 e 23 de `provas/`:** mostram o mapa da Prefeitura. Ficam só no computador, como as outras com o mapa.
+
+## Lote 08 (exportações e Central de Relatórios)
+
+- **Textos à espera do proprietário:** os das tabelas "Textos novos" do lote 08, partes B e C, em `divergencias.md`. Sete deles aparecem nos pares 24 e 25 e estão em `pendentes`. Com a decisão: tirar a pendência, escrever "Aprovado pelo proprietário em …" no motivo do ajuste e rodar os dois pares com `--gravar`. A imagem da 24 mostra o mapa da Prefeitura e continua fora do repositório.
+- **Mapa do app dos moradores que não volta depois de uma falha:** se a leitura do mapa de fundo falhar, o mapa fica em branco até recarregar a página, mesmo com a rede de volta. Provado em 31/12/2026: nenhuma leitura ao sair da tela e voltar; só ao recarregar ele vem. O painel foi consertado (`web/src/admin-app/mapa-base.js`). No app o conserto é parecido, mas precisa de um pedido próprio.
+- **Função `montarRelatorios` grande** (`telas/relatorios.js`): dividir não muda o que ela faz. Fica para quando a tela mudar de novo.
+- **Licenças do que vem dentro do ExcelJS (lote 11):** a lista de licenças do app mostra o ExcelJS e o JSZip. O `exceljs.min.js` embute outros pacotes, que não estão nela. Achar a versão e a licença de cada um e acrescentar. Os nomes foram tirados dos `require` do próprio arquivo, que não diz as versões:
+  - planilhas: `dayjs`, `fast-csv`, `@fast-csv/format`, `@fast-csv/parse`, `saxes`, `xmlchars`, `uuid`, `lodash.escaperegexp`, `lodash.groupby`, `lodash.isboolean`, `lodash.isequal`, `lodash.isfunction`, `lodash.isnil`, `lodash.isundefined`, `lodash.uniq`;
+  - compactação, junto do JSZip: `pako`, `lie`, `immediate`, `setimmediate`;
+  - compatibilidade: `core-js`, `regenerator-runtime`;
+  - módulos do Node para o navegador: `readable-stream`, `string_decoder`, `safe-buffer`, `safer-buffer`, `buffer`, `base64-js`, `ieee754`, `inherits`, `isarray`, `core-util-is`, `process`, `process-nextick-args`, `util-deprecate`, e os que atendem por `crypto`, `stream`, `events`, `timers` e `util`;
+  - criptografia: `asn1.js`, `bn.js`, `brorand`, `browserify-aes`, `browserify-cipher`, `browserify-des`, `browserify-rsa`, `browserify-sign`, `buffer-xor`, `cipher-base`, `create-ecdh`, `create-hash`, `create-hmac`, `des.js`, `diffie-hellman`, `elliptic`, `evp_bytestokey`, `hash-base`, `hash.js`, `hmac-drbg`, `md5.js`, `miller-rabin`, `minimalistic-assert`, `minimalistic-crypto-utils`, `parse-asn1`, `pbkdf2`, `public-encrypt`, `randombytes`, `randomfill`, `ripemd160`, `sha.js`.
 
 ## Lançamento
 

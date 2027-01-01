@@ -317,7 +317,7 @@ O desenho é o do kit (capturas 09, 10 e 11). O que muda, e por quê:
 - **Contas em observação sem pendência:** o kit não tem esse caso. Ficam em "Contas suspeitas", num segundo botão de texto ao lado da ordem, com o desenho dele. O botão troca a tabela e só aparece quando há alguma. A coluna com a data chama-se "Última revisão" (aprovado em 31/12/2026), porque suspensão e banimento não entram nela. Nada novo no menu, nos cartões ou nas abas.
 - **Conta sem ocorrência ligada:** no lugar do emblema fica o ícone de conta, que o kit usa na atividade. "Analisar" abre o mesmo painel lateral, com o alerta e a decisão. O servidor não tem fotos para esse caso.
 - **Decisão sobre uma conta, no histórico:** não tem ocorrência, então "Ver histórico" abre um diálogo com o que a auditoria guardou. Conta excluída aparece só como "Conta excluída" (D9).
-- **Sem "Exportar dados" (aprovado pelo proprietário em 25/12/2026, para o lote 05):** o servidor ainda não exporta a Moderação. A exportação é do lote 08.
+- **"Exportar dados":** faltava no lote 05, com a aprovação do proprietário. Existe desde o lote 08, no lugar do kit: ver o lote 08, parte C.
 - **O que a observação faz:** na ficha, a caixa de cada conta em observação diz, abaixo de "Em observação desde", "As contribuições desta conta não contam para publicar ou resolver ocorrências." (texto aprovado pelo proprietário em 25/12/2026). Vale para toda conta em observação (`app.conta_valida`). Conta fora de observação não traz a frase.
 - **Motivo da revisão nas validações:** o kit diz "Só contas novas". A linha diz isso quando foi essa a causa e "Respostas divididas" quando o sorteio dividiu as respostas. Análise aberta antes de o servidor guardar a causa continua "Publicação em análise", com as duas possibilidades na explicação (parte C2A).
 - **"Penalidades" ao lado das abas, "Suspender" e "Banir":** ver a parte C2B, abaixo.
@@ -382,7 +382,7 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **As contagens seguem a busca,** nos cartões e nas abas: é assim que o servidor conta. No kit, a busca muda só a tabela. Trocar de aba ou de cartão limpa a busca, como no kit.
 - **"Substituída por banimento":** encerramento que o kit não tem.
 - **Atualização a cada 60 segundos que falha:** a lista continua, o tempo anda, e a linha do rodapé diz o dia e a hora dela.
-- **Sem "Exportar dados" (aprovado pelo proprietário em 25/12/2026, para o lote 05):** o servidor ainda não exporta Penalidades. A exportação é do lote 08.
+- **"Exportar dados":** faltava no lote 05, com a aprovação do proprietário. Existe desde o lote 08, no lugar do kit: ver o lote 08, parte C.
 - **Sem período:** como no kit. Bairro e categoria também não valem aqui.
 - **Só leitura:** o botão da linha é "Histórico". No kit, "Reverter" aparece e recusa depois.
 - **Autor da decisão:** o nome guardado na auditoria. Sem ele, "Autor não identificado".
@@ -437,7 +437,6 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 | Diferença | Telas | O que ainda é comparado |
 |---|---|---|
-| Sem "Exportar dados" no lote 05. A exportação da Moderação e de Penalidades é do lote 08 | 10, 11, 12, 14 e 15 | Tudo, a 0 px: o kit ajustado fica sem o botão, e na 10 e na 11 o período vai para o lugar dele |
 | Contador "0/500" no motivo | 09 e 13 | O texto, a cor e o fundo. Em volta, 0 px |
 | Rótulo "Publicação em análise", no lugar de "Só contas novas", quando o servidor não guardou a causa | 09 e 10 | Tudo, a 0 px, com o texto novo |
 | A explicação embaixo desse rótulo | 09 | Tudo, a 0 px, com o texto novo |
@@ -446,7 +445,7 @@ O método é o das telas 07 e 08: kit ajustado, tolerância zero fora das regiõ
 
 ### Diferenças sem decisão do proprietário
 
-Nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C).
+Nas telas 09 a 23, nenhuma. Os textos da Comunidade e das Estatísticas, que esperavam nas telas 16 a 18 e 20 a 23, foram aprovados em 31/12/2026 (lotes 06 e 07, parte C). Nas telas 24 e 25 esperam os textos do lote 08: ver a parte C dele.
 
 Uma diferença nova sem decisão entra em `pendentes`, em `divergencias.json`. Não é região e não está aceita: o par sai como "ESPERA O PROPRIETÁRIO", a comparação termina com erro, e o resultado não é gravado. Enquanto uma tela tiver pendência, o par reprova, mesmo que a diferença suma: aí a comparação ainda diz "pendência sem diferença", com o nome. Quem encerra uma pendência é a decisão, que vira um ajuste ou uma região com conferência.
 
@@ -690,4 +689,59 @@ Provisórios: o proprietário ainda não os viu.
 | Ao carregar | "Carregando…", "Não foi possível carregar os bairros." | não espera resposta |
 | Recorte com bairro que saiu da lista | "Bairro selecionado" | não acontece |
 
-**Provas no navegador:** as partes novas do `admin-v1:e1` e do `admin-v1:e7`. Os pares 24 e 25 são da parte C.
+**Provas no navegador:** as partes novas do `admin-v1:e1` e do `admin-v1:e7`. Os pares 24 e 25 estão na parte C.
+
+## Lote 08, parte C (exportar a Moderação e as Penalidades, conferência dos arquivos e pares 24 e 25)
+
+### Exportar dados, na Moderação e nas Penalidades
+
+O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúdo, também como no kit. O arquivo leva tudo o que o filtro da tela mostra, em todas as páginas.
+
+| Onde | O que mudou | Motivo |
+|---|---|---|
+| Quem vê o botão | só quem tem a letra de Exportar da área; na Moderação, também a de ler Ocorrências | a fila leva protocolos |
+| Moderação, pendências | sem período, no texto, no nome do arquivo e no JSON | a fila é de qualquer data (decisão de 24/12/2026); o kit diz um período |
+| Moderação, "Em observação sem pendência" | o botão diz que essa lista não tem exportação | o servidor não tem esse tipo; baixar a fila no lugar dela seria falso |
+| Conta | número e apelido, sem e-mail nem telefone | D9 |
+| CSV | todo texto que parece fórmula leva o apóstrofo, também "+30%" num motivo | só a coluna da variação, nas Estatísticas, fica sem ele |
+| Nome do arquivo e JSON | sem "simulado" | rótulo de simulação |
+
+**Textos novos.** Provisórios: o proprietário ainda não os viu.
+
+| Onde | Texto novo | No kit |
+|---|---|---|
+| Moderação, pendências | "N pendências de qualquer data. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas." | "N ocorrências de … a …. Todos os filtros ativos…" |
+| Moderação, histórico | "N decisões de … a …. Todos os filtros ativos…" | idem |
+| Moderação, nota | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8…" | "Base fictícia, sem dados pessoais. CSV em UTF-8…" |
+| Penalidades, nota | "Inclui apelido e número da conta. Os motivos saem como a equipe os escreveu. CSV em UTF-8…" | idem |
+| Moderação, lista sem exportação | "Esta lista não tem exportação. Volte às pendências para exportar." | não tem essa lista |
+| Colunas do arquivo | "Data do alerta ou do registro", "Apelido", "Decisão da equipe" | não tem |
+
+A frase das Penalidades ("N penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões.") é a do kit.
+
+### Mapa de fundo que não voltava
+
+Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte. O conserto é um só, em `mapa-base.js`, e vale para todos os mapas do painel. Não há texto novo na tela. O app dos moradores tem o mesmo defeito e não foi mudado: ver `pendencias.md`.
+
+### Pares 24 e 25
+
+O método é o dos outros pares: kit ajustado, tolerância zero, nos dois temas, com cinco capturas de cada lado. Não há região nenhuma. A folha é um canvas, e o texto dele não pode ser lido: cada frase nova é escrita pelo código do kit, e a imagem inteira é comparada.
+
+| Ajuste no kit | Tipo | Telas | Por quê |
+|---|---|---|---|
+| `sem-etiqueta-na-folha` | dado | 24 | sai "DADOS SIMULADOS" |
+| `contornos-no-relatorio` | dado | 24 | os contornos que o servidor entrega, como nas telas 05 e 06 |
+| `mapa-ja-enquadrado` | estado | 24 | o kit abre o mapa noutro lugar e um nome de bairro às vezes fica com o espaçamento de antes |
+| `secao-da-evolucao`, `evolucao-na-folha`, `maior-bairro-da-folha`, `tipos-na-folha`, `bairros-na-folha` | texto, e dado numa palavra solta | 24 e 25 | D24, à espera do proprietário |
+| `rodape-da-folha` | texto | 24 e 25 | no lugar de "Dados simulados", à espera do proprietário |
+| `credito-na-folha` | dado | 24 | a linha com o crédito dos contornos, à espera do proprietário |
+
+Valem também os ajustes já usados nas outras telas (menu, contagem, pontos e bairros).
+
+**À espera do proprietário:** as sete frases acima estão em `pendentes`. Os dois pares saem como "ESPERA O PROPRIETÁRIO", com 0 px de diferença, e não são gravados. A 24 mostra o mapa da Prefeitura e fica só no computador, também depois da decisão. A 25 não o mostra.
+
+**Consertado:** na folha, "Árvore (queda/risco/poda)" era espremida em menos de um pixel, sem precisar.
+
+### Conferência independente dos arquivos
+
+`npm run admin-v1:arquivos` baixa o PDF e o Excel pela tela em nove casos e passa cada par por `conferir-arquivos.py`, que os lê sem o ExcelJS nem o código do painel. Ele compara tudo com a resposta do servidor e conta de novo, a partir das linhas, os totais por bairro, categoria, situação, intervalo e horário. Com `KIT`, compara também a estrutura com a do `Panorama.xlsx` do kit: as planilhas e a ordem delas, cabeçalhos, larguras, painel congelado e formatos. As diferenças aceitas são as da parte B.
