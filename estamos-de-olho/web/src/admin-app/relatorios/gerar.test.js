@@ -18,7 +18,7 @@ beforeEach(() => {
   configurarDesmontagem({ esvaziar: () => {}, esvaziarShell: () => {}, fecharDialogos: () => {}, revogar: () => {} })
 })
 // totais: o que cada leitura dos números devolve; listas: o que cada leitura da lista devolve.
-// paginada: a lista vem em duas páginas, e a segunda nunca é da mesma leitura.
+// paginada: a lista vem em duas páginas, e a segunda nunca é da mesma leitura; com um número, só nas primeiras leituras.
 function rodar({ formato = 'xlsx', comLista = true, totais = [3], listas = [3], paginada = false, falhar = () => null, sinal } = {}) {
   let [i, j] = [0, 0]
   const dados = { rpc: vi.fn(async (nome, args) => {
@@ -28,7 +28,8 @@ function rodar({ formato = 'xlsx', comLista = true, totais = [3], listas = [3], 
     if (nome === 'admin_exportacao_registrar') return null
     if (nome === 'admin_relatorio_dados') return respostaCom(totais[Math.min(i++, totais.length - 1)])
     const n = listas[Math.min(j++, listas.length - 1)]
-    return { colunas: COLUNAS, linhas: linhasDe(n), total: paginada ? 2 * n : n, pagina: args.p_pagina, paginas: paginada ? 2 : 1, impressao: paginada ? `${j}` : 'a' }
+    const duas = typeof paginada === 'number' ? j <= 2 * paginada : paginada
+    return { colunas: COLUNAS, linhas: linhasDe(n), total: duas ? 2 * n : n, pagina: args.p_pagina, paginas: duas ? 2 : 1, impressao: duas ? `${j}` : 'a' }
   }) }
   const desenhar = vi.fn(async (m) => [`folha de ${m.total}`])
   const pdf = vi.fn(async () => 'bytes do pdf')
@@ -83,11 +84,15 @@ describe('gerarRelatorio', () => {
     expect(desenhar).not.toHaveBeenCalled()
     expect(entregar).not.toHaveBeenCalled()
   })
-  it('a lista que muda entre as páginas gasta do mesmo limite: quatro leituras ao todo, e não quatro vezes quatro', async () => {
+  it('a lista que muda entre as páginas gasta do mesmo limite: quatro leituras ao todo, e não quatro vezes quatro; o erro diz que os dados mudaram', async () => {
     const { p } = rodar({ totais: [6], paginada: true })
-    await expect(p).rejects.toMatchObject({ codigo: 'relatorio_nao_fecha' })
+    await expect(p).rejects.toMatchObject({ codigo: 'recorte_mudou', message: 'Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo.' })
     expect(chamadas.filter(([n]) => n === 'admin_relatorio_dados')).toHaveLength(4)
     expect(chamadas.filter(([n]) => n === 'admin_exportar')).toHaveLength(8)
+  })
+  it('mudou numa leitura e não fechou nas outras: os dados mudaram', async () => {
+    await expect(rodar({ totais: [6], listas: [3], paginada: 1 }).p).rejects.toMatchObject({ codigo: 'recorte_mudou' })
+    expect(chamadas.filter(([n]) => n === 'admin_exportar')).toHaveLength(5)
   })
   it('um erro do serviço na lista não é repetido: sai com o motivo dele', async () => {
     await expect(rodar({ falhar: (n) => (n === 'admin_exportar' ? 'rede' : null) }).p).rejects.toMatchObject({ codigo: 'rede' })
