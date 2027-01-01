@@ -159,3 +159,12 @@ body:has(#plan-options[open]){overflow:hidden}
 #planos [data-city] .plan-switch{margin-bottom:0}
 #planos article details{margin-bottom:12px}
 #planos [data-results]{scroll-margin-top:20px}
+
+#emendas .rep-guide{padding:12px 0;border-bottom:1px solid var(--line)}
+#emendas .plan-switch{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px}
+#emendas .plan-switch button{min-height:48px;line-height:1.3;font-size:clamp(.78rem,3.55vw,.96rem);padding:7px 2px}
+#emendas .plan-years span{display:flex;flex-direction:column;justify-content:space-between;padding:10px 5px}
+#emendas .plan-years b{font-size:1.3rem}
+#emendas .plan-content:has(>section[hidden]){padding-bottom:0}
+#emendas .plan-filter input{min-width:0}
+#emendas .plan-content+.plan-content h4:first-child{margin-top:0}

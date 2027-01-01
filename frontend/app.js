@@ -765,7 +765,7 @@ function verificationRows(now = Date.now()) {
             'A conferência cobre os campos indicados nas fichas.'),
         row('Atuação parlamentar',audit?.parliamentChecked || audit?.localChecked || records?.time,!audit?.parliamentChecked && records?.ok && audit?.legislature,
             (audit?.parliamentChecked ? 'A fonte não respondeu à coleta. Mantivemos a última verificação bem-sucedida. ' : '')+'Projetos e pedidos vão até 24/12/2026.'),
-        row('Emendas Pix',pix?.date,!transfers?.pixPending && pix?.items?.length,
+        row('Transferências especiais da União',pix?.date,!transfers?.pixPending && pix?.items?.length,
             'O Transferegov informa os planos e as movimentações. Crédito em conta e entrega são etapas diferentes.')
     ];
     for(const [key,name] of [['city','Receitas de transferências'],['sp','Emendas estaduais']]){

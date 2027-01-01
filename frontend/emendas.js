@@ -25,18 +25,19 @@
     const confirmed=rows.filter(x=>x.credits.length===1 && x.status!=='IMPEDIDO');
     const normalize=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
     root.innerHTML=`
-    <div class="plan-content"><h3>Para onde foi a emenda Pix?</h3>
-    <p>É uma transferência especial da União. O parlamentar indica o recurso e o município executa o plano.</p>
-    <div class="plan-years"><span>Planos<b>${rows.length}</b></span><span>Com ordem bancária<b>${rows.filter(r=>r.orders.length).length}</b></span><span>Crédito localizado<b>${confirmed.length}</b></span><span>Impedidos<b>${rows.filter(r=>r.status==='IMPEDIDO').length}</b></span></div>
-    <p>Os grupos se sobrepõem. Encontramos ${cash(confirmed.reduce((s,x)=>s+x.amount,0))} em créditos individuais vinculados. O valor é parcial e não mede quanto foi gasto.</p>
+    <div class="plan-content"><h4>Transferências especiais da União</h4>
+    <p>Aqui aparecem só as emendas federais com repasse direto ao município, sem convênio. “Emenda Pix” é o apelido dessa modalidade. O dinheiro não é enviado pelo Pix.</p>
+    <div class="plan-filter"><input type="search" aria-label="Buscar emenda federal" placeholder="Autor, finalidade ou número"><select aria-label="Ano do plano"><option value="">Todos os anos dos planos</option>${[...new Set(rows.map(x=>x.year))].map(y=>`<option>${y}</option>`).join('')}</select></div>
+    <small role="status"></small>
+    <div data-credit-summary></div>
     <details class="plan-guide"><summary>Como conferimos</summary>
+    <p>Veja a ${link('https://www.gov.br/cgu/pt-br/assuntos/auditoria-e-fiscalizacao/relatorio-de-emendas/emendas-de-bancada-de-comissoes-e-individuais/','explicação da CGU')} sobre a transferência especial.</p>
     <p>Coleta de ${data.date} · Município de Jundiaí, CNPJ 45.780.103/0001-50. Usamos o código do plano para separar indicações com o mesmo número de emenda.</p>
     <p>Para contar um crédito, buscamos uma única TED do Ministério da Fazenda pelo valor integral, em conta vinculada a um só plano deste recorte, a partir da emissão da ordem. Contas compartilhadas e repasses fracionados precisam de outra conferência.</p>
     <p>Os relatórios são declarações do executor no módulo de novos relatórios. Valores podem incluir rendimentos. Um pagamento sozinho não comprova a entrega. Os cruzamentos com a Prefeitura foram revisados em 27/12/2026.</p>
     ${link(data.city,'Beneficiário')} · ${link(rows[0].source,'Planos no Transferegov')}
     <p><a download="fontes-emendas.json" href="data:application/json;charset=utf-8,${encodeURIComponent(JSON.stringify(data.sources,null,2))}">Baixar consultas e códigos SHA-256</a></p></details>
-    <div class="plan-filter"><input type="search" aria-label="Buscar emenda" placeholder="Parlamentar, objeto ou número"><select aria-label="Ano do plano"><option value="">Todos os anos</option>${[...new Set(rows.map(x=>x.year))].map(y=>`<option>${y}</option>`).join('')}</select></div>
-    <small role="status"></small><div data-list></div>
+    <div data-list></div>
     </div>`;
     function card(x){
         const tag=x.status==='IMPEDIDO'?'Plano impedido':confirmed.includes(x)?'Crédito localizado':x.orders.length?'Ordem bancária':'Em conferência';
@@ -57,11 +58,16 @@
         ${proof[x.id]?'<h4>Conferência municipal</h4>'+proof[x.id]:'<p>A entrega ainda precisa de conferência municipal.</p>'}
         </details></article>`;
     }
+    const summary=root.querySelector('[data-credit-summary]'), resultCount=root.querySelector('[role=status]');
     const input=root.querySelector('input'), select=root.querySelector('select');
     function draw(){
         const q=normalize(input.value.trim());
         const list=rows.filter(x=>(!select.value||String(x.year)===select.value)&&normalize([x.author,x.plan,x.amendment,x.purpose,...x.goals.map(g=>g[0])].join(' ')).includes(q));
-        root.querySelector('[role=status]').textContent=list.length+' de '+rows.length+' planos';
+        const credited=list.filter(x=>confirmed.includes(x));
+        resultCount.textContent=list.length+' de '+rows.length+' planos';
+        summary.innerHTML=list.length?`<div class="plan-years"><span>Planos<b>${list.length}</b></span><span>Com ordem de pagamento<b>${list.filter(r=>r.orders.length).length}</b></span><span>Com depósito identificado<b>${credited.length}</b></span><span>Planos impedidos<b>${list.filter(r=>r.status==='IMPEDIDO').length}</b></span></div>
+            <p>Um plano pode aparecer em mais de um grupo. A ordem autoriza o pagamento. O depósito mostra que o dinheiro chegou.</p>
+            ${credited.length?`<h4>${cash(credited.reduce((s,x)=>s+x.amount,0))}</h4><p>Total parcial dos depósitos que conseguimos ligar a um único plano na seleção. Ainda é preciso conferir como o dinheiro foi usado.</p>`:'<p>Não identificamos depósitos individuais nesta seleção. Isso não significa que o município não recebeu o dinheiro.</p>'}`:'<p>Nenhum plano encontrado. Tente outra palavra ou ano.</p>';
         root.querySelector('[data-list]').innerHTML=list.map(card).join('');
     }
     input.oninput=select.onchange=draw;
@@ -79,28 +85,35 @@ function setupTransfers(root, pix) {
     const origin=x=>groups[x.code.slice(0,3)]||'Outros';
     const filters=[
         ['Todas as transferências',()=>true],
-        ['FNDE · Educação',x=>/^(1714|2412)/.test(x.code)],
+        ['Educação · FNDE',x=>/^(1714|2412)/.test(x.code)],
         ['Saúde · SUS e convênios',x=>/^(1713|2411|1723|241450|172450|242250)/.test(x.code)],
         ['Convênios federais',x=>/^(1717|2414)/.test(x.code)],
         ['Convênios estaduais',x=>/^(1724|2422)/.test(x.code)],
-        ['Menções a emendas',x=>/emenda/i.test(x.name)],
-        ['Deduções',x=>x.amount<0]
+        ['Registros que citam emendas',x=>/emenda/i.test(x.name)],
+        ['Descontos (deduções)',x=>x.amount<0]
     ];
     const select=(name,options)=>`<select aria-label="${name}">${options.map((t,i)=>`<option value="${i}">${t}</option>`).join('')}</select>`;
     const box=document.createElement('div');
     box.className='plan-content';
     pix.before(box);
     const years=['2026','2025'];
-    box.innerHTML=`<h3>De onde veio o dinheiro?</h3>
-        <p>Confira o que a Prefeitura registrou como receita e acompanhe as emendas nas fontes de origem.</p>
-        <div class="plan-switch">${['Receitas','Emendas de SP','Emendas Pix'].map((s,i)=>`<button type="button" data-which="${i}">${s}</button>`).join('')}</div>
+    box.innerHTML=`<h3>Emendas e repasses</h3>
+        <p>Um <strong>repasse</strong> é dinheiro enviado à Prefeitura, por exemplo, pelo Estado ou pela União.</p>
+        <p>Por meio de uma <strong>emenda</strong>, um deputado ou senador indica para onde deve ir parte do orçamento. O dinheiro pode ainda não ter chegado.</p>
+        <details class="plan-guide rep-guide"><summary>Como ler os valores</summary>
+        <p>Um repasse pode vir de uma emenda ou de outra fonte, como a parte dos impostos que cabe à cidade.</p>
+        <p>Se o Estado paga uma emenda e a Prefeitura registra a entrada, o mesmo dinheiro aparece em duas abas. Por isso, não some os valores das abas.</p>
+        <p>Para saber se uma obra ou um serviço foi entregue, é preciso conferir também os contratos, os pagamentos e os registros de entrega.</p>
+        </details>
+        <div class="plan-switch" role="group" aria-label="Origem dos recursos">${['Repasses','Emendas estaduais','Emendas federais'].map((s,i)=>`<button type="button" data-which="${i}">${s}</button>`).join('')}</div>
         <section>
+        <p data-intro></p>
         <div class="plan-filter">${select('Ano dos repasses',years)}${select('Tipo de transferência',filters.map(f=>f[0]))}</div>
-        <input type="search" aria-label="Buscar repasse" placeholder="Busque por nome, finalidade ou código">
+        <input type="search" aria-label="Buscar repasse" placeholder="Nome, finalidade ou código">
         <div role="status"></div><div data-transfer-list></div>
         <button type="button" data-more>Mostrar mais</button>
         <details class="plan-guide"><summary>Como conferimos os valores</summary>
-        <p>Usamos os grupos 17 e 24 das receitas municipais, incluindo deduções. As barras mostram o tamanho dos valores pela classificação do portal. O sinal negativo indica dedução. Uma linha pode aparecer em mais de um filtro. O total geral conta cada rubrica final uma única vez.</p>
+        <p>Usamos os grupos 17 e 24 das receitas municipais, incluindo deduções. As barras mostram o tamanho dos valores pela classificação do portal. O sinal negativo indica um desconto. Uma linha pode aparecer em mais de um filtro. Contamos cada registro detalhado uma única vez. O portal chama essas categorias de rubricas.</p>
         <p>Conferimos os valores orçados e arrecadados de cada grupo em centavos. Em 2026, a linha 171350300000018 repete o subtotal de vigilância em saúde e fica fora da soma dos detalhes.</p>
         <p>O ano da receita pode ser diferente do ano da indicação ou do depósito. Os valores das abas de emendas não são somados às receitas. O cruzamento estadual exige o CNPJ da Prefeitura, número completo e valor pago idêntico no mesmo ano. Falta de vínculo não comprova ausência de repasse.</p>
         <p>O recebimento não comprova o gasto ou a entrega. A consulta abrange a Prefeitura e não inclui repasses feitos diretamente a outras entidades.</p>
@@ -156,11 +169,11 @@ function setupTransfers(root, pix) {
         let heading=warning+`<small>${mode?'Ano de indicação':'Ano de registro'} · ${y} · Coleta de ${src.date||'data indisponível'}</small>`;
         if(mode){
             heading+=`<h4>${rows.length} indicações · ${rows.filter(x=>x.code).length} com receita localizada</h4>
-            <p>O Estado informa o que pagou. A Prefeitura registra o que recebeu. Estes valores podem aparecer em anos diferentes.</p>`;
+            <p>O ano da indicação pode ser diferente do ano em que a Prefeitura recebeu o dinheiro.</p>`;
         }else if(rows.length){
             const bars=[...new Set(rows.map(origin))].map(k=>[k,sum(rows.filter(x=>origin(x)===k))]).sort((a,b)=>b[1]-a[1]);
             const max=Math.max(1,...bars.map(b=>Math.abs(b[1])));
-            heading+=`<h4>${cash(total)}</h4><p>Valor líquido de ${rows.length} rubricas · ${y==='2026'?'Exercício sujeito a atualização':'Registro anual'}</p>
+            heading+=`<h4>${cash(total)}</h4><p>Total de ${rows.length} ${rows.length===1?'registro':'registros'}, já com os descontos. Os dados podem mudar.</p>
             ${bars.map(([label,n])=>`<div class="rep-bar"><span>${label}</span><strong>${cash(n)}</strong><i style="width:${100*Math.abs(n)/max}%"></i></div>`).join('')}`;
         }
         status.innerHTML=heading+(rows.length?'':'<p>Nenhum registro disponível para este filtro.</p>');
@@ -181,7 +194,7 @@ function setupTransfers(root, pix) {
             <b>Pago pelo Estado · ${cash(x.paid)}</b>
             <p>${match?'Número e valor conferidos na receita municipal':'Receita municipal a confirmar'}</p>
             <details><summary>Seguir o dinheiro</summary>
-            <p>Previsto · ${cash(x.planned)}<br>Empenhado · ${cash(x.committed)}<br>Liquidado · ${cash(x.liquidated)}</p>
+            <p>Previsto · ${cash(x.planned)}<br>Reservado (empenhado) · ${cash(x.committed)}<br>Reconhecido como devido (liquidado) · ${cash(x.liquidated)}</p>
             ${link(stateUrl,'Consultar no Estado')}<p>Pesquise pela emenda ${e(x.number)} em ${y}.</p>
             ${match?cityProof(match,city):''}<p>Uso final a verificar nos documentos de execução.</p></details></article>`;
         }).join('');
@@ -193,8 +206,14 @@ function setupTransfers(root, pix) {
         section.hidden=i===2;
         pix.hidden=i!==2;
         kind.hidden=i!==0;
+        box.querySelector('[data-intro]').textContent=i===1?
+            'Veja as emendas indicadas por deputados estaduais para a Prefeitura de Jundiaí. Compare o que São Paulo pagou com o que a Prefeitura registrou.':
+            'Veja quanto a Prefeitura registrou de cada fonte, com ou sem emenda.';
+        year.setAttribute('aria-label',i===1?'Ano da indicação':'Ano de registro');
+        search.placeholder=i===1?'Autor, finalidade ou número':'Nome, finalidade ou código';
+        search.setAttribute('aria-label',i===1?'Buscar emenda estadual':'Buscar repasse');
         search.value='';
-        if(i===2 && data.pixPending && !pix.querySelector('[data-warning]'))pix.insertAdjacentHTML('afterbegin','<p data-warning>Atualização das emendas Pix pendente. Mantivemos a última coleta.</p>');
+        if(i===2 && data.pixPending && !pix.querySelector('[data-warning]'))pix.insertAdjacentHTML('afterbegin','<p data-warning>Atualização das transferências especiais pendente. Mantivemos a última coleta.</p>');
         draw();
     }
     buttons.forEach((b,i)=>b.onclick=()=>switchMode(i));
@@ -255,7 +274,7 @@ function setupManagement(){
          '<g transform="rotate(9 63 40)"><rect x="40" y="10" width="47" height="61" rx="7" fill="#fffcf4"/><rect x="52" y="6" width="22" height="10" rx="4" fill="#f2b1ce"/><path d="m51 32 4 4 7-9m-11 23 4 4 7-9M68 33h10M68 51h10"/></g>'],
         ['planejamento','Planejamento da cidade','Entenda PPA, LDO e LOA e consulte as metas anuais.',
          '<path fill="#fffcf4" d="M33 18 50 9l19 10 18-9v53L69 73 50 63 33 73Z"/><path d="M50 9v54m19-44v54" stroke="#ba9bbd"/><path d="M49 49q12-14 19 0l10-9" stroke-dasharray="3 5"/><path fill="#83d6b9" d="M70 39q-21-20-7-28a13 13 0 0 1 19 11q0 6-12 17Z"/><circle cx="70" cy="21" r="4" fill="#fff"/>'],
-        ['repasses','Emendas e repasses','De onde veio o dinheiro e para que foi destinado?',
+        ['repasses','Emendas e repasses','Quem indicou os recursos e quanto a Prefeitura recebeu?',
          '<g transform="rotate(14 60 40)"><rect x="28" y="17" width="59" height="39" rx="6" fill="#87d8ba"/><circle cx="57" cy="36" r="12" fill="#ebffe5"/><path d="M36 35h3m36 0h4"/></g><circle cx="70" cy="55" r="17" fill="#ffcb6b"/><path d="M75 49c-11-7-15 6-5 6s1 13-6 5m6-15v20"/>'],
         ['historico','Jundiaí ao longo do tempo','Compare receitas e pagamentos desde 2003.',
          '<rect x="31" y="10" width="58" height="60" rx="9" fill="#fffcf4"/><path d="M43 56V45h9v11m7 0V35h9v21m7 0V24h8v32" fill="#bc94ec"/><path d="M40 37l15-13 6 3 10-10m-7 0h7v7" stroke="#c84c80"/>'],
