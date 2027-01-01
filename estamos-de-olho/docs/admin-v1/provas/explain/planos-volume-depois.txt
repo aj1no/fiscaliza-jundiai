@@ -1,0 +1,2364 @@
+EXPLAIN (ANALYZE, BUFFERS) das 6 consultas mais demoradas de dentro de cada função, de 20 ms para cima. Relógio 2026-12-22 15:30:00-03.
+
+====================================================================================================
+Visão geral · indicadores · ano (admin_painel_geral)
+====================================================================================================
+LOG:  duration: 1042.602 ms  plan:
+Consulta: select public.admin_painel_geral(p_filtros => '{"de":"2025-12-23","ate":"2026-12-22"}'::jsonb)
+Result  (cost=0.00..0.26 rows=1 width=32) (actual time=1042.583..1042.583 rows=1 loops=1)
+  Buffers: shared hit=474471 read=53
+
+LOG:  duration: 679.498 ms  plan:
+Consulta: select jsonb_build_object( 'recebidos', count(*), 'abertos', count(*) filter (where r.situacao = 'aberto'), 'validacao', count(*) filter (where r.situacao = 'va
+Query Parameters: $1 = '{"de": "2025-12-23", "ate": "2026-12-22", "bairro": null, "situacao": null, "categoria": null}'
+Aggregate  (cost=118858.54..118858.56 rows=1 width=32) (actual time=679.494..679.495 rows=1 loops=1)
+  Buffers: shared hit=417727 read=5
+  ->  Nested Loop Left Join  (cost=0.42..118856.44 rows=1 width=52) (actual time=0.065..585.852 rows=98000 loops=1)
+        Buffers: shared hit=417719 read=5
+        ->  Seq Scan on problemas pr  (cost=0.00..118848.00 rows=1 width=40) (actual time=0.041..307.502 rows=98000 loops=1)
+              Filter: (((($1 ->> 'bairros'::text) IS NULL) OR (($1 -> 'bairros'::text) @> to_jsonb(bairro_id))) AND ((($1 ->> 'bairro'::text) IS NULL) OR (bairro_id = (($1 ->> 'bairro'::text))::integer)) AND ((($1 ->> 'categoria'::text) IS …
+              Rows Removed by Filter: 2000
+              Buffers: shared hit=25719 read=5
+        ->  Index Scan using ciclos_pkey on ciclos c  (cost=0.42..8.44 rows=1 width=36) (actual time=0.002..0.002 rows=1 loops=98000)
+              Index Cond: ((problema_id = pr.id) AND (numero = pr.ciclo_atual))
+              Buffers: shared hit=392000
+
+LOG:  duration: 213.957 ms  plan:
+Consulta: jsonb_build_object( 'filtros', v_f, 'atual', v_atual, 'anterior', v_ant, 'periodo_anterior', case when v_ant_f is not null then jsonb_build_object('de', v_ant_f
+Result  (cost=60494.82..60495.08 rows=1 width=32) (actual time=213.951..213.955 rows=1 loops=1)
+  Buffers: shared hit=27754
+  InitPlan 1
+    ->  Aggregate  (cost=60494.81..60494.82 rows=1 width=8) (actual time=200.142..200.144 rows=1 loops=1)
+          Buffers: shared hit=25906
+          ->  Hash Join  (cost=5334.07..60356.89 rows=55169 width=0) (actual time=86.929..197.703 rows=55523 loops=1)
+                Hash Cond: (pr.id = c.problema_id)
+                Buffers: shared hit=25906
+                ->  Seq Scan on problemas pr  (cost=0.00..54098.00 rows=99500 width=16) (actual time=0.010..90.766 rows=98000 loops=1)
+                      Filter: (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text WHEN 'resolvido'::status_problema THEN 'resolvido'::text WHEN 'expirado'::status_problema THEN CASE WHEN ((publicado_em IS NOT NULL) OR ((analise_…
+                      Rows Removed by Filter: 2000
+                      Buffers: shared hit=25015
+                ->  Hash  (cost=4641.00..4641.00 rows=55446 width=16) (actual time=86.701..86.702 rows=55523 loops=1)
+                      Buckets: 65536  Batches: 1  Memory Usage: 3115kB
+                      Buffers: shared hit=891
+                      ->  Seq Scan on ciclos c  (cost=0.00..4641.00 rows=55446 width=16) (actual time=0.013..74.471 rows=55523 loops=1)
+                            Filter: ((fim >= ((('2025-12-23'::cstring)::date)::timestamp without time zone AT TIME ZONE 'America/Sao_Paulo'::text)) AND (fim < (((('2026-12-22'::cstring)::date + 1))::timestamp without time zone AT TIME ZONE …
+                            Rows Removed by Filter: 44477
+                            Buffers: shared hit=891
+
+LOG:  duration: 108.377 ms  plan:
+Consulta: with g as materialized ( select r.categoria, r.bairro_id, count(*)::int as n from app.admin_recorte(v_f) r group by 1, 2 ), cat as (select g.categoria, sum(g.n)
+Result  (cost=55427.23..55427.24 rows=1 width=64) (actual time=108.368..108.373 rows=1 loops=1)
+  Buffers: shared hit=25057
+  CTE g
+    ->  HashAggregate  (cost=55344.10..55345.45 rows=108 width=12) (actual time=107.699..107.712 rows=108 loops=1)
+          Group Key: pr.categoria, pr.bairro_id
+          Batches: 1  Memory Usage: 24kB
+          Buffers: shared hit=25015
+          ->  Seq Scan on problemas pr  (cost=0.00..54598.00 rows=99480 width=8) (actual time=0.008..94.973 rows=98000 loops=1)
+                Filter: ((criado_em >= '2025-12-23 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-12-23 03:00:00+00'::timestamp with time zone) AND (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text WHEN 'resolv…
+                Rows Removed by Filter: 2000
+                Buffers: shared hit=25015
+  CTE tot
+    ->  Aggregate  (cost=2.43..2.44 rows=1 width=32) (actual time=107.754..107.755 rows=1 loops=1)
+          Buffers: shared hit=25015
+          ->  CTE Scan on g  (cost=0.00..2.16 rows=108 width=4) (actual time=107.701..107.744 rows=108 loops=1)
+                Buffers: shared hit=25015
+  InitPlan 3
+    ->  Aggregate  (cost=10.69..10.70 rows=1 width=32) (actual time=107.864..107.865 rows=1 loops=1)
+          Buffers: shared hit=25024
+          ->  Sort  (cost=8.80..9.07 rows=108 width=40) (actual time=107.810..107.811 rows=9 loops=1)
+                Sort Key: ((sum(g_1.n))::integer) DESC, g_1.categoria
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=25023
+                ->  Nested Loop  (cost=2.70..5.15 rows=108 width=40) (actual time=107.779..107.782 rows=9 loops=1)
+                      Buffers: shared hit=25015
+                      ->  CTE Scan on tot t  (cost=0.00..0.02 rows=1 width=32) (actual time=107.756..107.756 rows=1 loops=1)
+                            Buffers: shared hit=25015
+                      ->  HashAggregate  (cost=2.70..4.05 rows=108 width=8) (actual time=0.022..0.023 rows=9 loops=1)
+                            Group Key: g_1.categoria
+                            Batches: 1  Memory Usage: 24kB
+                            ->  CTE Scan on g g_1  (cost=0.00..2.16 rows=108 width=8) (actual time=0.000..0.007 rows=108 loops=1)
+  InitPlan 4
+    ->  Aggregate  (cost=68.63..68.64 rows=1 width=32) (actual time=0.501..0.502 rows=1 loops=1)
+          Buffers: shared hit=33
+          ->  Sort  (cost=39.74..40.01 rows=108 width=57) (actual time=0.448..0.450 rows=12 loops=1)
+                Sort Key: ((sum(g_2.n))::integer) DESC, (sem_acento(ba.nome))
+                Sort Method: quicksort  Memory: 25kB
+                Buffers: shared hit=33
+                ->  Nested Loop  (cost=5.40..36.09 rows=108 width=57) (actual time=0.186..0.430 rows=12 loops=1)
+                      Buffers: shared hit=30
+                      ->  CTE Scan on tot t_1  (cost=0.00..0.02 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=1)
+                      ->  Hash Right Join  (cost=5.40..34.99 rows=108 width=25) (actual time=0.047..0.228 rows=12 loops=1)
+                            Hash Cond: (ba.id = g_2.bairro_id)
+                            Buffers: shared hit=23
+                            ->  Seq Scan on bairros ba  (cost=0.00..28.21 rows=521 width=21) (actual time=0.011..0.126 rows=521 loops=1)
+                                  Buffers: shared hit=23
+                            ->  Hash  (cost=4.05..4.05 rows=108 width=8) (actual time=0.030..0.030 rows=12 loops=1)
+                                  Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                  ->  HashAggregate  (cost=2.70..4.05 rows=108 width=8) (actual time=0.024..0.026 rows=12 loops=1)
+                                        Group Key: g_2.bairro_id
+                                        Batches: 1  Memory Usage: 24kB
+                                        ->  CTE Scan on g g_2  (cost=0.00..2.16 rows=108 width=8) (actual time=0.000..0.006 rows=108 loops=1)
+
+
+====================================================================================================
+Estatísticas · painel · ano (admin_estatisticas)
+====================================================================================================
+LOG:  duration: 2949.004 ms  plan:
+Consulta: select public.admin_estatisticas(p_filtros => '{"de":"2025-12-23","ate":"2026-12-22"}'::jsonb, p_referencia => null, p_passo => 7)
+Result  (cost=0.00..0.26 rows=1 width=32) (actual time=2948.848..2948.849 rows=1 loops=1)
+  Buffers: shared hit=119253 read=2992 written=9
+
+LOG:  duration: 2301.272 ms  plan:
+Consulta: jsonb_build_object( 'filtros', v_f, 'referencia', v_ref, 'atual', v_atual, 'anterior', v_ant, 'comparavel', v_motivo is null, 'motivo_sem_comparacao', v_motivo,
+Result  (cost=67.82..68.59 rows=1 width=32) (actual time=2301.264..2301.268 rows=1 loops=1)
+  Buffers: shared hit=87233 read=1586 written=5
+  InitPlan 1
+    ->  Aggregate  (cost=67.58..67.59 rows=1 width=32) (actual time=723.823..723.825 rows=1 loops=1)
+          Buffers: shared hit=27509 read=1403 written=5
+          ->  Sort  (cost=60.08..62.58 rows=1000 width=89) (actual time=723.216..723.222 rows=53 loops=1)
+                Sort Key: s.ordem
+                Sort Method: quicksort  Memory: 39kB
+                Buffers: shared hit=27509 read=1403 written=5
+                ->  Function Scan on estatisticas_serie s  (cost=0.25..10.25 rows=1000 width=89) (actual time=723.182..723.192 rows=53 loops=1)
+                      Buffers: shared hit=27509 read=1403 written=5
+  InitPlan 2
+    ->  Aggregate  (cost=0.22..0.23 rows=1 width=32) (actual time=0.079..0.080 rows=1 loops=1)
+          ->  Sort  (cost=0.09..0.10 rows=4 width=68) (actual time=0.015..0.016 rows=4 loops=1)
+                Sort Key: "*VALUES*".column1
+                Sort Method: quicksort  Memory: 25kB
+                ->  Values Scan on "*VALUES*"  (cost=0.00..0.05 rows=4 width=68) (actual time=0.004..0.006 rows=4 loops=1)
+
+LOG:  duration: 904.476 ms  plan:
+Consulta: select coalesce(jsonb_agg( case p_dimensao when 'bairro' then jsonb_build_object('bairro_id', g.chave::int, 'nome', g.nome) else jsonb_build_object('categoria',
+Query Parameters: $1 = '{"de": "2025-12-23", "ate": "2026-12-22", "bairro": null, "situacao": null, "categoria": null}', $2 = NULL, $3 = 'bairro'
+Aggregate  (cost=85.08..85.09 rows=1 width=32) (actual time=904.471..904.472 rows=1 loops=1)
+  Buffers: shared hit=28952 read=182
+  ->  Sort  (cost=60.08..62.58 rows=1000 width=168) (actual time=904.230..904.232 rows=12 loops=1)
+        Sort Key: ordem
+        Sort Method: quicksort  Memory: 30kB
+        Buffers: shared hit=28952 read=182
+        ->  Function Scan on estatisticas_grupos g  (cost=0.25..10.25 rows=1000 width=168) (actual time=904.212..904.215 rows=12 loops=1)
+              Buffers: shared hit=28952 read=182
+
+LOG:  duration: 902.100 ms  plan:
+Consulta: with a as materialized (select * from app.estatisticas_medidas(p, p_dimensao, null)), b as materialized (select * from app.estatisticas_medidas(p_ant, p_dimensa
+Query Parameters: $1 = '{"de": "2025-12-23", "ate": "2026-12-22", "bairro": null, "situacao": null, "categoria": null}', $2 = NULL, $3 = 'bairro', $4 = 'recebidos'
+WindowAgg  (cost=317439.15..420189.12 rows=50000 width=240) (actual time=901.285..902.088 rows=12 loops=1)
+  Buffers: shared hit=28737 read=179
+  CTE a
+    ->  Function Scan on estatisticas_medidas  (cost=0.25..10.25 rows=1000 width=64) (actual time=898.922..898.924 rows=12 loops=1)
+          Buffers: shared hit=28693 read=177
+  CTE b
+    ->  Function Scan on estatisticas_medidas estatisticas_medidas_1  (cost=0.25..10.25 rows=1000 width=64) (actual time=1.210..1.210 rows=0 loops=1)
+          Buffers: shared hit=8
+  ->  Sort  (cost=317418.62..317543.62 rows=50000 width=185) (actual time=900.865..900.878 rows=12 loops=1)
+        Sort Key: (((COALESCE(a.medidas, estatisticas_montar('{}'::jsonb, 0, $1)) ->> $4))::numeric) DESC NULLS LAST, (((COALESCE(a.medidas, estatisticas_montar('{}'::jsonb, 0, $1)) ->> 'recebidos'::text))::integer) DESC, (CASE WHEN ($3 = '…
+        Sort Method: quicksort  Memory: 28kB
+        Buffers: shared hit=28737 read=179
+        ->  Nested Loop Left Join  (cost=100.00..308899.71 rows=50000 width=185) (actual time=900.431..900.823 rows=12 loops=1)
+              Join Filter: (NOT (b.chave IS DISTINCT FROM a_1.chave))
+              Buffers: shared hit=28729 read=179
+              ->  Nested Loop Left Join  (cost=100.00..45139.71 rows=10000 width=81) (actual time=900.205..900.459 rows=12 loops=1)
+                    Join Filter: (NOT (a.chave IS DISTINCT FROM a_1.chave))
+                    Rows Removed by Join Filter: 132
+                    Buffers: shared hit=28724 read=177
+                    ->  Hash Right Join  (cost=100.00..129.71 rows=2000 width=49) (actual time=900.202..900.411 rows=12 loops=1)
+                          Hash Cond: ((ba.id)::text = a_1.chave)
+                          Join Filter: ($3 = 'bairro'::text)
+                          Buffers: shared hit=28724 read=177
+                          ->  Seq Scan on bairros ba  (cost=0.00..28.21 rows=521 width=21) (actual time=0.011..0.071 rows=521 loops=1)
+                                Buffers: shared hit=23
+                          ->  Hash  (cost=75.00..75.00 rows=2000 width=32) (actual time=900.180..900.184 rows=12 loops=1)
+                                Buckets: 2048  Batches: 1  Memory Usage: 17kB
+                                Buffers: shared hit=28701 read=177
+                                ->  HashAggregate  (cost=55.00..75.00 rows=2000 width=32) (actual time=900.162..900.176 rows=12 loops=1)
+                                      Group Key: a_1.chave
+                                      Batches: 1  Memory Usage: 121kB
+                                      Buffers: shared hit=28701 read=177
+                                      ->  Append  (cost=0.00..50.00 rows=2000 width=32) (actual time=898.928..900.149 rows=12 loops=1)
+                                            Buffers: shared hit=28701 read=177
+                                            ->  CTE Scan on a a_1  (cost=0.00..20.00 rows=1000 width=32) (actual time=898.927..898.933 rows=12 loops=1)
+                                                  Buffers: shared hit=28693 read=177
+                                            ->  CTE Scan on b b_1  (cost=0.00..20.00 rows=1000 width=32) (actual time=1.211..1.211 rows=0 loops=1)
+                                                  Buffers: shared hit=8
+                    ->  CTE Scan on a  (cost=0.00..20.00 rows=1000 width=64) (actual time=0.000..0.002 rows=12 loops=12)
+              ->  CTE Scan on b  (cost=0.00..20.00 rows=1000 width=64) (actual time=0.000..0.000 rows=0 loops=12)
+
+LOG:  duration: 891.916 ms  plan:
+Consulta: with r as materialized ( select case p_dimensao when 'bairro' then x.bairro_id::text when 'categoria' then x.categoria::text when 'total' then 'total' else (((p
+Nested Loop Left Join  (cost=145445.20..149884.00 rows=200 width=64) (actual time=828.584..891.891 rows=12 loops=1)
+  Join Filter: (NOT (q.g IS DISTINCT FROM r.g))
+  Rows Removed by Join Filter: 132
+  Buffers: shared hit=28666 read=177
+  CTE r
+    ->  Hash Left Join  (cost=3391.00..110986.98 rows=99480 width=112) (actual time=37.464..328.429 rows=98000 loops=1)
+          Hash Cond: ((pr.id = c.problema_id) AND (pr.ciclo_atual = c.numero))
+          Buffers: shared hit=25906
+          ->  Seq Scan on problemas pr  (cost=0.00..54598.00 rows=99480 width=44) (actual time=0.025..189.512 rows=98000 loops=1)
+                Filter: ((criado_em >= '2025-12-23 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-12-23 03:00:00+00'::timestamp with time zone) AND (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text WHEN 'resolv…
+                Rows Removed by Filter: 2000
+                Buffers: shared hit=25015
+          ->  Hash  (cost=1891.00..1891.00 rows=100000 width=36) (actual time=37.367..37.393 rows=100000 loops=1)
+                Buckets: 131072  Batches: 1  Memory Usage: 7318kB
+                Buffers: shared hit=891
+                ->  Seq Scan on ciclos c  (cost=0.00..1891.00 rows=100000 width=36) (actual time=0.009..12.593 rows=100000 loops=1)
+                      Buffers: shared hit=891
+  CTE q
+    ->  HashAggregate  (cost=24208.22..24210.72 rows=200 width=36) (actual time=356.371..356.378 rows=12 loops=1)
+          Group Key: d.g
+          Batches: 1  Memory Usage: 40kB
+          Buffers: shared hit=2760 read=177
+          ->  Subquery Scan on d  (cost=16708.22..23458.22 rows=150000 width=32) (actual time=309.635..340.776 rows=118018 loops=1)
+                Filter: (NOT (ANY (d.usuario_id = (hashed SubPlan 2).col1)))
+                Buffers: shared hit=2760 read=177
+                ->  HashAggregate  (cost=16457.22..19457.22 rows=300000 width=48) (actual time=308.955..330.822 rows=118018 loops=1)
+                      Group Key: r_1.g, re.usuario_id
+                      Batches: 1  Memory Usage: 24593kB
+                      Buffers: shared hit=2629 read=177
+                      ->  Hash Join  (cost=3233.52..14957.22 rows=300000 width=48) (actual time=32.549..168.409 rows=296997 loops=1)
+                            Hash Cond: (re.problema_id = r_1.problema_id)
+                            Buffers: shared hit=2629 read=177
+                            ->  Index Only Scan using relatos_problema_id_ciclo_usuario_id_key on relatos re  (cost=0.42..7599.12 rows=300000 width=32) (actual time=0.020..42.597 rows=300000 loops=1)
+                                  Heap Fetches: 0
+                                  Buffers: shared hit=2629 read=177
+                            ->  Hash  (cost=1989.60..1989.60 rows=99480 width=48) (actual time=32.465..32.466 rows=98000 loops=1)
+                                  Buckets: 131072  Batches: 1  Memory Usage: 6097kB
+                                  ->  CTE Scan on r r_1  (cost=0.00..1989.60 rows=99480 width=48) (actual time=0.002..11.293 rows=98000 loops=1)
+                SubPlan 2
+                  ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=1 width=16) (actual time=0.665..0.665 rows=0 loops=1)
+                        Filter: excluido
+                        Rows Removed by Filter: 12000
+                        Buffers: shared hit=131
+  ->  GroupAggregate  (cost=10247.49..13734.29 rows=200 width=64) (actual time=471.969..533.645 rows=12 loops=1)
+        Group Key: r.g
+        Buffers: shared hit=25906
+        ->  Sort  (cost=10247.49..10496.19 rows=99480 width=96) (actual time=464.888..479.046 rows=98000 loops=1)
+              Sort Key: r.g
+              Sort Method: quicksort  Memory: 6569kB
+              Buffers: shared hit=25906
+              ->  CTE Scan on r  (cost=0.00..1989.60 rows=99480 width=96) (actual time=37.467..376.632 rows=98000 loops=1)
+                    Buffers: shared hit=25906
+  ->  CTE Scan on q  (cost=0.00..4.00 rows=200 width=36) (actual time=29.699..29.701 rows=12 loops=12)
+        Buffers: shared hit=2760 read=177
+
+LOG:  duration: 722.382 ms  plan:
+Consulta: with a as materialized (select * from app.estatisticas_medidas(p, 'intervalo', p_passo)), b as materialized (select * from app.estatisticas_medidas(p_ant, 'inte
+Query Parameters: $1 = '{"de": "2025-12-23", "ate": "2026-12-22", "bairro": null, "situacao": null, "categoria": null}', $2 = NULL, $3 = '7'
+WindowAgg  (cost=2666.23..19291.21 rows=25000 width=93) (actual time=722.002..722.355 rows=53 loops=1)
+  Buffers: shared hit=27480 read=1401 written=5
+  CTE a
+    ->  Function Scan on estatisticas_medidas  (cost=0.25..10.25 rows=1000 width=64) (actual time=721.051..721.058 rows=53 loops=1)
+          Buffers: shared hit=27469 read=1401 written=5
+  CTE b
+    ->  Function Scan on estatisticas_medidas estatisticas_medidas_1  (cost=0.25..10.25 rows=1000 width=64) (actual time=0.660..0.660 rows=0 loops=1)
+          Buffers: shared hit=8
+  ->  Sort  (cost=2645.71..2708.21 rows=25000 width=68) (actual time=721.976..721.985 rows=53 loops=1)
+        Sort Key: g.i DESC
+        Sort Method: quicksort  Memory: 38kB
+        Buffers: shared hit=27480 read=1401 written=5
+        ->  Merge Right Join  (cost=199.51..819.51 rows=25000 width=68) (actual time=721.876..721.950 rows=53 loops=1)
+              Merge Cond: (b.chave = (g.i)::text)
+              Buffers: shared hit=27477 read=1401 written=5
+              ->  Sort  (cost=69.83..72.33 rows=1000 width=64) (actual time=0.664..0.665 rows=0 loops=1)
+                    Sort Key: b.chave
+                    Sort Method: quicksort  Memory: 25kB
+                    Buffers: shared hit=8
+                    ->  CTE Scan on b  (cost=0.00..20.00 rows=1000 width=64) (actual time=0.660..0.661 rows=0 loops=1)
+                          Buffers: shared hit=8
+              ->  Materialize  (cost=129.68..252.18 rows=5000 width=36) (actual time=721.210..721.273 rows=53 loops=1)
+                    Buffers: shared hit=27469 read=1401 written=5
+                    ->  Merge Left Join  (cost=129.68..239.68 rows=5000 width=36) (actual time=721.208..721.256 rows=53 loops=1)
+                          Merge Cond: (((g.i)::text) = a.chave)
+                          Buffers: shared hit=27469 read=1401 written=5
+                          ->  Sort  (cost=59.85..62.35 rows=1000 width=4) (actual time=0.067..0.072 rows=53 loops=1)
+                                Sort Key: ((g.i)::text)
+                                Sort Method: quicksort  Memory: 26kB
+                                ->  Function Scan on generate_series g  (cost=0.02..10.02 rows=1000 width=4) (actual time=0.010..0.016 rows=53 loops=1)
+                          ->  Sort  (cost=69.83..72.33 rows=1000 width=64) (actual time=721.135..721.139 rows=53 loops=1)
+                                Sort Key: a.chave
+                                Sort Method: quicksort  Memory: 38kB
+                                Buffers: shared hit=27469 read=1401 written=5
+                                ->  CTE Scan on a  (cost=0.00..20.00 rows=1000 width=64) (actual time=721.057..721.084 rows=53 loops=1)
+                                      Buffers: shared hit=27469 read=1401 written=5
+
+
+====================================================================================================
+Recorrências · raio 50 m · 30 dias (admin_recorrencias)
+====================================================================================================
+LOG:  duration: 1793.293 ms  plan:
+Consulta: select public.admin_recorrencias(p_filtros => '{"de":"2026-11-23","ate":"2026-12-22"}'::jsonb, p_raio => 50, p_escopo => 'dentro', p_ordem => 'recentes', p_pagi
+Result  (cost=0.00..0.26 rows=1 width=32) (actual time=1793.042..1793.043 rows=1 loops=1)
+  Buffers: shared hit=85481 read=628
+
+LOG:  duration: 1670.684 ms  plan:
+Consulta: ( with l as materialized (select * from app.recorrencia_lista(v_f, p_raio, p_escopo, p_ordem)), pg as materialized (select * from l where l.ordem > (p_pagina -
+Result  (cost=2878.10..2878.11 rows=1 width=32) (actual time=1670.671..1670.678 rows=1 loops=1)
+  Buffers: shared hit=81718 read=579
+  InitPlan 8
+    ->  Result  (cost=2878.09..2878.10 rows=1 width=32) (actual time=1670.666..1670.674 rows=1 loops=1)
+          Buffers: shared hit=81718 read=579
+          CTE l
+            ->  Function Scan on recorrencia_lista  (cost=0.25..10.25 rows=1000 width=117) (actual time=814.815..815.192 rows=8557 loops=1)
+                  Buffers: shared hit=29069 read=41
+          CTE pg
+            ->  CTE Scan on l  (cost=0.00..25.00 rows=5 width=117) (actual time=814.819..816.195 rows=40 loops=1)
+                  Filter: ((ordem > '0'::bigint) AND (ordem <= '40'::bigint))
+                  Rows Removed by Filter: 8517
+                  Buffers: shared hit=29069 read=41
+          InitPlan 4
+            ->  Aggregate  (cost=2804.54..2804.55 rows=1 width=32) (actual time=927.566..927.569 rows=1 loops=1)
+                  Buffers: shared hit=53939 read=579
+                  ->  Sort  (cost=0.16..0.17 rows=5 width=93) (actual time=816.240..816.264 rows=40 loops=1)
+                        Sort Key: pg.ordem
+                        Sort Method: quicksort  Memory: 28kB
+                        Buffers: shared hit=29072 read=41
+                        ->  CTE Scan on pg  (cost=0.00..0.10 rows=5 width=93) (actual time=814.820..816.208 rows=40 loops=1)
+                              Buffers: shared hit=29069 read=41
+                  SubPlan 3
+                    ->  Aggregate  (cost=560.35..560.36 rows=1 width=8) (actual time=2.262..2.262 rows=1 loops=40)
+                          Buffers: shared hit=24196 read=532
+                          ->  Nested Loop  (cost=1.24..560.35 rows=1 width=0) (actual time=0.798..2.254 rows=27 loops=40)
+                                Join Filter: (((c.fim AT TIME ZONE 'America/Sao_Paulo'::text))::date < ((n.criado_em AT TIME ZONE 'America/Sao_Paulo'::text))::date)
+                                Rows Removed by Join Filter: 20
+                                Buffers: shared hit=24196 read=532
+                                ->  Nested Loop  (cost=0.82..558.27 rows=4 width=24) (actual time=0.759..2.006 rows=47 loops=40)
+                                      Buffers: shared hit=16841 read=375
+                                      ->  Index Scan using problemas_pkey on problemas n  (cost=0.42..8.44 rows=1 width=60) (actual time=0.005..0.005 rows=1 loops=40)
+                                            Index Cond: (id = pg.problema_id)
+                                            Buffers: shared hit=160
+                                      ->  Index Scan using problemas_ponto_gist on problemas a  (cost=0.41..549.83 rows=1 width=52) (actual time=0.748..1.987 rows=47 loops=40)
+                                            Index Cond: (ponto && _st_expand(n.ponto, '100.01'::double precision))
+                                            Filter: ((id <> n.id) AND (categoria = n.categoria) AND (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text WHEN 'resolvido'::status_problema THEN 'resolvido'::text WHEN 'expirado'::st…
+                                            Rows Removed by Filter: 355
+                                            Buffers: shared hit=16681 read=375
+                                ->  Index Scan using ciclos_pkey on ciclos c  (cost=0.42..0.50 rows=1 width=24) (actual time=0.004..0.004 rows=1 loops=1878)
+                                      Index Cond: (problema_id = a.id)
+                                      Buffers: shared hit=7355 read=157
+          InitPlan 5
+            ->  Limit  (cost=0.00..0.27 rows=1 width=32) (actual time=0.092..0.093 rows=1 loops=1)
+                  Buffers: shared hit=9
+                  ->  CTE Scan on l l_1  (cost=0.00..270.00 rows=1000 width=32) (actual time=0.092..0.092 rows=1 loops=1)
+                        Buffers: shared hit=9
+          InitPlan 6
+            ->  Aggregate  (cost=15.25..15.51 rows=1 width=32) (actual time=741.797..741.798 rows=1 loops=1)
+                  Buffers: shared hit=27770
+                  ->  Function Scan on recorrencia_pares a_1  (cost=0.25..10.25 rows=1000 width=1) (actual time=740.759..741.085 rows=8059 loops=1)
+                        Buffers: shared hit=27770
+          InitPlan 7
+            ->  Aggregate  (cost=22.50..22.51 rows=1 width=8) (actual time=1.077..1.077 rows=1 loops=1)
+                  ->  CTE Scan on l l_2  (cost=0.00..20.00 rows=1000 width=8) (actual time=0.001..0.587 rows=8557 loops=1)
+
+LOG:  duration: 813.525 ms  plan:
+Consulta: with t as materialized (select * from app.recorrencia_pares(p, p_raio)), n as (select count(*) filter (where t.dentro) as dentro, count(*) as todos from t), e a
+Query Parameters: $1 = '{"de": "2026-11-23", "ate": "2026-12-22", "bairro": null, "situacao": null, "categoria": null}', $2 = '50', $3 = 'dentro', $4 = 'recentes'
+WindowAgg  (cost=95.41..111.74 rows=503 width=121) (actual time=808.548..811.430 rows=8557 loops=1)
+  Buffers: shared hit=28939 read=40
+  CTE t
+    ->  Function Scan on recorrencia_pares  (cost=0.25..10.25 rows=1000 width=93) (actual time=798.423..798.832 rows=9457 loops=1)
+          Buffers: shared hit=28933 read=40
+  ->  Sort  (cost=85.14..86.40 rows=503 width=113) (actual time=808.539..809.202 rows=8557 loops=1)
+        Sort Key: (CASE $4 WHEN 'recentes'::text THEN (- (t.dia - '2000-01-01'::date)) WHEN 'curtos'::text THEN t.dias ELSE NULL::integer END), t.metros, t.protocolo DESC
+        Sort Method: quicksort  Memory: 1320kB
+        Buffers: shared hit=28939 read=40
+        ->  Nested Loop Left Join  (cost=25.00..62.57 rows=503 width=113) (actual time=800.803..803.256 rows=8557 loops=1)
+              Buffers: shared hit=28933 read=40
+              ->  Aggregate  (cost=25.00..25.01 rows=1 width=16) (actual time=800.795..800.797 rows=1 loops=1)
+                    Buffers: shared hit=28933 read=40
+                    ->  CTE Scan on t t_1  (cost=0.00..20.00 rows=1000 width=1) (actual time=798.425..800.063 rows=9457 loops=1)
+                          Buffers: shared hit=28933 read=40
+              ->  CTE Scan on t  (cost=0.00..27.50 rows=503 width=93) (actual time=0.003..1.417 rows=8557 loops=1)
+                    Filter: (($3 = 'todos'::text) OR (dentro = ($3 = 'dentro'::text)))
+                    Rows Removed by Filter: 900
+
+LOG:  duration: 790.049 ms  plan:
+Consulta: with n as materialized ( select g.problema_id, g.protocolo, g.categoria, g.dia, g.lat, g.lng, g.n * g.clat * cosd(g.lng) as x, g.n * g.clat * sind(g.lng) as y,
+Hash Join  (cost=30005411858.54..30005511703.29 rows=1323540 width=93) (actual time=614.534..787.751 rows=9457 loops=1)
+  Hash Cond: ((q.chave & '16777215'::bigint) = c.pos)
+  Buffers: shared hit=28218 read=26
+  CTE n
+    ->  Subquery Scan on g  (cost=0.00..55197.63 rows=9594 width=72) (actual time=1.389..22.338 rows=9702 loops=1)
+          Buffers: shared hit=1848
+          ->  Subquery Scan on g_1  (cost=0.00..54909.81 rows=9594 width=72) (actual time=1.387..20.409 rows=9702 loops=1)
+                Buffers: shared hit=1848
+                ->  Subquery Scan on g_2  (cost=0.00..54789.88 rows=9594 width=64) (actual time=1.386..19.153 rows=9702 loops=1)
+                      Buffers: shared hit=1848
+                      ->  Seq Scan on problemas pr  (cost=0.00..54741.91 rows=9594 width=48) (actual time=1.248..17.408 rows=9702 loops=1)
+                            Filter: ((criado_em >= '2026-11-23 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-12-23 03:00:00+00'::timestamp with time zone) AND (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text …
+                            Rows Removed by Filter: 90298
+                            Buffers: shared hit=1848
+  CTE c
+    ->  WindowAgg  (cost=10000060111.84..10000060893.56 rows=18394 width=84) (actual time=252.861..279.957 rows=55471 loops=1)
+          Buffers: shared hit=26370 read=26
+          ->  Sort  (cost=10000060111.82..10000060157.80 rows=18394 width=76) (actual time=252.845..257.652 rows=55471 loops=1)
+                Sort Key: g_3.fim DESC, g_3.id, g_3.numero DESC
+                Sort Method: quicksort  Memory: 6737kB
+                Buffers: shared hit=26370 read=26
+                ->  Subquery Scan on g_3  (cost=3372.07..58808.89 rows=18394 width=76) (actual time=45.288..235.996 rows=55471 loops=1)
+                      Buffers: shared hit=26364 read=26
+                      ->  Subquery Scan on g_4  (cost=3372.07..58624.95 rows=18394 width=76) (actual time=45.287..230.742 rows=55471 loops=1)
+                            Buffers: shared hit=26364 read=26
+                            ->  Subquery Scan on g_5  (cost=3372.07..58395.02 rows=18394 width=68) (actual time=45.286..223.389 rows=55471 loops=1)
+                                  Buffers: shared hit=26364 read=26
+                                  ->  Hash Join  (cost=3372.07..58303.05 rows=18394 width=52) (actual time=45.283..214.139 rows=55471 loops=1)
+                                        Hash Cond: (a.id = k.problema_id)
+                                        Buffers: shared hit=26364 read=26
+                                        ->  Seq Scan on problemas a  (cost=0.00..54098.00 rows=99500 width=52) (actual time=0.018..101.750 rows=98000 loops=1)
+                                              Filter: (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text WHEN 'resolvido'::status_problema THEN 'resolvido'::text WHEN 'expirado'::status_problema THEN CASE WHEN ((publicado_em IS…
+                                              Rows Removed by Filter: 2000
+                                              Buffers: shared hit=25473 read=26
+                                        ->  Hash  (cost=3141.00..3141.00 rows=18486 width=28) (actual time=45.092..45.094 rows=55471 loops=1)
+                                              Buckets: 65536 (originally 32768)  Batches: 1 (originally 1)  Memory Usage: 3979kB
+                                              Buffers: shared hit=891
+                                              ->  Seq Scan on ciclos k  (cost=0.00..3141.00 rows=18486 width=28) (actual time=0.041..33.758 rows=55471 loops=1)
+                                                    Filter: ((fim IS NOT NULL) AND (((fim AT TIME ZONE 'America/Sao_Paulo'::text))::date < ('2026-12-22'::cstring)::date))
+                                                    Rows Removed by Filter: 44529
+                                                    Buffers: shared hit=891
+  CTE v1
+    ->  CTE Scan on n n_1  (cost=0.00..431.73 rows=9594 width=56) (actual time=1.393..27.308 rows=9702 loops=1)
+          Buffers: shared hit=1848
+  CTE perto
+    ->  HashAggregate  (cost=10003659444.14..10003659540.08 rows=9594 width=24) (actual time=596.139..597.773 rows=8557 loops=1)
+          Group Key: v.problema_id
+          Batches: 1  Memory Usage: 1425kB
+          Buffers: shared hit=28218 read=26
+          ->  Hash Join  (cost=10000000335.79..10003650470.57 rows=156062 width=80) (actual time=287.469..573.758 rows=56145 loops=1)
+                Hash Cond: (((((((((floor(((c_1.lng * '100000'::double precision) / '50'::double precision)))::bigint + (g_6.g / 3)) - 1) * 1000003) + (floor(((c_1.lat * '100000'::double precision) / '50'::double precision)))::bigint) + (g_…
+                Join Filter: ((v.dia > c_1.dia) AND (v.problema_id <> c_1.id) AND (round(('100'::double precision * sqrt(((((c_1.x - v.x) * (c_1.x - v.x)) + ((c_1.y - v.y) * (c_1.y - v.y))) + ((c_1.z - v.z) * (c_1.z - v.z)))))) <= '5000'::d…
+                Rows Removed by Join Filter: 135461
+                Buffers: shared hit=28218 read=26
+                ->  Nested Loop  (cost=10000000000.00..10000003494.95 rows=165546 width=76) (actual time=252.890..383.515 rows=499239 loops=1)
+                      Buffers: shared hit=26370 read=26
+                      ->  Function Scan on generate_series g_6  (cost=0.00..0.09 rows=9 width=4) (actual time=0.022..0.035 rows=9 loops=1)
+                      ->  CTE Scan on c c_1  (cost=0.00..367.88 rows=18394 width=72) (actual time=28.096..36.404 rows=55471 loops=9)
+                            Buffers: shared hit=26370 read=26
+                ->  Hash  (cost=191.88..191.88 rows=9594 width=56) (actual time=34.113..34.114 rows=9702 loops=1)
+                      Buckets: 16384  Batches: 1  Memory Usage: 1000kB
+                      Buffers: shared hit=1848
+                      ->  CTE Scan on v1 v  (cost=0.00..191.88 rows=9594 width=56) (actual time=1.395..31.036 rows=9702 loops=1)
+                            Buffers: shared hit=1848
+  CTE v2
+    ->  CTE Scan on n n_2  (cost=215.87..527.67 rows=4797 width=56) (actual time=2.020..3.880 rows=1145 loops=1)
+          Filter: (NOT (ANY (problema_id = (hashed SubPlan 5).col1)))
+          Rows Removed by Filter: 8557
+          SubPlan 5
+            ->  CTE Scan on perto q_2  (cost=0.00..191.88 rows=9594 width=16) (actual time=0.001..0.763 rows=8557 loops=1)
+  CTE longe
+    ->  HashAggregate  (cost=10001634310.29..10001634358.26 rows=4797 width=24) (actual time=160.226..160.383 rows=900 loops=1)
+          Group Key: v_1.problema_id
+          Batches: 1  Memory Usage: 273kB
+          ->  Hash Join  (cost=10000000167.90..10001630603.82 rows=78031 width=72) (actual time=5.142..158.340 rows=3566 loops=1)
+                Hash Cond: (((((((((floor((c_2.lng * '1000'::double precision)))::bigint + (g_7.g / 3)) - 1) * 1000003) + (floor((c_2.lat * '1000'::double precision)))::bigint) + (g_7.g % 3)) - 1) = v_1.casa) AND (c_2.categoria = v_1.catego…
+                Join Filter: ((v_1.dia > c_2.dia) AND (v_1.problema_id <> c_2.id) AND (round(('100'::double precision * sqrt(((((c_2.x - v_1.x) * (c_2.x - v_1.x)) + ((c_2.y - v_1.y) * (c_2.y - v_1.y))) + ((c_2.z - v_1.z) * (c_2.z - v_1.z)))…
+                Rows Removed by Join Filter: 12789
+                ->  Nested Loop  (cost=10000000000.00..10000003494.95 rows=165546 width=76) (actual time=0.015..85.287 rows=499239 loops=1)
+                      ->  Function Scan on generate_series g_7  (cost=0.00..0.09 rows=9 width=4) (actual time=0.011..0.019 rows=9 loops=1)
+                      ->  CTE Scan on c c_2  (cost=0.00..367.88 rows=18394 width=72) (actual time=0.001..3.430 rows=55471 loops=9)
+                ->  Hash  (cost=95.94..95.94 rows=4797 width=56) (actual time=4.511..4.512 rows=1145 loops=1)
+                      Buckets: 8192  Batches: 1  Memory Usage: 163kB
+                      ->  CTE Scan on v2 v_1  (cost=0.00..95.94 rows=4797 width=56) (actual time=2.024..4.275 rows=1145 loops=1)
+  ->  Hash Join  (cost=311.81..869.46 rows=14391 width=37) (actual time=598.365..766.164 rows=9457 loops=1)
+        Hash Cond: (q.problema_id = n.problema_id)
+        Buffers: shared hit=28218 read=26
+        ->  Append  (cost=0.00..359.77 rows=14391 width=25) (actual time=596.142..760.979 rows=9457 loops=1)
+              Buffers: shared hit=28218 read=26
+              ->  CTE Scan on perto q  (cost=0.00..191.88 rows=9594 width=25) (actual time=596.141..599.771 rows=8557 loops=1)
+                    Buffers: shared hit=28218 read=26
+              ->  CTE Scan on longe q_1  (cost=0.00..95.94 rows=4797 width=25) (actual time=160.229..160.585 rows=900 loops=1)
+        ->  Hash  (cost=191.88..191.88 rows=9594 width=28) (actual time=2.135..2.135 rows=9702 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 697kB
+              ->  CTE Scan on n  (cost=0.00..191.88 rows=9594 width=28) (actual time=0.001..0.876 rows=9702 loops=1)
+  ->  Hash  (cost=367.88..367.88 rows=18394 width=40) (actual time=16.063..16.064 rows=55471 loops=1)
+        Buckets: 65536 (originally 32768)  Batches: 1 (originally 1)  Memory Usage: 4846kB
+        ->  CTE Scan on c  (cost=0.00..367.88 rows=18394 width=40) (actual time=0.001..6.085 rows=55471 loops=1)
+
+LOG:  duration: 736.732 ms  plan:
+Consulta: with n as materialized ( select g.problema_id, g.protocolo, g.categoria, g.dia, g.lat, g.lng, g.n * g.clat * cosd(g.lng) as x, g.n * g.clat * sind(g.lng) as y,
+Hash Join  (cost=30004732311.93..30004819363.03 rows=1153948 width=93) (actual time=554.205..734.289 rows=8059 loops=1)
+  Hash Cond: ((q.chave & '16777215'::bigint) = c.pos)
+  Buffers: shared hit=27754
+  CTE n
+    ->  Subquery Scan on g  (cost=0.00..55120.81 rows=8365 width=72) (actual time=0.917..19.320 rows=8287 loops=1)
+          Buffers: shared hit=1848
+          ->  Subquery Scan on g_1  (cost=0.00..54869.86 rows=8365 width=72) (actual time=0.916..17.573 rows=8287 loops=1)
+                Buffers: shared hit=1848
+                ->  Subquery Scan on g_2  (cost=0.00..54765.30 rows=8365 width=64) (actual time=0.914..16.529 rows=8287 loops=1)
+                      Buffers: shared hit=1848
+                      ->  Seq Scan on problemas pr  (cost=0.00..54723.47 rows=8365 width=48) (actual time=0.912..15.181 rows=8287 loops=1)
+                            Filter: ((criado_em >= '2026-10-24 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-11-23 03:00:00+00'::timestamp with time zone) AND (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text …
+                            Rows Removed by Filter: 91713
+                            Buffers: shared hit=1848
+  CTE c
+    ->  WindowAgg  (cost=10000060111.84..10000060893.56 rows=18394 width=84) (actual time=235.769..261.127 rows=49899 loops=1)
+          Buffers: shared hit=25906
+          ->  Sort  (cost=10000060111.82..10000060157.80 rows=18394 width=76) (actual time=235.737..240.405 rows=49899 loops=1)
+                Sort Key: g_3.fim DESC, g_3.id, g_3.numero DESC
+                Sort Method: quicksort  Memory: 6215kB
+                Buffers: shared hit=25906
+                ->  Subquery Scan on g_3  (cost=3372.07..58808.89 rows=18394 width=76) (actual time=42.066..219.919 rows=49899 loops=1)
+                      Buffers: shared hit=25906
+                      ->  Subquery Scan on g_4  (cost=3372.07..58624.95 rows=18394 width=76) (actual time=42.065..215.026 rows=49899 loops=1)
+                            Buffers: shared hit=25906
+                            ->  Subquery Scan on g_5  (cost=3372.07..58395.02 rows=18394 width=68) (actual time=42.063..208.643 rows=49899 loops=1)
+                                  Buffers: shared hit=25906
+                                  ->  Hash Join  (cost=3372.07..58303.05 rows=18394 width=52) (actual time=42.060..200.359 rows=49899 loops=1)
+                                        Hash Cond: (a.id = k.problema_id)
+                                        Buffers: shared hit=25906
+                                        ->  Seq Scan on problemas a  (cost=0.00..54098.00 rows=99500 width=52) (actual time=0.014..97.555 rows=98000 loops=1)
+                                              Filter: (CASE status WHEN 'aberto'::status_problema THEN 'aberto'::text WHEN 'resolvido'::status_problema THEN 'resolvido'::text WHEN 'expirado'::status_problema THEN CASE WHEN ((publicado_em IS…
+                                              Rows Removed by Filter: 2000
+                                              Buffers: shared hit=25015
+                                        ->  Hash  (cost=3141.00..3141.00 rows=18486 width=28) (actual time=41.905..41.905 rows=49899 loops=1)
+                                              Buckets: 65536 (originally 32768)  Batches: 1 (originally 1)  Memory Usage: 3631kB
+                                              Buffers: shared hit=891
+                                              ->  Seq Scan on ciclos k  (cost=0.00..3141.00 rows=18486 width=28) (actual time=0.013..32.202 rows=49899 loops=1)
+                                                    Filter: ((fim IS NOT NULL) AND (((fim AT TIME ZONE 'America/Sao_Paulo'::text))::date < ('2026-11-22'::cstring)::date))
+                                                    Rows Removed by Filter: 50101
+                                                    Buffers: shared hit=891
+  CTE v1
+    ->  CTE Scan on n n_1  (cost=0.00..376.42 rows=8365 width=56) (actual time=0.921..23.103 rows=8287 loops=1)
+          Buffers: shared hit=1848
+  CTE perto
+    ->  HashAggregate  (cost=10003190656.49..10003190740.14 rows=8365 width=24) (actual time=536.742..538.530 rows=7258 loops=1)
+          Group Key: v.problema_id
+          Batches: 1  Memory Usage: 913kB
+          Buffers: shared hit=27754
+          ->  Hash Join  (cost=10000000292.78..10003182832.47 rows=136070 width=80) (actual time=265.343..519.071 rows=44368 loops=1)
+                Hash Cond: (((((((((floor(((c_1.lng * '100000'::double precision) / '50'::double precision)))::bigint + (g_6.g / 3)) - 1) * 1000003) + (floor(((c_1.lat * '100000'::double precision) / '50'::double precision)))::bigint) + (g_…
+                Join Filter: ((v.dia > c_1.dia) AND (v.problema_id <> c_1.id) AND (round(('100'::double precision * sqrt(((((c_1.x - v.x) * (c_1.x - v.x)) + ((c_1.y - v.y) * (c_1.y - v.y))) + ((c_1.z - v.z) * (c_1.z - v.z)))))) <= '5000'::d…
+                Rows Removed by Join Filter: 106164
+                Buffers: shared hit=27754
+                ->  Nested Loop  (cost=10000000000.00..10000003494.95 rows=165546 width=76) (actual time=235.783..354.632 rows=449091 loops=1)
+                      Buffers: shared hit=25906
+                      ->  Function Scan on generate_series g_6  (cost=0.00..0.09 rows=9 width=4) (actual time=0.009..0.021 rows=9 loops=1)
+                      ->  CTE Scan on c c_1  (cost=0.00..367.88 rows=18394 width=72) (actual time=26.197..33.772 rows=49899 loops=9)
+                            Buffers: shared hit=25906
+                ->  Hash  (cost=167.30..167.30 rows=8365 width=56) (actual time=28.253..28.253 rows=8287 loops=1)
+                      Buckets: 16384  Batches: 1  Memory Usage: 873kB
+                      Buffers: shared hit=1848
+                      ->  CTE Scan on v1 v  (cost=0.00..167.30 rows=8365 width=56) (actual time=0.923..25.942 rows=8287 loops=1)
+                            Buffers: shared hit=1848
+  CTE v2
+    ->  CTE Scan on n n_2  (cost=188.21..460.06 rows=4182 width=56) (actual time=1.582..3.165 rows=1029 loops=1)
+          Filter: (NOT (ANY (problema_id = (hashed SubPlan 5).col1)))
+          Rows Removed by Filter: 7258
+          SubPlan 5
+            ->  CTE Scan on perto q_2  (cost=0.00..167.30 rows=8365 width=16) (actual time=0.000..0.510 rows=7258 loops=1)
+  CTE longe
+    ->  HashAggregate  (cost=10001423809.44..10001423851.26 rows=4182 width=24) (actual time=165.287..165.463 rows=801 loops=1)
+          Group Key: v_1.problema_id
+          Batches: 1  Memory Usage: 273kB
+          ->  Hash Join  (cost=10000000146.37..10001420578.16 rows=68027 width=72) (actual time=4.150..163.434 rows=3077 loops=1)
+                Hash Cond: (((((((((floor((c_2.lng * '1000'::double precision)))::bigint + (g_7.g / 3)) - 1) * 1000003) + (floor((c_2.lat * '1000'::double precision)))::bigint) + (g_7.g % 3)) - 1) = v_1.casa) AND (c_2.categoria = v_1.catego…
+                Join Filter: ((v_1.dia > c_2.dia) AND (v_1.problema_id <> c_2.id) AND (round(('100'::double precision * sqrt(((((c_2.x - v_1.x) * (c_2.x - v_1.x)) + ((c_2.y - v_1.y) * (c_2.y - v_1.y))) + ((c_2.z - v_1.z) * (c_2.z - v_1.z)))…
+                Rows Removed by Join Filter: 10801
+                ->  Nested Loop  (cost=10000000000.00..10000003494.95 rows=165546 width=76) (actual time=0.013..89.007 rows=449091 loops=1)
+                      ->  Function Scan on generate_series g_7  (cost=0.00..0.09 rows=9 width=4) (actual time=0.010..0.017 rows=9 loops=1)
+                      ->  CTE Scan on c c_2  (cost=0.00..367.88 rows=18394 width=72) (actual time=0.001..3.693 rows=49899 loops=9)
+                ->  Hash  (cost=83.64..83.64 rows=4182 width=56) (actual time=3.755..3.756 rows=1029 loops=1)
+                      Buckets: 8192  Batches: 1  Memory Usage: 153kB
+                      ->  CTE Scan on v2 v_1  (cost=0.00..83.64 rows=4182 width=56) (actual time=1.584..3.511 rows=1029 loops=1)
+  ->  Hash Join  (cost=271.86..758.06 rows=12547 width=37) (actual time=538.712..712.828 rows=8059 loops=1)
+        Hash Cond: (q.problema_id = n.problema_id)
+        Buffers: shared hit=27754
+        ->  Append  (cost=0.00..313.68 rows=12547 width=25) (actual time=536.745..707.278 rows=8059 loops=1)
+              Buffers: shared hit=27754
+              ->  CTE Scan on perto q  (cost=0.00..167.30 rows=8365 width=25) (actual time=536.744..540.932 rows=7258 loops=1)
+                    Buffers: shared hit=27754
+              ->  CTE Scan on longe q_1  (cost=0.00..83.64 rows=4182 width=25) (actual time=165.290..165.680 rows=801 loops=1)
+        ->  Hash  (cost=167.30..167.30 rows=8365 width=28) (actual time=1.891..1.891 rows=8287 loops=1)
+              Buckets: 16384  Batches: 1  Memory Usage: 614kB
+              ->  CTE Scan on n  (cost=0.00..167.30 rows=8365 width=28) (actual time=0.002..0.821 rows=8287 loops=1)
+  ->  Hash  (cost=367.88..367.88 rows=18394 width=40) (actual time=15.378..15.378 rows=49899 loops=1)
+        Buckets: 65536 (originally 32768)  Batches: 1 (originally 1)  Memory Usage: 4411kB
+        ->  CTE Scan on c  (cost=0.00..367.88 rows=18394 width=40) (actual time=0.002..5.659 rows=49899 loops=1)
+
+
+====================================================================================================
+Ocorrências · ano, última página (admin_ocorrencias_listar)
+====================================================================================================
+LOG:  duration: 1138.555 ms  plan:
+Consulta: select public.admin_ocorrencias_listar(p_filtros => '{"de":"2025-12-23","ate":"2026-12-22"}'::jsonb, p_ordem => 'registro', p_dir => -1, p_pagina => greatest(1,
+Result  (cost=0.00..0.53 rows=1 width=32) (actual time=1138.454..1138.455 rows=1 loops=1)
+  Buffers: shared hit=113312 read=3851, temp read=1146 written=1146
+
+LOG:  duration: 587.041 ms  plan:
+Consulta: ( with l as materialized (select * from app.admin_lista_posicoes(v_f, v_membro, p_ordem, p_dir)), -- a duração, os apoios, a foto e o acompanhamento só das linh
+Result  (cost=349.82..349.83 rows=1 width=32) (actual time=587.027..587.037 rows=1 loops=1)
+  Buffers: shared hit=54638 read=3467, temp read=573 written=573
+  InitPlan 9
+    ->  Aggregate  (cost=349.81..349.82 rows=1 width=32) (actual time=587.024..587.034 rows=1 loops=1)
+          Buffers: shared hit=54638 read=3467, temp read=573 written=573
+          CTE l
+            ->  Function Scan on admin_lista_posicoes  (cost=0.25..10.25 rows=1000 width=56) (actual time=337.289..341.894 rows=100000 loops=1)
+                  Buffers: shared hit=26180 read=12
+          CTE g
+            ->  Nested Loop Left Join  (cost=0.84..202.97 rows=5 width=84) (actual time=0.078..7.847 rows=50 loops=1)
+                  Buffers: shared hit=398 read=2, temp read=573 written=1
+                  ->  Nested Loop  (cost=0.42..67.28 rows=5 width=116) (actual time=0.039..7.540 rows=50 loops=1)
+                        Buffers: shared hit=200, temp read=573 written=1
+                        ->  CTE Scan on l  (cost=0.00..25.00 rows=5 width=56) (actual time=0.017..7.377 rows=50 loops=1)
+                              Filter: ((posicao > '0'::bigint) AND (posicao <= '50'::bigint))
+                              Rows Removed by Filter: 99950
+                              Buffers: temp read=573 written=1
+                        ->  Index Scan using problemas_pkey on problemas x  (cost=0.42..8.44 rows=1 width=154) (actual time=0.003..0.003 rows=1 loops=50)
+                              Index Cond: (id = l.problema_id)
+                              Buffers: shared hit=200
+                  ->  Memoize  (cost=0.43..8.45 rows=1 width=36) (actual time=0.004..0.004 rows=1 loops=50)
+                        Cache Key: x.id, x.ciclo_atual
+                        Cache Mode: logical
+                        Hits: 0  Misses: 50  Evictions: 0  Overflows: 0  Memory Usage: 8kB
+                        Buffers: shared hit=198 read=2
+                        ->  Index Scan using ciclos_pkey on ciclos c  (cost=0.42..8.44 rows=1 width=36) (actual time=0.004..0.004 rows=1 loops=50)
+                              Index Cond: ((problema_id = x.id) AND (numero = x.ciclo_atual))
+                              Buffers: shared hit=198 read=2
+                  SubPlan 2
+                    ->  Aggregate  (cost=24.03..24.04 rows=1 width=8) (never executed)
+                          ->  Bitmap Heap Scan on eventos e  (cost=4.46..24.03 rows=1 width=8) (never executed)
+                                Recheck Cond: (problema_id = x.id)
+                                Filter: (tipo = 'expirado'::text)
+                                ->  Bitmap Index Scan on eventos_problema  (cost=0.00..4.46 rows=5 width=0) (never executed)
+                                      Index Cond: (problema_id = x.id)
+          CTE sinal
+            ->  Unique  (cost=20.15..20.27 rows=25 width=92) (actual time=198.706..198.711 rows=11 loops=1)
+                  Buffers: shared hit=26804 read=3362, temp read=573 written=1
+                  ->  Sort  (cost=20.15..20.21 rows=25 width=92) (actual time=198.705..198.708 rows=11 loops=1)
+                        Sort Key: i.problema_id, i.prioridade, i.data_fila DESC, i.item
+                        Sort Method: quicksort  Memory: 26kB
+                        Buffers: shared hit=26804 read=3362, temp read=573 written=1
+                        ->  Hash Semi Join  (cost=0.41..19.57 rows=25 width=92) (actual time=197.331..198.662 rows=11 loops=1)
+                              Hash Cond: (i.problema_id = g.problema_id)
+                              Buffers: shared hit=26798 read=3362, temp read=573 written=1
+                              ->  Function Scan on fila_itens i  (cost=0.25..10.25 rows=1000 width=92) (actual time=189.301..189.715 rows=9000 loops=1)
+                                    Buffers: shared hit=26400 read=3360
+                              ->  Hash  (cost=0.10..0.10 rows=5 width=16) (actual time=7.884..7.884 rows=50 loops=1)
+                                    Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                    Buffers: shared hit=398 read=2, temp read=573 written=1
+                                    ->  CTE Scan on g  (cost=0.00..0.10 rows=5 width=16) (actual time=0.080..7.869 rows=50 loops=1)
+                                          Buffers: shared hit=398 read=2, temp read=573 written=1
+          InitPlan 8
+            ->  Aggregate  (cost=66.31..66.32 rows=1 width=32) (actual time=211.015..211.017 rows=1 loops=1)
+                  Buffers: shared hit=28458 read=3455, temp read=573 written=1
+                  ->  Sort  (cost=0.85..0.87 rows=5 width=132) (actual time=198.780..198.797 rows=50 loops=1)
+                        Sort Key: g_1.posicao
+                        Sort Method: quicksort  Memory: 29kB
+                        Buffers: shared hit=26804 read=3362, temp read=573 written=1
+                        ->  Merge Right Join  (cost=0.16..0.80 rows=5 width=132) (actual time=198.732..198.759 rows=50 loops=1)
+                              Merge Cond: (s.problema_id = g_1.problema_id)
+                              Buffers: shared hit=26804 read=3362, temp read=573 written=1
+                              ->  CTE Scan on sinal s  (cost=0.00..0.50 rows=25 width=48) (actual time=198.708..198.721 rows=11 loops=1)
+                                    Buffers: shared hit=26804 read=3362, temp read=573 written=1
+                              ->  Sort  (cost=0.16..0.17 rows=5 width=84) (actual time=0.021..0.022 rows=50 loops=1)
+                                    Sort Key: g_1.problema_id
+                                    Sort Method: quicksort  Memory: 28kB
+                                    ->  CTE Scan on g g_1  (cost=0.00..0.10 rows=5 width=84) (actual time=0.002..0.007 rows=50 loops=1)
+                  SubPlan 5
+                    ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..8.29 rows=1 width=17) (actual time=0.002..0.003 rows=1 loops=50)
+                          Index Cond: (id = g_1.bairro_id)
+                          Buffers: shared hit=150
+                  SubPlan 6
+                    ->  Index Only Scan using admin_acompanhamentos_pkey on admin_acompanhamentos a  (cost=0.27..4.29 rows=1 width=0) (actual time=0.005..0.005 rows=0 loops=50)
+                          Index Cond: ((membro_id = '<id>'::uuid) AND (problema_id = g_1.problema_id))
+                          Heap Fetches: 0
+                          Buffers: shared hit=97 read=3
+          ->  CTE Scan on l l_1  (cost=0.00..20.00 rows=1000 width=40) (actual time=337.291..359.273 rows=100000 loops=1)
+                Buffers: shared hit=26180 read=12, temp written=572
+
+LOG:  duration: 533.253 ms  plan:
+Consulta: ( with l as materialized (select * from app.admin_lista_posicoes(v_f, v_membro, p_ordem, p_dir)), -- a duração, os apoios, a foto e o acompanhamento só das linh
+Result  (cost=349.82..349.83 rows=1 width=32) (actual time=533.241..533.251 rows=1 loops=1)
+  Buffers: shared hit=56863 read=367, temp read=573 written=573
+  InitPlan 9
+    ->  Aggregate  (cost=349.81..349.82 rows=1 width=32) (actual time=533.238..533.248 rows=1 loops=1)
+          Buffers: shared hit=56863 read=367, temp read=573 written=573
+          CTE l
+            ->  Function Scan on admin_lista_posicoes  (cost=0.25..10.25 rows=1000 width=56) (actual time=313.038..317.265 rows=100000 loops=1)
+                  Buffers: shared hit=25044
+          CTE g
+            ->  Nested Loop Left Join  (cost=0.84..202.97 rows=5 width=84) (actual time=7.367..8.195 rows=50 loops=1)
+                  Buffers: shared hit=394 read=10, temp read=573 written=1
+                  ->  Nested Loop  (cost=0.42..67.28 rows=5 width=116) (actual time=7.344..7.501 rows=50 loops=1)
+                        Buffers: shared hit=200, temp read=573 written=1
+                        ->  CTE Scan on l  (cost=0.00..25.00 rows=5 width=56) (actual time=7.314..7.324 rows=50 loops=1)
+                              Filter: ((posicao > '99950'::bigint) AND (posicao <= '100000'::bigint))
+                              Rows Removed by Filter: 99950
+                              Buffers: temp read=573 written=1
+                        ->  Index Scan using problemas_pkey on problemas x  (cost=0.42..8.44 rows=1 width=154) (actual time=0.003..0.003 rows=1 loops=50)
+                              Index Cond: (id = l.problema_id)
+                              Buffers: shared hit=200
+                  ->  Memoize  (cost=0.43..8.45 rows=1 width=36) (actual time=0.005..0.005 rows=1 loops=50)
+                        Cache Key: x.id, x.ciclo_atual
+                        Cache Mode: logical
+                        Hits: 0  Misses: 50  Evictions: 0  Overflows: 0  Memory Usage: 8kB
+                        Buffers: shared hit=194 read=6
+                        ->  Index Scan using ciclos_pkey on ciclos c  (cost=0.42..8.44 rows=1 width=36) (actual time=0.005..0.005 rows=1 loops=50)
+                              Index Cond: ((problema_id = x.id) AND (numero = x.ciclo_atual))
+                              Buffers: shared hit=194 read=6
+                  SubPlan 2
+                    ->  Aggregate  (cost=24.03..24.04 rows=1 width=8) (actual time=0.349..0.350 rows=1 loops=1)
+                          Buffers: shared read=4
+                          ->  Bitmap Heap Scan on eventos e  (cost=4.46..24.03 rows=1 width=8) (actual time=0.344..0.345 rows=1 loops=1)
+                                Recheck Cond: (problema_id = x.id)
+                                Filter: (tipo = 'expirado'::text)
+                                Rows Removed by Filter: 1
+                                Heap Blocks: exact=1
+                                Buffers: shared read=4
+                                ->  Bitmap Index Scan on eventos_problema  (cost=0.00..4.46 rows=5 width=0) (actual time=0.295..0.295 rows=2 loops=1)
+                                      Index Cond: (problema_id = x.id)
+                                      Buffers: shared read=3
+          CTE sinal
+            ->  Unique  (cost=20.15..20.27 rows=25 width=92) (actual time=171.749..171.752 rows=1 loops=1)
+                  Buffers: shared hit=29388 read=296, temp read=573 written=1
+                  ->  Sort  (cost=20.15..20.21 rows=25 width=92) (actual time=171.747..171.750 rows=1 loops=1)
+                        Sort Key: i.problema_id, i.prioridade, i.data_fila DESC, i.item
+                        Sort Method: quicksort  Memory: 25kB
+                        Buffers: shared hit=29388 read=296, temp read=573 written=1
+                        ->  Hash Semi Join  (cost=0.41..19.57 rows=25 width=92) (actual time=170.879..171.736 rows=1 loops=1)
+                              Hash Cond: (i.problema_id = g.problema_id)
+                              Buffers: shared hit=29388 read=296, temp read=573 written=1
+                              ->  Function Scan on fila_itens i  (cost=0.25..10.25 rows=1000 width=92) (actual time=161.904..162.390 rows=9000 loops=1)
+                                    Buffers: shared hit=28994 read=286
+                              ->  Hash  (cost=0.10..0.10 rows=5 width=16) (actual time=8.230..8.231 rows=50 loops=1)
+                                    Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                    Buffers: shared hit=394 read=10, temp read=573 written=1
+                                    ->  CTE Scan on g  (cost=0.00..0.10 rows=5 width=16) (actual time=7.370..8.215 rows=50 loops=1)
+                                          Buffers: shared hit=394 read=10, temp read=573 written=1
+          InitPlan 8
+            ->  Aggregate  (cost=66.31..66.32 rows=1 width=32) (actual time=185.010..185.012 rows=1 loops=1)
+                  Buffers: shared hit=31819 read=367, temp read=573 written=1
+                  ->  Sort  (cost=0.85..0.87 rows=5 width=132) (actual time=171.812..171.827 rows=50 loops=1)
+                        Sort Key: g_1.posicao
+                        Sort Method: quicksort  Memory: 29kB
+                        Buffers: shared hit=29388 read=296, temp read=573 written=1
+                        ->  Merge Right Join  (cost=0.16..0.80 rows=5 width=132) (actual time=171.779..171.789 rows=50 loops=1)
+                              Merge Cond: (s.problema_id = g_1.problema_id)
+                              Buffers: shared hit=29388 read=296, temp read=573 written=1
+                              ->  CTE Scan on sinal s  (cost=0.00..0.50 rows=25 width=48) (actual time=171.751..171.752 rows=1 loops=1)
+                                    Buffers: shared hit=29388 read=296, temp read=573 written=1
+                              ->  Sort  (cost=0.16..0.17 rows=5 width=84) (actual time=0.023..0.024 rows=50 loops=1)
+                                    Sort Key: g_1.problema_id
+                                    Sort Method: quicksort  Memory: 28kB
+                                    ->  CTE Scan on g g_1  (cost=0.00..0.10 rows=5 width=84) (actual time=0.001..0.007 rows=50 loops=1)
+                  SubPlan 5
+                    ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..8.29 rows=1 width=17) (actual time=0.002..0.002 rows=1 loops=50)
+                          Index Cond: (id = g_1.bairro_id)
+                          Buffers: shared hit=150
+                  SubPlan 6
+                    ->  Index Only Scan using admin_acompanhamentos_pkey on admin_acompanhamentos a  (cost=0.27..4.29 rows=1 width=0) (actual time=0.002..0.002 rows=0 loops=50)
+                          Index Cond: ((membro_id = '<id>'::uuid) AND (problema_id = g_1.problema_id))
+                          Heap Fetches: 0
+                          Buffers: shared hit=100
+          ->  CTE Scan on l l_1  (cost=0.00..20.00 rows=1000 width=40) (actual time=313.050..332.118 rows=100000 loops=1)
+                Buffers: shared hit=25044, temp written=572
+
+LOG:  duration: 328.585 ms  plan:
+Consulta: with b as materialized ( select ba.id, app.sem_acento(ba.nome) as chave from public.bairros ba ), exp as materialized ( select e.problema_id, max(e.criado_em) a
+WindowAgg  (cost=70189.80..73439.12 rows=99980 width=209) (actual time=281.533..311.952 rows=100000 loops=1)
+  Buffers: shared hit=25532 read=3
+  CTE b
+    ->  Seq Scan on bairros ba  (cost=0.00..158.46 rows=521 width=36) (actual time=0.062..3.252 rows=521 loops=1)
+          Buffers: shared hit=47 read=3
+  CTE exp
+    ->  HashAggregate  (cost=0.00..0.01 rows=1 width=24) (never executed)
+          Group Key: problema_id
+          ->  Result  (cost=0.00..0.00 rows=0 width=0) (never executed)
+                One-Time Filter: false
+  CTE ap
+    ->  GroupAggregate  (cost=0.01..0.03 rows=1 width=24) (never executed)
+          Group Key: problema_id
+          ->  Sort  (cost=0.01..0.02 rows=0 width=0) (never executed)
+                Sort Key: problema_id, usuario_id
+                ->  Result  (cost=0.00..0.00 rows=0 width=0) (never executed)
+                      One-Time Filter: false
+  CTE d
+    ->  Nested Loop Left Join  (cost=16.93..58728.86 rows=99980 width=132) (actual time=3.605..194.346 rows=100000 loops=1)
+          Join Filter: false
+          Buffers: shared hit=25526 read=3
+          ->  Nested Loop Left Join  (cost=16.93..6739.26 rows=99980 width=88) (actual time=3.602..80.768 rows=100000 loops=1)
+                Join Filter: false
+                Buffers: shared hit=1895 read=3
+                ->  Nested Loop Left Join  (cost=16.93..5739.46 rows=99980 width=88) (actual time=3.601..62.334 rows=100000 loops=1)
+                      Join Filter: false
+                      Buffers: shared hit=1895 read=3
+                      ->  Hash Left Join  (cost=16.93..4739.66 rows=99980 width=88) (actual time=3.599..44.372 rows=100000 loops=1)
+                            Hash Cond: (pr.bairro_id = b.id)
+                            Buffers: shared hit=1895 read=3
+                            ->  Seq Scan on problemas pr  (cost=0.00..3348.00 rows=99980 width=60) (actual time=0.016..22.450 rows=100000 loops=1)
+                                  Filter: ((criado_em >= '2025-12-23 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-12-23 03:00:00+00'::timestamp with time zone))
+                                  Buffers: shared hit=1848
+                            ->  Hash  (cost=10.42..10.42 rows=521 width=36) (actual time=3.571..3.572 rows=521 loops=1)
+                                  Buckets: 1024  Batches: 1  Memory Usage: 36kB
+                                  Buffers: shared hit=47 read=3
+                                  ->  CTE Scan on b  (cost=0.00..10.42 rows=521 width=36) (actual time=0.063..3.427 rows=521 loops=1)
+                                        Buffers: shared hit=47 read=3
+                      ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                            One-Time Filter: false
+                ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                      One-Time Filter: false
+          ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                One-Time Filter: false
+  ->  Sort  (cost=11302.42..11552.37 rows=99980 width=200) (actual time=281.512..287.886 rows=100000 loops=1)
+        Sort Key: d.criado_em DESC NULLS LAST, d.protocolo DESC
+        Sort Method: quicksort  Memory: 9798kB
+        Buffers: shared hit=25532 read=3
+        ->  Nested Loop Left Join  (cost=0.00..2999.40 rows=99980 width=200) (actual time=3.608..254.159 rows=100000 loops=1)
+              Join Filter: false
+              Buffers: shared hit=25526 read=3
+              ->  CTE Scan on d  (cost=0.00..1999.60 rows=99980 width=64) (actual time=3.607..231.137 rows=100000 loops=1)
+                    Buffers: shared hit=25526 read=3
+              ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                    One-Time Filter: false
+
+LOG:  duration: 309.894 ms  plan:
+Consulta: with b as materialized ( select ba.id, app.sem_acento(ba.nome) as chave from public.bairros ba ), exp as materialized ( select e.problema_id, max(e.criado_em) a
+WindowAgg  (cost=70189.80..73439.12 rows=99980 width=209) (actual time=265.864..294.562 rows=100000 loops=1)
+  Buffers: shared hit=25040
+  CTE b
+    ->  Seq Scan on bairros ba  (cost=0.00..158.46 rows=521 width=36) (actual time=0.041..2.702 rows=521 loops=1)
+          Buffers: shared hit=25
+  CTE exp
+    ->  HashAggregate  (cost=0.00..0.01 rows=1 width=24) (never executed)
+          Group Key: problema_id
+          ->  Result  (cost=0.00..0.00 rows=0 width=0) (never executed)
+                One-Time Filter: false
+  CTE ap
+    ->  GroupAggregate  (cost=0.01..0.03 rows=1 width=24) (never executed)
+          Group Key: problema_id
+          ->  Sort  (cost=0.01..0.02 rows=0 width=0) (never executed)
+                Sort Key: problema_id, usuario_id
+                ->  Result  (cost=0.00..0.00 rows=0 width=0) (never executed)
+                      One-Time Filter: false
+  CTE d
+    ->  Nested Loop Left Join  (cost=16.93..58728.86 rows=99980 width=132) (actual time=3.024..180.378 rows=100000 loops=1)
+          Join Filter: false
+          Buffers: shared hit=25040
+          ->  Nested Loop Left Join  (cost=16.93..6739.26 rows=99980 width=88) (actual time=3.021..76.103 rows=100000 loops=1)
+                Join Filter: false
+                Buffers: shared hit=1873
+                ->  Nested Loop Left Join  (cost=16.93..5739.46 rows=99980 width=88) (actual time=3.019..58.711 rows=100000 loops=1)
+                      Join Filter: false
+                      Buffers: shared hit=1873
+                      ->  Hash Left Join  (cost=16.93..4739.66 rows=99980 width=88) (actual time=3.017..41.407 rows=100000 loops=1)
+                            Hash Cond: (pr.bairro_id = b.id)
+                            Buffers: shared hit=1873
+                            ->  Seq Scan on problemas pr  (cost=0.00..3348.00 rows=99980 width=60) (actual time=0.006..19.965 rows=100000 loops=1)
+                                  Filter: ((criado_em >= '2025-12-23 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-12-23 03:00:00+00'::timestamp with time zone))
+                                  Buffers: shared hit=1848
+                            ->  Hash  (cost=10.42..10.42 rows=521 width=36) (actual time=3.006..3.007 rows=521 loops=1)
+                                  Buckets: 1024  Batches: 1  Memory Usage: 36kB
+                                  Buffers: shared hit=25
+                                  ->  CTE Scan on b  (cost=0.00..10.42 rows=521 width=36) (actual time=0.042..2.877 rows=521 loops=1)
+                                        Buffers: shared hit=25
+                      ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                            One-Time Filter: false
+                ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                      One-Time Filter: false
+          ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                One-Time Filter: false
+  ->  Sort  (cost=11302.42..11552.37 rows=99980 width=200) (actual time=265.843..272.178 rows=100000 loops=1)
+        Sort Key: d.criado_em DESC NULLS LAST, d.protocolo DESC
+        Sort Method: quicksort  Memory: 9798kB
+        Buffers: shared hit=25040
+        ->  Nested Loop Left Join  (cost=0.00..2999.40 rows=99980 width=200) (actual time=3.027..239.541 rows=100000 loops=1)
+              Join Filter: false
+              Buffers: shared hit=25040
+              ->  CTE Scan on d  (cost=0.00..1999.60 rows=99980 width=64) (actual time=3.025..216.274 rows=100000 loops=1)
+                    Buffers: shared hit=25040
+              ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=100000)
+                    One-Time Filter: false
+
+LOG:  duration: 185.503 ms  plan:
+Consulta: with s as materialized (select * from app.sinais_pendentes()), citadas as materialized ( select s.sinal_id, s.usuario_id, s.regra, s.criado_em, pr.id as problem
+Append  (cost=4456.93..46378.94 rows=29739 width=203) (actual time=0.787..181.800 rows=9000 loops=1)
+  Buffers: shared hit=25940 read=3338
+  CTE s
+    ->  Hash Join  (cost=487.06..813.67 rows=2479 width=133) (actual time=3.519..9.236 rows=2500 loops=1)
+          Hash Cond: (pf.id = s_1.usuario_id)
+          Join Filter: ((pf.liberada_em IS NULL) OR (s_1.criado_em > pf.liberada_em))
+          Buffers: shared hit=131 read=218
+          ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=11898 width=25) (actual time=0.009..2.220 rows=11898 loops=1)
+                Filter: ((NOT excluido) AND (NOT banido))
+                Rows Removed by Filter: 102
+                Buffers: shared hit=131
+          ->  Hash  (cost=455.81..455.81 rows=2500 width=132) (actual time=3.497..3.505 rows=2500 loops=1)
+                Buckets: 4096  Batches: 1  Memory Usage: 627kB
+                Buffers: shared read=218
+                ->  Hash Anti Join  (cost=179.50..455.81 rows=2500 width=132) (actual time=1.243..2.875 rows=2500 loops=1)
+                      Hash Cond: (s_1.id = v.sinal_id)
+                      Buffers: shared read=218
+                      ->  Seq Scan on sinais_suspeita s_1  (cost=0.00..226.00 rows=7500 width=132) (actual time=0.007..0.756 rows=7500 loops=1)
+                            Buffers: shared read=151
+                      ->  Hash  (cost=117.00..117.00 rows=5000 width=16) (actual time=1.202..1.204 rows=5000 loops=1)
+                            Buckets: 8192  Batches: 1  Memory Usage: 299kB
+                            Buffers: shared read=67
+                            ->  Seq Scan on sinais_revisao v  (cost=0.00..117.00 rows=5000 width=16) (actual time=0.011..0.530 rows=5000 loops=1)
+                                  Buffers: shared read=67
+  CTE citadas
+    ->  Nested Loop  (cost=0.68..1214.16 rows=24790 width=96) (actual time=4.336..116.840 rows=3000 loops=1)
+          Buffers: shared hit=7611 read=261
+          ->  Nested Loop  (cost=0.25..545.63 rows=24790 width=96) (actual time=4.299..109.537 rows=3000 loops=1)
+                Buffers: shared hit=3125 read=246
+                ->  CTE Scan on s s_2  (cost=0.00..49.58 rows=2479 width=104) (actual time=3.521..11.235 rows=2500 loops=1)
+                      Buffers: shared hit=131 read=218
+                ->  Function Scan on unnest u  (cost=0.25..0.35 rows=10 width=24) (actual time=0.039..0.039 rows=1 loops=2500)
+                      Buffers: shared hit=2994 read=28
+          ->  Memoize  (cost=0.43..4.45 rows=1 width=16) (actual time=0.002..0.002 rows=1 loops=3000)
+                Cache Key: u.id
+                Cache Mode: logical
+                Hits: 1500  Misses: 1500  Evictions: 0  Overflows: 0  Memory Usage: 188kB
+                Buffers: shared hit=4486 read=15
+                ->  Index Only Scan using problemas_pkey on problemas pr_1  (cost=0.42..4.44 rows=1 width=16) (actual time=0.003..0.003 rows=1 loops=1500)
+                      Index Cond: (id = u.id)
+                      Heap Fetches: 0
+                      Buffers: shared hit=4486 read=15
+  CTE citada
+    ->  Unique  (cost=2305.16..2429.11 rows=21961 width=64) (actual time=1.132..1.844 rows=1000 loops=1)
+          ->  Sort  (cost=2305.16..2367.13 rows=24790 width=64) (actual time=1.131..1.490 rows=3000 loops=1)
+                Sort Key: c_1.usuario_id, c_1.criado_em DESC, c_1.sinal_id, c_1.o
+                Sort Method: quicksort  Memory: 331kB
+                ->  CTE Scan on citadas c_1  (cost=0.00..495.80 rows=24790 width=64) (actual time=0.001..0.339 rows=3000 loops=1)
+  ->  Seq Scan on problemas pr  (cost=0.00..4874.90 rows=1537 width=183) (actual time=0.786..9.101 rows=3000 loops=1)
+        Filter: (em_analise AND COALESCE((((status = 'pendente'::status_problema) AND (analise_motivo = 'publicacao'::text)) OR ((status = 'pendente'::status_problema) AND (analise_motivo = 'resolucao'::text)) OR ((status = 'aberto'::status…
+        Rows Removed by Filter: 97000
+        Buffers: shared hit=1848
+  ->  Nested Loop  (cost=103.42..25550.50 rows=3000 width=204) (actual time=0.911..16.803 rows=3000 loops=1)
+        Buffers: shared hit=11371 read=687
+        ->  HashAggregate  (cost=103.00..133.00 rows=3000 width=24) (actual time=0.880..1.553 rows=3000 loops=1)
+              Group Key: x.relato_id
+              Batches: 1  Memory Usage: 369kB
+              Buffers: shared hit=58
+              ->  Seq Scan on denuncias x  (cost=0.00..88.00 rows=3000 width=24) (actual time=0.015..0.334 rows=3000 loops=1)
+                    Filter: (decisao IS NULL)
+                    Buffers: shared hit=58
+        ->  Limit  (cost=0.42..8.44 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=3000)
+              Buffers: shared hit=11313 read=687
+              ->  Index Scan using relatos_pkey on relatos x_1  (cost=0.42..8.44 rows=1 width=32) (actual time=0.004..0.004 rows=1 loops=3000)
+                    Index Cond: (id = x.relato_id)
+                    Filter: (NOT oculto)
+                    Buffers: shared hit=11313 read=687
+  ->  GroupAggregate  (cost=2305.16..3172.81 rows=24790 width=204) (actual time=119.784..121.188 rows=1500 loops=1)
+        Group Key: c.problema_id
+        Buffers: shared hit=7611 read=261
+        ->  Sort  (cost=2305.16..2367.13 rows=24790 width=72) (actual time=119.773..119.967 rows=3000 loops=1)
+              Sort Key: c.problema_id, c.criado_em DESC, c.sinal_id
+              Sort Method: quicksort  Memory: 307kB
+              Buffers: shared hit=7611 read=261
+              ->  CTE Scan on citadas c  (cost=0.00..495.80 rows=24790 width=72) (actual time=4.341..118.537 rows=3000 loops=1)
+                    Buffers: shared hit=7611 read=261
+  ->  Merge Right Join  (cost=73.93..8175.10 rows=412 width=204) (actual time=2.188..33.874 rows=1500 loops=1)
+        Merge Cond: (ci.usuario_id = s.usuario_id)
+        Buffers: shared hit=5110 read=2390
+        ->  CTE Scan on citada ci  (cost=0.00..439.22 rows=21961 width=32) (actual time=1.134..2.165 rows=1000 loops=1)
+        ->  GroupAggregate  (cost=73.93..186.25 rows=412 width=56) (actual time=0.993..10.664 rows=1500 loops=1)
+              Group Key: s.usuario_id
+              ->  Sort  (cost=73.93..74.97 rows=417 width=72) (actual time=0.891..1.161 rows=1500 loops=1)
+                    Sort Key: s.usuario_id, s.criado_em DESC, s.sinal_id
+                    Sort Method: quicksort  Memory: 154kB
+                    ->  CTE Scan on s  (cost=0.00..55.78 rows=417 width=72) (actual time=0.003..0.586 rows=1500 loops=1)
+                          Filter: (em_observacao OR (regra = 'deslocamento'::text))
+                          Rows Removed by Filter: 1000
+        SubPlan 4
+          ->  Limit  (cost=4.90..8.91 rows=1 width=32) (actual time=0.013..0.013 rows=1 loops=1500)
+                Buffers: shared hit=5110 read=2390
+                ->  Incremental Sort  (cost=4.90..41.01 rows=9 width=32) (actual time=0.012..0.012 rows=1 loops=1500)
+                      Sort Key: r.criado_em DESC, r.ordem DESC
+                      Presorted Key: r.criado_em
+                      Full-sort Groups: 1500  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                      Buffers: shared hit=5110 read=2390
+                      ->  Index Scan Backward using relatos_usuario_criado_em on relatos r  (cost=0.42..40.60 rows=9 width=32) (actual time=0.009..0.012 rows=2 loops=1500)
+                            Index Cond: ((usuario_id = s.usuario_id) AND (criado_em <= (max(s.criado_em))))
+                            Buffers: shared hit=5110 read=2390
+        SubPlan 5
+          ->  Limit  (cost=5.45..9.26 rows=1 width=24) (never executed)
+                ->  Incremental Sort  (cost=5.45..20.68 rows=4 width=24) (never executed)
+                      Sort Key: c_2.criado_em DESC, c_2.problema_id
+                      Presorted Key: c_2.criado_em
+                      ->  Index Scan Backward using confirmacoes_resolucao_usuario_criado_idx on confirmacoes_resolucao c_2  (cost=0.42..20.50 rows=4 width=24) (never executed)
+                            Index Cond: ((usuario_id = s.usuario_id) AND (criado_em <= (max(s.criado_em))))
+
+
+====================================================================================================
+Ocorrências · 30 dias, busca por texto (admin_ocorrencias_listar)
+====================================================================================================
+LOG:  duration: 402.624 ms  plan:
+Consulta: select public.admin_ocorrencias_listar(p_filtros => '{"de":"2026-11-23","ate":"2026-12-22","busca":"número 12"}'::jsonb, p_ordem => 'registro', p_dir => -1, p_p
+Result  (cost=0.00..0.26 rows=1 width=32) (actual time=402.517..402.517 rows=1 loops=1)
+  Buffers: shared hit=88676 read=2713
+
+LOG:  duration: 392.643 ms  plan:
+Consulta: ( with l as materialized (select * from app.admin_lista_posicoes(v_f, v_membro, p_ordem, p_dir)), -- a duração, os apoios, a foto e o acompanhamento só das linh
+Result  (cost=349.82..349.83 rows=1 width=32) (actual time=392.627..392.638 rows=1 loops=1)
+  Buffers: shared hit=86733 read=2712
+  InitPlan 9
+    ->  Aggregate  (cost=349.81..349.82 rows=1 width=32) (actual time=392.625..392.636 rows=1 loops=1)
+          Buffers: shared hit=86733 read=2712
+          CTE l
+            ->  Function Scan on admin_lista_posicoes  (cost=0.25..10.25 rows=1000 width=56) (actual time=187.207..187.271 rows=909 loops=1)
+                  Buffers: shared hit=55672 read=783
+          CTE g
+            ->  Nested Loop Left Join  (cost=0.84..202.97 rows=5 width=84) (actual time=0.063..1.135 rows=50 loops=1)
+                  Buffers: shared hit=388 read=12
+                  ->  Nested Loop  (cost=0.42..67.28 rows=5 width=116) (actual time=0.019..0.434 rows=50 loops=1)
+                        Buffers: shared hit=200
+                        ->  CTE Scan on l  (cost=0.00..25.00 rows=5 width=56) (actual time=0.002..0.072 rows=50 loops=1)
+                              Filter: ((posicao > '0'::bigint) AND (posicao <= '50'::bigint))
+                              Rows Removed by Filter: 859
+                        ->  Index Scan using problemas_pkey on problemas x  (cost=0.42..8.44 rows=1 width=154) (actual time=0.006..0.007 rows=1 loops=50)
+                              Index Cond: (id = l.problema_id)
+                              Buffers: shared hit=200
+                  ->  Memoize  (cost=0.43..8.45 rows=1 width=36) (actual time=0.010..0.010 rows=1 loops=50)
+                        Cache Key: x.id, x.ciclo_atual
+                        Cache Mode: logical
+                        Hits: 0  Misses: 50  Evictions: 0  Overflows: 0  Memory Usage: 8kB
+                        Buffers: shared hit=188 read=12
+                        ->  Index Scan using ciclos_pkey on ciclos c  (cost=0.42..8.44 rows=1 width=36) (actual time=0.009..0.009 rows=1 loops=50)
+                              Index Cond: ((problema_id = x.id) AND (numero = x.ciclo_atual))
+                              Buffers: shared hit=188 read=12
+                  SubPlan 2
+                    ->  Aggregate  (cost=24.03..24.04 rows=1 width=8) (never executed)
+                          ->  Bitmap Heap Scan on eventos e  (cost=4.46..24.03 rows=1 width=8) (never executed)
+                                Recheck Cond: (problema_id = x.id)
+                                Filter: (tipo = 'expirado'::text)
+                                ->  Bitmap Index Scan on eventos_problema  (cost=0.00..4.46 rows=5 width=0) (never executed)
+                                      Index Cond: (problema_id = x.id)
+          CTE sinal
+            ->  Unique  (cost=20.15..20.27 rows=25 width=92) (actual time=190.907..190.916 rows=24 loops=1)
+                  Buffers: shared hit=28452 read=1874
+                  ->  Sort  (cost=20.15..20.21 rows=25 width=92) (actual time=190.906..190.910 rows=25 loops=1)
+                        Sort Key: i.problema_id, i.prioridade, i.data_fila DESC, i.item
+                        Sort Method: quicksort  Memory: 28kB
+                        Buffers: shared hit=28452 read=1874
+                        ->  Hash Semi Join  (cost=0.41..19.57 rows=25 width=92) (actual time=189.737..190.855 rows=25 loops=1)
+                              Hash Cond: (i.problema_id = g.problema_id)
+                              Buffers: shared hit=28446 read=1874
+                              ->  Function Scan on fila_itens i  (cost=0.25..10.25 rows=1000 width=92) (actual time=187.663..188.122 rows=9000 loops=1)
+                                    Buffers: shared hit=28058 read=1862
+                              ->  Hash  (cost=0.10..0.10 rows=5 width=16) (actual time=1.393..1.394 rows=50 loops=1)
+                                    Buckets: 1024  Batches: 1  Memory Usage: 11kB
+                                    Buffers: shared hit=388 read=12
+                                    ->  CTE Scan on g  (cost=0.00..0.10 rows=5 width=16) (actual time=0.066..1.373 rows=50 loops=1)
+                                          Buffers: shared hit=388 read=12
+          InitPlan 8
+            ->  Aggregate  (cost=66.31..66.32 rows=1 width=32) (actual time=204.846..204.848 rows=1 loops=1)
+                  Buffers: shared hit=31061 read=1929
+                  ->  Sort  (cost=0.85..0.87 rows=5 width=132) (actual time=190.973..190.989 rows=50 loops=1)
+                        Sort Key: g_1.posicao
+                        Sort Method: quicksort  Memory: 30kB
+                        Buffers: shared hit=28452 read=1874
+                        ->  Merge Right Join  (cost=0.16..0.80 rows=5 width=132) (actual time=190.933..190.956 rows=50 loops=1)
+                              Merge Cond: (s.problema_id = g_1.problema_id)
+                              Buffers: shared hit=28452 read=1874
+                              ->  CTE Scan on sinal s  (cost=0.00..0.50 rows=25 width=48) (actual time=190.910..190.918 rows=24 loops=1)
+                                    Buffers: shared hit=28452 read=1874
+                              ->  Sort  (cost=0.16..0.17 rows=5 width=84) (actual time=0.020..0.022 rows=50 loops=1)
+                                    Sort Key: g_1.problema_id
+                                    Sort Method: quicksort  Memory: 28kB
+                                    ->  CTE Scan on g g_1  (cost=0.00..0.10 rows=5 width=84) (actual time=0.001..0.007 rows=50 loops=1)
+                  SubPlan 5
+                    ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..8.29 rows=1 width=17) (actual time=0.002..0.002 rows=1 loops=50)
+                          Index Cond: (id = g_1.bairro_id)
+                          Buffers: shared hit=150
+                  SubPlan 6
+                    ->  Index Only Scan using admin_acompanhamentos_pkey on admin_acompanhamentos a  (cost=0.27..4.29 rows=1 width=0) (actual time=0.002..0.002 rows=0 loops=50)
+                          Index Cond: ((membro_id = '<id>'::uuid) AND (problema_id = g_1.problema_id))
+                          Heap Fetches: 0
+                          Buffers: shared hit=100
+          ->  CTE Scan on l l_1  (cost=0.00..20.00 rows=1000 width=40) (actual time=187.209..187.438 rows=909 loops=1)
+                Buffers: shared hit=55672 read=783
+
+LOG:  duration: 183.990 ms  plan:
+Consulta: with s as materialized (select * from app.sinais_pendentes()), citadas as materialized ( select s.sinal_id, s.usuario_id, s.regra, s.criado_em, pr.id as problem
+Append  (cost=4456.93..46378.94 rows=29739 width=203) (actual time=0.800..180.170 rows=9000 loops=1)
+  Buffers: shared hit=27441 read=1837
+  CTE s
+    ->  Hash Join  (cost=487.06..813.67 rows=2479 width=133) (actual time=3.426..9.307 rows=2500 loops=1)
+          Hash Cond: (pf.id = s_1.usuario_id)
+          Join Filter: ((pf.liberada_em IS NULL) OR (s_1.criado_em > pf.liberada_em))
+          Buffers: shared hit=131 read=218
+          ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=11898 width=25) (actual time=0.009..2.349 rows=11898 loops=1)
+                Filter: ((NOT excluido) AND (NOT banido))
+                Rows Removed by Filter: 102
+                Buffers: shared hit=131
+          ->  Hash  (cost=455.81..455.81 rows=2500 width=132) (actual time=3.353..3.357 rows=2500 loops=1)
+                Buckets: 4096  Batches: 1  Memory Usage: 627kB
+                Buffers: shared read=218
+                ->  Hash Anti Join  (cost=179.50..455.81 rows=2500 width=132) (actual time=1.125..2.720 rows=2500 loops=1)
+                      Hash Cond: (s_1.id = v.sinal_id)
+                      Buffers: shared read=218
+                      ->  Seq Scan on sinais_suspeita s_1  (cost=0.00..226.00 rows=7500 width=132) (actual time=0.008..0.722 rows=7500 loops=1)
+                            Buffers: shared read=151
+                      ->  Hash  (cost=117.00..117.00 rows=5000 width=16) (actual time=1.072..1.074 rows=5000 loops=1)
+                            Buckets: 8192  Batches: 1  Memory Usage: 299kB
+                            Buffers: shared read=67
+                            ->  Seq Scan on sinais_revisao v  (cost=0.00..117.00 rows=5000 width=16) (actual time=0.007..0.464 rows=5000 loops=1)
+                                  Buffers: shared read=67
+  CTE citadas
+    ->  Nested Loop  (cost=0.68..1214.16 rows=24790 width=96) (actual time=4.237..117.958 rows=3000 loops=1)
+          Buffers: shared hit=7648 read=224
+          ->  Nested Loop  (cost=0.25..545.63 rows=24790 width=96) (actual time=4.205..111.065 rows=3000 loops=1)
+                Buffers: shared hit=3151 read=220
+                ->  CTE Scan on s s_2  (cost=0.00..49.58 rows=2479 width=104) (actual time=3.430..11.354 rows=2500 loops=1)
+                      Buffers: shared hit=131 read=218
+                ->  Function Scan on unnest u  (cost=0.25..0.35 rows=10 width=24) (actual time=0.039..0.039 rows=1 loops=2500)
+                      Buffers: shared hit=3020 read=2
+          ->  Memoize  (cost=0.43..4.45 rows=1 width=16) (actual time=0.002..0.002 rows=1 loops=3000)
+                Cache Key: u.id
+                Cache Mode: logical
+                Hits: 1500  Misses: 1500  Evictions: 0  Overflows: 0  Memory Usage: 188kB
+                Buffers: shared hit=4497 read=4
+                ->  Index Only Scan using problemas_pkey on problemas pr_1  (cost=0.42..4.44 rows=1 width=16) (actual time=0.003..0.003 rows=1 loops=1500)
+                      Index Cond: (id = u.id)
+                      Heap Fetches: 0
+                      Buffers: shared hit=4497 read=4
+  CTE citada
+    ->  Unique  (cost=2305.16..2429.11 rows=21961 width=64) (actual time=1.240..1.862 rows=1000 loops=1)
+          ->  Sort  (cost=2305.16..2367.13 rows=24790 width=64) (actual time=1.239..1.521 rows=3000 loops=1)
+                Sort Key: c_1.usuario_id, c_1.criado_em DESC, c_1.sinal_id, c_1.o
+                Sort Method: quicksort  Memory: 331kB
+                ->  CTE Scan on citadas c_1  (cost=0.00..495.80 rows=24790 width=64) (actual time=0.002..0.384 rows=3000 loops=1)
+  ->  Seq Scan on problemas pr  (cost=0.00..4874.90 rows=1537 width=183) (actual time=0.800..9.613 rows=3000 loops=1)
+        Filter: (em_analise AND COALESCE((((status = 'pendente'::status_problema) AND (analise_motivo = 'publicacao'::text)) OR ((status = 'pendente'::status_problema) AND (analise_motivo = 'resolucao'::text)) OR ((status = 'aberto'::status…
+        Rows Removed by Filter: 97000
+        Buffers: shared hit=1848
+  ->  Nested Loop  (cost=103.42..25550.50 rows=3000 width=204) (actual time=1.155..23.496 rows=3000 loops=1)
+        Buffers: shared hit=10749 read=1309
+        ->  HashAggregate  (cost=103.00..133.00 rows=3000 width=24) (actual time=1.119..1.916 rows=3000 loops=1)
+              Group Key: x.relato_id
+              Batches: 1  Memory Usage: 369kB
+              Buffers: shared hit=58
+              ->  Seq Scan on denuncias x  (cost=0.00..88.00 rows=3000 width=24) (actual time=0.017..0.436 rows=3000 loops=1)
+                    Filter: (decisao IS NULL)
+                    Buffers: shared hit=58
+        ->  Limit  (cost=0.42..8.44 rows=1 width=32) (actual time=0.007..0.007 rows=1 loops=3000)
+              Buffers: shared hit=10691 read=1309
+              ->  Index Scan using relatos_pkey on relatos x_1  (cost=0.42..8.44 rows=1 width=32) (actual time=0.006..0.006 rows=1 loops=3000)
+                    Index Cond: (id = x.relato_id)
+                    Filter: (NOT oculto)
+                    Buffers: shared hit=10691 read=1309
+  ->  GroupAggregate  (cost=2305.16..3172.81 rows=24790 width=204) (actual time=121.073..122.481 rows=1500 loops=1)
+        Group Key: c.problema_id
+        Buffers: shared hit=7648 read=224
+        ->  Sort  (cost=2305.16..2367.13 rows=24790 width=72) (actual time=121.063..121.237 rows=3000 loops=1)
+              Sort Key: c.problema_id, c.criado_em DESC, c.sinal_id
+              Sort Method: quicksort  Memory: 307kB
+              Buffers: shared hit=7648 read=224
+              ->  CTE Scan on citadas c  (cost=0.00..495.80 rows=24790 width=72) (actual time=4.240..119.848 rows=3000 loops=1)
+                    Buffers: shared hit=7648 read=224
+  ->  Merge Right Join  (cost=73.93..8175.10 rows=412 width=204) (actual time=2.165..23.764 rows=1500 loops=1)
+        Merge Cond: (ci.usuario_id = s.usuario_id)
+        Buffers: shared hit=7196 read=304
+        ->  CTE Scan on citada ci  (cost=0.00..439.22 rows=21961 width=32) (actual time=1.242..2.114 rows=1000 loops=1)
+        ->  GroupAggregate  (cost=73.93..186.25 rows=412 width=56) (actual time=0.861..9.503 rows=1500 loops=1)
+              Group Key: s.usuario_id
+              ->  Sort  (cost=73.93..74.97 rows=417 width=72) (actual time=0.762..0.982 rows=1500 loops=1)
+                    Sort Key: s.usuario_id, s.criado_em DESC, s.sinal_id
+                    Sort Method: quicksort  Memory: 154kB
+                    ->  CTE Scan on s  (cost=0.00..55.78 rows=417 width=72) (actual time=0.003..0.458 rows=1500 loops=1)
+                          Filter: (em_observacao OR (regra = 'deslocamento'::text))
+                          Rows Removed by Filter: 1000
+        SubPlan 4
+          ->  Limit  (cost=4.90..8.91 rows=1 width=32) (actual time=0.007..0.007 rows=1 loops=1500)
+                Buffers: shared hit=7196 read=304
+                ->  Incremental Sort  (cost=4.90..41.01 rows=9 width=32) (actual time=0.007..0.007 rows=1 loops=1500)
+                      Sort Key: r.criado_em DESC, r.ordem DESC
+                      Presorted Key: r.criado_em
+                      Full-sort Groups: 1500  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                      Buffers: shared hit=7196 read=304
+                      ->  Index Scan Backward using relatos_usuario_criado_em on relatos r  (cost=0.42..40.60 rows=9 width=32) (actual time=0.005..0.006 rows=2 loops=1500)
+                            Index Cond: ((usuario_id = s.usuario_id) AND (criado_em <= (max(s.criado_em))))
+                            Buffers: shared hit=7196 read=304
+        SubPlan 5
+          ->  Limit  (cost=5.45..9.26 rows=1 width=24) (never executed)
+                ->  Incremental Sort  (cost=5.45..20.68 rows=4 width=24) (never executed)
+                      Sort Key: c_2.criado_em DESC, c_2.problema_id
+                      Presorted Key: c_2.criado_em
+                      ->  Index Scan Backward using confirmacoes_resolucao_usuario_criado_idx on confirmacoes_resolucao c_2  (cost=0.42..20.50 rows=4 width=24) (never executed)
+                            Index Cond: ((usuario_id = s.usuario_id) AND (criado_em <= (max(s.criado_em))))
+
+LOG:  duration: 182.209 ms  plan:
+Consulta: with b as materialized ( select ba.id, app.sem_acento(ba.nome) as chave from public.bairros ba ), exp as materialized ( select e.problema_id, max(e.criado_em) a
+WindowAgg  (cost=168563.42..168720.07 rows=4821 width=209) (actual time=181.831..182.070 rows=909 loops=1)
+  Buffers: shared hit=54939 read=783
+  CTE b
+    ->  Seq Scan on bairros ba  (cost=0.00..158.46 rows=521 width=36) (actual time=0.146..3.496 rows=521 loops=1)
+          Buffers: shared hit=50
+  CTE exp
+    ->  HashAggregate  (cost=0.00..0.01 rows=1 width=24) (never executed)
+          Group Key: problema_id
+          ->  Result  (cost=0.00..0.00 rows=0 width=0) (never executed)
+                One-Time Filter: false
+  CTE ap
+    ->  GroupAggregate  (cost=0.01..0.03 rows=1 width=24) (never executed)
+          Group Key: problema_id
+          ->  Sort  (cost=0.01..0.02 rows=0 width=0) (never executed)
+                Sort Key: problema_id, usuario_id
+                ->  Result  (cost=0.00..0.00 rows=0 width=0) (never executed)
+                      One-Time Filter: false
+  CTE d
+    ->  Nested Loop Left Join  (cost=16.93..8704.19 rows=9642 width=132) (actual time=4.698..24.792 rows=9702 loops=1)
+          Join Filter: false
+          Buffers: shared hit=1898
+          ->  Nested Loop Left Join  (cost=16.93..3690.35 rows=9642 width=88) (actual time=4.696..21.932 rows=9702 loops=1)
+                Join Filter: false
+                Buffers: shared hit=1898
+                ->  Nested Loop Left Join  (cost=16.93..3593.93 rows=9642 width=88) (actual time=4.695..19.923 rows=9702 loops=1)
+                      Join Filter: false
+                      Buffers: shared hit=1898
+                      ->  Hash Left Join  (cost=16.93..3497.51 rows=9642 width=88) (actual time=4.693..17.605 rows=9702 loops=1)
+                            Hash Cond: (pr.bairro_id = b.id)
+                            Buffers: shared hit=1898
+                            ->  Seq Scan on problemas pr  (cost=0.00..3348.00 rows=9642 width=60) (actual time=0.880..10.788 rows=9702 loops=1)
+                                  Filter: ((criado_em >= '2026-11-23 03:00:00+00'::timestamp with time zone) AND (criado_em < '2026-12-23 03:00:00+00'::timestamp with time zone))
+                                  Rows Removed by Filter: 90298
+                                  Buffers: shared hit=1848
+                            ->  Hash  (cost=10.42..10.42 rows=521 width=36) (actual time=3.783..3.784 rows=521 loops=1)
+                                  Buckets: 1024  Batches: 1  Memory Usage: 36kB
+                                  Buffers: shared hit=50
+                                  ->  CTE Scan on b  (cost=0.00..10.42 rows=521 width=36) (actual time=0.148..3.666 rows=521 loops=1)
+                                        Buffers: shared hit=50
+                      ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=9702)
+                            One-Time Filter: false
+                ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=9702)
+                      One-Time Filter: false
+          ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=9702)
+                One-Time Filter: false
+  ->  Sort  (cost=159700.71..159712.76 rows=4821 width=200) (actual time=181.824..181.865 rows=909 loops=1)
+        Sort Key: d.criado_em DESC NULLS LAST, d.protocolo DESC
+        Sort Method: quicksort  Memory: 85kB
+        Buffers: shared hit=54939 read=783
+        ->  Nested Loop Left Join  (cost=0.00..159405.78 rows=4821 width=200) (actual time=25.171..181.294 rows=909 loops=1)
+              Join Filter: false
+              Buffers: shared hit=54933 read=783
+              ->  CTE Scan on d  (cost=0.00..159357.57 rows=4821 width=64) (actual time=25.169..180.848 rows=909 loops=1)
+                    Filter: ((chave ~ '[nñ][uúùûü]m[eéèêë]r[oóòôõö] 12'::text) OR EXISTS(SubPlan 5))
+                    Rows Removed by Filter: 8793
+                    Buffers: shared hit=54933 read=783
+                    SubPlan 5
+                      ->  Index Scan using relatos_problema_id_ciclo_usuario_id_key on relatos re  (cost=0.42..16.50 rows=1 width=4) (actual time=0.014..0.014 rows=0 loops=9702)
+                            Index Cond: (problema_id = d.problema_id)
+                            Filter: ((NOT oculto) AND (lower(CASE WHEN (descricao ~ '[^\u0001-\u02ff]'::text) THEN NORMALIZE(descricao, NFC) ELSE descricao END) ~ '[nñ][uúùûü]m[eéèêë]r[oóòôõö] 12'::text))
+                            Rows Removed by Filter: 3
+                            Buffers: shared hit=53035 read=783
+              ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.000..0.000 rows=0 loops=909)
+                    One-Time Filter: false
+
+
+====================================================================================================
+Moderação · fila, última página (admin_fila_listar)
+====================================================================================================
+LOG:  duration: 483.133 ms  plan:
+Consulta: select public.admin_fila_listar(p_filtros => '{}'::jsonb, p_aba => 'pendentes', p_tipo => null, p_ordem => 'recentes', p_pagina => greatest(1, ceil((public.admi
+Result  (cost=0.00..0.53 rows=1 width=32) (actual time=483.095..483.096 rows=1 loops=1)
+  Buffers: shared hit=234365 read=835
+
+LOG:  duration: 251.798 ms  plan:
+Consulta: ( with f as materialized (select * from app.fila_filtrada(v_f)), o as ( select f.*, case when p_ordem = 'recentes' then row_number() over (order by f.data_fila
+Result  (cost=475.64..475.65 rows=1 width=32) (actual time=251.782..251.793 rows=1 loops=1)
+  Buffers: shared hit=116705 read=815
+  InitPlan 10
+    ->  Result  (cost=475.63..475.64 rows=1 width=32) (actual time=251.777..251.789 rows=1 loops=1)
+          Buffers: shared hit=116705 read=815
+          CTE f
+            ->  Function Scan on fila_filtrada  (cost=0.25..10.25 rows=1000 width=204) (actual time=233.125..233.634 rows=9000 loops=1)
+                  Buffers: shared hit=116533 read=809
+          CTE o
+            ->  WindowAgg  (cost=69.85..92.33 rows=1000 width=212) (actual time=239.188..242.825 rows=9000 loops=1)
+                  Buffers: shared hit=116542 read=809
+                  ->  Sort  (cost=69.83..72.33 rows=1000 width=204) (actual time=239.182..239.873 rows=9000 loops=1)
+                        Sort Key: f.data_fila DESC, f.prioridade, f.item
+                        Sort Method: quicksort  Memory: 1913kB
+                        Buffers: shared hit=116542 read=809
+                        ->  CTE Scan on f  (cost=0.00..20.00 rows=1000 width=204) (actual time=233.131..235.918 rows=9000 loops=1)
+                              Buffers: shared hit=116533 read=809
+          CTE g
+            ->  CTE Scan on o  (cost=0.00..25.00 rows=5 width=212) (actual time=239.196..246.499 rows=10 loops=1)
+                  Filter: ((pos > '0'::bigint) AND (pos <= '10'::bigint))
+                  Rows Removed by Filter: 8990
+                  Buffers: shared hit=116542 read=809
+          CTE d
+            ->  Function Scan on fila_deslocamentos x  (cost=0.38..10.38 rows=1000 width=48) (actual time=1.209..1.210 rows=0 loops=1)
+                  Buffers: shared hit=45 read=4
+                  InitPlan 4
+                    ->  Aggregate  (cost=0.12..0.13 rows=1 width=32) (actual time=0.004..0.004 rows=1 loops=1)
+                          ->  CTE Scan on g  (cost=0.00..0.11 rows=1 width=16) (actual time=0.002..0.002 rows=0 loops=1)
+                                Filter: (causa = 'deslocamento'::text)
+                                Rows Removed by Filter: 10
+          InitPlan 7
+            ->  Aggregate  (cost=275.14..275.15 rows=1 width=32) (actual time=248.678..248.683 rows=1 loops=1)
+                  Buffers: shared hit=116705 read=815
+                  ->  Sort  (cost=54.58..54.64 rows=25 width=275) (actual time=247.956..247.962 rows=10 loops=1)
+                        Sort Key: g_1.pos
+                        Sort Method: quicksort  Memory: 26kB
+                        Buffers: shared hit=116602 read=813
+                        ->  Hash Right Join  (cost=30.00..54.00 rows=25 width=275) (actual time=247.930..247.938 rows=10 loops=1)
+                              Hash Cond: (d.usuario_id = g_1.usuario_id)
+                              Buffers: shared hit=116599 read=813
+                              ->  CTE Scan on d  (cost=0.00..20.00 rows=1000 width=48) (actual time=1.210..1.210 rows=0 loops=1)
+                                    Buffers: shared hit=45 read=4
+                              ->  Hash  (cost=29.94..29.94 rows=5 width=227) (actual time=246.709..246.712 rows=10 loops=1)
+                                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                    Buffers: shared hit=116554 read=809
+                                    ->  Hash Right Join  (cost=0.16..29.94 rows=5 width=227) (actual time=246.701..246.705 rows=10 loops=1)
+                                          Hash Cond: (ac.problema_id = g_1.problema_id)
+                                          Join Filter: (g_1.causa = 'publicacao'::text)
+                                          Rows Removed by Join Filter: 1
+                                          Buffers: shared hit=116554 read=809
+                                          ->  Seq Scan on analise_causa ac  (cost=0.00..24.88 rows=1288 width=31) (actual time=0.014..0.079 rows=1288 loops=1)
+                                                Buffers: shared hit=12
+                                          ->  Hash  (cost=0.10..0.10 rows=5 width=212) (actual time=246.513..246.514 rows=10 loops=1)
+                                                Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                                Buffers: shared hit=116542 read=809
+                                                ->  CTE Scan on g g_1  (cost=0.00..0.10 rows=5 width=212) (actual time=239.198..246.504 rows=10 loops=1)
+                                                      Buffers: shared hit=116542 read=809
+                  SubPlan 6
+                    ->  Index Scan using perfis_pkey on perfis pf  (cost=0.29..8.30 rows=1 width=32) (actual time=0.000..0.000 rows=0 loops=10)
+                          Index Cond: (id = g_1.usuario_id)
+          InitPlan 8
+            ->  Aggregate  (cost=22.50..22.51 rows=1 width=8) (actual time=0.987..0.987 rows=1 loops=1)
+                  ->  CTE Scan on o o_1  (cost=0.00..20.00 rows=1000 width=0) (actual time=0.001..0.629 rows=9000 loops=1)
+          InitPlan 9
+            ->  Aggregate  (cost=40.00..40.01 rows=1 width=32) (actual time=2.071..2.071 rows=1 loops=1)
+                  ->  CTE Scan on f f_1  (cost=0.00..20.00 rows=1000 width=32) (actual time=0.001..0.962 rows=9000 loops=1)
+
+LOG:  duration: 228.896 ms  plan:
+Consulta: select i.* from app.fila_itens() i left join public.problemas pr on pr.id = i.problema_id left join public.bairros b on b.id = pr.bairro_id left join public.per
+Query Parameters: $1 = '{"busca": null, "conta": null, "bairro": null, "categoria": null, "protocolo": null}'
+Nested Loop Left Join  (cost=1.51..153.76 rows=1 width=204) (actual time=175.526..225.177 rows=9000 loops=1)
+  Join Filter: (i.causa = 'publicacao'::text)
+  Rows Removed by Join Filter: 54
+  Filter: ((($1 ->> 'busca'::text) IS NULL) OR (strpos(sem_acento(concat_ws(' · '::text, fila_causa_texto(i.causa), fila_causa_texto(ac.causa))), ($1 ->> 'busca'::text)) > 0) OR ((i.causa = 'deslocamento'::text) AND EXISTS(SubPlan 1)) OR (s…
+  Buffers: shared hit=115866 read=805
+  ->  Nested Loop Left Join  (cost=1.23..116.17 rows=1 width=233) (actual time=175.388..214.563 rows=9000 loops=1)
+        Buffers: shared hit=96543 read=786
+        ->  Nested Loop Left Join  (cost=0.94..107.87 rows=1 width=221) (actual time=175.382..209.998 rows=9000 loops=1)
+              Buffers: shared hit=92043 read=786
+              ->  Nested Loop Left Join  (cost=0.67..107.58 rows=1 width=208) (actual time=175.359..200.691 rows=9000 loops=1)
+                    Filter: (((($1 ->> 'bairro'::text) IS NULL) OR (pr.bairro_id = (($1 ->> 'bairro'::text))::integer)) AND ((($1 ->> 'categoria'::text) IS NULL) OR (pr.categoria = (($1 ->> 'categoria'::text))::categoria)) AND ((($1 ->> 'pr…
+                    Buffers: shared hit=65043 read=786
+                    ->  Function Scan on fila_itens i  (cost=0.25..22.75 rows=10 width=204) (actual time=175.321..177.042 rows=9000 loops=1)
+                          Filter: ((($1 ->> 'conta'::text) IS NULL) OR starts_with((usuario_id)::text, ($1 ->> 'conta'::text)))
+                          Buffers: shared hit=29044 read=785
+                    ->  Index Scan using problemas_pkey on problemas pr  (cost=0.42..8.44 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=9000)
+                          Index Cond: (id = i.problema_id)
+                          Buffers: shared hit=35999 read=1
+              ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..0.29 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=9000)
+                    Index Cond: (id = pr.bairro_id)
+                    Buffers: shared hit=27000
+        ->  Index Scan using perfis_pkey on perfis pf  (cost=0.29..8.30 rows=1 width=28) (actual time=0.000..0.000 rows=0 loops=9000)
+              Index Cond: (id = i.usuario_id)
+              Buffers: shared hit=4500
+  ->  Index Scan using analise_causa_pkey on analise_causa ac  (cost=0.28..6.29 rows=1 width=31) (actual time=0.001..0.001 rows=0 loops=9000)
+        Index Cond: (problema_id = i.problema_id)
+        Buffers: shared hit=19323 read=19
+  SubPlan 1
+    ->  Nested Loop Anti Join  (cost=0.85..21.43 rows=1 width=0) (never executed)
+          ->  Nested Loop  (cost=0.57..17.12 rows=1 width=16) (never executed)
+                Join Filter: ((pf_1.liberada_em IS NULL) OR (s.criado_em > pf_1.liberada_em))
+                ->  Index Scan using sinais_suspeita_usuario_idx on sinais_suspeita s  (cost=0.28..8.81 rows=1 width=40) (never executed)
+                      Index Cond: (usuario_id = i.usuario_id)
+                      Filter: (strpos(sem_acento(fila_causa_texto(regra)), ($1 ->> 'busca'::text)) > 0)
+                ->  Index Scan using perfis_pkey on perfis pf_1  (cost=0.29..8.30 rows=1 width=24) (never executed)
+                      Index Cond: (id = i.usuario_id)
+                      Filter: ((NOT excluido) AND (NOT banido))
+          ->  Index Only Scan using sinais_revisao_pkey on sinais_revisao v  (cost=0.28..4.30 rows=1 width=16) (never executed)
+                Index Cond: (sinal_id = s.id)
+                Heap Fetches: 0
+  SubPlan 3
+    ->  Index Scan using denuncias_abertas_idx on denuncias d  (cost=0.28..8.56 rows=1 width=0) (never executed)
+          Index Cond: (relato_id = (i.objeto_id)::uuid)
+          Filter: (strpos(sem_acento(NORMALIZE(motivo, NFC)), ($1 ->> 'busca'::text)) > 0)
+
+LOG:  duration: 221.265 ms  plan:
+Consulta: ( with f as materialized (select * from app.fila_filtrada(v_f)), o as ( select f.*, case when p_ordem = 'recentes' then row_number() over (order by f.data_fila
+Result  (cost=475.64..475.65 rows=1 width=32) (actual time=221.250..221.261 rows=1 loops=1)
+  Buffers: shared hit=116264
+  InitPlan 10
+    ->  Result  (cost=475.63..475.64 rows=1 width=32) (actual time=221.241..221.252 rows=1 loops=1)
+          Buffers: shared hit=116264
+          CTE f
+            ->  Function Scan on fila_filtrada  (cost=0.25..10.25 rows=1000 width=204) (actual time=204.280..204.717 rows=9000 loops=1)
+                  Buffers: shared hit=116158
+          CTE o
+            ->  WindowAgg  (cost=69.85..92.33 rows=1000 width=212) (actual time=209.121..212.755 rows=9000 loops=1)
+                  Buffers: shared hit=116158
+                  ->  Sort  (cost=69.83..72.33 rows=1000 width=204) (actual time=209.116..209.823 rows=9000 loops=1)
+                        Sort Key: f.data_fila DESC, f.prioridade, f.item
+                        Sort Method: quicksort  Memory: 1913kB
+                        Buffers: shared hit=116158
+                        ->  CTE Scan on f  (cost=0.00..20.00 rows=1000 width=204) (actual time=204.284..206.355 rows=9000 loops=1)
+                              Buffers: shared hit=116158
+          CTE g
+            ->  CTE Scan on o  (cost=0.00..25.00 rows=5 width=212) (actual time=216.458..216.467 rows=10 loops=1)
+                  Filter: ((pos > '8990'::bigint) AND (pos <= '9000'::bigint))
+                  Rows Removed by Filter: 8990
+                  Buffers: shared hit=116158
+          CTE d
+            ->  Function Scan on fila_deslocamentos x  (cost=0.38..10.38 rows=1000 width=48) (actual time=0.970..0.971 rows=0 loops=1)
+                  Buffers: shared hit=24
+                  InitPlan 4
+                    ->  Aggregate  (cost=0.12..0.13 rows=1 width=32) (actual time=0.004..0.005 rows=1 loops=1)
+                          ->  CTE Scan on g  (cost=0.00..0.11 rows=1 width=16) (actual time=0.002..0.003 rows=0 loops=1)
+                                Filter: (causa = 'deslocamento'::text)
+                                Rows Removed by Filter: 10
+          InitPlan 7
+            ->  Aggregate  (cost=275.14..275.15 rows=1 width=32) (actual time=218.327..218.332 rows=1 loops=1)
+                  Buffers: shared hit=116264
+                  ->  Sort  (cost=54.58..54.64 rows=25 width=275) (actual time=217.654..217.659 rows=10 loops=1)
+                        Sort Key: g_1.pos
+                        Sort Method: quicksort  Memory: 26kB
+                        Buffers: shared hit=116194
+                        ->  Hash Right Join  (cost=30.00..54.00 rows=25 width=275) (actual time=217.644..217.650 rows=10 loops=1)
+                              Hash Cond: (d.usuario_id = g_1.usuario_id)
+                              Buffers: shared hit=116194
+                              ->  CTE Scan on d  (cost=0.00..20.00 rows=1000 width=48) (actual time=0.971..0.971 rows=0 loops=1)
+                                    Buffers: shared hit=24
+                              ->  Hash  (cost=29.94..29.94 rows=5 width=227) (actual time=216.669..216.671 rows=10 loops=1)
+                                    Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                    Buffers: shared hit=116170
+                                    ->  Hash Right Join  (cost=0.16..29.94 rows=5 width=227) (actual time=216.662..216.666 rows=10 loops=1)
+                                          Hash Cond: (ac.problema_id = g_1.problema_id)
+                                          Join Filter: (g_1.causa = 'publicacao'::text)
+                                          Buffers: shared hit=116170
+                                          ->  Seq Scan on analise_causa ac  (cost=0.00..24.88 rows=1288 width=31) (actual time=0.016..0.081 rows=1288 loops=1)
+                                                Buffers: shared hit=12
+                                          ->  Hash  (cost=0.10..0.10 rows=5 width=212) (actual time=216.481..216.482 rows=10 loops=1)
+                                                Buckets: 1024  Batches: 1  Memory Usage: 10kB
+                                                Buffers: shared hit=116158
+                                                ->  CTE Scan on g g_1  (cost=0.00..0.10 rows=5 width=212) (actual time=216.460..216.472 rows=10 loops=1)
+                                                      Buffers: shared hit=116158
+                  SubPlan 6
+                    ->  Index Scan using perfis_pkey on perfis pf  (cost=0.29..8.30 rows=1 width=32) (actual time=0.000..0.000 rows=0 loops=10)
+                          Index Cond: (id = g_1.usuario_id)
+          InitPlan 8
+            ->  Aggregate  (cost=22.50..22.51 rows=1 width=8) (actual time=0.975..0.976 rows=1 loops=1)
+                  ->  CTE Scan on o o_1  (cost=0.00..20.00 rows=1000 width=0) (actual time=0.001..0.582 rows=9000 loops=1)
+          InitPlan 9
+            ->  Aggregate  (cost=40.00..40.01 rows=1 width=32) (actual time=1.896..1.896 rows=1 loops=1)
+                  ->  CTE Scan on f f_1  (cost=0.00..20.00 rows=1000 width=32) (actual time=0.001..0.687 rows=9000 loops=1)
+
+LOG:  duration: 202.668 ms  plan:
+Consulta: select i.* from app.fila_itens() i left join public.problemas pr on pr.id = i.problema_id left join public.bairros b on b.id = pr.bairro_id left join public.per
+Query Parameters: $1 = '{"busca": null, "conta": null, "bairro": null, "categoria": null, "protocolo": null}'
+Nested Loop Left Join  (cost=1.51..153.76 rows=1 width=204) (actual time=151.268..199.833 rows=9000 loops=1)
+  Join Filter: (i.causa = 'publicacao'::text)
+  Rows Removed by Join Filter: 54
+  Filter: ((($1 ->> 'busca'::text) IS NULL) OR (strpos(sem_acento(concat_ws(' · '::text, fila_causa_texto(i.causa), fila_causa_texto(ac.causa))), ($1 ->> 'busca'::text)) > 0) OR ((i.causa = 'deslocamento'::text) AND EXISTS(SubPlan 1)) OR (s…
+  Buffers: shared hit=116122
+  ->  Nested Loop Left Join  (cost=1.23..116.17 rows=1 width=233) (actual time=151.259..190.145 rows=9000 loops=1)
+        Buffers: shared hit=96780
+        ->  Nested Loop Left Join  (cost=0.94..107.87 rows=1 width=221) (actual time=151.257..185.635 rows=9000 loops=1)
+              Buffers: shared hit=92280
+              ->  Nested Loop Left Join  (cost=0.67..107.58 rows=1 width=208) (actual time=151.249..176.329 rows=9000 loops=1)
+                    Filter: (((($1 ->> 'bairro'::text) IS NULL) OR (pr.bairro_id = (($1 ->> 'bairro'::text))::integer)) AND ((($1 ->> 'categoria'::text) IS NULL) OR (pr.categoria = (($1 ->> 'categoria'::text))::categoria)) AND ((($1 ->> 'pr…
+                    Buffers: shared hit=65280
+                    ->  Function Scan on fila_itens i  (cost=0.25..22.75 rows=10 width=204) (actual time=151.232..152.953 rows=9000 loops=1)
+                          Filter: ((($1 ->> 'conta'::text) IS NULL) OR starts_with((usuario_id)::text, ($1 ->> 'conta'::text)))
+                          Buffers: shared hit=29280
+                    ->  Index Scan using problemas_pkey on problemas pr  (cost=0.42..8.44 rows=1 width=32) (actual time=0.002..0.002 rows=1 loops=9000)
+                          Index Cond: (id = i.problema_id)
+                          Buffers: shared hit=36000
+              ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..0.29 rows=1 width=21) (actual time=0.001..0.001 rows=1 loops=9000)
+                    Index Cond: (id = pr.bairro_id)
+                    Buffers: shared hit=27000
+        ->  Index Scan using perfis_pkey on perfis pf  (cost=0.29..8.30 rows=1 width=28) (actual time=0.000..0.000 rows=0 loops=9000)
+              Index Cond: (id = i.usuario_id)
+              Buffers: shared hit=4500
+  ->  Index Scan using analise_causa_pkey on analise_causa ac  (cost=0.28..6.29 rows=1 width=31) (actual time=0.001..0.001 rows=0 loops=9000)
+        Index Cond: (problema_id = i.problema_id)
+        Buffers: shared hit=19342
+  SubPlan 1
+    ->  Nested Loop Anti Join  (cost=0.85..21.43 rows=1 width=0) (never executed)
+          ->  Nested Loop  (cost=0.57..17.12 rows=1 width=16) (never executed)
+                Join Filter: ((pf_1.liberada_em IS NULL) OR (s.criado_em > pf_1.liberada_em))
+                ->  Index Scan using sinais_suspeita_usuario_idx on sinais_suspeita s  (cost=0.28..8.81 rows=1 width=40) (never executed)
+                      Index Cond: (usuario_id = i.usuario_id)
+                      Filter: (strpos(sem_acento(fila_causa_texto(regra)), ($1 ->> 'busca'::text)) > 0)
+                ->  Index Scan using perfis_pkey on perfis pf_1  (cost=0.29..8.30 rows=1 width=24) (never executed)
+                      Index Cond: (id = i.usuario_id)
+                      Filter: ((NOT excluido) AND (NOT banido))
+          ->  Index Only Scan using sinais_revisao_pkey on sinais_revisao v  (cost=0.28..4.30 rows=1 width=16) (never executed)
+                Index Cond: (sinal_id = s.id)
+                Heap Fetches: 0
+  SubPlan 3
+    ->  Index Scan using denuncias_abertas_idx on denuncias d  (cost=0.28..8.56 rows=1 width=0) (never executed)
+          Index Cond: (relato_id = (i.objeto_id)::uuid)
+          Filter: (strpos(sem_acento(NORMALIZE(motivo, NFC)), ($1 ->> 'busca'::text)) > 0)
+
+LOG:  duration: 171.542 ms  plan:
+Consulta: with s as materialized (select * from app.sinais_pendentes()), citadas as materialized ( select s.sinal_id, s.usuario_id, s.regra, s.criado_em, pr.id as problem
+Append  (cost=4456.93..46378.94 rows=29739 width=203) (actual time=0.957..168.009 rows=9000 loops=1)
+  Buffers: shared hit=28509 read=780
+  CTE s
+    ->  Hash Join  (cost=487.06..813.67 rows=2479 width=133) (actual time=3.781..9.328 rows=2500 loops=1)
+          Hash Cond: (pf.id = s_1.usuario_id)
+          Join Filter: ((pf.liberada_em IS NULL) OR (s_1.criado_em > pf.liberada_em))
+          Buffers: shared hit=349
+          ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=11898 width=25) (actual time=0.013..2.136 rows=11898 loops=1)
+                Filter: ((NOT excluido) AND (NOT banido))
+                Rows Removed by Filter: 102
+                Buffers: shared hit=131
+          ->  Hash  (cost=455.81..455.81 rows=2500 width=132) (actual time=3.738..3.741 rows=2500 loops=1)
+                Buckets: 4096  Batches: 1  Memory Usage: 627kB
+                Buffers: shared hit=218
+                ->  Hash Anti Join  (cost=179.50..455.81 rows=2500 width=132) (actual time=1.120..2.788 rows=2500 loops=1)
+                      Hash Cond: (s_1.id = v.sinal_id)
+                      Buffers: shared hit=218
+                      ->  Seq Scan on sinais_suspeita s_1  (cost=0.00..226.00 rows=7500 width=132) (actual time=0.003..0.496 rows=7500 loops=1)
+                            Buffers: shared hit=151
+                      ->  Hash  (cost=117.00..117.00 rows=5000 width=16) (actual time=1.086..1.087 rows=5000 loops=1)
+                            Buckets: 8192  Batches: 1  Memory Usage: 299kB
+                            Buffers: shared hit=67
+                            ->  Seq Scan on sinais_revisao v  (cost=0.00..117.00 rows=5000 width=16) (actual time=0.005..0.414 rows=5000 loops=1)
+                                  Buffers: shared hit=67
+  CTE citadas
+    ->  Nested Loop  (cost=0.68..1214.16 rows=24790 width=96) (actual time=4.600..111.776 rows=3000 loops=1)
+          Buffers: shared hit=7883
+          ->  Nested Loop  (cost=0.25..545.63 rows=24790 width=96) (actual time=4.559..104.816 rows=3000 loops=1)
+                Buffers: shared hit=3382
+                ->  CTE Scan on s s_2  (cost=0.00..49.58 rows=2479 width=104) (actual time=3.783..11.266 rows=2500 loops=1)
+                      Buffers: shared hit=349
+                ->  Function Scan on unnest u  (cost=0.25..0.35 rows=10 width=24) (actual time=0.037..0.037 rows=1 loops=2500)
+                      Buffers: shared hit=3033
+          ->  Memoize  (cost=0.43..4.45 rows=1 width=16) (actual time=0.002..0.002 rows=1 loops=3000)
+                Cache Key: u.id
+                Cache Mode: logical
+                Hits: 1500  Misses: 1500  Evictions: 0  Overflows: 0  Memory Usage: 188kB
+                Buffers: shared hit=4501
+                ->  Index Only Scan using problemas_pkey on problemas pr_1  (cost=0.42..4.44 rows=1 width=16) (actual time=0.003..0.003 rows=1 loops=1500)
+                      Index Cond: (id = u.id)
+                      Heap Fetches: 0
+                      Buffers: shared hit=4501
+  CTE citada
+    ->  Unique  (cost=2305.16..2429.11 rows=21961 width=64) (actual time=1.207..1.807 rows=1000 loops=1)
+          ->  Sort  (cost=2305.16..2367.13 rows=24790 width=64) (actual time=1.205..1.485 rows=3000 loops=1)
+                Sort Key: c_1.usuario_id, c_1.criado_em DESC, c_1.sinal_id, c_1.o
+                Sort Method: quicksort  Memory: 331kB
+                ->  CTE Scan on citadas c_1  (cost=0.00..495.80 rows=24790 width=64) (actual time=0.001..0.374 rows=3000 loops=1)
+  ->  Seq Scan on problemas pr  (cost=0.00..4874.90 rows=1537 width=183) (actual time=0.956..11.043 rows=3000 loops=1)
+        Filter: (em_analise AND COALESCE((((status = 'pendente'::status_problema) AND (analise_motivo = 'publicacao'::text)) OR ((status = 'pendente'::status_problema) AND (analise_motivo = 'resolucao'::text)) OR ((status = 'aberto'::status…
+        Rows Removed by Filter: 97000
+        Buffers: shared hit=1848
+  ->  Nested Loop  (cost=103.42..25550.50 rows=3000 width=204) (actual time=1.115..18.690 rows=3000 loops=1)
+        Buffers: shared hit=11278 read=780
+        ->  HashAggregate  (cost=103.00..133.00 rows=3000 width=24) (actual time=1.069..1.762 rows=3000 loops=1)
+              Group Key: x.relato_id
+              Batches: 1  Memory Usage: 369kB
+              Buffers: shared read=58
+              ->  Seq Scan on denuncias x  (cost=0.00..88.00 rows=3000 width=24) (actual time=0.030..0.492 rows=3000 loops=1)
+                    Filter: (decisao IS NULL)
+                    Buffers: shared read=58
+        ->  Limit  (cost=0.42..8.44 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=3000)
+              Buffers: shared hit=11278 read=722
+              ->  Index Scan using relatos_pkey on relatos x_1  (cost=0.42..8.44 rows=1 width=32) (actual time=0.005..0.005 rows=1 loops=3000)
+                    Index Cond: (id = x.relato_id)
+                    Filter: (NOT oculto)
+                    Buffers: shared hit=11278 read=722
+  ->  GroupAggregate  (cost=2305.16..3172.81 rows=24790 width=204) (actual time=114.880..116.209 rows=1500 loops=1)
+        Group Key: c.problema_id
+        Buffers: shared hit=7883
+        ->  Sort  (cost=2305.16..2367.13 rows=24790 width=72) (actual time=114.868..115.020 rows=3000 loops=1)
+              Sort Key: c.problema_id, c.criado_em DESC, c.sinal_id
+              Sort Method: quicksort  Memory: 307kB
+              Buffers: shared hit=7883
+              ->  CTE Scan on citadas c  (cost=0.00..495.80 rows=24790 width=72) (actual time=4.603..113.613 rows=3000 loops=1)
+                    Buffers: shared hit=7883
+  ->  Merge Right Join  (cost=73.93..8175.10 rows=412 width=204) (actual time=2.218..21.311 rows=1500 loops=1)
+        Merge Cond: (ci.usuario_id = s.usuario_id)
+        Buffers: shared hit=7500
+        ->  CTE Scan on citada ci  (cost=0.00..439.22 rows=21961 width=32) (actual time=1.208..2.055 rows=1000 loops=1)
+        ->  GroupAggregate  (cost=73.93..186.25 rows=412 width=56) (actual time=0.958..9.404 rows=1500 loops=1)
+              Group Key: s.usuario_id
+              ->  Sort  (cost=73.93..74.97 rows=417 width=72) (actual time=0.846..1.053 rows=1500 loops=1)
+                    Sort Key: s.usuario_id, s.criado_em DESC, s.sinal_id
+                    Sort Method: quicksort  Memory: 154kB
+                    ->  CTE Scan on s  (cost=0.00..55.78 rows=417 width=72) (actual time=0.003..0.520 rows=1500 loops=1)
+                          Filter: (em_observacao OR (regra = 'deslocamento'::text))
+                          Rows Removed by Filter: 1000
+        SubPlan 4
+          ->  Limit  (cost=4.90..8.91 rows=1 width=32) (actual time=0.005..0.006 rows=1 loops=1500)
+                Buffers: shared hit=7500
+                ->  Incremental Sort  (cost=4.90..41.01 rows=9 width=32) (actual time=0.005..0.005 rows=1 loops=1500)
+                      Sort Key: r.criado_em DESC, r.ordem DESC
+                      Presorted Key: r.criado_em
+                      Full-sort Groups: 1500  Sort Method: quicksort  Average Memory: 25kB  Peak Memory: 25kB
+                      Buffers: shared hit=7500
+                      ->  Index Scan Backward using relatos_usuario_criado_em on relatos r  (cost=0.42..40.60 rows=9 width=32) (actual time=0.004..0.004 rows=2 loops=1500)
+                            Index Cond: ((usuario_id = s.usuario_id) AND (criado_em <= (max(s.criado_em))))
+                            Buffers: shared hit=7500
+        SubPlan 5
+          ->  Limit  (cost=5.45..9.26 rows=1 width=24) (never executed)
+                ->  Incremental Sort  (cost=5.45..20.68 rows=4 width=24) (never executed)
+                      Sort Key: c_2.criado_em DESC, c_2.problema_id
+                      Presorted Key: c_2.criado_em
+                      ->  Index Scan Backward using confirmacoes_resolucao_usuario_criado_idx on confirmacoes_resolucao c_2  (cost=0.42..20.50 rows=4 width=24) (never executed)
+                            Index Cond: ((usuario_id = s.usuario_id) AND (criado_em <= (max(s.criado_em))))
+
+
+====================================================================================================
+Comunidade · lista, última página (admin_comunidade_listar)
+====================================================================================================
+LOG:  duration: 2018.361 ms  plan:
+Consulta: select public.admin_comunidade_listar(p_filtros => '{}'::jsonb, p_ordem => 'recente', p_pagina => greatest(1, ceil((public.admin_comunidade_listar(p_filtros =>
+Result  (cost=0.00..0.53 rows=1 width=32) (actual time=2018.335..2018.336 rows=1 loops=1)
+  Buffers: shared hit=305491 read=13587
+
+LOG:  duration: 1244.808 ms  plan:
+Consulta: ( with c as materialized (select x.* from app.comunidade_contas(v_f) x), o as ( select c.*, row_number() over (order by case when p_ordem = 'recente' then c.ult
+Result  (cost=1380427.67..1380427.68 rows=1 width=32) (actual time=1244.797..1244.803 rows=1 loops=1)
+  Buffers: shared hit=155077 read=8875
+  InitPlan 6
+    ->  Result  (cost=1380427.64..1380427.67 rows=1 width=32) (actual time=1244.795..1244.801 rows=1 loops=1)
+          Buffers: shared hit=155077 read=8875
+          CTE c
+            ->  Function Scan on comunidade_contas x  (cost=0.25..10.25 rows=1000 width=116) (actual time=962.284..962.840 rows=12000 loops=1)
+                  Buffers: shared hit=141719 read=7447
+          CTE pg
+            ->  Subquery Scan on o  (cost=74.85..117.33 rows=333 width=124) (actual time=969.670..969.680 rows=10 loops=1)
+                  Filter: (o.pos > '0'::bigint)
+                  Buffers: shared hit=141728 read=7447
+                  ->  WindowAgg  (cost=74.85..104.83 rows=1000 width=140) (actual time=969.668..969.675 rows=10 loops=1)
+                        Run Condition: (row_number() OVER (?) <= '10'::bigint)
+                        Buffers: shared hit=141728 read=7447
+                        ->  Sort  (cost=74.83..77.33 rows=1000 width=124) (actual time=969.655..969.657 rows=11 loops=1)
+                              Sort Key: c.ultima_em DESC NULLS LAST, (((c.relatos + c.apoios) + c.consertos)) DESC, c.conta_id
+                              Sort Method: quicksort  Memory: 1678kB
+                              Buffers: shared hit=141728 read=7447
+                              ->  CTE Scan on c  (cost=0.00..25.00 rows=1000 width=124) (actual time=962.289..965.217 rows=12000 loops=1)
+                                    Buffers: shared hit=141719 read=7447
+          InitPlan 4
+            ->  Aggregate  (cost=1380277.54..1380277.55 rows=1 width=32) (actual time=1243.581..1243.583 rows=1 loops=1)
+                  Buffers: shared hit=155077 read=8875
+                  ->  Sort  (cost=20.61..21.44 rows=333 width=124) (actual time=969.717..969.722 rows=10 loops=1)
+                        Sort Key: pg.pos
+                        Sort Method: quicksort  Memory: 26kB
+                        Buffers: shared hit=141731 read=7447
+                        ->  CTE Scan on pg  (cost=0.00..6.66 rows=333 width=124) (actual time=969.672..969.688 rows=10 loops=1)
+                              Buffers: shared hit=141728 read=7447
+                  SubPlan 3
+                    ->  Limit  (cost=4144.65..4144.66 rows=1 width=57) (actual time=4.209..4.209 rows=1 loops=10)
+                          Buffers: shared hit=1974 read=2
+                          ->  Sort  (cost=4144.65..4147.15 rows=1000 width=57) (actual time=4.207..4.207 rows=1 loops=10)
+                                Sort Key: e.criado_em DESC, e.evento DESC
+                                Sort Method: quicksort  Memory: 25kB
+                                Buffers: shared hit=1974 read=2
+                                ->  Nested Loop Left Join  (cost=4098.53..4139.65 rows=1000 width=57) (actual time=4.199..4.200 rows=1 loops=10)
+                                      Buffers: shared hit=1974 read=2
+                                      ->  Hash Join  (cost=4098.25..4110.88 rows=1000 width=44) (actual time=4.185..4.186 rows=1 loops=10)
+                                            Hash Cond: (e.problema_id = pr.id)
+                                            Buffers: shared hit=1953 read=2
+                                            ->  Function Scan on comunidade_eventos e  (cost=0.25..10.25 rows=1000 width=56) (actual time=0.112..0.112 rows=1 loops=10)
+                                                  Buffers: shared hit=105 read=2
+                                            ->  Hash  (cost=2848.00..2848.00 rows=100000 width=20) (actual time=40.631..40.631 rows=100000 loops=1)
+                                                  Buckets: 131072  Batches: 1  Memory Usage: 6103kB
+                                                  Buffers: shared hit=1848
+                                                  ->  Seq Scan on problemas pr  (cost=0.00..2848.00 rows=100000 width=20) (actual time=0.051..16.417 rows=100000 loops=1)
+                                                        Buffers: shared hit=1848
+                                      ->  Memoize  (cost=0.29..0.30 rows=1 width=21) (actual time=0.010..0.010 rows=1 loops=11)
+                                            Cache Key: pr.bairro_id
+                                            Cache Mode: logical
+                                            Hits: 4  Misses: 7  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                                            Buffers: shared hit=21
+                                            ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..0.29 rows=1 width=21) (actual time=0.011..0.011 rows=1 loops=7)
+                                                  Index Cond: (id = pr.bairro_id)
+                                                  Buffers: shared hit=21
+          InitPlan 5
+            ->  Aggregate  (cost=22.50..22.51 rows=1 width=8) (actual time=1.180..1.181 rows=1 loops=1)
+                  ->  CTE Scan on c c_1  (cost=0.00..20.00 rows=1000 width=0) (actual time=0.001..0.694 rows=12000 loops=1)
+
+LOG:  duration: 956.407 ms  plan:
+Consulta: with f as materialized ( select p->>'busca' as busca, p->>'conta' as conta, (p->>'bairro')::int as bairro, p->>'situacao' as situacao, app.comunidade_desde(365)
+Query Parameters: $1 = '{"busca": null, "conta": null, "bairro": null, "situacao": null}'
+Nested Loop  (cost=19038.06..19038.58 rows=1 width=116) (actual time=367.706..948.076 rows=12000 loops=1)
+  Buffers: shared hit=141174 read=7426
+  CTE f
+    ->  Result  (cost=0.00..0.28 rows=1 width=108) (actual time=0.555..0.555 rows=1 loops=1)
+          Buffers: shared hit=53
+  CTE pen
+    ->  Subquery Scan on x_3  (cost=46.00..361.00 rows=1200 width=52) (actual time=2.061..16.603 rows=1200 loops=1)
+          Buffers: shared hit=4662 read=41
+          ->  HashAggregate  (cost=46.00..61.00 rows=1200 width=20) (actual time=1.263..1.642 rows=1200 loops=1)
+                Group Key: a.usuario_id
+                Batches: 1  Memory Usage: 193kB
+                Buffers: shared read=28
+                ->  Seq Scan on penalidades a  (cost=0.00..40.00 rows=1200 width=16) (actual time=0.054..0.974 rows=1200 loops=1)
+                      Buffers: shared read=28
+  CTE caso
+    ->  HashAggregate  (cost=12.75..14.75 rows=200 width=16) (actual time=302.853..303.066 rows=2500 loops=1)
+          Group Key: k.usuario_id
+          Batches: 1  Memory Usage: 257kB
+          Buffers: shared hit=33277 read=20
+          ->  Function Scan on comunidade_casos k  (cost=0.25..10.25 rows=1000 width=16) (actual time=301.084..301.491 rows=4500 loops=1)
+                Buffers: shared hit=33277 read=20
+  CTE emb
+    ->  HashAggregate  (cost=2064.98..2212.42 rows=11795 width=20) (actual time=39.979..45.303 rows=11891 loops=1)
+          Group Key: e.usuario_id
+          Batches: 1  Memory Usage: 1169kB
+          Buffers: shared read=713
+          ->  Seq Scan on emblemas_nivel e  (cost=0.00..1614.32 rows=90132 width=16) (actual time=0.094..25.635 rows=90132 loops=1)
+                Buffers: shared read=713
+  CTE no_bairro
+    ->  HashAggregate  (cost=12042.68..12126.01 rows=8333 width=16) (never executed)
+          Group Key: r.usuario_id
+          ->  Nested Loop  (cost=0.45..12021.85 rows=8333 width=16) (never executed)
+                Join Filter: (r.criado_em >= f.desde)
+                ->  Hash Join  (cost=0.03..3306.36 rows=8333 width=24) (never executed)
+                      Hash Cond: (pr.bairro_id = f.bairro)
+                      ->  Seq Scan on problemas pr  (cost=0.00..2848.00 rows=100000 width=20) (never executed)
+                      ->  Hash  (cost=0.02..0.02 rows=1 width=12) (never executed)
+                            ->  CTE Scan on f  (cost=0.00..0.02 rows=1 width=12) (never executed)
+                ->  Index Scan using relatos_problema_id_ciclo_usuario_id_key on relatos r  (cost=0.42..1.01 rows=3 width=40) (never executed)
+                      Index Cond: (problema_id = pr.id)
+  CTE c
+    ->  Hash Left Join  (cost=4024.26..4307.85 rows=20 width=104) (actual time=367.225..399.889 rows=12000 loops=1)
+          Hash Cond: (pf.id = caso.usuario_id)
+          Buffers: shared hit=38123 read=774
+          ->  Hash Left Join  (cost=4017.76..4301.16 rows=20 width=86) (actual time=63.507..88.718 rows=12000 loops=1)
+                Hash Cond: (pf.id = pen.usuario_id)
+                Buffers: shared hit=4846 read=754
+                ->  Hash Right Join  (cost=3978.76..4259.09 rows=20 width=50) (actual time=45.974..66.595 rows=12000 loops=1)
+                      Hash Cond: (emb.usuario_id = pf.id)
+                      Buffers: shared hit=184 read=713
+                      ->  CTE Scan on emb  (cost=0.00..235.90 rows=11795 width=20) (actual time=39.982..49.533 rows=11891 loops=1)
+                            Buffers: shared read=713
+                      ->  Hash  (cost=3978.51..3978.51 rows=20 width=46) (actual time=5.967..5.968 rows=12000 loops=1)
+                            Buckets: 16384 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 1089kB
+                            Buffers: shared hit=184
+                            ->  Nested Loop  (cost=187.49..3978.51 rows=20 width=46) (actual time=0.578..3.394 rows=12000 loops=1)
+                                  Join Filter: (((f_1.bairro IS NULL) OR (ANY (pf.id = (hashed SubPlan 6).col1))) AND ((f_1.conta IS NULL) OR starts_with((pf.id)::text, f_1.conta)) AND ((f_1.busca IS NULL) OR (strpos(sem_acento(NORMALIZE((p…
+                                  Buffers: shared hit=184
+                                  ->  CTE Scan on f f_1  (cost=0.00..0.02 rows=1 width=76) (actual time=0.556..0.557 rows=1 loops=1)
+                                        Buffers: shared hit=53
+                                  ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=12000 width=38) (actual time=0.019..1.587 rows=12000 loops=1)
+                                        Filter: (NOT excluido)
+                                        Buffers: shared hit=131
+                                  SubPlan 6
+                                    ->  CTE Scan on no_bairro n  (cost=0.00..166.66 rows=8333 width=16) (never executed)
+                ->  Hash  (cost=24.00..24.00 rows=1200 width=52) (actual time=17.515..17.516 rows=1200 loops=1)
+                      Buckets: 2048  Batches: 1  Memory Usage: 79kB
+                      Buffers: shared hit=4662 read=41
+                      ->  CTE Scan on pen  (cost=0.00..24.00 rows=1200 width=52) (actual time=2.063..17.191 rows=1200 loops=1)
+                            Buffers: shared hit=4662 read=41
+          ->  Hash  (cost=4.00..4.00 rows=200 width=16) (actual time=303.705..303.705 rows=2500 loops=1)
+                Buckets: 4096 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 150kB
+                Buffers: shared hit=33277 read=20
+                ->  CTE Scan on caso  (cost=0.00..4.00 rows=200 width=16) (actual time=302.855..303.502 rows=2500 loops=1)
+                      Buffers: shared hit=33277 read=20
+  InitPlan 8
+    ->  CTE Scan on f f_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 9
+    ->  CTE Scan on f f_3  (cost=0.00..0.02 rows=1 width=32) (never executed)
+  ->  Nested Loop  (cost=10.97..11.47 rows=1 width=128) (actual time=367.478..863.898 rows=12000 loops=1)
+        Buffers: shared hit=106324 read=6257
+        ->  Nested Loop  (cost=5.07..5.55 rows=1 width=116) (actual time=367.260..513.630 rows=12000 loops=1)
+              Buffers: shared hit=73250 read=1742
+              ->  CTE Scan on c  (cost=0.00..0.45 rows=1 width=104) (actual time=367.230..407.218 rows=12000 loops=1)
+                    Filter: (((InitPlan 8).col1 IS NULL) OR (situacao = (InitPlan 9).col1))
+                    Buffers: shared hit=38123 read=774
+              ->  Aggregate  (cost=5.07..5.09 rows=1 width=12) (actual time=0.008..0.008 rows=1 loops=12000)
+                    Buffers: shared hit=35127 read=968
+                    ->  Index Only Scan using relatos_usuario_criado_em on relatos x  (cost=0.42..4.88 rows=26 width=8) (actual time=0.005..0.006 rows=25 loops=12000)
+                          Index Cond: (usuario_id = c.id)
+                          Heap Fetches: 0
+                          Buffers: shared hit=35127 read=968
+        ->  Aggregate  (cost=5.90..5.91 rows=1 width=12) (actual time=0.029..0.029 rows=1 loops=12000)
+              Buffers: shared hit=33074 read=4515
+              ->  Index Only Scan using vistos_usuario_criado_idx on vistos x_1  (cost=0.42..5.46 rows=59 width=8) (actual time=0.018..0.024 rows=58 loops=12000)
+                    Index Cond: (usuario_id = c.id)
+                    Heap Fetches: 0
+                    Buffers: shared hit=33074 read=4515
+  ->  Aggregate  (cost=4.75..4.76 rows=1 width=12) (actual time=0.006..0.006 rows=1 loops=12000)
+        Buffers: shared hit=34850 read=1169
+        ->  Index Only Scan using confirmacoes_resolucao_usuario_criado_idx on confirmacoes_resolucao x_2  (cost=0.42..4.65 rows=13 width=8) (actual time=0.004..0.005 rows=12 loops=12000)
+              Index Cond: (usuario_id = c.id)
+              Heap Fetches: 0
+              Buffers: shared hit=34850 read=1169
+
+LOG:  duration: 765.698 ms  plan:
+Consulta: ( with c as materialized (select x.* from app.comunidade_contas(v_f) x), o as ( select c.*, row_number() over (order by case when p_ordem = 'recente' then c.ult
+Result  (cost=1380427.67..1380427.68 rows=1 width=32) (actual time=765.685..765.694 rows=1 loops=1)
+  Buffers: shared hit=149127 read=4710
+  InitPlan 6
+    ->  Result  (cost=1380427.64..1380427.67 rows=1 width=32) (actual time=765.683..765.692 rows=1 loops=1)
+          Buffers: shared hit=149127 read=4710
+          CTE c
+            ->  Function Scan on comunidade_contas x  (cost=0.25..10.25 rows=1000 width=116) (actual time=628.157..628.689 rows=12000 loops=1)
+                  Buffers: shared hit=143276 read=4575
+          CTE pg
+            ->  Subquery Scan on o  (cost=74.85..117.33 rows=333 width=124) (actual time=638.827..638.845 rows=10 loops=1)
+                  Filter: (o.pos > '11990'::bigint)
+                  Rows Removed by Filter: 11990
+                  Buffers: shared hit=143276 read=4575
+                  ->  WindowAgg  (cost=74.85..104.83 rows=1000 width=140) (actual time=634.705..638.303 rows=12000 loops=1)
+                        Run Condition: (row_number() OVER (?) <= '12000'::bigint)
+                        Buffers: shared hit=143276 read=4575
+                        ->  Sort  (cost=74.83..77.33 rows=1000 width=124) (actual time=634.697..635.414 rows=12000 loops=1)
+                              Sort Key: c.ultima_em DESC NULLS LAST, (((c.relatos + c.apoios) + c.consertos)) DESC, c.conta_id
+                              Sort Method: quicksort  Memory: 1678kB
+                              Buffers: shared hit=143276 read=4575
+                              ->  CTE Scan on c  (cost=0.00..25.00 rows=1000 width=124) (actual time=628.161..630.868 rows=12000 loops=1)
+                                    Buffers: shared hit=143276 read=4575
+          InitPlan 4
+            ->  Aggregate  (cost=1380277.54..1380277.55 rows=1 width=32) (actual time=764.475..764.480 rows=1 loops=1)
+                  Buffers: shared hit=149127 read=4710
+                  ->  Sort  (cost=20.61..21.44 rows=333 width=124) (actual time=638.880..638.886 rows=10 loops=1)
+                        Sort Key: pg.pos
+                        Sort Method: quicksort  Memory: 26kB
+                        Buffers: shared hit=143276 read=4575
+                        ->  CTE Scan on pg  (cost=0.00..6.66 rows=333 width=124) (actual time=638.830..638.850 rows=10 loops=1)
+                              Buffers: shared hit=143276 read=4575
+                  SubPlan 3
+                    ->  Limit  (cost=4144.65..4144.66 rows=1 width=57) (actual time=24.658..24.662 rows=1 loops=1)
+                          Buffers: shared hit=1860 read=1
+                          ->  Sort  (cost=4144.65..4147.15 rows=1000 width=57) (actual time=24.657..24.660 rows=1 loops=1)
+                                Sort Key: e.criado_em DESC, e.evento DESC
+                                Sort Method: quicksort  Memory: 25kB
+                                Buffers: shared hit=1860 read=1
+                                ->  Nested Loop Left Join  (cost=4098.53..4139.65 rows=1000 width=57) (actual time=24.650..24.654 rows=1 loops=1)
+                                      Buffers: shared hit=1860 read=1
+                                      ->  Hash Join  (cost=4098.25..4110.88 rows=1000 width=44) (actual time=24.627..24.629 rows=1 loops=1)
+                                            Hash Cond: (e.problema_id = pr.id)
+                                            Buffers: shared hit=1857 read=1
+                                            ->  Function Scan on comunidade_eventos e  (cost=0.25..10.25 rows=1000 width=56) (actual time=0.294..0.294 rows=1 loops=1)
+                                                  Buffers: shared hit=9 read=1
+                                            ->  Hash  (cost=2848.00..2848.00 rows=100000 width=20) (actual time=24.281..24.281 rows=100000 loops=1)
+                                                  Buckets: 131072  Batches: 1  Memory Usage: 6103kB
+                                                  Buffers: shared hit=1848
+                                                  ->  Seq Scan on problemas pr  (cost=0.00..2848.00 rows=100000 width=20) (actual time=0.005..10.086 rows=100000 loops=1)
+                                                        Buffers: shared hit=1848
+                                      ->  Memoize  (cost=0.29..0.30 rows=1 width=21) (actual time=0.018..0.019 rows=1 loops=1)
+                                            Cache Key: pr.bairro_id
+                                            Cache Mode: logical
+                                            Hits: 0  Misses: 1  Evictions: 0  Overflows: 0  Memory Usage: 1kB
+                                            Buffers: shared hit=3
+                                            ->  Index Scan using bairros_pkey on bairros b  (cost=0.28..0.29 rows=1 width=21) (actual time=0.014..0.014 rows=1 loops=1)
+                                                  Index Cond: (id = pr.bairro_id)
+                                                  Buffers: shared hit=3
+          InitPlan 5
+            ->  Aggregate  (cost=22.50..22.51 rows=1 width=8) (actual time=1.174..1.174 rows=1 loops=1)
+                  ->  CTE Scan on c c_1  (cost=0.00..20.00 rows=1000 width=0) (actual time=0.001..0.682 rows=12000 loops=1)
+
+LOG:  duration: 626.158 ms  plan:
+Consulta: with f as materialized ( select p->>'busca' as busca, p->>'conta' as conta, (p->>'bairro')::int as bairro, p->>'situacao' as situacao, app.comunidade_desde(365)
+Query Parameters: $1 = '{"busca": null, "conta": null, "bairro": null, "situacao": null}'
+Nested Loop  (cost=19038.06..19038.58 rows=1 width=116) (actual time=308.784..621.843 rows=12000 loops=1)
+  Buffers: shared hit=143260 read=4575
+  CTE f
+    ->  Result  (cost=0.00..0.28 rows=1 width=108) (actual time=0.083..0.084 rows=1 loops=1)
+  CTE pen
+    ->  Subquery Scan on x_3  (cost=46.00..361.00 rows=1200 width=52) (actual time=0.723..14.944 rows=1200 loops=1)
+          Buffers: shared hit=4635
+          ->  HashAggregate  (cost=46.00..61.00 rows=1200 width=20) (actual time=0.296..0.711 rows=1200 loops=1)
+                Group Key: a.usuario_id
+                Batches: 1  Memory Usage: 193kB
+                Buffers: shared hit=28
+                ->  Seq Scan on penalidades a  (cost=0.00..40.00 rows=1200 width=16) (actual time=0.007..0.074 rows=1200 loops=1)
+                      Buffers: shared hit=28
+  CTE caso
+    ->  HashAggregate  (cost=12.75..14.75 rows=200 width=16) (actual time=268.539..268.748 rows=2500 loops=1)
+          Group Key: k.usuario_id
+          Batches: 1  Memory Usage: 257kB
+          Buffers: shared hit=29632 read=3021
+          ->  Function Scan on comunidade_casos k  (cost=0.25..10.25 rows=1000 width=16) (actual time=267.466..267.707 rows=4500 loops=1)
+                Buffers: shared hit=29632 read=3021
+  CTE emb
+    ->  HashAggregate  (cost=2064.98..2212.42 rows=11795 width=20) (actual time=18.931..22.843 rows=11891 loops=1)
+          Group Key: e.usuario_id
+          Batches: 1  Memory Usage: 1169kB
+          Buffers: shared hit=10 read=703
+          ->  Seq Scan on emblemas_nivel e  (cost=0.00..1614.32 rows=90132 width=16) (actual time=0.025..6.393 rows=90132 loops=1)
+                Buffers: shared hit=10 read=703
+  CTE no_bairro
+    ->  HashAggregate  (cost=12042.68..12126.01 rows=8333 width=16) (never executed)
+          Group Key: r.usuario_id
+          ->  Nested Loop  (cost=0.45..12021.85 rows=8333 width=16) (never executed)
+                Join Filter: (r.criado_em >= f.desde)
+                ->  Hash Join  (cost=0.03..3306.36 rows=8333 width=24) (never executed)
+                      Hash Cond: (pr.bairro_id = f.bairro)
+                      ->  Seq Scan on problemas pr  (cost=0.00..2848.00 rows=100000 width=20) (never executed)
+                      ->  Hash  (cost=0.02..0.02 rows=1 width=12) (never executed)
+                            ->  CTE Scan on f  (cost=0.00..0.02 rows=1 width=12) (never executed)
+                ->  Index Scan using relatos_problema_id_ciclo_usuario_id_key on relatos r  (cost=0.42..1.01 rows=3 width=40) (never executed)
+                      Index Cond: (problema_id = pr.id)
+  CTE c
+    ->  Hash Left Join  (cost=4024.26..4307.85 rows=20 width=104) (actual time=308.692..331.970 rows=12000 loops=1)
+          Hash Cond: (pf.id = caso.usuario_id)
+          Buffers: shared hit=34408 read=3724
+          ->  Hash Left Join  (cost=4017.76..4301.16 rows=20 width=86) (actual time=39.382..57.282 rows=12000 loops=1)
+                Hash Cond: (pf.id = pen.usuario_id)
+                Buffers: shared hit=4776 read=703
+                ->  Hash Right Join  (cost=3978.76..4259.09 rows=20 width=50) (actual time=23.625..37.679 rows=12000 loops=1)
+                      Hash Cond: (emb.usuario_id = pf.id)
+                      Buffers: shared hit=141 read=703
+                      ->  CTE Scan on emb  (cost=0.00..235.90 rows=11795 width=20) (actual time=18.933..25.227 rows=11891 loops=1)
+                            Buffers: shared hit=10 read=703
+                      ->  Hash  (cost=3978.51..3978.51 rows=20 width=46) (actual time=4.685..4.686 rows=12000 loops=1)
+                            Buckets: 16384 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 1089kB
+                            Buffers: shared hit=131
+                            ->  Nested Loop  (cost=187.49..3978.51 rows=20 width=46) (actual time=0.093..2.586 rows=12000 loops=1)
+                                  Join Filter: (((f_1.bairro IS NULL) OR (ANY (pf.id = (hashed SubPlan 6).col1))) AND ((f_1.conta IS NULL) OR starts_with((pf.id)::text, f_1.conta)) AND ((f_1.busca IS NULL) OR (strpos(sem_acento(NORMALIZE((p…
+                                  Buffers: shared hit=131
+                                  ->  CTE Scan on f f_1  (cost=0.00..0.02 rows=1 width=76) (actual time=0.084..0.085 rows=1 loops=1)
+                                  ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=12000 width=38) (actual time=0.007..1.374 rows=12000 loops=1)
+                                        Filter: (NOT excluido)
+                                        Buffers: shared hit=131
+                                  SubPlan 6
+                                    ->  CTE Scan on no_bairro n  (cost=0.00..166.66 rows=8333 width=16) (never executed)
+                ->  Hash  (cost=24.00..24.00 rows=1200 width=52) (actual time=15.745..15.745 rows=1200 loops=1)
+                      Buckets: 2048  Batches: 1  Memory Usage: 79kB
+                      Buffers: shared hit=4635
+                      ->  CTE Scan on pen  (cost=0.00..24.00 rows=1200 width=52) (actual time=0.725..15.454 rows=1200 loops=1)
+                            Buffers: shared hit=4635
+          ->  Hash  (cost=4.00..4.00 rows=200 width=16) (actual time=269.302..269.302 rows=2500 loops=1)
+                Buckets: 4096 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 150kB
+                Buffers: shared hit=29632 read=3021
+                ->  CTE Scan on caso  (cost=0.00..4.00 rows=200 width=16) (actual time=268.541..269.103 rows=2500 loops=1)
+                      Buffers: shared hit=29632 read=3021
+  InitPlan 8
+    ->  CTE Scan on f f_2  (cost=0.00..0.02 rows=1 width=32) (actual time=0.001..0.001 rows=1 loops=1)
+  InitPlan 9
+    ->  CTE Scan on f f_3  (cost=0.00..0.02 rows=1 width=32) (never executed)
+  ->  Nested Loop  (cost=10.97..11.47 rows=1 width=128) (actual time=308.743..564.387 rows=12000 loops=1)
+        Buffers: shared hit=107260 read=4556
+        ->  Nested Loop  (cost=5.07..5.55 rows=1 width=116) (actual time=308.725..418.780 rows=12000 loops=1)
+              Buffers: shared hit=70484 read=3743
+              ->  CTE Scan on c  (cost=0.00..0.45 rows=1 width=104) (actual time=308.698..337.030 rows=12000 loops=1)
+                    Filter: (((InitPlan 8).col1 IS NULL) OR (situacao = (InitPlan 9).col1))
+                    Buffers: shared hit=34408 read=3724
+              ->  Aggregate  (cost=5.07..5.09 rows=1 width=12) (actual time=0.006..0.006 rows=1 loops=12000)
+                    Buffers: shared hit=36076 read=19
+                    ->  Index Only Scan using relatos_usuario_criado_em on relatos x  (cost=0.42..4.88 rows=26 width=8) (actual time=0.003..0.005 rows=25 loops=12000)
+                          Index Cond: (usuario_id = c.id)
+                          Heap Fetches: 0
+                          Buffers: shared hit=36076 read=19
+        ->  Aggregate  (cost=5.90..5.91 rows=1 width=12) (actual time=0.012..0.012 rows=1 loops=12000)
+              Buffers: shared hit=36776 read=813
+              ->  Index Only Scan using vistos_usuario_criado_idx on vistos x_1  (cost=0.42..5.46 rows=59 width=8) (actual time=0.004..0.008 rows=58 loops=12000)
+                    Index Cond: (usuario_id = c.id)
+                    Heap Fetches: 0
+                    Buffers: shared hit=36776 read=813
+  ->  Aggregate  (cost=4.75..4.76 rows=1 width=12) (actual time=0.004..0.004 rows=1 loops=12000)
+        Buffers: shared hit=36000 read=19
+        ->  Index Only Scan using confirmacoes_resolucao_usuario_criado_idx on confirmacoes_resolucao x_2  (cost=0.42..4.65 rows=13 width=8) (actual time=0.002..0.003 rows=12 loops=12000)
+              Index Cond: (usuario_id = c.id)
+              Heap Fetches: 0
+              Buffers: shared hit=36000 read=19
+
+LOG:  duration: 297.805 ms  plan:
+Consulta: with i as materialized (select x.* from app.fila_itens() x where x.tipo in ('conta', 'fraude')) select i.usuario_id, i.item, i.tipo, i.causa, i.data_fila, 1 fro
+Append  (cost=12.75..1789.61 rows=125 width=124) (actual time=185.060..296.638 rows=4500 loops=1)
+  Buffers: shared hit=32988 read=10
+  CTE i
+    ->  Function Scan on fila_itens x  (cost=0.25..12.75 rows=10 width=204) (actual time=184.150..184.807 rows=3000 loops=1)
+          Filter: (tipo = ANY ('{conta,fraude}'::text[]))
+          Rows Removed by Filter: 6000
+          Buffers: shared hit=29639 read=10
+  ->  CTE Scan on i  (cost=0.00..0.22 rows=1 width=124) (actual time=185.059..185.788 rows=1500 loops=1)
+        Filter: (tipo = 'conta'::text)
+        Rows Removed by Filter: 1500
+        Buffers: shared hit=29639 read=10
+  ->  Hash Join  (cost=1433.91..1776.01 rows=124 width=124) (actual time=109.604..110.568 rows=3000 loops=1)
+        Hash Cond: (u.id = i_1.problema_id)
+        Buffers: shared hit=3349
+        ->  HashAggregate  (cost=1433.67..1681.57 rows=24790 width=32) (actual time=108.816..109.240 rows=3000 loops=1)
+              Group Key: s.usuario_id, u.id
+              Batches: 1  Memory Usage: 1041kB
+              Buffers: shared hit=3349
+              ->  Nested Loop  (cost=487.31..1309.72 rows=24790 width=32) (actual time=3.431..107.311 rows=3000 loops=1)
+                    Buffers: shared hit=3349
+                    ->  Hash Join  (cost=487.06..813.67 rows=2479 width=108) (actual time=3.156..8.853 rows=2500 loops=1)
+                          Hash Cond: (pf.id = s.usuario_id)
+                          Join Filter: ((pf.liberada_em IS NULL) OR (s.criado_em > pf.liberada_em))
+                          Buffers: shared hit=349
+                          ->  Seq Scan on perfis pf  (cost=0.00..251.00 rows=11898 width=24) (actual time=0.017..2.239 rows=11898 loops=1)
+                                Filter: ((NOT excluido) AND (NOT banido))
+                                Rows Removed by Filter: 102
+                                Buffers: shared hit=131
+                          ->  Hash  (cost=455.81..455.81 rows=2500 width=116) (actual time=3.125..3.127 rows=2500 loops=1)
+                                Buckets: 4096  Batches: 1  Memory Usage: 588kB
+                                Buffers: shared hit=218
+                                ->  Hash Anti Join  (cost=179.50..455.81 rows=2500 width=116) (actual time=1.064..2.629 rows=2500 loops=1)
+                                      Hash Cond: (s.id = v.sinal_id)
+                                      Buffers: shared hit=218
+                                      ->  Seq Scan on sinais_suspeita s  (cost=0.00..226.00 rows=7500 width=132) (actual time=0.004..0.472 rows=7500 loops=1)
+                                            Buffers: shared hit=151
+                                      ->  Hash  (cost=117.00..117.00 rows=5000 width=16) (actual time=1.054..1.055 rows=5000 loops=1)
+                                            Buckets: 8192  Batches: 1  Memory Usage: 299kB
+                                            Buffers: shared hit=67
+                                            ->  Seq Scan on sinais_revisao v  (cost=0.00..117.00 rows=5000 width=16) (actual time=0.004..0.424 rows=5000 loops=1)
+                                                  Buffers: shared hit=67
+                    ->  Function Scan on unnest u  (cost=0.25..0.35 rows=10 width=16) (actual time=0.039..0.039 rows=1 loops=2500)
+                          Buffers: shared hit=3000
+        ->  Hash  (cost=0.22..0.22 rows=1 width=120) (actual time=0.773..0.774 rows=1500 loops=1)
+              Buckets: 2048 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 192kB
+              ->  CTE Scan on i i_1  (cost=0.00..0.22 rows=1 width=120) (actual time=0.002..0.460 rows=1500 loops=1)
+                    Filter: (tipo = 'fraude'::text)
+                    Rows Removed by Filter: 1500
+
+
+====================================================================================================
+Configurações · impacto dos 12 emblemas (admin_config_impacto)
+====================================================================================================
+LOG:  duration: 4968.718 ms  plan:
+Consulta: select public.admin_config_impacto(p_metas => '[{"codigo":"cacador_buracos","niveis":[{"q":4,"v":0},{"q":11,"v":3},{"q":31,"v":8}]},{"codigo":"olho_no_mato","ni
+Result  (cost=0.00..0.26 rows=1 width=32) (actual time=4968.658..4968.659 rows=1 loops=1)
+  Buffers: shared hit=79777 read=48037
+
+LOG:  duration: 4898.324 ms  plan:
+Consulta: ( with metas as materialized ( select false as nova, a.* from app.metas_linhas(v_atuais) a where a.codigo = any (v_codigos) union all select true, n.* from app.
+Result  (cost=1411399.77..1411399.78 rows=1 width=32) (actual time=4898.252..4898.316 rows=1 loops=1)
+  Buffers: shared hit=76948 read=47957
+  InitPlan 11
+    ->  Aggregate  (cost=1411399.76..1411399.77 rows=1 width=32) (actual time=4898.247..4898.309 rows=1 loops=1)
+          Buffers: shared hit=76948 read=47957
+          CTE metas
+            ->  Append  (cost=0.28..31.16 rows=120 width=45) (actual time=0.297..0.609 rows=72 loops=1)
+                  ->  Function Scan on metas_linhas a  (cost=0.28..15.28 rows=60 width=45) (actual time=0.296..0.302 rows=36 loops=1)
+                        Filter: (codigo = ANY ('{cacador_buracos,confirmador,direcao_certa,fiscal_do_bairro,guardiao_das_arvores,luz_na_rua,olhar_atento,olho_na_agua,olho_no_mato,passo_seguro,pioneiro,rua_limpa}'::text[]))
+                        Rows Removed by Filter: 1
+                  ->  Function Scan on metas_linhas n  (cost=0.28..15.28 rows=60 width=45) (actual time=0.295..0.301 rows=36 loops=1)
+                        Filter: (codigo = ANY ('{cacador_buracos,confirmador,direcao_certa,fiscal_do_bairro,guardiao_das_arvores,luz_na_rua,olhar_atento,olho_na_agua,olho_no_mato,passo_seguro,pioneiro,rua_limpa}'::text[]))
+                        Rows Removed by Filter: 1
+          CTE creditos
+            ->  Hash Left Join  (cost=23475.82..43887.88 rows=383380 width=36) (actual time=621.996..1646.460 rows=383593 loops=1)
+                  Hash Cond: ((pl.problema_id = r.problema_id) AND (pl.usuario_id = r.usuario_id))
+                  Buffers: shared hit=5877 read=13465
+                  ->  Hash Join  (cost=4497.73..20021.69 rows=383380 width=56) (actual time=35.650..713.067 rows=383593 loops=1)
+                        Hash Cond: (pl.problema_id = p.id)
+                        Buffers: shared hit=2210 read=6614
+                        ->  Hash Join  (cost=399.73..14917.27 rows=383380 width=48) (actual time=3.038..576.311 rows=383593 loops=1)
+                              Hash Cond: (pl.usuario_id = u.id)
+                              Buffers: shared hit=362 read=6614
+                              ->  Seq Scan on pontos_lancamentos pl  (cost=0.00..13502.19 rows=386667 width=48) (actual time=0.091..440.235 rows=386970 loops=1)
+                                    Filter: (tipo = ANY ('{relato,pioneiro}'::text[]))
+                                    Rows Removed by Filter: 145605
+                                    Buffers: shared hit=231 read=6614
+                              ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=2.893..2.894 rows=11898 loops=1)
+                                    Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                    Buffers: shared hit=131
+                                    ->  Seq Scan on perfis u  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.012..1.362 rows=11898 loops=1)
+                                          Filter: (NOT banido)
+                                          Rows Removed by Filter: 102
+                                          Buffers: shared hit=131
+                        ->  Hash  (cost=2848.00..2848.00 rows=100000 width=24) (actual time=32.205..32.206 rows=100000 loops=1)
+                              Buckets: 131072  Batches: 1  Memory Usage: 6493kB
+                              Buffers: shared hit=1848
+                              ->  Seq Scan on problemas p  (cost=0.00..2848.00 rows=100000 width=24) (actual time=0.020..12.227 rows=100000 loops=1)
+                                    Buffers: shared hit=1848
+                  ->  Hash  (cost=17602.34..17602.34 rows=91717 width=40) (actual time=585.651..585.654 rows=300000 loops=1)
+                        Buckets: 524288 (originally 131072)  Batches: 1 (originally 1)  Memory Usage: 25190kB
+                        Buffers: shared hit=3667 read=6851
+                        ->  Subquery Scan on r  (cost=15768.00..17602.34 rows=91717 width=40) (actual time=405.630..499.130 rows=300000 loops=1)
+                              Buffers: shared hit=3667 read=6851
+                              ->  HashAggregate  (cost=15768.00..16685.17 rows=91717 width=40) (actual time=405.629..476.290 rows=300000 loops=1)
+                                    Group Key: rl.problema_id, rl.usuario_id
+                                    Batches: 1  Memory Usage: 40977kB
+                                    Buffers: shared hit=3667 read=6851
+                                    ->  Seq Scan on relatos rl  (cost=0.00..13518.00 rows=300000 width=40) (actual time=0.071..232.733 rows=300000 loops=1)
+                                          Buffers: shared hit=3667 read=6851
+          CTE grupos
+            ->  Append  (cost=11729.30..1274311.10 rows=5825 width=83) (actual time=2226.059..3233.579 rows=222116 loops=1)
+                  Buffers: shared hit=6289 read=21765
+                  ->  HashAggregate  (cost=11729.30..11749.20 rows=1592 width=69) (actual time=2226.057..2248.417 rows=82005 loops=1)
+                        Group Key: c.usuario_id, e.codigo
+                        Batches: 1  Memory Usage: 19473kB
+                        Buffers: shared hit=5878 read=13465
+                        ->  Hash Join  (cost=10739.33..11713.38 rows=1592 width=37) (actual time=1988.412..2098.860 rows=275712 loops=1)
+                              Hash Cond: (c.categoria = e.categoria)
+                              Buffers: shared hit=5878 read=13465
+                              ->  HashAggregate  (cost=10737.96..11121.21 rows=38325 width=32) (actual time=1988.381..2059.864 rows=275712 loops=1)
+                                    Group Key: c.usuario_id, c.categoria, c.semana
+                                    Batches: 1  Memory Usage: 40977kB
+                                    Buffers: shared hit=5877 read=13465
+                                    ->  CTE Scan on creditos c  (cost=0.00..8626.05 rows=211191 width=24) (actual time=622.002..1816.570 rows=289761 loops=1)
+                                          Filter: (tipo = 'relato'::text)
+                                          Rows Removed by Filter: 93832
+                                          Buffers: shared hit=5877 read=13465
+                              ->  Hash  (cost=1.23..1.23 rows=12 width=17) (actual time=0.022..0.023 rows=9 loops=1)
+                                    Buckets: 1024  Batches: 1  Memory Usage: 9kB
+                                    Buffers: shared hit=1
+                                    ->  Seq Scan on especialidades e  (cost=0.03..1.23 rows=12 width=17) (actual time=0.011..0.014 rows=12 loops=1)
+                                          Filter: (codigo = ANY ('{cacador_buracos,confirmador,direcao_certa,fiscal_do_bairro,guardiao_das_arvores,luz_na_rua,olhar_atento,olho_na_agua,olho_no_mato,passo_seguro,pioneiro,rua_limpa}'::text[]))
+                                          Rows Removed by Filter: 1
+                                          Buffers: shared hit=1
+                  ->  HashAggregate  (cost=0.03..0.04 rows=1 width=88) (actual time=0.004..0.005 rows=0 loops=1)
+                        Group Key: usuario_id
+                        Batches: 1  Memory Usage: 24kB
+                        ->  HashAggregate  (cost=0.00..0.01 rows=1 width=28) (actual time=0.003..0.003 rows=0 loops=1)
+                              Group Key: usuario_id, semana
+                              Batches: 1  Memory Usage: 24kB
+                              ->  Result  (cost=0.00..0.00 rows=0 width=0) (actual time=0.002..0.002 rows=0 loops=1)
+                                    One-Time Filter: false
+                  ->  Subquery Scan on "*SELECT* 3"  (cost=11887.71..11973.93 rows=3832 width=88) (actual time=324.327..366.449 rows=116374 loops=1)
+                        ->  HashAggregate  (cost=11887.71..11935.61 rows=3832 width=92) (actual time=324.325..358.091 rows=116374 loops=1)
+                              Group Key: c_1.usuario_id, c_1.bairro_id
+                              Batches: 1  Memory Usage: 30737kB
+                              ->  HashAggregate  (cost=10737.96..11121.21 rows=38325 width=32) (actual time=170.359..222.041 rows=234217 loops=1)
+                                    Group Key: c_1.usuario_id, c_1.bairro_id, c_1.categoria
+                                    Batches: 1  Memory Usage: 36881kB
+                                    ->  CTE Scan on creditos c_1  (cost=0.00..8626.05 rows=211191 width=24) (actual time=0.003..41.585 rows=289761 loops=1)
+                                          Filter: ((bairro_id IS NOT NULL) AND (tipo = 'relato'::text))
+                                          Rows Removed by Filter: 93832
+                  ->  HashAggregate  (cost=10030.31..10032.81 rows=200 width=88) (actual time=97.116..100.227 rows=11876 loops=1)
+                        Group Key: c_2.usuario_id
+                        Batches: 1  Memory Usage: 2465kB
+                        ->  HashAggregate  (cost=9129.71..9457.20 rows=32749 width=28) (actual time=63.738..79.941 rows=84431 loops=1)
+                              Group Key: c_2.usuario_id, c_2.semana
+                              Batches: 1  Memory Usage: 11281kB
+                              ->  CTE Scan on creditos c_2  (cost=0.00..8626.05 rows=67155 width=20) (actual time=0.006..28.989 rows=93832 loops=1)
+                                    Filter: (tipo = 'pioneiro'::text)
+                                    Rows Removed by Filter: 289761
+                  ->  HashAggregate  (cost=1240523.50..1240526.00 rows=200 width=88) (actual time=503.228..505.998 rows=11861 loops=1)
+                        Group Key: k.usuario_id
+                        Batches: 1  Memory Usage: 2465kB
+                        Buffers: shared hit=411 read=8300
+                        ->  HashAggregate  (cost=1240437.05..1240480.27 rows=2470 width=28) (actual time=445.805..472.402 rows=126674 loops=1)
+                              Group Key: k.usuario_id, (date_trunc('week'::text, timezone('America/Sao_Paulo'::text, k.data)))::date
+                              Batches: 1  Memory Usage: 18449kB
+                              Buffers: shared hit=411 read=8300
+                              ->  Subquery Scan on k  (cost=1238893.31..1240251.80 rows=24700 width=20) (actual time=281.401..378.813 rows=144400 loops=1)
+                                    Buffers: shared hit=411 read=8300
+                                    ->  HashAggregate  (cost=1238893.31..1239819.55 rows=24700 width=40) (actual time=281.394..320.377 rows=144400 loops=1)
+                                          Group Key: pl_1.usuario_id, pl_1.problema_id
+                                          Filter: (count(*) FILTER (WHERE (pl_1.tipo = 'confirmacao'::text)) > count(*) FILTER (WHERE (pl_1.tipo = 'estorno_confirmacao'::text)))
+                                          Batches: 1  Memory Usage: 26641kB
+                                          Buffers: shared hit=411 read=8300
+                                          ->  Hash Join  (cost=399.73..14285.05 rows=144668 width=52) (actual time=40.869..96.683 rows=144400 loops=1)
+                                                Hash Cond: (pl_1.usuario_id = u_1.id)
+                                                Buffers: shared hit=392 read=6584
+                                                ->  Seq Scan on pontos_lancamentos pl_1  (cost=0.00..13502.19 rows=145908 width=52) (actual time=38.276..60.659 rows=145605 loops=1)
+                                                      Filter: (tipo = ANY ('{confirmacao,estorno_confirmacao}'::text[]))
+                                                      Rows Removed by Filter: 386970
+                                                      Buffers: shared hit=261 read=6584
+                                                ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=2.567..2.567 rows=11898 loops=1)
+                                                      Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                                      Buffers: shared hit=131
+                                                      ->  Seq Scan on perfis u_1  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.026..1.231 rows=11898 loops=1)
+                                                            Filter: (NOT banido)
+                                                            Rows Removed by Filter: 102
+                                                            Buffers: shared hit=131
+                                          SubPlan 4
+                                            ->  Index Only Scan using pontos_lancamentos_confirmacao on pontos_lancamentos x  (cost=0.42..8078.74 rows=1 width=36) (actual time=103.313..103.313 rows=0 loops=1)
+                                                  Index Cond: (tipo = 'estorno_confirmacao'::text)
+                                                  Heap Fetches: 0
+                                                  Buffers: shared hit=19 read=1716
+          CTE niveis
+            ->  Nested Loop  (cost=162.91..1766.51 rows=582 width=80) (actual time=1137.473..1142.494 rows=688 loops=1)
+                  Buffers: shared hit=411 read=8300
+                  ->  HashAggregate  (cost=160.19..166.01 rows=582 width=72) (actual time=1137.452..1137.578 rows=688 loops=1)
+                        Group Key: g.codigo, g.total, g.variedade
+                        Batches: 1  Memory Usage: 105kB
+                        Buffers: shared hit=411 read=8300
+                        ->  CTE Scan on grupos g  (cost=0.00..116.50 rows=5825 width=72) (actual time=0.000..1073.156 rows=222116 loops=1)
+                              Buffers: shared hit=411 read=8300
+                  ->  Aggregate  (cost=2.72..2.74 rows=1 width=8) (actual time=0.007..0.007 rows=1 loops=688)
+                        ->  CTE Scan on metas m  (cost=0.00..2.70 rows=1 width=13) (actual time=0.001..0.005 rows=6 loops=688)
+                              Filter: (codigo = g.codigo)
+                              Rows Removed by Filter: 66
+          CTE antigos
+            ->  HashAggregate  (cost=89857.79..89873.53 rows=1574 width=48) (actual time=1137.904..1142.435 rows=15758 loops=1)
+                  Group Key: usuario_id, ('primeiro_relato'::text)
+                  Batches: 1  Memory Usage: 2833kB
+                  Buffers: shared hit=9124 read=26192
+                  ->  Append  (cost=0.00..89779.07 rows=15744 width=48) (actual time=211.362..1128.023 rows=15758 loops=1)
+                        Buffers: shared hit=9124 read=26192
+                        ->  HashAggregate  (cost=0.00..0.01 rows=1 width=48) (actual time=0.003..0.004 rows=0 loops=1)
+                              Group Key: usuario_id
+                              Batches: 1  Memory Usage: 24kB
+                              ->  Result  (cost=0.00..0.00 rows=0 width=16) (actual time=0.002..0.002 rows=0 loops=1)
+                                    One-Time Filter: false
+                        ->  HashAggregate  (cost=18759.69..18906.67 rows=3919 width=48) (actual time=211.356..213.183 rows=2357 loops=1)
+                              Group Key: pl_2.usuario_id
+                              Filter: (count(*) >= 10)
+                              Batches: 1  Memory Usage: 1425kB
+                              Rows Removed by Filter: 9506
+                              Buffers: shared hit=2228 read=6596
+                              ->  Hash Join  (cost=3853.72..18345.47 rows=82844 width=16) (actual time=23.978..183.241 rows=84180 loops=1)
+                                    Hash Cond: (pl_2.usuario_id = u_2.id)
+                                    Buffers: shared hit=2228 read=6596
+                                    ->  Hash Join  (cost=3454.00..17726.34 rows=83554 width=16) (actual time=19.037..149.832 rows=84911 loops=1)
+                                          Hash Cond: (pl_2.problema_id = p_1.id)
+                                          Buffers: shared hit=2097 read=6596
+                                          ->  Seq Scan on pontos_lancamentos pl_2  (cost=0.00..13502.19 rows=293378 width=32) (actual time=0.031..79.981 rows=292336 loops=1)
+                                                Filter: (tipo = 'relato'::text)
+                                                Rows Removed by Filter: 240239
+                                                Buffers: shared hit=249 read=6596
+                                          ->  Hash  (cost=3098.00..3098.00 rows=28480 width=16) (actual time=18.692..18.693 rows=29093 loops=1)
+                                                Buckets: 32768  Batches: 1  Memory Usage: 1620kB
+                                                Buffers: shared hit=1848
+                                                ->  Seq Scan on problemas p_1  (cost=0.00..3098.00 rows=28480 width=16) (actual time=0.012..11.438 rows=29093 loops=1)
+                                                      Filter: (categoria = 'buraco'::categoria)
+                                                      Rows Removed by Filter: 70907
+                                                      Buffers: shared hit=1848
+                                    ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=4.691..4.692 rows=11898 loops=1)
+                                          Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                          Buffers: shared hit=131
+                                          ->  Seq Scan on perfis u_2  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.045..1.955 rows=11898 loops=1)
+                                                Filter: (NOT banido)
+                                                Rows Removed by Filter: 102
+                                                Buffers: shared hit=131
+                        ->  HashAggregate  (cost=18472.33..18619.30 rows=3919 width=48) (actual time=169.686..170.630 rows=607 loops=1)
+                              Group Key: pl_3.usuario_id
+                              Filter: (count(*) >= 10)
+                              Batches: 1  Memory Usage: 1425kB
+                              Rows Removed by Filter: 11138
+                              Buffers: shared hit=2260 read=6564
+                              ->  Hash Join  (cost=3750.35..18178.39 rows=58788 width=16) (actual time=25.918..150.035 rows=58502 loops=1)
+                                    Hash Cond: (pl_3.usuario_id = u_3.id)
+                                    Buffers: shared hit=2260 read=6564
+                                    ->  Hash Join  (cost=3350.62..17622.96 rows=59292 width=16) (actual time=20.056..124.304 rows=59007 loops=1)
+                                          Hash Cond: (pl_3.problema_id = p_2.id)
+                                          Buffers: shared hit=2129 read=6564
+                                          ->  Seq Scan on pontos_lancamentos pl_3  (cost=0.00..13502.19 rows=293378 width=32) (actual time=0.501..63.550 rows=292336 loops=1)
+                                                Filter: (tipo = 'relato'::text)
+                                                Rows Removed by Filter: 240239
+                                                Buffers: shared hit=281 read=6564
+                                          ->  Hash  (cost=3098.00..3098.00 rows=20210 width=16) (actual time=19.131..19.131 rows=20069 loops=1)
+                                                Buckets: 32768  Batches: 1  Memory Usage: 1197kB
+                                                Buffers: shared hit=1848
+                                                ->  Seq Scan on problemas p_2  (cost=0.00..3098.00 rows=20210 width=16) (actual time=0.016..12.185 rows=20069 loops=1)
+                                                      Filter: (categoria = 'mato_alto'::categoria)
+                                                      Rows Removed by Filter: 79931
+                                                      Buffers: shared hit=1848
+                                    ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=5.655..5.655 rows=11898 loops=1)
+                                          Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                          Buffers: shared hit=131
+                                          ->  Seq Scan on perfis u_3  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.020..2.333 rows=11898 loops=1)
+                                                Filter: (NOT banido)
+                                                Rows Removed by Filter: 102
+                                                Buffers: shared hit=131
+                        ->  HashAggregate  (cost=25242.93..25245.43 rows=67 width=48) (actual time=452.405..454.531 rows=647 loops=1)
+                              Group Key: pl_4.usuario_id
+                              Filter: (max((count(*))) >= 10)
+                              Batches: 1  Memory Usage: 1441kB
+                              Rows Removed by Filter: 11243
+                              Buffers: shared hit=2292 read=6532
+                              ->  HashAggregate  (cost=21715.53..23126.49 rows=141096 width=28) (actual time=374.355..409.376 rows=116374 loops=1)
+                                    Group Key: pl_4.usuario_id, p_3.bairro_id
+                                    Batches: 1  Memory Usage: 18449kB
+                                    Buffers: shared hit=2292 read=6532
+                                    ->  Hash Join  (cost=4497.73..19533.90 rows=290884 width=20) (actual time=37.982..258.945 rows=289761 loops=1)
+                                          Hash Cond: (pl_4.problema_id = p_3.id)
+                                          Buffers: shared hit=2292 read=6532
+                                          ->  Hash Join  (cost=399.73..14672.30 rows=290884 width=32) (actual time=3.477..157.879 rows=289761 loops=1)
+                                                Hash Cond: (pl_4.usuario_id = u_4.id)
+                                                Buffers: shared hit=444 read=6532
+                                                ->  Seq Scan on pontos_lancamentos pl_4  (cost=0.00..13502.19 rows=293378 width=32) (actual time=0.024..74.525 rows=292336 loops=1)
+                                                      Filter: (tipo = 'relato'::text)
+                                                      Rows Removed by Filter: 240239
+                                                      Buffers: shared hit=313 read=6532
+                                                ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=3.247..3.248 rows=11898 loops=1)
+                                                      Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                                      Buffers: shared hit=131
+                                                      ->  Seq Scan on perfis u_4  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.017..1.263 rows=11898 loops=1)
+                                                            Filter: (NOT banido)
+                                                            Rows Removed by Filter: 102
+                                                            Buffers: shared hit=131
+                                          ->  Hash  (cost=2848.00..2848.00 rows=100000 width=20) (actual time=33.580..33.581 rows=100000 loops=1)
+                                                Buckets: 131072  Batches: 1  Memory Usage: 6103kB
+                                                Buffers: shared hit=1848
+                                                ->  Seq Scan on problemas p_3  (cost=0.00..2848.00 rows=100000 width=20) (actual time=0.015..11.715 rows=100000 loops=1)
+                                                      Filter: (bairro_id IS NOT NULL)
+                                                      Buffers: shared hit=1848
+                        ->  HashAggregate  (cost=11996.25..12172.62 rows=3919 width=48) (actual time=127.037..130.945 rows=8986 loops=1)
+                              Group Key: pl_5.usuario_id
+                              Filter: ((count(*) FILTER (WHERE (pl_5.tipo = 'confirmacao'::text)) - count(*) FILTER (WHERE (pl_5.tipo = 'estorno_confirmacao'::text))) >= 10)
+                              Batches: 1  Memory Usage: 1425kB
+                              Rows Removed by Filter: 2875
+                              Buffers: shared hit=1868
+                              ->  Hash Join  (cost=400.14..10187.90 rows=144668 width=24) (actual time=8.175..74.990 rows=144400 loops=1)
+                                    Hash Cond: (pl_5.usuario_id = u_5.id)
+                                    Buffers: shared hit=1868
+                                    ->  Index Only Scan using pontos_lancamentos_confirmacao on pontos_lancamentos pl_5  (cost=0.42..9405.04 rows=145908 width=24) (actual time=0.029..30.376 rows=145605 loops=1)
+                                          Heap Fetches: 22
+                                          Buffers: shared hit=1737
+                                    ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=7.915..7.916 rows=11898 loops=1)
+                                          Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                          Buffers: shared hit=131
+                                          ->  Seq Scan on perfis u_5  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.022..3.586 rows=11898 loops=1)
+                                                Filter: (NOT banido)
+                                                Rows Removed by Filter: 102
+                                                Buffers: shared hit=131
+                        ->  HashAggregate  (cost=14609.37..14756.32 rows=3919 width=48) (actual time=154.812..157.239 rows=3161 loops=1)
+                              Group Key: pl_6.usuario_id
+                              Filter: (count(*) >= 10)
+                              Batches: 1  Memory Usage: 1425kB
+                              Rows Removed by Filter: 8715
+                              Buffers: shared hit=476 read=6500
+                              ->  Hash Join  (cost=399.73..14146.89 rows=92496 width=16) (actual time=4.614..118.764 rows=93832 loops=1)
+                                    Hash Cond: (pl_6.usuario_id = u_6.id)
+                                    Buffers: shared hit=476 read=6500
+                                    ->  Seq Scan on pontos_lancamentos pl_6  (cost=0.00..13502.19 rows=93289 width=16) (actual time=0.045..79.384 rows=94634 loops=1)
+                                          Filter: (tipo = 'pioneiro'::text)
+                                          Rows Removed by Filter: 437941
+                                          Buffers: shared hit=345 read=6500
+                                    ->  Hash  (cost=251.00..251.00 rows=11898 width=16) (actual time=4.543..4.544 rows=11898 loops=1)
+                                          Buckets: 16384  Batches: 1  Memory Usage: 686kB
+                                          Buffers: shared hit=131
+                                          ->  Seq Scan on perfis u_6  (cost=0.00..251.00 rows=11898 width=16) (actual time=0.008..1.805 rows=11898 loops=1)
+                                                Filter: (NOT banido)
+                                                Rows Removed by Filter: 102
+                                                Buffers: shared hit=131
+          CTE pessoas
+            ->  HashAggregate  (cost=1497.07..1497.09 rows=1 width=48) (actual time=4896.874..4896.886 rows=23 loops=1)
+                  Group Key: p_4.codigo, GREATEST(p_4.de, ((a_1.selo IS NOT NULL))::integer), GREATEST(p_4.para, ((a_1.selo IS NOT NULL))::integer)
+                  Batches: 1  Memory Usage: 24kB
+                  Buffers: shared hit=76937 read=47957
+                  ->  Nested Loop  (cost=1449.29..1497.06 rows=1 width=40) (actual time=4743.784..4886.688 rows=20508 loops=1)
+                        Buffers: shared hit=76937 read=47957
+                        ->  Hash Right Join  (cost=1449.01..1488.75 rows=1 width=88) (actual time=4743.752..4804.624 rows=20508 loops=1)
+                              Hash Cond: ((a_1.usuario_id = p_4.usuario_id) AND (a_1.selo = p_4.codigo))
+                              Filter: (GREATEST(p_4.de, ((a_1.selo IS NOT NULL))::integer) <> GREATEST(p_4.para, ((a_1.selo IS NOT NULL))::integer))
+                              Rows Removed by Filter: 97124
+                              Buffers: shared hit=15413 read=47957
+                              ->  CTE Scan on antigos a_1  (cost=0.00..31.48 rows=1574 width=48) (actual time=1137.910..1151.498 rows=15758 loops=1)
+                                    Buffers: shared hit=9124 read=26192
+                              ->  Hash  (cost=1448.99..1448.99 rows=1 width=56) (actual time=3605.793..3605.797 rows=117632 loops=1)
+                                    Buckets: 131072 (originally 1024)  Batches: 1 (originally 1)  Memory Usage: 9216kB
+                                    Buffers: shared hit=6289 read=21765
+                                    ->  Subquery Scan on p_4  (cost=1448.97..1448.99 rows=1 width=56) (actual time=3550.613..3578.672 rows=117632 loops=1)
+                                          Buffers: shared hit=6289 read=21765
+                                          ->  HashAggregate  (cost=1448.97..1448.98 rows=1 width=56) (actual time=3550.612..3569.383 rows=117632 loops=1)
+                                                Group Key: g_1.usuario_id, g_1.codigo
+                                                Batches: 1  Memory Usage: 22569kB
+                                                Buffers: shared hit=6289 read=21765
+                                                ->  Hash Join  (cost=21.83..1448.96 rows=1 width=56) (actual time=3369.010..3460.740 rows=222116 loops=1)
+                                                      Hash Cond: ((g_1.codigo = n_1.codigo) AND (g_1.total = n_1.total) AND (g_1.variedade = n_1.variedade))
+                                                      Buffers: shared hit=6289 read=21765
+                                                      ->  CTE Scan on grupos g_1  (cost=0.00..116.50 rows=5825 width=88) (actual time=2226.061..2242.297 rows=222116 loops=1)
+                                                            Buffers: shared hit=5878 read=13465
+                                                      ->  Hash  (cost=11.64..11.64 rows=582 width=80) (actual time=1142.931..1142.932 rows=688 loops=1)
+                                                            Buckets: 1024  Batches: 1  Memory Usage: 55kB
+                                                            Buffers: shared hit=411 read=8300
+                                                            ->  CTE Scan on niveis n_1  (cost=0.00..11.64 rows=582 width=80) (actual time=1137.476..1142.729 rows=688 loops=1)
+                                                                  Buffers: shared hit=411 read=8300
+                        ->  Index Scan using perfis_pkey on perfis pf  (cost=0.29..8.30 rows=1 width=16) (actual time=0.003..0.003 rows=1 loops=20508)
+                              Index Cond: (id = p_4.usuario_id)
+                              Filter: (NOT excluido)
+                              Buffers: shared hit=61524
+          ->  Incremental Sort  (cost=5.40..31.95 rows=6 width=38) (actual time=0.796..0.817 rows=36 loops=1)
+                Sort Key: e_1.ordem, n_2.nivel
+                Presorted Key: e_1.ordem
+                Full-sort Groups: 2  Sort Method: quicksort  Average Memory: 26kB  Peak Memory: 26kB
+                Buffers: shared hit=11
+                ->  Nested Loop  (cost=0.14..31.68 rows=6 width=38) (actual time=0.618..0.751 rows=36 loops=1)
+                      Join Filter: (e_1.codigo = n_2.codigo)
+                      Rows Removed by Join Filter: 432
+                      Buffers: shared hit=2
+                      ->  Index Scan using especialidades_ordem_key on especialidades e_1  (cost=0.14..12.33 rows=13 width=15) (actual time=0.005..0.015 rows=13 loops=1)
+                            Buffers: shared hit=2
+                      ->  CTE Scan on metas n_2  (cost=0.00..2.40 rows=60 width=36) (actual time=0.050..0.054 rows=36 loops=13)
+                            Filter: nova
+                            Rows Removed by Filter: 36
+          SubPlan 9
+            ->  Aggregate  (cost=0.03..0.04 rows=1 width=32) (actual time=136.028..136.028 rows=1 loops=36)
+                  Buffers: shared hit=76937 read=47957
+                  ->  CTE Scan on pessoas p_5  (cost=0.00..0.03 rows=1 width=8) (actual time=136.028..136.028 rows=0 loops=36)
+                        Filter: ((de < n_2.nivel) AND (para >= n_2.nivel) AND (codigo = n_2.codigo))
+                        Rows Removed by Filter: 23
+                        Buffers: shared hit=76937 read=47957
+          SubPlan 10
+            ->  Aggregate  (cost=0.03..0.04 rows=1 width=32) (actual time=0.004..0.004 rows=1 loops=36)
+                  ->  CTE Scan on pessoas p_6  (cost=0.00..0.03 rows=1 width=8) (actual time=0.002..0.003 rows=1 loops=36)
+                        Filter: ((de >= n_2.nivel) AND (para < n_2.nivel) AND (codigo = n_2.codigo))
+                        Rows Removed by Filter: 22
+

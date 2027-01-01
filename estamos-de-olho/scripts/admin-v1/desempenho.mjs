@@ -1,9 +1,10 @@
-// admin-v1:desempenho medir|respostas|planos — quanto custa cada leitura do painel na pilha descartável, com o relógio fixo
+// admin-v1:desempenho medir|respostas|planos|resumo — quanto custa cada leitura do painel na pilha descartável, com o relógio fixo
 // em 22/12/2026 15h30 (o da semente) e pela API, com a sessão em aal2 de uma conta da equipe de teste, nunca como dono do banco.
 //   medir <rótulo>      p50, p95, linhas e tamanho de cada chamada; grava docs/admin-v1/provas/explain/tempos-<rótulo>.json
 //   respostas <arquivo> md5 da resposta de cada chamada, com mais filtros: o mesmo arquivo antes e depois de uma reescrita prova a
 //                       igualdade. Com o arquivo já gravado, compara e falha na primeira diferença.
 //   planos <rótulo>     EXPLAIN (ANALYZE, BUFFERS) das consultas de dentro das funções que pesam, em planos-<rótulo>.txt
+//   resumo              junta os arquivos "antes" e "depois" do volume em resumo.md; não usa o banco
 // "-- --so=texto" limita as chamadas às que têm o texto no nome. Volume: admin-v1:volume.
 // Os arquivos gravados não levam id, credencial nem caminho.
 import { createHash } from 'node:crypto'
@@ -341,6 +342,32 @@ rollback;`, { usuario: 'supabase_admin', comAvisos: true })
   writeFileSync(join(PASTA, `planos-${rotulo}.txt`), partes.join('').replace(/[ \t]+$/gm, ''))
 }
 
+// Uma tabela só, com o antes e o depois do volume.
+function resumo() {
+  const ler = (nome) => JSON.parse(readFileSync(join(PASTA, `${nome}.json`), 'utf8'))
+  const [antes, depois] = ['antes', 'depois'].map((r) => ({ tempos: ler(`tempos-volume-${r}`), escritas: ler(`escritas-volume-${r}`), recalculo: ler(`recalculo-volume-${r}`).linhas }))
+  const ms = (x) => x.toLocaleString('pt-BR')
+  const de = (lista, nome) => lista.find((x) => x.nome === nome)
+  const tempo = (t) => (!t ? 'não medido' : t.erro ? 'passou do limite' : ms(t.p95))
+  const b = depois.tempos.base
+  const tabela = (cabecalho, linhas) => [`| ${cabecalho.join(' | ')} |`, `|${cabecalho.map((_, i) => (i ? '---:' : '---')).join('|')}|`, ...linhas.map((l) => `| ${l.join(' | ')} |`)]
+  const escrita = (e) => (e ? `${ms(e.acao_ms)} + ${ms(e.commit_ms)}` : 'não medido')
+  writeFileSync(join(PASTA, 'resumo.md'), [
+    '# Desempenho do painel com volume (lote 11A)', '',
+    `Gerado por \`admin-v1:desempenho -- resumo\`. Base: ${ms(b.ocorrencias)} ocorrências, ${ms(b.relatos)} relatos, ${ms(b.contas)} contas e ${ms(b.pendencias)} pendências. Tempos em ms, no computador de desenvolvimento, pela API. "Ano" é o período inteiro da base. O limite da API é de 8.000 ms; o do impacto das metas e o da prévia do conserto, de 5.000 ms.`, '',
+    '## Leituras, p95', '',
+    ...tabela(['Chamada', 'Antes', 'Depois', 'Linhas', 'KB'], depois.tempos.tempos.map((t) => [t.nome, tempo(de(antes.tempos.tempos, t.nome)), tempo(t), ms(t.linhas ?? 0), ms(t.kb ?? 0)])), '',
+    '## Exportações, arquivo inteiro, em segundos', '',
+    ...tabela(['Exportação', 'Antes', 'Depois', 'Páginas'], depois.tempos.tempos.filter((t) => t.paginas).map((t) => [t.nome, de(antes.tempos.tempos, t.nome)?.arquivo_inteiro_s?.toLocaleString('pt-BR') ?? 'não terminou', t.arquivo_inteiro_s.toLocaleString('pt-BR'), t.paginas])), '',
+    `## Escritas, ação + emblemas no fim da transação`, '',
+    `Cada parte tem o seu limite de 8.000 ms. As ocorrências ficam travadas pela soma. Mediana de ${antes.escritas.vezes} medida antes e ${depois.escritas.vezes} depois.`, '',
+    ...tabela(['Escrita', 'Antes', 'Depois', 'Contas refeitas', 'Travas'], depois.escritas.escritas.map((e) => [e.nome, escrita(de(antes.escritas.escritas, e.nome)), escrita(e), ms(e.contas), ms(e.travas)])), '',
+    ...tabela(['Relato de um morador', 'Antes, p50 e p95', 'Depois, p50 e p95'], depois.escritas.relatos.map((e) => [e.nome, ...[de(antes.escritas.relatos, e.nome), e].map((x) => `${ms(x.p50)} e ${ms(x.p95)}`)])), '',
+    ...tabela(['Recálculo das metas, em lotes de até 1 s', 'Antes', 'Depois'], depois.recalculo.map((r) => [r.nome, ...[de(antes.recalculo, r.nome), r].map((x) => `${ms(x.total_ms)} em ${x.lotes} lotes`)])), '',
+  ].join('\n'))
+  console.log('resumo.md gravado.')
+}
+
 // Duas conferências precisam de quem lê a Comunidade e não a Moderação: a letra entra em consulta_teste e sai no fim.
 const daComunidade = (ler) => sqlDescartavel(ler
   ? "insert into app.admin_permissoes (membro_id, area, ler, alterar, exportar) select id, 'comunidade', true, false, false from app.admin_equipe where email::text = 'consulta_teste@teste.local' on conflict do nothing"
@@ -351,8 +378,9 @@ if (ehPrincipal(import.meta.url)) {
     const [cmd, alvo] = process.argv.slice(2).filter((x) => !x.startsWith('--'))
     const so = process.argv.find((x) => x.startsWith('--so='))?.slice(5).split('|')
     const filtro = (c) => !so || so.some((s) => c.nome.includes(s))
+    if (cmd === 'resumo') return resumo()
     if (!['medir', 'respostas', 'planos'].includes(cmd) || !alvo || (cmd !== 'respostas' && !/^[\w-]+$/.test(alvo))) {
-      throw new ErroCurto('Uso: admin-v1:desempenho -- medir <rótulo> | respostas <arquivo> | planos <rótulo> [--so=texto|outro]')
+      throw new ErroCurto('Uso: admin-v1:desempenho -- medir <rótulo> | respostas <arquivo> | planos <rótulo> | resumo [--so=texto|outro]')
     }
     lerAmbiente()
     const hora = relogioFixado()
