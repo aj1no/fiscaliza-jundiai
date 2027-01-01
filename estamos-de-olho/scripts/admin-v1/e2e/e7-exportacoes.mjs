@@ -533,7 +533,13 @@ async function relatorios({ page, base, total, quem }) {
   // Troca de filtro com o mapa a caminho: a folha final é a mesma de quem abre direto no filtro novo.
   await abrirRelatorio(page, base)
   await esperarRegistros(page, total)
-  const imagem = () => page.evaluate(() => document.querySelector('#r-paper canvas').toDataURL())
+  // Sem o rodapé, que diz o minuto em que os números foram lidos.
+  const imagem = () => page.evaluate(() => {
+    const folha = document.querySelector('#r-paper canvas')
+    const corpo = Object.assign(document.createElement('canvas'), { width: folha.width, height: 2100 })
+    corpo.getContext('2d').drawImage(folha, 0, 0)
+    return corpo.toDataURL()
+  })
   const resolvidas = contar({ situacao: 'resolvido' })
   const abertasSo = contar({ situacao: 'aberto' })
   await page.locator('#r-status').selectOption('aberto')
