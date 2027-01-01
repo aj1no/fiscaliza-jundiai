@@ -1,4 +1,4 @@
-// admin-v1:e7 — E7 (partes Visão geral, Mapa, Ocorrências, Comunidade, Estatísticas e Relatórios): o arquivo que o navegador entrega, contra a pilha descartável.
+// admin-v1:e7 — E7 (todas as áreas que exportam): o arquivo que o navegador entrega, contra a pilha descartável.
 // 1. CSV e JSON de cada tipo, nas três áreas, com todas as páginas (mais de mil ocorrências).
 // 2. Os mesmos filtros dão o mesmo total no indicador, no mapa, na matriz e nos arquivos. O total esperado é
 //    contado direto em public.problemas, sem passar pelas funções do painel.
@@ -10,15 +10,19 @@
 // 8. Comunidade: o diretório inteiro e o filtrado, sem e-mail nem bairro; quem não tem a letra não exporta.
 // 9. Estatísticas: cada tipo contra o que o serviço responde à tela com os mesmos filtros e a mesma referência; quem só vê não exporta.
 // 10. Relatórios: o PDF e o Excel contra as tabelas, as fases, a falha, o mapa que não vem, a troca de filtro no meio e dois cliques.
+// 11. Moderação e Penalidades, com o cenário da Moderação: o arquivo tem as linhas que a tela mostra em todas as páginas, na ordem dela; o
+//     texto que parece fórmula é neutralizado; as três fases, a falha no meio, dois cliques, e quem não tem a letra.
+// 12. O mapa que não veio volta na abertura seguinte, sem recarregar a página.
 // As datas são fixas, dentro da semente. O relógio só é fixado entre o CSV e o JSON de "Ocorrências detalhadas" da lista: a
 // "Duração em dias" das que estão em aberto corre até agora. O que a prova muda no banco volta.
 import { randomUUID } from 'node:crypto'
 import { createRequire } from 'node:module'
 import { join } from 'node:path'
+import { CENARIO } from '../casos-moderacao.mjs'
 import { ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel, WEB } from '../comum.mjs'
 import { abrirNavegador, armazenamentoCom, entrar, subirPrevia } from '../previa.mjs'
 import { AGORA_FIXA, porRelogio, relogioFixado } from '../relogio.mjs'
-import { abrir, baixarPelaTela, baixarRelatorio, contasDeTeste, criarConferencia, dadosDe, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
+import { abrir, baixarPelaTela, baixarRelatorio, contasDeTeste, criarConferencia, dadosDe, lerCSV, lerXLSX, nomeDoMembro, previaPronta, rodarPartes, rpc, totalDaTela, ultimaExportacao } from './apoio.mjs'
 import { comTrava } from './falhas.mjs'
 
 const DE = '2026-09-24'
@@ -104,8 +108,14 @@ async function exportarEConferir(page, { area, tipo, formato, total, quem, f = {
 }
 
 // so: nomes das partes, para rodar só algumas; sem nada, todas.
-export const e7 = (so = []) => comTrava(() => exportacoes(so))
-export const PARTES = ['tipos', 'totais', 'formulas', 'falha', 'muda', 'estatisticas', 'relatorios', 'filtrado', 'semMapa', 'lista', 'diretorio', 'negadas']
+export async function e7(so = []) {
+  const comCenario = Object.keys(COM_CENARIO).filter((p) => !so.length || so.includes(p))
+  if (!so.length || so.some((p) => !COM_CENARIO[p])) await comTrava(() => exportacoes(so))
+  if (comCenario.length) await rodarPartes(contador, COM_CENARIO, comCenario, CENARIO)
+  return { total: contador.total, falhas, porParte }
+}
+const COM_CENARIO = { moderacao, penalidades, moderacaoNegada }
+const PARTES = [...Object.keys(COM_CENARIO), 'mapaVolta', 'tipos', 'totais', 'formulas', 'falha', 'muda', 'estatisticas', 'relatorios', 'filtrado', 'semMapa', 'lista', 'diretorio', 'negadas']
 async function exportacoes(so) {
   const quer = (nome) => !so.length || so.includes(nome)
   const contas = await contasDeTeste()
@@ -134,7 +144,7 @@ async function exportacoes(so) {
     const analise = await contexto('analise_teste')
     const o = { page: analise.page, base: previa.base, total, quem: nomeDe('analise_teste') }
     for (const [nome, parte] of [['tipos', () => todosOsTipos(o, AREAS)], ['totais', () => mesmosTotais(o)], ['formulas', () => formulas(o)], ['falha', () => falhaNoMeio(o)], ['muda', () => listaMuda(o)],
-      ['estatisticas', () => estatisticas(o)], ['relatorios', () => relatorios(o)], ['filtrado', () => relatorioFiltrado(o)], ['semMapa', async () => relatorioSemMapa(await contexto('analise_teste'), previa.base)]]) if (quer(nome)) await parte()
+      ['estatisticas', () => estatisticas(o)], ['relatorios', () => relatorios(o)], ['filtrado', () => relatorioFiltrado(o)], ['semMapa', async () => relatorioSemMapa(await contexto('analise_teste'), previa.base)], ['mapaVolta', async () => mapaVolta(await contexto('analise_teste'), previa.base)]]) if (quer(nome)) await parte()
     // Análise lê Ocorrências, mas só exporta as outras duas.
     if (quer('negadas')) await negada(analise, previa.base, 'Análise', ['lista'])
     const gestao = await contexto('gestao_teste')
@@ -155,7 +165,6 @@ async function exportacoes(so) {
   }
   em('banco')
   igual('ocorrências e bairros voltaram ao que eram', digital(), antes)
-  return { total: contador.total, falhas, porParte }
 }
 
 async function todosOsTipos({ page, base, total, quem }, areas) {
@@ -647,6 +656,209 @@ async function relatorioSemMapa({ ctx, page }, base) {
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
+// O mapa de fundo que não veio (dos Mapas do painel, que não têm botão para isso): ao voltar à tela ele é lido de novo.
+async function mapaVolta({ ctx, page }, base) {
+  em('mapa de fundo')
+  const vieram = []
+  page.on('response', (r) => { if (r.url().includes('.pmtiles')) vieram.push(r.status()) })
+  for (const area of ['mapa', 'geral']) {
+    await ctx.route('**/*.pmtiles*', (rota) => rota.abort())
+    const tentou = page.waitForRequest((r) => r.url().includes('.pmtiles'))
+    await abrir(page, base, hashDe(area))
+    await tentou
+    await totalDaTela(page, area)
+    await page.waitForTimeout(500)
+    await ctx.unroute('**/*.pmtiles*')
+    vieram.length = 0
+    await page.evaluate(() => { location.hash = '#lista' })
+    await totalDaTela(page, 'lista')
+    await page.evaluate((h) => { location.hash = h }, hashDe(area))
+    await totalDaTela(page, area)
+    for (let i = 0; i < 100 && vieram.length < 2; i++) await page.waitForTimeout(100)
+    conferir(`${area}: na volta, o mapa de fundo é lido outra vez`, vieram.length > 1 && vieram.every((s) => s === 206 || s === 200), JSON.stringify(vieram))
+  }
+  await ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// ===== Moderação e Penalidades =====
+// O texto de cada linha da tela, célula por célula, em todas as páginas da lista.
+async function linhasDaTela(page) {
+  const todas = []
+  for (let p = 1; ; p++) {
+    await page.waitForFunction((n) => document.querySelector('.central:not([aria-busy]) .footcase .tools')?.textContent.startsWith(n + ' / '), p)
+    todas.push(...await page.locator('.central .qtable tbody tr').evaluateAll((l) => l.map((tr) => [...tr.children].slice(0, 4).map((td) => {
+      const pequeno = (e) => [...e.querySelectorAll('small')].map((x) => x.textContent)
+      const copia = td.cloneNode(true)
+      for (const x of copia.querySelectorAll('small')) x.remove()
+      return [copia.textContent.trim(), ...pequeno(td)]
+    }))))
+    if (await page.locator('[data-foco="proxima"]').isDisabled()) return todas
+    await page.locator('[data-foco="proxima"]').click()
+  }
+}
+const diaDaTela = (t) => t.slice(0, 10).split('-').reverse().join('/')
+const momentoDaTela = (t) => `${diaDaTela(t)}, ${t.slice(11)}`
+const semApostrofo = (t) => t.replace(/^'(?=[=+\-@\t\r])/, '')
+// Cada linha do arquivo, escrita como a tela a mostra.
+const DA_TELA = {
+  pendentes: ([ocorrencia, motivo, situacao, registro]) => [ocorrencia, motivo[0], motivo.slice(1).find((x) => x.startsWith('Conta #')) ?? null, situacao, registro[0]],
+  historico: ([ocorrencia, motivo, decisao, quando]) => [ocorrencia, motivo[0], null, decisao, quando[0]],
+}
+const DO_ARQUIVO = {
+  pendentes: (l) => [principal(l), l['Motivo do alerta'], l.Conta ? `Conta #${l.Conta.slice(0, 8)}` : null, [l['Situação'] || '—'], diaDaTela(l['Data do alerta ou do registro'])],
+  historico: (l) => [principal(l), l['Motivo do alerta'], null, [l['Decisão']], diaDaTela(l['Data da decisão'])],
+}
+const principal = (l) => (l.Protocolo ? [l.Categoria, `${l.Protocolo} · ${l.Bairro}`] : [l.Conta === 'Conta excluída' ? l.Conta : `Conta #${l.Conta.slice(0, 8)}`, l.Apelido || 'Sem ocorrência ligada'])
+const comoObjetos = ([cabecalho, ...dados]) => dados.map((l) => Object.fromEntries(cabecalho.map((c, i) => [c, l[i]])))
+
+const emOrdem = (o) => Object.fromEntries(Object.entries(o).sort(([a], [b]) => (a < b ? -1 : 1)))
+
+// Baixa o CSV e o JSON do que está à vista e confere nome, colunas, linhas, aviso e rastro. → as linhas do CSV, como objetos.
+async function osDoisArquivos(page, { nome, area, tipo, colunas, total, quem, arquivo, cabecalho, filtros }) {
+  const csv = await baixarPelaTela(page, { formato: 'csv' })
+  const linhas = lerCSV(csv.bytes)
+  igual(`${nome}: nome, colunas e total`, [csv.nome, linhas[0], linhas.length - 1], [`${arquivo}.csv`, colunas, total])
+  igual(`${nome}: aviso`, csv.aviso, `Exportação preparada · ${total} ${total === 1 ? 'linha' : 'linhas'}`)
+  const o = ultimaExportacao()
+  igual(`${nome}: as fases, quem e o quê`, [o.fases, o.atores, o.linhas, o.area, o.tipo, o.formato], [['solicitada', 'concluida'], [quem], total, area, tipo, 'csv'])
+  igual(`${nome}: a auditoria guarda a escolha, e da busca só que houve`, o.filtros.map(emOrdem), [emOrdem(filtros)])
+  const json = await baixarPelaTela(page, { formato: 'json' })
+  const j = JSON.parse(json.bytes.toString('utf8'))
+  igual(`${nome}: no JSON, só o que se escolheu`, [json.nome, Object.fromEntries(Object.entries(j).filter(([k]) => k !== 'dados'))], [`${arquivo}.json`, cabecalho])
+  igual(`${nome}: CSV e JSON iguais, fora o apóstrofo`, linhas.slice(1).map((l) => l.map(semApostrofo)), j.dados.map((l) => Object.values(l).map((v) => String(comoCelula(v)))))
+  conferir(`${nome}: nenhum e-mail`, !csv.bytes.toString('utf8').includes('@teste.local'))
+  igual(`${nome}: nenhuma célula de fórmula`, linhas.slice(1).flat().filter((v) => /^[=+\-@\t\r]/.test(v)), [])
+  return comoObjetos(linhas)
+}
+const trocaNoAr = async (page, rpcDela, fazer) => { const r = page.waitForResponse((x) => x.url().endsWith('/rpc/' + rpcDela)); await fazer(); await r; await page.locator('.central:not([aria-busy])').waitFor() }
+
+// Dois cliques em "Baixar arquivo" dão um arquivo; a leitura que cai no meio não dá nenhum.
+async function cliquesEFalha(page) {
+  let arquivos = 0
+  const contarArquivos = () => { arquivos++ }
+  page.on('download', contarArquivos)
+  const pedidos = () => Number(sqlDescartavel("select count(*) from app.admin_auditoria where acao = 'exportacao' and fase = 'solicitada'"))
+  const antes = pedidos()
+  await page.locator('#export').click()
+  await page.evaluate(() => { const b = document.querySelector('dialog[open] #save'); b.click(); b.click() })
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  await page.waitForTimeout(300)
+  igual('dois cliques: um arquivo e um pedido', [arquivos, pedidos() - antes], [1, 1])
+  await page.route('**/rpc/admin_exportar', (rota) => rota.abort())
+  await page.locator('#export').click()
+  await page.locator('dialog[open] #save').click()
+  await page.waitForFunction(() => document.querySelector('.exp-erro')?.textContent)
+  await page.unroute('**/rpc/admin_exportar')
+  await page.locator('dialog[open] .close').click()
+  page.off('download', contarArquivos)
+  igual('falha no meio: nenhum arquivo, e falhou na auditoria', [arquivos, ultimaExportacao().fases], [1, ['solicitada', 'falhou']])
+}
+
+async function moderacao({ base, contexto }) {
+  const { ctx, page } = await contexto('gestao_teste')
+  const quem = nomeDoMembro('gestao_teste')
+  const COLUNAS_DA_FILA = ['Protocolo', 'Conta', 'Apelido', 'Data do alerta ou do registro', 'Categoria', 'Bairro', 'Situação', 'Motivo do alerta', 'Decisão', 'Data da decisão']
+  const listou = (fazer) => trocaNoAr(page, 'admin_fila_listar', fazer)
+  const SEM = { aba: 'pendentes', tipo: null, ordem: 'recentes', bairro: null, categoria: null, busca: null }
+  const [bairro, nomeBairro] = sqlDescartavel('select p.bairro_id, b.nome from app.fila_itens() f join public.problemas p on p.id = f.problema_id join public.bairros b on b.id = p.bairro_id group by 1, 2 order by count(*) desc, 1 limit 1').split('|')
+  const casos = [
+    ['a fila', {}, async () => { await abrir(page, base, 'moderacao') }],
+    ['denúncias, as mais antigas', { tipo: 'denuncia', ordem: 'antigas' }, async () => { await listou(() => page.locator('.qcard[data-tipo=denuncia]').click()); await listou(() => page.locator('#qsort').click()) }],
+    ['contas', { tipo: 'conta' }, async () => { await listou(() => page.locator('#qsort').click()); await listou(() => page.locator('.qcard[data-tipo=conta]').click()) }],
+    ['busca por apelido', { tipo: 'conta', busca: 'vira_noite' }, async () => { await listou(() => page.locator('#qfind').fill('vira_noite')) }],
+    ['um bairro', { bairro: Number(bairro) }, async () => { await listou(() => page.locator('#qfind').fill('')); await listou(() => page.locator('.qreset').click()); await listou(() => page.locator('[data-filter=b]').selectOption(bairro)) }],
+    ['o histórico', { aba: 'historico' }, async () => { await listou(() => page.locator('[data-filter=b]').selectOption('')); await listou(() => page.locator('[data-aba=historico]').click()) }],
+  ]
+  for (const [nome, escolha, fazer] of casos) {
+    await fazer()
+    const f = { ...SEM, ...escolha }
+    const tela = await linhasDaTela(page)
+    conferir(`${nome}: há o que exportar`, tela.length > 0)
+    const historico = f.aba === 'historico'
+    const [de, ate] = ['2026-11-23', '2026-12-22'] // os últimos 30 dias, com o relógio do cenário
+    const periodo = historico ? { de, ate } : {}
+    await page.locator('#export').click()
+    const frase = await page.locator('dialog[open] p', { hasText: /\S/ }).first().textContent()
+    igual(`${nome}: o diálogo diz o que vai`, frase, `${tela.length} ${historico ? (tela.length === 1 ? 'decisão' : 'decisões') + ' de 23/11/2026 a 22/12/2026' : (tela.length === 1 ? 'pendência' : 'pendências') + ' de qualquer data'}. Todos os filtros ativos serão aplicados, incluindo os registros das outras páginas.`)
+    await page.locator('dialog[open] .close').click()
+    const { busca, ...resto } = f
+    const arquivo = await osDoisArquivos(page, {
+      nome, area: 'moderacao', tipo: 'fila', quem, total: tela.length, colunas: historico ? COLUNAS_DA_FILA.filter((c) => c !== 'Data do alerta ou do registro') : COLUNAS_DA_FILA,
+      arquivo: `juntos-moderacao-fila${historico ? `-${de}_${ate}` : ''}`,
+      cabecalho: { ...periodo, aba: f.aba, tipo: f.tipo, bairro: f.bairro ? nomeBairro : null, categoria: null, busca, tela: 'moderacao' },
+      filtros: { ...resto, ...periodo, protocolo: null, conta: null, com_busca: busca != null },
+    })
+    const qual = historico ? 'historico' : 'pendentes'
+    igual(`${nome}: as linhas da tela, na ordem dela`, arquivo.map((l) => DO_ARQUIVO[qual](l)), tela.map((c) => DA_TELA[qual](c)))
+    igual(`${nome}: a decisão só no histórico`, arquivo.every((l) => (historico ? l['Data da decisão'] !== '' : l['Decisão'] === 'Pendente' && l['Data da decisão'] === '')), true)
+  }
+  // As contas em observação já revisadas não têm arquivo: a tela diz, e nada é pedido.
+  await listou(() => page.locator('[data-aba=pendentes]').click())
+  await listou(() => page.locator('.qcard[data-tipo=conta]').click())
+  await listou(() => page.locator('[data-foco=observadas]').click())
+  const antes = rastro()
+  await page.locator('#export').click()
+  await page.waitForFunction(() => document.querySelector('#toast').textContent === 'Esta lista não tem exportação. Volte às pendências para exportar.')
+  igual('em observação sem pendência: sem diálogo e sem pedido', [await page.locator('dialog').count(), rastro()], [0, antes])
+  await listou(() => page.locator('[data-foco=observadas]').click())
+  await cliquesEFalha(page)
+  await ctx.close()
+}
+
+async function penalidades({ base, contexto }) {
+  const { ctx, page } = await contexto('gestao_teste')
+  const quem = nomeDoMembro('gestao_teste')
+  const listou = (fazer) => trocaNoAr(page, 'admin_penalidades_listar', fazer)
+  // Motivos do cenário que uma planilha leria como fórmula; um deles parece uma variação das Estatísticas.
+  const ids = sqlDescartavel("select x.id from app.penalidades x join auth.users u on u.id = x.usuario_id join public.perfis f on f.id = u.id and not f.excluido where u.email::text like 'caso\\_%@teste.local' and x.encerrada_em is null and (x.termina_em is null or x.termina_em > app.agora()) order by x.id limit 2").split(/\r?\n/)
+  const perigosos = ['=HYPERLINK("http://x";"y")', '+30%']
+  ids.forEach((id, i) => sqlDescartavel(`update app.penalidades set motivo = ${lit(perigosos[i])} where id = ${Number(id)}`))
+  const casos = [
+    ['as ativas', {}, async () => { await abrir(page, base, 'penalidades') }],
+    ['por vencimento', { ordem: 'vencimento' }, async () => { await listou(() => page.locator('#pen-order').selectOption('vencimento')) }],
+    ['encerradas', { aba: 'encerradas', ordem: 'vencimento' }, async () => { await listou(() => page.locator('.case-tabs [data-aba=encerradas]').click()) }],
+    ['revertidas', { aba: 'revertidas' }, async () => { await listou(() => page.locator('.pen-metrics button', { hasText: 'Revertidas' }).click()); await listou(() => page.locator('#pen-order').selectOption('recentes')) }],
+    ['busca no motivo', { busca: 'hyperlink' }, async () => { await listou(() => page.locator('.case-tabs [data-aba=ativas]').click()); await listou(() => page.locator('#pen-search').fill('hyperlink')) }],
+  ]
+  for (const [nome, escolha, fazer] of casos) {
+    await fazer()
+    const f = { aba: 'ativas', ordem: 'recentes', busca: null, ...escolha }
+    const tela = await linhasDaTela(page)
+    conferir(`${nome}: há o que exportar`, tela.length > 0)
+    await page.locator('#export').click()
+    igual(`${nome}: o diálogo diz o que vai`, await page.locator('dialog[open] p', { hasText: /\S/ }).first().textContent(), `${tela.length} ${tela.length === 1 ? 'penalidade' : 'penalidades'} do filtro atual, em todas as páginas. Inclui motivos e reversões.`)
+    await page.locator('dialog[open] .close').click()
+    const arquivo = await osDoisArquivos(page, {
+      nome, area: 'penalidades', tipo: 'penalidades', quem, total: tela.length, arquivo: 'juntos-penalidades-penalidades',
+      colunas: ['Conta', 'Apelido', 'Penalidade', 'Motivo', 'Aplicada em', 'Fim previsto', 'Situação', 'Revertida em', 'Motivo da reversão'],
+      cabecalho: { aba: f.aba, busca: f.busca, tela: 'penalidades' }, filtros: { aba: f.aba, ordem: f.ordem, conta: null, com_busca: f.busca != null },
+    })
+    igual(`${nome}: as linhas da tela, na ordem dela`, arquivo.map((l) => [`Conta #${l.Conta.slice(0, 8)}`, momentoDaTela(l['Aplicada em']), l.Penalidade, semApostrofo(l.Motivo)]), tela.map(([conta, pena, motivo]) => [conta[0], conta[1], pena[0], motivo[0]]))
+    igual(`${nome}: banimento sem prazo, suspensão com ele; reversão só nas revertidas`, arquivo.filter((l) => (l.Penalidade === 'Banimento') !== (l['Fim previsto'] === 'Sem prazo') || (l['Situação'] === 'Revertida') !== (l['Revertida em'] !== '')), [])
+    if (f.aba === 'ativas') igual(`${nome}: o vencimento é o da tela`, arquivo.map((l) => (l['Fim previsto'] === 'Sem prazo' ? 'Sem vencimento' : momentoDaTela(l['Fim previsto']))), tela.map((c) => c[3][1]))
+    if (nome === 'as ativas') igual('motivo que parece fórmula, ou variação: com apóstrofo', perigosos.filter((m) => !arquivo.some((l) => l.Motivo === "'" + m)), [])
+  }
+  await cliquesEFalha(page)
+  await ctx.close()
+}
+
+// A letra de Exportar é de cada área: a conta da Moderação lê as duas telas e não exporta nenhuma.
+async function moderacaoNegada({ base, contexto }) {
+  const { ctx, page } = await contexto('moderacao_teste')
+  const antes = rastro()
+  for (const [area, tipo] of [['moderacao', 'fila'], ['penalidades', 'penalidades']]) {
+    await abrir(page, base, area)
+    await page.locator('.central .qtable tbody tr').first().waitFor()
+    igual(`${area}: a tela abre, sem o botão`, await page.locator('#export').isVisible(), false)
+    const p_operacao = randomUUID()
+    const pedido = await rpc(page, 'admin_exportacao_registrar', { p_operacao, p_area: area, p_tipo: tipo, p_formato: 'csv', p_filtros: {}, p_fase: 'solicitada', p_linhas: null })
+    const lido = await rpc(page, 'admin_exportar', { p_operacao, p_area: area, p_tipo: tipo, p_pagina: 1, p_tamanho: PAGINA })
+    igual(`${area}: registrar e ler negados, sem rastro`, [pedido.erro, lido.erro, rastro()], ['sem_permissao', 'sem_permissao', antes])
+  }
+  await ctx.close()
+}
+
 async function formulas({ page, base, total, quem }) {
   em('fórmula')
   const nomes = ['=SOMA("A1";2)', '+55 11', '-2+3', '@cmd', '\t=1+1', '\r=1+1', 'Vila "Nova"; Leste\r\nSul']
@@ -763,7 +975,7 @@ if (ehPrincipal(import.meta.url)) {
     const so = process.argv.slice(2)
     if (so.some((p) => !PARTES.includes(p))) throw new ErroCurto(`Partes: ${PARTES.join(', ')}`)
     const r = await e7(so)
-    console.log(`E7 (Visão geral, Mapa, Ocorrências, Comunidade, Estatísticas e Relatórios): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E7: ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E7 reprovou.')
   })
 }

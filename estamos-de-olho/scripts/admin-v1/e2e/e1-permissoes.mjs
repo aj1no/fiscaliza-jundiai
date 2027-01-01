@@ -28,7 +28,7 @@ const TITULOS = {
 }
 const AVISO = 'Área indisponível para este perfil'
 const NADA = '00000000-0000-4000-8000-000000000000'
-const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação por conteúdo; a Moderação e as Penalidades têm conteúdo, sem exportação; a Comunidade exporta só o diretório e as Estatísticas têm os tipos delas
+const PRONTAS = ['geral', 'mapa', 'lista'] // as que já têm conteúdo e exportação por conteúdo; as outras têm a conferência delas
 const LISTA = { p_filtros: {}, p_ordem: 'registro', p_dir: -1 }
 
 // Cada RPC admin_*: o portão (área e letra, 'dono' ou 'aberta'), os argumentos com alvo real (a) das
@@ -226,7 +226,7 @@ async function conteudoDaModeracao(s, page) {
     (await page.locator('.qcard strong').allTextContents()).reduce((t, x) => t + n(x), 0),
     n(await page.locator('nav em').textContent()),
   ], [total, total, total])
-  igual('#moderacao: sem exportar', await page.locator('#export').isVisible(), false)
+  igual('#moderacao: exportar só com a letra e a Lista', await page.locator('#export').isVisible(), (letrasDe(s).moderacao ?? '').includes('X') && (letrasDe(s).lista ?? '').includes('R'))
   await page.locator('.qtable .btn').first().click()
   await page.locator('#sheet .casebody:not([aria-busy]) .signal').first().waitFor()
   igual('#moderacao: decidir só com Alterar', await page.locator('#review-box .decide').count() > 0, (letrasDe(s).moderacao ?? '').includes('W'))
@@ -237,7 +237,7 @@ async function conteudoDasPenalidades(s, page) {
   await page.locator('.central > div:last-child > :is(.scroll, .empty:not([role=status]))').first().waitFor()
   const ativas = Number(sqlDescartavel('select count(*) from app.penalidades p join public.perfis pf on pf.id = p.usuario_id and not pf.excluido where p.encerrada_em is null and (p.termina_em is null or p.termina_em > app.agora())'))
   igual('#penalidades: as ativas do banco na aba', Number((await page.locator('[data-aba=ativas] b').textContent()).replace(/\D/g, '')), ativas)
-  igual('#penalidades: sem período, bairro, categoria nem exportar', await page.locator('#date:visible, #export:visible, .filter:visible').count(), 0)
+  igual('#penalidades: exportar só com a letra; sem período, bairro nem categoria', [await page.locator('#export').isVisible(), await page.locator('#date:visible, .filter:visible').count()], [(letrasDe(s).penalidades ?? '').includes('X'), 0])
   const linhas = await page.locator('.penalties tbody tr').count()
   igual('#penalidades: reverter só com Alterar', await page.locator('.penalties .btn', { hasText: 'Reverter' }).count(), (letrasDe(s).penalidades ?? '').includes('W') ? linhas : 0)
 }
