@@ -6,6 +6,7 @@
 // 4. Nota: fica depois de recarregar; a falha guarda o texto; a repetição não duplica.
 // 5. Acompanhar é de cada membro e fica depois de recarregar. Análise só lê.
 // 6. Decisões de verdade (admin_decidir_analise) abrem a própria ocorrência pelo histórico, também na outra página.
+//    Depois de recarregar, a busca pelo protocolo acha a decisão gravada, e fechar a ficha devolve a busca, o foco e a rolagem.
 // 7. Sair ou trocar de conta com a ficha aberta, e Voltar: nada da conta anterior. Sair vale mesmo se o servidor não responde ou falha.
 // 8. A parte de decisão da ficha, papel por papel: quem vê a revisão, quem decide, quem pune, quem reverte e quem devolve. Usa o cenário
 //    de casos-moderacao.mjs, com o relógio fixo, e o tira no fim. Decidir e punir de verdade são do E2 e do E3.
@@ -270,6 +271,9 @@ async function historico({ base, contexto, guarda }) {
   const fila = linhas("select id from public.problemas where em_analise and analise_motivo = 'publicacao' order by protocolo limit 12")
   igual('há análises para decidir', fila.length, 12)
   guarda.lembrar('public.problemas', 'status, em_analise, analise_motivo, analise_recusada_em, publicado_em', `id in (${fila.map(lit).join(', ')})`)
+  // Uma das recusadas não tem foto.
+  guarda.lembrar('public.relatos', 'foto_path', `problema_id = '${fila[9]}'`)
+  sqlDescartavel(`update public.relatos set foto_path = null where problema_id = '${fila[9]}'`)
   const quem = await contexto('moderacao_teste')
   await abrir(quem.page, base, 'lista')
   for (const [i, id] of fila.entries()) {
@@ -317,6 +321,8 @@ async function historico({ base, contexto, guarda }) {
   await page.locator('.au-item').first().click()
   await esperarFicha(page, aprovacoes[0])
   igual('a aprovação abre a ocorrência aprovada', ultimaConsulta('dono_teste'), fila[11])
+  await fecharFicha(page)
+  await depoisDeRecarregar({ page, recusas, aprovacao: aprovacoes[0], contexto, base })
   await ctx.close()
 
   // Na lista, a recusada muda de aba.
@@ -326,6 +332,85 @@ async function historico({ base, contexto, guarda }) {
   await buscarNaLista(lista.page, recusas[0])
   igual('a recusada conta na aba Recusadas', await lista.page.locator('[data-foco="aba-recusado"] b').textContent(), '1')
   await lista.ctx.close()
+}
+
+// A busca por protocolo depois de recarregar: com recusa, aprovação, recusa sem foto e nota.
+async function depoisDeRecarregar({ page, recusas, aprovacao, contexto, base }) {
+  const nota = `Nota do histórico ${randomUUID()}`
+  const jo = naOrdem()[3]
+  const autor = await contexto('gestao_teste')
+  await abrir(autor.page, base, 'geral')
+  const salva = await rpc(autor.page, 'admin_nota_adicionar', { p_problema: idDe(jo), p_texto: nota, p_operacao: randomUUID() })
+  if (salva.erro) conferir('salvar a nota', false, salva.erro)
+  await autor.ctx.close()
+
+  const procurarNoHistorico = async (protocolo, acao) => {
+    await page.reload()
+    await page.locator('.au-item').first().waitFor()
+    const chegou = page.waitForResponse((r) => r.url().endsWith('/rpc/admin_auditoria_listar') && r.request().postDataJSON().p_filtros.busca === protocolo)
+    await page.locator('#au-query').fill(protocolo)
+    await chegou
+    await page.waitForFunction(({ t }) => [...document.querySelectorAll('.au-item small')].every((s) => s.textContent.endsWith(t)) && document.querySelector('.au-item'), { t: protocolo })
+    return page.locator('.au-item', { hasText: acao }).first()
+  }
+  const estadoDoHistorico = () => page.evaluate(() => ({
+    busca: document.querySelector('#au-query').value, conta: document.querySelector('#au-count').textContent, rolagem: window.scrollY,
+    escolhida: [...document.querySelectorAll('.au-item')].findIndex((b) => b.getAttribute('aria-pressed') === 'true'),
+  }))
+  const comFoto = () => page.locator('#sheet button.photo').count()
+  for (const [nome, protocolo, acao, sair, foto] of [
+    ['recusa', recusas[0], 'Análise recusada', () => page.locator('#dismiss').click(), 1],
+    ['aprovação', aprovacao, 'Análise aprovada', () => page.keyboard.press('Escape'), 1],
+    ['recusa sem foto', recusas[1], 'Análise recusada', () => page.locator('#back-member').click(), 0],
+  ]) {
+    const item = await procurarNoHistorico(protocolo, acao)
+    await page.evaluate(() => window.scrollTo(0, 60))
+    const antes = consultas('dono_teste')
+    await item.click()
+    await esperarFicha(page, protocolo)
+    const aberto = await estadoDoHistorico()
+    conferir(`${nome}: a faixa diz a decisão gravada`, (await page.locator('#sheet .au-decision b').textContent()) === acao)
+    igual(`${nome}: a foto, quando há`, await comFoto(), foto)
+    igual(`${nome}: sem decidir nem punir por ali`, await page.locator('#sheet #decision, #sheet .decide button').count(), 0)
+    await sair()
+    await page.locator('#sheet').waitFor({ state: 'detached' })
+    igual(`${nome}: fechar devolve busca, contagem, escolha e rolagem`, await estadoDoHistorico(), aberto)
+    igual(`${nome}: a busca é o protocolo, e o foco volta à linha`, [aberto.busca, await item.evaluate((b) => b === document.activeElement)], [protocolo, true])
+    igual(`${nome}: uma consulta gravada`, consultas('dono_teste') - antes, 1)
+  }
+
+  const item = await procurarNoHistorico(jo, 'Nota')
+  const antes = consultas('dono_teste')
+  await item.click()
+  await page.locator('.au-extra p', { hasText: nota }).waitFor()
+  igual('nota: o texto no detalhe, sem ficha e sem consulta', [await page.locator('#sheet').count(), await page.locator('#au-open').count(), consultas('dono_teste') - antes], [0, 0, 0])
+
+  // O dono sempre vê as Ocorrências: a resposta "sem permissão" do servidor só existe aqui trocada no caminho.
+  await page.route('**/rpc/admin_auditoria_ficha', async (rota) => {
+    const r = await rota.fetch()
+    const { decisao } = await r.json()
+    return rota.fulfill({ response: r, json: { decisao, indisponivel: 'sem_permissao' } })
+  })
+  await (await procurarNoHistorico(recusas[2], 'Análise recusada')).click()
+  await page.locator('#sheet .casebody', { hasText: 'Você não tem permissão para ver esta ficha.' }).waitFor()
+  igual('sem Ocorrências no meio: fica a decisão, sem nada da ficha', [await page.locator('#sheet .au-decision b').textContent(), await comFoto()], ['Análise recusada', 0])
+  await fecharFicha(page)
+  await page.unroute('**/rpc/admin_auditoria_ficha')
+
+  // Deixar de ser da equipe com a ficha aberta: o painel inteiro sai, com ela.
+  await page.reload()
+  await page.locator('.au-item').first().waitFor()
+  await page.locator('#au-kind').selectOption('recusa')
+  await page.locator('.au-item', { hasText: recusas[0] }).first().click()
+  await esperarFicha(page, recusas[0])
+  // O banco não deixa desativar o dono: a resposta é a que o servidor dá a quem foi desativado, trocada no caminho.
+  for (const nome of ['admin_auditoria_ficha', 'admin_equipe_listar']) {
+    await page.route(`**/rpc/${nome}`, (rota) => rota.fulfill({ status: 400, json: { code: 'P0001', message: 'membro_inativo', details: null, hint: null } }))
+  }
+  await page.route('**/rpc/admin_sessao', (rota) => rota.fulfill({ json: null }))
+  await page.locator('#nextrec').click()
+  await page.locator('#work > .estado-desativado').waitFor()
+  igual('acesso perdido com a ficha aberta: nem ficha, nem histórico, nem menu', await page.evaluate(() => [document.querySelectorAll('#sheet, .au-item, aside nav a').length, document.body.textContent.includes('JO-')]), [0, false])
 }
 
 async function saida({ base, contas, contexto, guarda }) {

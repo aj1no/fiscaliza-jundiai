@@ -8,6 +8,8 @@
 // 4. Sem o Mapa, nenhum ponto exato: nem na tela, nem no serviço, nem na exportação que o dono libera.
 // 5. Segunda etapa pela tela, troca de conta (com o Voltar), sessão expirada e o endereço #/admin, também com
 //    o app guardado no aparelho.
+// 6. "Ver como": o menu, o endereço direto, o Voltar, o tema, recarregar, trocar de conta e sair durante a prévia. Nada é escrito, nada
+//    fica em nome da pessoa, e o rascunho volta inteiro.
 // Os alvos da Moderação e das Penalidades vêm do cenário à parte (casos-moderacao.mjs), posto no começo e tirado no fim,
 // também com erro ou Ctrl+C (comBancoDeVolta). Uma letra de permissão que falte é reposta na execução seguinte (contasDeTeste).
 // O esperado vem de fixtures/permissoes.json e das tabelas RPCS e POR_AREA abaixo, não do código do painel.
@@ -16,7 +18,7 @@ import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '
 import { CENARIO, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
 import { CONTAS, FIXTURE, matrizDe } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, codigoDe, entrar, subirPrevia } from '../previa.mjs'
-import { abrir, abrirDaFila, assentar, baixarPelaTela, baixarRelatorio, comBancoDeVolta, criarConferencia, dadosDe, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela } from './apoio.mjs'
+import { abrir, abrirDaFila, assentar, baixarPelaTela, baixarRelatorio, comBancoDeVolta, criarConferencia, dadosDe, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela, trocarConta } from './apoio.mjs'
 
 const AREAS = FIXTURE.areas
 const TELAS = [...AREAS, 'administradores']
@@ -455,7 +457,7 @@ select app.revisar_banimentos();`)
   apagar: CENARIO.apagar,
 }
 // so: o id das sessões e o nome das partes, para rodar só algumas; sem nada, todas.
-const PARTES = { sessaoAberta, formularioAberto, semOMapa, relatoriosPorLetra, outrosCaminhos }
+const PARTES = { sessaoAberta, formularioAberto, semOMapa, relatoriosPorLetra, verComo, outrosCaminhos }
 export async function e1(so = []) {
   const quer = (nome) => !so.length || so.includes(nome)
   await comBancoDeVolta(contador, CASOS, (o) => percorrer({ ...o, quer }))
@@ -755,6 +757,143 @@ async function relatoriosPorLetra({ contas, contexto, base }) {
   }
   igual('as permissões voltaram ao que a fixture diz', permissoes(), antes)
   await membro.ctx.close()
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
+// O dono testa as permissões do rascunho. O esperado sai da fixture, sem a Comunidade, que o rascunho tira.
+async function verComo({ contas, contexto, base }) {
+  em('ver como')
+  const NOME = 'Rascunho de Prova'
+  const MENU = menuDe({ estado: 'pronto', conta: 'moderacao_teste' }).filter((a) => a !== 'comunidade')
+  const dono = await contexto(await entrar(contas.dono_teste))
+  const { page } = dono
+  const idDe = (conta) => sqlDescartavel(`select id from app.admin_equipe where email = ${lit(conta + '@teste.local')}`)
+  const id = idDe('moderacao_teste')
+  const chamadas = []
+  page.on('request', (r) => { const nome = /\/rpc\/(\w+)$/.exec(new URL(r.url()).pathname)?.[1]; if (nome && r.method() === 'POST') chamadas.push(nome) })
+  // Tudo que a prova vigia, menos a auditoria: as leituras do servidor entram nela, em nome do dono.
+  const semAuditoria = () => { const { auditoria: _, ...resto } = JSON.parse(digital()); return resto }
+  const daPessoa = () => Number(sqlDescartavel(`select count(*) from app.admin_auditoria where ator in (select unnest(array[id, usuario_id]) from app.admin_equipe where id = ${lit(id)})`))
+  const faixa = () => page.evaluate(() => document.querySelector('.tm-preview')?.textContent ?? null)
+  const naFaixa = `Prévia de ${NOME}Alterações não serão salvasSair da prévia ×`
+  const avisou = (t) => page.waitForFunction((x) => document.querySelector('#toast').textContent === x, t)
+  const rascunho = () => page.evaluate(() => ({
+    nome: document.querySelector('[name=person]').value, perfil: document.querySelector('[name=role]').value, salvar: !document.querySelector('#tm-save').disabled,
+    comunidade: document.querySelector('[data-area=comunidade][data-perm=r]').checked, busca: document.querySelector('.tm-search input').value,
+    escolhido: document.querySelector('#tm-list [aria-pressed=true]')?.dataset.user, foco: document.activeElement?.id,
+  }))
+  const preparar = async () => {
+    await page.locator('.tm-search input').fill('moderação')
+    await page.locator(`[data-user="${id}"]`).click()
+    await page.locator('[name=person]').fill(NOME)
+    await page.locator('[data-area="comunidade"][data-perm="r"]').uncheck()
+  }
+  const entrarNaPrevia = async () => { await page.locator('#tm-preview').click(); await page.locator('.tm-preview').waitFor(); await assentar(page) }
+
+  await abrir(page, base, 'administradores')
+  await preparar()
+  const antes = semAuditoria()
+  const delaAntes = daPessoa()
+  chamadas.length = 0
+  await entrarNaPrevia()
+  let v = await lerTela(page)
+  igual('abre na primeira área, com o menu da pessoa e sem Administradores', [v.hash, v.ativo, v.menu], ['#geral', 'geral', MENU])
+  igual('a faixa e a pessoa do menu são as do rascunho', [await faixa(), v.pessoa], [naFaixa, 'Rascunho'])
+  for (const tela of MENU) {
+    await page.locator(`aside nav a[href="#${tela}"]`).click()
+    await assentar(page)
+    await page.waitForFunction(() => !document.querySelector('#work [aria-busy=true]'))
+    v = await lerTela(page)
+    igual(`${tela}: abre com os dados, sem erro`, [v.hash.split('?')[0], v.h1, v.estado, await page.locator('#work .estado-erro').count()], ['#' + tela, TITULOS[tela], null, 0])
+  }
+
+  // O endereço direto e o Voltar.
+  for (const tela of ['administradores', 'historico', 'comunidade', 'estatisticas', 'configuracoes']) {
+    await irPara(page, tela)
+    await page.waitForFunction(() => location.hash === '#geral')
+    await avisou(AVISO)
+    v = await lerTela(page)
+    igual(`endereço direto de ${tela}: a primeira área dela, ainda na prévia`, [v.h1, v.equipe, await page.locator('.au-item').count(), await faixa()], [TITULOS.geral, false, 0, naFaixa])
+    await page.waitForFunction(() => document.querySelector('#toast').textContent === '')
+  }
+  for (let i = 0; i < 4; i++) await page.evaluate(() => history.back())
+  await assentar(page)
+  igual('Voltar não sai da prévia nem mostra a equipe', [await faixa(), (await lerTela(page)).equipe], [naFaixa, false])
+  await page.locator('#theme').click()
+  igual('trocar o tema não sai da prévia', [await faixa(), await page.evaluate(() => document.body.classList.contains('dark'))], [naFaixa, true])
+  await page.locator('#theme').click()
+
+  // O que não age diz por quê.
+  await irPara(page, 'lista')
+  await totalDaTela(page, 'lista')
+  await page.locator('.opencase').first().click()
+  await page.locator('#sheet .casebody:not([aria-busy])').waitFor()
+  await page.locator('#sheet [data-pane="Notas"]').click()
+  await page.locator('#draft textarea').fill('Nota que a prévia não grava')
+  await page.locator('#draft button').click()
+  await page.locator('#sheet .ficha-aviso:not([hidden])').waitFor()
+  conferir('salvar uma nota: "A prévia não salva alterações."', (await page.locator('#sheet .ficha-aviso').textContent()).includes('A prévia não salva alterações.'), await page.locator('#sheet .ficha-aviso').textContent())
+  await page.locator('#dismiss').click()
+  await page.locator('#sheet').waitFor({ state: 'detached' })
+  igual('nada foi escrito, e nada ficou em nome da pessoa', [semAuditoria(), daPessoa()], [antes, delaAntes])
+  igual('nenhuma chamada de escrita, de visita, de exportação ou de equipe saiu', [...new Set(chamadas)].filter((n) => /registrar|nota|acompanhar|salvar|equipe|auditoria|decidir|aplicar|exportar/.test(n)), [])
+
+  // Sair: o rascunho inteiro.
+  await page.locator('.tm-preview button').click()
+  await page.locator('#tm-save').waitFor()
+  igual('sair devolve o rascunho, a busca, a escolha e o foco', await rascunho(), { nome: NOME, perfil: 'personalizado', salvar: true, comunidade: false, busca: 'moderação', escolhido: id, foco: 'tm-preview' })
+  v = await lerTela(page)
+  igual('e o painel do dono', [await faixa(), v.hash, v.menu], [null, '#administradores', menuDe({ estado: 'pronto', dono: true })])
+
+  // Exportar: o rascunho com a letra, na prévia, não gera arquivo.
+  await page.locator('[name=role]').selectOption('gestao')
+  await entrarNaPrevia()
+  await totalDaTela(page, 'geral')
+  await page.locator('#export').click()
+  await avisou('A prévia não gera arquivos.')
+  igual('exportar: diz que a prévia não gera arquivos, sem abrir o diálogo', await page.locator('dialog[open]').count(), 0)
+
+  // Recarregar sai da prévia, e o que não foi salvo se perde, como em qualquer recarga.
+  await page.reload()
+  await assentar(page)
+  v = await lerTela(page)
+  igual('recarregar: o painel do dono, sem a faixa', [await faixa(), v.menu], [null, menuDe({ estado: 'pronto', dono: true })])
+
+  // Sem área nenhuma, não há o que testar.
+  await irPara(page, 'administradores')
+  await page.locator(`[data-user="${id}"]`).click()
+  for (const c of await page.locator('#tm-table input:checked').evaluateAll((l) => l.map((x) => x.dataset.area))) {
+    const caixa = page.locator(`#tm-table [data-area="${c}"][data-perm="r"]`)
+    if (await caixa.isChecked()) await caixa.uncheck()
+  }
+  await page.locator('#tm-preview').click()
+  igual('sem nenhuma área, o erro no editor', [await page.locator('#tm-error').textContent(), await faixa()], ['Selecione pelo menos uma área para testar.', null])
+
+  // Outra conta entra, ou a pessoa sai, durante a prévia: nada dela fica.
+  await page.reload()
+  await page.locator('#tm-list button').first().waitFor()
+  await preparar()
+  await entrarNaPrevia()
+  await rpc(page, 'admin_sessao')
+  chamadas.length = 0
+  await trocarConta(page, await entrar(contas.consulta_teste))
+  await page.waitForFunction(() => document.querySelector('.person-nome')?.textContent.startsWith('Consulta'))
+  await assentar(page)
+  v = await lerTela(page)
+  igual('outra conta durante a prévia: o painel dela, sem a faixa', [await faixa(), v.menu], [null, menuDe({ estado: 'pronto', conta: 'consulta_teste' })])
+  conferir('e a guarda saiu junto: a visita dela é gravada', chamadas.includes('admin_registrar_acesso'))
+  await trocarConta(page, await entrar(contas.dono_teste))
+  await page.waitForFunction(() => document.querySelector('.person-nome')?.textContent.startsWith('Dono'))
+  await irPara(page, 'administradores')
+  await page.locator('#tm-list button').first().waitFor()
+  conferir('o rascunho do dono não volta depois da troca', (await page.locator('[name=person]').inputValue()) !== NOME)
+  await preparar()
+  await entrarNaPrevia()
+  await page.locator('#sair').click()
+  await page.locator('#work > .estado-visitante').waitFor()
+  igual('sair da conta na prévia: nem faixa, nem menu, nem nome', [await faixa(), semMembroNaTela(await lerTela(page))], [null, true])
+  igual('no fim, a equipe e as permissões como antes', [semAuditoria().equipe, semAuditoria().permissoes], [antes.equipe, antes.permissoes])
+  await dono.ctx.close()
   console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
 }
 
