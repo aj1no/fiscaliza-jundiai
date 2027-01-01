@@ -6,6 +6,7 @@ import { ajustarTitulo, paginar, quebrarLinhas } from './paginas.js'
 
 export const LARGURA = 800
 export const ALTURA = 1132
+const LINHAS_DA_NOTA = 12
 const [TINTA, VERDE, MENTA, APAGADO, BORDA, LAVADO] = ['#073e36', '#036256', '#82eda6', '#496e65', '#d6e5df', '#ebf6ef']
 const CALOR = ['#65dfb2', '#ffc554', '#eb5142']
 const NOME_DO_MAPA = { districts: 'Bairros · volume', resolution: 'Bairros · resolução', points: 'Pontos de ocorrência', heat: 'Mapa de calor' }
@@ -28,7 +29,9 @@ export function comporPaginas(m) {
   const corrido = medidor(600, 'M')
   const quebrar = (texto, largura) => quebrarLinhas(texto, largura, (t) => corrido(t, 14))
   const escopo = quebrar(m.escopo.join('\u00a0\u00a0\u00a0·\u00a0\u00a0 '), 708)
-  const nota = quebrar(m.nota, 675)
+  // Muitas linhas curtas passariam do fim da folha: o texto fica inteiro, corrido.
+  const comoEscrita = quebrar(m.nota, 675)
+  const nota = comoEscrita.length > LINHAS_DA_NOTA ? quebrar(m.nota.replace(/\s+/g, ' '), 675) : comoEscrita
   return {
     escopo,
     nota,
@@ -41,7 +44,7 @@ export function comporPaginas(m) {
   }
 }
 
-// composicao: comporPaginas(m). mapa: { imagem, maior, fora, credito } ou nulo enquanto ele não chega. logo: <img> já carregada.
+// composicao: comporPaginas(m). mapa: { imagem, maior, fora, credito }, { falhou: true } ou nulo enquanto ele não chega. logo: <img> já carregada.
 export function desenharFolha(m, composicao, indice, { mapa, logo } = {}) {
   const folha = document.createElement('canvas')
   folha.width = LARGURA * 2
@@ -91,7 +94,7 @@ export function desenharFolha(m, composicao, indice, { mapa, logo } = {}) {
     map(y) {
       titulo('Distribuição territorial', y, NOME_DO_MAPA[m.modo])
       caixa(44, y + 42, 712, 280, LAVADO, 16)
-      if (!mapa?.imagem) return texto('Preparando mapa…', 400, y + 180, { tam: 18, cor: VERDE, peso: 700, lado: 'center' })
+      if (!mapa?.imagem) return texto(mapa?.falhou ? 'Mapa indisponível.' : 'Preparando mapa…', 400, y + 180, { tam: 18, cor: VERDE, peso: 700, lado: 'center' })
       c.save(); c.clip(); c.drawImage(mapa.imagem, 44, y + 42, 712, 280); c.restore()
       const pequeno = (v, x, o) => texto(v, x, y + 357, { tam: 14, ...o })
       if (m.modo === 'points') { caixa(44, y + 345, 12, 12, VERDE, 6); pequeno('Local de registro', 65) } else if (m.modo === 'heat' || mapa.maior) {
@@ -104,7 +107,8 @@ export function desenharFolha(m, composicao, indice, { mapa, logo } = {}) {
       const credito = { tam: 13, cor: APAGADO, peso: 600, lado: 'right' }
       texto('GeoJundiaí  ·  © OpenStreetMap', 756, y + 357, credito)
       if (mapa.credito) texto(mapa.credito, 756, y + 379, credito)
-      if (mapa.fora) texto(mapa.fora, 44, y + 379, { tam: 13, cor: APAGADO, peso: 600, max: 490 })
+      // O espaço que o crédito deixa: com duas fontes e a frase mais longa, as duas se cruzavam.
+      if (mapa.fora) texto(mapa.fora, 44, y + 379, { tam: 13, cor: APAGADO, peso: 600, max: mapa.credito ? 696 - c.measureText(mapa.credito).width : 712 })
     },
     trend(y) {
       titulo('Evolução das ocorrências', y, m.passo === 1 ? 'Por dia' : `Intervalos de ${m.passo} dias`)
@@ -196,6 +200,7 @@ export function desenharFolha(m, composicao, indice, { mapa, logo } = {}) {
   for (const b of composicao.paginas[indice]) blocos[b.tipo](b.y, b)
   caixa(44, 1071, 712, 1, BORDA)
   texto(`Juntos de Olho   /   Fiscaliza Jundiaí   ·   Gerado em ${m.geradoEm}   ·   Recusadas não entram`, 44, 1103, { tam: 14, cor: APAGADO, max: 640 })
+  if (m.notaDasExpiradas && (indice || !m.indicadores)) texto(m.notaDasExpiradas, 44, 1122, { tam: 13, cor: APAGADO, peso: 600 })
   texto(`${indice + 1}  /  ${composicao.paginas.length}`, 756, 1103, { peso: 800, lado: 'right' })
   return folha
 }

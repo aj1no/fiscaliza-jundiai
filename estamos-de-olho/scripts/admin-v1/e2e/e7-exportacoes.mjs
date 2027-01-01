@@ -103,8 +103,11 @@ async function exportarEConferir(page, { area, tipo, formato, total, quem, f = {
   return { cabecalho, dados, operacao: o.operacao, bytes: a.bytes }
 }
 
-export const e7 = () => comTrava(exportacoes)
-async function exportacoes() {
+// so: nomes das partes, para rodar só algumas; sem nada, todas.
+export const e7 = (so = []) => comTrava(() => exportacoes(so))
+export const PARTES = ['tipos', 'totais', 'formulas', 'falha', 'muda', 'estatisticas', 'relatorios', 'filtrado', 'semMapa', 'lista', 'diretorio', 'negadas']
+async function exportacoes(so) {
+  const quer = (nome) => !so.length || so.includes(nome)
   const contas = await contasDeTeste()
   const nomeDe = (c) => sqlDescartavel(`select nome from app.admin_equipe where email = ${lit(c + '@teste.local')}`)
   const antes = digital()
@@ -130,25 +133,20 @@ async function exportacoes() {
     }
     const analise = await contexto('analise_teste')
     const o = { page: analise.page, base: previa.base, total, quem: nomeDe('analise_teste') }
-    await todosOsTipos(o, AREAS)
-    await mesmosTotais(o)
-    await formulas(o)
-    await falhaNoMeio(o)
-    await listaMuda(o)
-    await estatisticas(o)
-    await relatorios(o)
-    await relatorioSemMapa(await contexto('analise_teste'), previa.base)
+    for (const [nome, parte] of [['tipos', () => todosOsTipos(o, AREAS)], ['totais', () => mesmosTotais(o)], ['formulas', () => formulas(o)], ['falha', () => falhaNoMeio(o)], ['muda', () => listaMuda(o)],
+      ['estatisticas', () => estatisticas(o)], ['relatorios', () => relatorios(o)], ['filtrado', () => relatorioFiltrado(o)], ['semMapa', async () => relatorioSemMapa(await contexto('analise_teste'), previa.base)]]) if (quer(nome)) await parte()
     // Análise lê Ocorrências, mas só exporta as outras duas.
-    await negada(analise, previa.base, 'Análise', ['lista'])
+    if (quer('negadas')) await negada(analise, previa.base, 'Análise', ['lista'])
     const gestao = await contexto('gestao_teste')
     const g = { page: gestao.page, base: previa.base, total, quem: nomeDe('gestao_teste') }
-    await todosOsTipos(g, ['lista'])
-    await daBusca(g)
-    await diretorio(g)
+    if (quer('lista')) { await todosOsTipos(g, ['lista']); await daBusca(g) }
+    if (quer('diretorio')) await diretorio(g)
     await gestao.ctx.close()
-    await negada(await contexto('consulta_teste'), previa.base, 'Consulta', [...AREAS, 'lista'])
-    for (const [conta, perfil] of [['moderacao_teste', 'Moderação'], ['consulta_teste', 'Consulta'], ['analise_teste', 'Análise']]) await diretorioNegado(await contexto(conta), previa.base, perfil)
-    await estatisticasNegadas(await contexto('consulta_teste'), previa.base)
+    if (quer('negadas')) {
+      await negada(await contexto('consulta_teste'), previa.base, 'Consulta', [...AREAS, 'lista'])
+      for (const [conta, perfil] of [['moderacao_teste', 'Moderação'], ['consulta_teste', 'Consulta'], ['analise_teste', 'Análise']]) await diretorioNegado(await contexto(conta), previa.base, perfil)
+      await estatisticasNegadas(await contexto('consulta_teste'), previa.base)
+    }
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
   } finally {
@@ -468,9 +466,8 @@ async function relatorios({ page, base, total, quem }) {
     const resumo = Object.fromEntries(dadosDe(x.Resumo))
     const [abertas, validacao, resolvidas, expiradas] = sqlDescartavel(`select count(*) filter (where status = 'aberto') || '|' || count(*) filter (where status = 'pendente') || '|' || count(*) filter (where status = 'resolvido') || '|' || count(*) filter (where status = 'expirado') from public.problemas p where ${onde()}`).split('|').map(Number)
     conferir('o período da prova tem expiradas', expiradas > 0)
-    igual('Resumo: total, expiradas, e o texto que parece fórmula neutralizado', [resumo.Registros, resumo.Expiradas, resumo['Relatório'], resumo['Observação'], resumo.Fonte], [total, expiradas, "'=1+1 título", "'@SOMA(A1)", 'Juntos de Olho · Sem ocorrências recusadas'])
-    conferir('nenhuma célula de texto é fórmula', Object.values(x).flatMap((p) => p.linhas.flat()).every((v) => typeof v !== 'object' || v === null))
-    igual('nenhuma célula de texto começa como fórmula', Object.values(x).flatMap((p) => p.linhas.flat()).filter((v) => typeof v === 'string' && /^[=+\-@\t\r]/.test(v)), [])
+    igual('Resumo: total, expiradas, e o texto que parece fórmula como foi digitado', [resumo.Registros, resumo.Expiradas, resumo['Relatório'], resumo['Observação'], resumo.Fonte], [total, expiradas, '=1+1 título', '@SOMA(A1)', 'Juntos de Olho · Sem ocorrências recusadas'])
+    conferir('nenhuma célula do arquivo é fórmula', Object.values(x).flatMap((p) => p.linhas.flat()).every((v) => typeof v !== 'object' || v === null))
     const coluna = (p, nome) => x[p].linhas[0].indexOf(nome)
     const atual = dadosDe(x.Indicadores)[0]
     igual('Indicadores: as situações somam as recebidas', ['Recebidas', 'Em aberto', 'Em validação', 'Resolvidas', 'Expiradas'].map((n) => atual[coluna('Indicadores', n)]), [total, abertas, validacao, resolvidas, expiradas])
@@ -478,6 +475,7 @@ async function relatorios({ page, base, total, quem }) {
       for (const n of ['Recebidas', 'Em aberto', 'Em validação', 'Resolvidas', 'Expiradas']) igual(`${p}: ${n} soma o total`, dadosDe(x[p]).reduce((s, l) => s + l[coluna(p, n)], 0), atual[coluna('Indicadores', n)])
       conferir(`${p}: diz o período, a geração e as recusadas`, x[p].linhas.flat().some((v) => typeof v === 'string' && /^Período: 24\/09\/2026 a 20\/12\/2026 · Gerado em .* · Recusadas não entram\.$/.test(v)))
     }
+    for (const p of ['Indicadores', 'Bairros', 'Categorias', 'Evolução', 'Horários']) conferir(`${p}: diz as expiradas`, x[p].linhas.flat().includes(`Recebidas inclui ${expiradas.toLocaleString('pt-BR')} ${expiradas === 1 ? 'expirada' : 'expiradas'} sem confirmação.`))
     igual('Horários: as 56 casas somam o total', dadosDe(x['Horários']).flatMap((l) => l.slice(1)).reduce((s, v) => s + v, 0), total)
     const dias = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
     const grade = sqlDescartavel(`select extract(isodow from l)::int - 1 || ':' || floor(extract(hour from l) / 3)::int || ':' || count(*) from (select p.criado_em at time zone 'America/Sao_Paulo' l from public.problemas p where ${onde()}) q group by extract(isodow from l), floor(extract(hour from l) / 3) order by 1`).split(/\r?\n/).map((l) => l.split(':').map(Number))
@@ -561,6 +559,78 @@ async function relatorios({ page, base, total, quem }) {
 }
 
 // Sem os pedaços do mapa: a tela diz, não deixa baixar, não pede nada ao serviço, e a nova tentativa resolve.
+// O Excel com situação, bairros e categoria escolhidos, contra as tabelas; e os quatro mapas, desenhados de verdade.
+async function relatorioFiltrado({ page, base, total }) {
+  em('relatórios, filtros e mapas')
+  const [b1, b2] = sqlDescartavel(`select p.bairro_id || '|' || b.nome from public.problemas p join public.bairros b on b.id = p.bairro_id where ${onde()} group by 1, p.bairro_id, b.nome order by count(*) desc, p.bairro_id limit 2`).split(/\r?\n/).map((l) => l.split('|'))
+  const filtro = `${onde({ situacao: 'resolvido', categoria: 'buraco' })} and p.bairro_id in (${b1[0]}, ${b2[0]})`
+  const esperadas = sqlDescartavel(`select app.protocolo_texto(p.protocolo) from public.problemas p where ${filtro} order by p.protocolo desc`).split(/\r?\n/).filter(Boolean)
+  await abrirRelatorio(page, base)
+  await esperarRegistros(page, total)
+  await page.locator('.r-choose').nth(0).locator('summary').click()
+  for (const [id] of [b1, b2]) await page.locator(`#sel-bairros-${id}`).check()
+  await page.keyboard.press('Escape') // aberta, ela cobre a de baixo
+  await page.locator('.r-choose').nth(1).locator('summary').click()
+  await page.locator('#sel-categorias-buraco').check()
+  await page.locator('#r-status').selectOption('resolvido')
+  await esperarRegistros(page, esperadas.length)
+  const x = await lerXLSX((await baixarRelatorio(page, 'xlsx')).bytes)
+  const resumo = Object.fromEntries(dadosDe(x.Resumo))
+  conferir('há ocorrências nos dois bairros', esperadas.length > 1)
+  igual('filtrado: as ocorrências são as das tabelas', dadosDe(x['Ocorrências']).map((l) => l[0]), esperadas)
+  igual('filtrado: o Resumo diz os filtros e o total', [resumo.Bairros.split(', ').sort(), resumo.Categorias, resumo['Situação'], resumo.Registros], [[b1[1], b2[1]].sort(), 'Buraco na via', 'Resolvido', esperadas.length])
+  igual('filtrado: só os bairros e a categoria escolhidos, somando o total', [dadosDe(x.Bairros).map((l) => l[0]).sort(), dadosDe(x.Bairros).reduce((n, l) => n + l[1], 0), dadosDe(x.Categorias).map((l) => [l[0], l[1]])], [[b1[1], b2[1]].sort(), esperadas.length, [['Buraco na via', esperadas.length]]])
+  const taxa = x.Indicadores.linhas[0].indexOf('Taxa de resolução')
+  conferir('filtrado: sem taxa, e a planilha diz por quê', dadosDe(x.Indicadores)[0][taxa] === null && x.Indicadores.linhas.flat().some((v) => typeof v === 'string' && v.includes('A taxa inclui todas as situações.')))
+
+  // Cada mapa tem as cores dele, sobre um fundo desenhado. Os pontos da folha: metade da largura, sem o rodapé.
+  await abrirRelatorio(page, base)
+  await esperarRegistros(page, total)
+  const cores = () => page.evaluate(() => {
+    const c = document.querySelector('#r-paper canvas')
+    const { data } = c.getContext('2d').getImageData(88, 896, 1424, 560) // onde o mapa fica na primeira folha, com a nota das expiradas
+    const perto = (r, g, b) => (i) => Math.abs(data[i] - r) + Math.abs(data[i + 1] - g) + Math.abs(data[i + 2] - b) < 40
+    const quer = { verde: perto(3, 98, 86), laranja: (i) => data[i] > 220 && data[i] - data[i + 1] > 60, contorno: perto(22, 96, 76) }
+    const n = { tons: new Set() }
+    for (const k of Object.keys(quer)) n[k] = 0
+    for (let i = 0; i < data.length; i += 4) { n.tons.add((data[i] << 16) | (data[i + 1] << 8) | data[i + 2]); for (const [k, f] of Object.entries(quer)) if (f(i)) n[k]++ }
+    return { ...n, tons: n.tons.size }
+  })
+  const vistas = {}
+  for (const modo of ['districts', 'resolution', 'points', 'heat']) {
+    await page.locator('#r-map').selectOption(modo)
+    await previaPronta(page)
+    vistas[modo] = { ...await cores(), folha: await page.evaluate(() => document.querySelector('#r-paper canvas').toDataURL()) }
+  }
+  igual('os quatro mapas saem diferentes', new Set(Object.values(vistas).map((v) => v.folha)).size, 4)
+  conferir('todos têm a cidade desenhada', Object.values(vistas).every((v) => v.tons > 500), JSON.stringify(Object.values(vistas).map((v) => v.tons)))
+  conferir('bairros: contornos nos dois mapas de área', vistas.districts.contorno > 500 && vistas.resolution.contorno > 500, `${vistas.districts.contorno}, ${vistas.resolution.contorno}`)
+  conferir('pontos: os círculos verdes, que o mapa de calor não tem', vistas.points.verde > 1000 && vistas.points.verde > 5 * vistas.heat.verde, `${vistas.points.verde}, ${vistas.heat.verde}`)
+  conferir('calor: o laranja do mais concentrado, que os outros não têm', vistas.heat.laranja > 200 && vistas.points.laranja < 50, `${vistas.heat.laranja}, ${vistas.points.laranja}`)
+
+  // O mapa muda depois da prévia e os pedaços não vêm: nada é baixado, e o motivo é dito.
+  const um = JSON.parse(sqlDescartavel(`select json_build_object('id', p.id, 'b', p.bairro_id) from public.problemas p where ${onde()} and p.bairro_id is not null order by p.protocolo limit 1`))
+  let arquivos = 0
+  const contarArquivos = () => { arquivos++ }
+  page.on('download', contarArquivos)
+  try {
+    await page.locator('#r-map').selectOption('districts')
+    await previaPronta(page)
+    sqlDescartavel(`update public.problemas set bairro_id = null where id = ${lit(um.id)}`)
+    await page.route('**/*.pmtiles*', (rota) => rota.abort())
+    await page.locator('#make-pdf').click()
+    await page.waitForFunction(() => document.querySelector('#toast').textContent.startsWith('O mapa não pôde ser desenhado. Nada foi baixado.'), null, { timeout: 30000 })
+    igual('mapa que falha ao gerar: nenhum arquivo, e falhou na auditoria', [arquivos, ultimaExportacao().fases], [0, ['solicitada', 'falhou']])
+  } finally {
+    await page.unroute('**/*.pmtiles*')
+    page.off('download', contarArquivos)
+    sqlDescartavel(`update public.problemas set bairro_id = ${Number(um.b)} where id = ${lit(um.id)}`)
+  }
+  await page.locator('#r-reset').click()
+  await previaPronta(page)
+  console.log(`${contador.parte}: ${porParte[contador.parte]} conferências`)
+}
+
 async function relatorioSemMapa({ ctx, page }, base) {
   em('relatórios, mapa indisponível')
   const antes = rastro()
@@ -690,7 +760,9 @@ async function negada({ ctx, page }, base, perfil, areas) {
 
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
-    const r = await e7()
+    const so = process.argv.slice(2)
+    if (so.some((p) => !PARTES.includes(p))) throw new ErroCurto(`Partes: ${PARTES.join(', ')}`)
+    const r = await e7(so)
     console.log(`E7 (Visão geral, Mapa, Ocorrências, Comunidade, Estatísticas e Relatórios): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E7 reprovou.')
   })

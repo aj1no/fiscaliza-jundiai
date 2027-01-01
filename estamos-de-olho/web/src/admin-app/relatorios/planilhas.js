@@ -1,11 +1,11 @@
-// As planilhas do relatório (kit: table() em relatorios.js) antes do ExcelJS: funções puras. Os totais são os do servidor; as linhas de
+// As planilhas do relatório (kit: table() em relatorios.js) antes do ExcelJS: funções puras. Todo texto vai como célula de texto, que o
+// Excel nunca lê como fórmula: sai igual ao que a pessoa digitou, sem o apóstrofo do CSV. Os totais são os do servidor; as linhas de
 // Ocorrências também, e fecha() confere que umas somam os outros antes de o arquivo existir.
-import { semFormula, valorDe } from '../exportar.js'
+import { valorDe } from '../exportar.js'
 import { SEM_BAIRRO } from '../formato.js'
 
 const dia = (d) => new Date(d + 'T00:00:00Z')
 const DATA = 'dd/mm/yyyy'
-const texto = (v) => (typeof v === 'string' ? semFormula(v) : v)
 const contar = (linhas, chaveDe) => { const n = new Map(); for (const l of linhas) { const k = chaveDe(l); n.set(k, (n.get(k) ?? 0) + 1) } return n }
 
 // → [{ nome, cabecalho, linhas, larguras, formatos, notas }]. ocorrencias: { colunas, linhas } de admin_exportar, ou nulo.
@@ -27,23 +27,23 @@ export function planilhasDe(m, ocorrencias) {
         ['Relatório', m.titulo], ['Fonte', 'Juntos de Olho · Sem ocorrências recusadas'], ['Período', m.periodo], ['Gerado em', m.geradoEm],
         ['Bairros', m.escopo[0]], ['Categorias', m.escopo[1]], ['Situação', m.escopo[2]], ['Observação', m.nota], ['Registros', m.total],
         ...(m.atual.expirados ? [['Expiradas', m.atual.expirados]] : []),
-      ].map((l) => l.map(texto)),
+      ],
     },
     totais('Indicadores', ['Período'], [[m.periodo, ...valores(m.atual)], ...(compara?.vale ? [[compara.periodo, ...valores(m.anterior)]] : [])], { larguras: [32], notas: compara && !compara.vale ? [compara.texto] : [] }),
   ]
   for (const [secao, nome, rotulo, itens] of [['districts', 'Bairros', 'Bairro', m.bairros], ['categories', 'Categorias', 'Categoria', m.categorias]]) {
-    if (m.blocos.includes(secao)) planilhas.push(totais(nome, [rotulo], itens.map((v) => [texto(v.nome), ...valores(v.atual)]), { larguras: [29] }))
+    if (m.blocos.includes(secao)) planilhas.push(totais(nome, [rotulo], itens.map((v) => [v.nome, ...valores(v.atual)]), { larguras: [29] }))
   }
   if (m.blocos.includes('trend')) planilhas.push(totais('Evolução', ['De', 'Até'], m.tendencia.map((v) => [dia(v.de), dia(v.ate), ...valores(v.atual)]), { formatos: [DATA, DATA], notas: m.notaDaTendencia ? [m.notaDaTendencia] : [] }))
   if (m.blocos.includes('hours')) {
-    planilhas.push({ nome: 'Horários', cabecalho: ['Dia', ...m.horarios[0].valores.map((_, j) => `${j * 3}h a ${(j + 1) * 3}h`)], linhas: m.horarios.map((h) => [h.dia, ...h.valores]), larguras: [], formatos: [], notas: [rodape[0]] })
+    planilhas.push({ nome: 'Horários', cabecalho: ['Dia', ...m.horarios[0].valores.map((_, j) => `${j * 3}h a ${(j + 1) * 3}h`)], linhas: m.horarios.map((h) => [h.dia, ...h.valores]), larguras: [], formatos: [], notas: [rodape[0], m.notaDasExpiradas].filter(Boolean) })
   }
   if (ocorrencias) {
     const { colunas, linhas } = ocorrencias
     planilhas.push({
       nome: 'Ocorrências', cabecalho: colunas.map((c) => c.rotulo), larguras: [18, 17, 14, 26, 29], formatos: colunas.map((c) => (c.tipo === 'data' ? DATA : undefined)), notas: [],
       // Da mais nova para a mais antiga, como no kit; o servidor manda por protocolo.
-      linhas: linhas.map((l) => colunas.map((c) => (c.tipo === 'data' ? dia(l[c.chave]) : texto(valorDe(c, l))))).reverse(),
+      linhas: linhas.map((l) => colunas.map((c) => (c.tipo === 'data' ? dia(l[c.chave]) : valorDe(c, l)))).reverse(),
     })
   }
   return planilhas

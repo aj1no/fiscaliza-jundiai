@@ -28,7 +28,7 @@ export const tiposPermitidos = (area, can) =>
 // vírgula decimal, também o negativo das coordenadas. A variação das Estatísticas ("+30,9%", "-1 d") começa por sinal e não é
 // fórmula: só ela, inteira, e na coluna dela, fica sem o apóstrofo.
 const VARIACAO = /^[+-][\d.]+(,\d+)?(%| p\.p\.| d)$/
-export const semFormula = (t) => (/^[=+\-@\t\r]/.test(t) ? "'" + t : t)
+const semFormula = (t) => (/^[=+\-@\t\r]/.test(t) ? "'" + t : t)
 const celula = (v, variacao) => {
   if (typeof v === 'number') return String(v).replace('.', ',')
   const t = v == null ? '' : String(v)

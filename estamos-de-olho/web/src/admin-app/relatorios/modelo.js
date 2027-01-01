@@ -55,7 +55,7 @@ export const secoesDoPedido = ({ secoes }, podeMapa) => trocarMapa(SECOES.map(([
 
 // ===== o que o relatório diz =====
 const ateODia = (de, ate) => dataDoDia(de) + (de === ate ? '' : ' a ' + dataDoDia(ate))
-const expiradas = (n) => contagem(n, 'expirada', 'expiradas') + ' sem confirmação'
+const incluiExpiradas = (n) => `inclui ${contagem(n, 'expirada', 'expiradas')} sem confirmação.`
 
 function comparacaoDe(r) {
   const ref = r.referencia
@@ -75,7 +75,8 @@ export function montarModelo({ cfg, resposta: r, nomes, podeMapa }) {
   const antes = comparacao?.vale ? r.anterior : null
   const comExpiradas = Boolean(r.atual.expirados || antes?.expirados)
   const semTaxa = situacao != null ? TAXA_COM_SITUACAO : ''
-  const dizExpiradas = comExpiradas ? `Recebidas inclui ${expiradas(r.atual.expirados)}.` : ''
+  const dizExpiradas = r.atual.expirados ? `Recebidas ${incluiExpiradas(r.atual.expirados)}` : ''
+  const dizDeAntes = !comExpiradas ? '' : dizExpiradas ? `No período anterior, ${numero(antes?.expirados ?? 0)}.` : `No período anterior, recebidas ${incluiExpiradas(antes.expirados)}`
   const primeiro = r.tendencia?.[0]
   const grade = DIAS_DA_SEMANA.map((dia) => ({ dia, valores: Array(8).fill(0) }))
   for (const h of r.horarios ?? []) grade[h.dia].valores[h.faixa] = h.atual
@@ -98,8 +99,9 @@ export function montarModelo({ cfg, resposta: r, nomes, podeMapa }) {
     atual: r.atual,
     anterior: antes,
     comparacao,
-    notaDosIndicadores: [r.atual.expirados ? dizExpiradas : '', semTaxa].filter(Boolean).join(' '),
-    notaDaComparacao: comparacao?.vale ? [dizExpiradas && `${dizExpiradas} No período anterior, ${numero(antes.expirados)}.`, semTaxa].filter(Boolean).join(' ') : '',
+    notaDasExpiradas: dizExpiradas, // no pé das folhas que não têm os indicadores
+    notaDosIndicadores: [dizExpiradas, semTaxa].filter(Boolean).join(' '),
+    notaDaComparacao: comparacao?.vale ? [dizExpiradas, dizDeAntes, semTaxa].filter(Boolean).join(' ') : '',
     bairros: (r.por_bairro ?? []).map((b) => ({ nome: b.nome ?? SEM_BAIRRO, atual: b.atual })),
     categorias: (r.por_categoria ?? []).map((c) => ({ nome: rotuloCategoria(c.categoria), atual: c.atual })),
     passo: r.passo,

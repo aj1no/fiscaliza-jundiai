@@ -71,6 +71,10 @@ describe('montarModelo', () => {
     expect(m.notaDosIndicadores).toBe('Recebidas inclui 4 expiradas sem confirmação.')
     expect(m.notaDaComparacao).toBe('Recebidas inclui 4 expiradas sem confirmação. No período anterior, 1.')
   })
+  it('com expiradas só no período anterior, a comparação diz só dele', () => {
+    const m = montar({}, { anterior: medidas(20, { expirados: 1 }) })
+    expect([m.notaDasExpiradas, m.notaDosIndicadores, m.notaDaComparacao]).toEqual(['', '', 'No período anterior, recebidas inclui 1 expirada sem confirmação.'])
+  })
   it('com filtro de situação, diz por que não há taxa', () => {
     const m = montar({ situacao: 'aberto' }, { filtros: { de: '2026-11-23', ate: HOJE, situacao: 'aberto' }, atual: medidas(30, { taxa: null }) })
     expect(m.notaDosIndicadores).toBe('A taxa inclui todas as situações.')

@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { baixarCSV, comRastro, exportar, juntarPaginas, montarArquivo, nomeDoArquivo, semFormula, textoCSV, tiposPermitidos } from './exportar.js'
+import { baixarCSV, comRastro, exportar, juntarPaginas, montarArquivo, nomeDoArquivo, textoCSV, tiposPermitidos } from './exportar.js'
 import { ErroPainel, mensagemDe } from './erros.js'
 import { configurarDesmontagem, desmontarTudo } from './sessao.js'
 
@@ -366,9 +366,6 @@ describe('arquivos da Moderação e das Penalidades', () => {
 })
 
 describe('o que os relatórios usam', () => {
-  it('semFormula: o texto livre que uma planilha leria como fórmula, também o que parece uma variação', () => {
-    expect(['=1', '+5', '-5%', '@x', '\tx', 'a=1', ''].map(semFormula)).toEqual(["'=1", "'+5", "'-5%", "'@x", "'\tx", 'a=1', ''])
-  })
   it('comRastro: registra as três fases com a mesma operação e entrega o que preparar devolveu', async () => {
     const s = servidor()
     const entregar = vi.fn()

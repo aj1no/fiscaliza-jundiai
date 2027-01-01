@@ -26,11 +26,11 @@ describe('planilhasDe', () => {
     expect(r).toMatchObject({ 'Relatório': 'Panorama de Jundiaí', Fonte: 'Juntos de Olho · Sem ocorrências recusadas', 'Período': '23/11/2026 a 22/12/2026', 'Gerado em': '22/12/2026 às 15:30', Bairros: 'Todos os bairros', 'Observação': 'para a reunião', Registros: 30 })
     expect(r).not.toHaveProperty('Expiradas')
   })
-  it('título, observação e nome de bairro que parecem fórmula são neutralizados', () => {
+  it('título, observação e nome de bairro que parecem fórmula saem iguais ao que a pessoa digitou: são células de texto', () => {
     const l = montar({ titulo: '=1+1', nota: '@SOMA(A1)' }, { por_bairro: [{ bairro_id: 1, nome: '+Centro', atual: medidas(30) }] }, { colunas: COLUNAS, linhas: [{ ...linhas[0], bairro: '-Centro' }] })
-    expect(achar(l, 'Resumo').linhas.map((x) => x[1])).toEqual(expect.arrayContaining(["'=1+1", "'@SOMA(A1)"]))
-    expect(achar(l, 'Bairros').linhas[0][0]).toBe("'+Centro")
-    expect(achar(l, 'Ocorrências').linhas[0][3]).toBe("'-Centro")
+    expect(achar(l, 'Resumo').linhas.map((x) => x[1])).toEqual(expect.arrayContaining(['=1+1', '@SOMA(A1)']))
+    expect(achar(l, 'Bairros').linhas[0][0]).toBe('+Centro')
+    expect(achar(l, 'Ocorrências').linhas[0][3]).toBe('-Centro')
   })
   it('a taxa é fração com formato de porcentagem; sem taxa, a célula fica vazia', () => {
     const p = achar(montar(), 'Indicadores')
@@ -53,6 +53,7 @@ describe('planilhasDe', () => {
       const p = achar(l, nome)
       expect(p.notas[0], nome).toBe('Período: 23/11/2026 a 22/12/2026 · Gerado em 22/12/2026 às 15:30 · Recusadas não entram.')
       if (nome !== 'Horários') expect(p.cabecalho, nome).toContain('Expiradas')
+      expect(p.notas.join(' '), nome).toContain('Recebidas inclui 2 expiradas sem confirmação.')
     }
     expect(achar(l, 'Resumo').linhas).toContainEqual(['Expiradas', 2])
     expect(achar(montar(), 'Bairros').cabecalho).not.toContain('Expiradas')

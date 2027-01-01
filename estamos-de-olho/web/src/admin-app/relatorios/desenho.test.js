@@ -52,11 +52,42 @@ describe('desenharFolha', () => {
     expect(folhas({ cfg: { secoes: ['districts'] } }).textos).not.toContain('Expiradas')
     expect(folhas({ cfg: { secoes: ['districts'] }, resposta: { atual: medidas(30, { expirados: 2 }) } }).textos).toContain('Expiradas')
   })
+  it('toda folha diz as expiradas, com qualquer combinação de seções; sem elas, nada', () => {
+    for (const secoes of [...TODAS.map((k) => [k]), TODAS]) {
+      escritos = []
+      const { k, textos } = folhas({ cfg: { secoes }, resposta: { atual: medidas(30, { expirados: 2 }) } })
+      const ditas = escritos.filter((e) => e.v === 'Recebidas inclui 2 expiradas sem confirmação.')
+      expect(ditas, secoes.join()).toHaveLength(k.paginas.length)
+      expect(ditas.filter((e) => e.y < 1103), 'com os indicadores, embaixo deles').toHaveLength(secoes.includes('overview') ? 1 : 0)
+      escritos = []
+      expect(folhas({ cfg: { secoes } }).textos.join(' '), secoes.join()).not.toContain('expirada')
+      expect(textos.length).toBeGreaterThan(0)
+    }
+  })
+  it('o que ficou fora do mapa não passa por cima do crédito', () => {
+    const fora = '502 ocorrências sem bairro ou de bairro sem contorno ficaram fora do mapa.'
+    const credito = 'Bairros: GeoJundiaí e © OpenStreetMap (ODbL)'
+    folhas({ cfg: { secoes: ['map'] }, mapa: { imagem: {}, maior: 9, fora, credito } })
+    const [a, b] = [fora, credito].map((v) => escritos.find((e) => e.v === v))
+    expect(a.x + Math.min(a.max, fora.length * 7)).toBeLessThan(b.x - credito.length * 7)
+  })
+  it('a observação de muitas linhas curtas vira texto corrido, inteira, e cabe na folha', () => {
+    const palavras = Array.from({ length: 40 }, (_, i) => `l${i}`)
+    const { k, textos } = folhas({ cfg: { nota: palavras.join('\n'), secoes: ['overview'] } })
+    expect(k.yNota + k.alturaDaNota).toBeLessThan(1060)
+    expect(k.nota.join(' ').split(' ')).toEqual(palavras)
+    expect(textos).toEqual(expect.arrayContaining(k.nota))
+    const poucas = folhas({ cfg: { nota: 'um\ndois\ntrês', secoes: ['overview'] } })
+    expect(poucas.k.nota).toEqual(['um', 'dois', 'três'])
+  })
   it('o mapa diz o que ficou fora dele; sem bairro desenhado, não há escala', () => {
     const t = folhas({ cfg: { secoes: ['map'] }, mapa: { imagem: {}, maior: 0, fora: '3 ocorrências sem bairro ficaram fora do mapa.', credito: '' } }).textos
     expect(t).toContain('3 ocorrências sem bairro ficaram fora do mapa.')
     expect(t).not.toContain('Menos')
     expect(folhas({ cfg: { secoes: ['map'] }, mapa: null }).textos).toContain('Preparando mapa…')
+    escritos = []
+    expect(folhas({ cfg: { secoes: ['map'] }, mapa: { falhou: true } }).textos).toContain('Mapa indisponível.')
+    expect(escritos.map((e) => e.v)).not.toContain('Preparando mapa…')
   })
   it('60 bairros: cada um aparece uma vez', () => {
     const por_bairro = Array.from({ length: 60 }, (_, i) => ({ bairro_id: i + 1, nome: `Bairro ${i + 1}`, atual: medidas(1) }))
