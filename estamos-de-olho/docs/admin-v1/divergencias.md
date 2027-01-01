@@ -631,3 +631,56 @@ Valem também os ajustes já usados nas outras telas (menu, contagem e, na 23, p
 **Mapa da 23:** ele abre em duas pontas a poucos metros, e só 49% dos blocos têm desenho no tema claro, e 46% no inverso. Nessa tela a captura aceita a partir de 40%; nas outras, 90%. Um mapa pela metade pode passar nesse limite: quem o pega é a comparação a 0 px com o kit.
 
 **O que as imagens não mostram:** os outros textos da tabela da parte B, os outros indicadores, a comparação com outra data, as linhas de "Sem comparação", outro raio, outro escopo e a ficha do par. São provados pelos testes e pelo `admin-v1:e5`, e não por estes pares.
+
+## Lote 08, parte B (editor de relatórios, PDF e Excel)
+
+A tela segue a do kit: quatro modelos, sete seções, quatro mapas, prévia ao vivo, ampliar, páginas e Redefinir. A prévia, o PDF e as folhas do Excel são a mesma imagem. Nada é contado no navegador: os números vêm de `admin_relatorio_dados` e as ocorrências, de `admin_exportar`. O kit não oferece CSV nem JSON neste editor, e o painel também não.
+
+### O que é diferente, e por quê
+
+| Onde | O que mudou | Motivo |
+|---|---|---|
+| Folha | sai a etiqueta "DADOS SIMULADOS" | rótulo de simulação |
+| Rodapé de cada folha, e uma linha no fim das planilhas de totais | dizem o período, quando foi gerado e que as recusadas não entram | R99 e R100 |
+| Tabela de bairros | continua na folha seguinte quando não cabe; no kit ela passa do fim | D23 |
+| Título, recorte e observação longos | quebram em linhas e empurram o resto; o kit espreme as letras | com muitos bairros o texto ficava ilegível |
+| Tabelas e planilhas | coluna "Expiradas", só quando há alguma | para a soma fechar |
+| Tabelas | linha "Sem bairro", fora das cores do mapa, e a quantidade dita embaixo dele | R99 |
+| Embaixo do mapa de bairros | uma linha com o crédito dos contornos | a fonte deles não é a do mapa de fundo |
+| Mapa de resolução | não pode ser escolhido com uma situação só | a taxa precisa de todas as situações |
+| Mapa que não veio inteiro | "Mapa indisponível." e nada se baixa | o kit podia entregar um mapa pela metade |
+| Sem acesso ao Mapa | a tabela de bairros entra no lugar dele, com uma frase | R103 |
+| Sem acesso a Ocorrências | o Excel vai sem a planilha delas, e a tela diz | R103 |
+| Excel, latitude e longitude | sete casas, como no banco, e só para quem tem o Mapa | o kit escreve a conta inteira |
+| Excel, taxa e tempo médio | arredondados pelo servidor, com uma casa | os mesmos números da folha |
+| Excel, textos que parecem fórmula | ganham um apóstrofo na frente | segurança de quem abre |
+| Ao gerar | os números são lidos outra vez; se as ocorrências não fecharem com os totais, nada é entregue | R99 |
+| Categorias | os nomes do aplicativo ("Árvore (queda/risco/poda)", "Outros") | os do kit são outros |
+
+### Textos novos
+
+Provisórios: o proprietário ainda não os viu.
+
+| Onde | Texto novo | No kit |
+|---|---|---|
+| Seção da folha | "Evolução das ocorrências" | "Evolução dos relatos" (D24) |
+| Legendas e mapa | "N ocorrências", "Ocorrências recebidas", "Situação atual das ocorrências" | "relatos" (D24) |
+| Recorte vazio | "Nenhuma ocorrência encontrada. Tente outros filtros." | "Nenhum relato encontrado. Tente outros filtros." (D24) |
+| Rodapé da folha | "Gerado em 22/12/2026 às 15:30 · Recusadas não entram" | "Dados simulados" |
+| Planilhas de totais | "Período: … · Gerado em … · Recusadas não entram." | não tem |
+| Planilha Resumo, Fonte | "Juntos de Olho · Sem ocorrências recusadas" | "Juntos de Olho · Dados simulados · Sem relatos recusados" |
+| Planilha Resumo | linhas "Gerado em" e, quando há, "Expiradas" | não tem |
+| Comparação sem base | "Sem comparação." e o motivo | "Não há um período anterior completo para comparar." |
+| Indicadores, com expiradas | "Recebidas inclui N expiradas sem confirmação." e, se for o caso, "No período anterior, N." | não tem expiradas |
+| Já usado em outras telas. Com uma situação escolhida | "A taxa inclui todas as situações." | não avisa |
+| Embaixo do mapa | "N ocorrências sem bairro ficaram fora do mapa." ou "… de bairro sem contorno …" | no kit toda ocorrência tem bairro |
+| Embaixo do mapa | "Bairros: " e o crédito dos contornos | não tem |
+| Evolução | "O primeiro intervalo tem N de M dias." | não avisa |
+| Tabela longa | "Análise por bairro (continuação)" | a tabela não continua |
+| Editor, sem o Mapa | "Seu acesso não inclui o Mapa: a tabela de bairros entra no lugar dele." | não tem permissões |
+| Editor, sem Ocorrências | "Seu acesso não inclui Ocorrências: o Excel sai sem a planilha com a lista delas." | não tem permissões |
+| Ao baixar, se o mapa falhar | "O mapa não pôde ser desenhado. Nada foi baixado. Tente de novo." | não falha |
+| Ao carregar | "Carregando…", "Não foi possível carregar os bairros." | não espera resposta |
+| Recorte com bairro que saiu da lista | "Bairro selecionado" | não acontece |
+
+**Provas no navegador:** as partes novas do `admin-v1:e1` e do `admin-v1:e7`. Os pares 24 e 25 são da parte C.
