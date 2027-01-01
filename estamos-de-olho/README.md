@@ -216,14 +216,11 @@ update public.config set valor = 6 where chave = 'obs_rajada_acoes';
 
 ### Painel de administração
 
-Quem é admin (seção 8) acessa `#/admin` no site, e o endereço abre o painel novo (`admin.html`), com a mesma sessão. Sem sessão, abre a entrada do painel. As contas em observação e os problemas em análise ficam em **Moderação**.
+Quem é admin (seção 8) acessa `#/admin` no site, e o endereço abre o painel novo (`admin.html`), com a mesma sessão. Sem sessão, abre a entrada do painel. As contas em observação e os problemas em análise ficam em **Moderação**. As métricas das perguntas ficam em **Configurações**, no bloco "Como as perguntas estão funcionando".
 
-A tela anterior continua em `#/admin?antigo`, só por enquanto: ela sai no lote 09 do painel, quando as métricas das perguntas passarem para ele. Ela mostra:
+Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, `#/admin` mostra um aviso com **Tentar de novo**. A tela anterior da administração saiu, e `#/admin?antigo` leva ao painel.
 
-- **Contas em observação**, com o motivo de cada uma (regra e há quanto tempo). Cada conta tem os botões **Liberar** (volta ao normal) e **Banir**, ambos com confirmação.
-- **Problemas em análise**, com **Publicar** ou **Resolver** (aceita) e **Recusar**.
-
-Na tela anterior, quem não é admin vê apenas "Esta página é só para administradores." Digitar um desses endereços não dá acesso a nada: cada função de administração confere no banco se quem chama é admin.
+Quem não é da equipe vê só a entrada do painel. Digitar o endereço não dá acesso a nada: cada função de administração confere no banco se quem chama é admin.
 
 ## 9.1. Segurança das contas
 

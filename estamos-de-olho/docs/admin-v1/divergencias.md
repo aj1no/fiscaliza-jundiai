@@ -395,9 +395,8 @@ O desenho é o do kit (capturas 13, 14 e 15). O que muda, e por quê:
 - **Aviso no fim:** se a conta ficou em observação, o aviso diz isso no lugar de "Veja em Encerradas".
 
 **Endereço antigo do painel (aprovado pelo proprietário em 25/12/2026)**
-- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, abre a tela anterior.
-- **`#/admin?antigo` mantém a tela anterior até o lote 09, parte C,** porque as métricas das perguntas só existem nela (D21).
-- **"Métricas das perguntas (tela anterior)", em Configurações:** link temporário, que não existe no kit e sai no lote 09, parte C. Está no bloco "Como as perguntas estão funcionando". Só aparece para quem lê Configurações, a mesma permissão que o servidor exige para as métricas.
+- **`#/admin` abre o painel novo,** com a mesma sessão. Sem sessão, abre a entrada do painel. Se o app guardado no aparelho ainda for o anterior e o novo não assumir em 8 segundos, ou se faltar rede, a tela diz "Não foi possível abrir a administração. Confira a conexão e tente de novo.", com o botão "Tentar de novo". São textos que o app já tinha. Nada recarrega sozinho.
+- **A tela anterior saiu no lote 09, parte C,** com o link temporário das Configurações. `#/admin?antigo` leva ao painel novo. As métricas das perguntas estão em Configurações, no bloco "Como as perguntas estão funcionando" (D21).
 
 **Permissão retirada no meio:** a tela é desmontada, como antes, e agora um aviso diz por quê. Só fala em ação recusada quando a pessoa pediu uma.
 
@@ -775,7 +774,7 @@ A tela segue a do kit: as três abas, as 13 regras, os 13 emblemas, o rascunho c
 | Embaixo do simulador | bloco "Como as perguntas estão funcionando", lido só ao abrir (D21) | vem da tela anterior |
 | Emblemas | linha "Pessoas em cada nível" (D21), só para quem vê a Comunidade | o servidor já fazia essa conta, e nenhuma tela mostrava |
 
-O link "Métricas das perguntas (tela anterior)" passou para dentro do bloco das perguntas. Ele e `#/admin?antigo` saem na parte C.
+O link para a tela anterior e a própria tela saíram na parte C: ver "Endereço antigo do painel".
 
 ### Textos novos
 

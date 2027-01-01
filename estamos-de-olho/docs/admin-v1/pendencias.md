@@ -118,8 +118,8 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 05, parte C2B (suspender, banir e Penalidades)
 
-- **Redirecionamento de `#/admin`, feito (aprovado pelo proprietário em 25/12/2026):** `#/admin` leva ao painel novo e `#/admin?antigo` mantém a tela anterior. A troca espera o service worker novo assumir; se ele não assume a tempo, abre a tela anterior. Os pares 17 e 18 de `v5:final` só mudaram de endereço.
-- **Tirar no lote 09, parte C:** a tela anterior, o `?antigo` e o link "Métricas das perguntas (tela anterior)" de Configurações. As métricas das perguntas já estão no painel novo (D21).
+- **Redirecionamento de `#/admin`, feito (aprovado pelo proprietário em 25/12/2026):** `#/admin` leva ao painel novo. A troca espera o service worker novo assumir; se ele não assume a tempo, a tela avisa e oferece "Tentar de novo".
+- **Tela anterior, tirada no lote 09, parte C:** saíram a tela, o `?antigo`, que agora leva ao painel, e o link temporário de Configurações. Os pares 17 e 18 de `v5:final`, que a fotografavam, não rodam mais; as imagens deles ficam em `docs/v5`. As funções do banco que só ela chamava continuam lá, sem uso: tirar pede uma migração, a decidir.
 - **Na publicação: o `sw.js` não pode ficar em cache.** A hospedagem precisa servi-lo com `Cache-Control: no-cache`, e a rede de entrega não pode guardar cópia dele. Um `sw.js` velho faria a página achar que já está em dia, e o service worker anterior poderia responder a `admin.html` com o app do cidadão. `web/public/_headers` ainda não diz isso: acrescentar e conferir no endereço publicado.
 - **`da_equipe` na ficha:** é o que o servidor diz na hora da leitura. Se a pessoa entrar na equipe depois, a sanção é recusada com o texto próprio.
 - **Banimentos sem linha em `app.penalidades`** (os da semente, gravados direto no perfil): a ficha não os vê e ofereceria a sanção, que o servidor recusa. Contas banidas não entram na fila, então o caso é raro.
