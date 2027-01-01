@@ -355,12 +355,12 @@
     "id": "10-moderacao",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 13,
+    "ajustes": 12,
     "altura": 1408,
     "bruto": {
-      "produto_oficial": 238140,
-      "produto_kit": null,
-      "kit_oficial": null
+      "produto_oficial": 224783,
+      "produto_kit": 189203,
+      "kit_oficial": 82016
     },
     "maior_regiao": null,
     "ok": true,
@@ -392,12 +392,12 @@
     "id": "11-contas",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 13,
+    "ajustes": 12,
     "altura": 1423,
     "bruto": {
-      "produto_oficial": 500496,
-      "produto_kit": null,
-      "kit_oficial": null
+      "produto_oficial": 487139,
+      "produto_kit": 460979,
+      "kit_oficial": 92187
     },
     "maior_regiao": {
       "id": "em-observacao",
@@ -438,12 +438,12 @@
     "id": "12-trecho",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 19,
+    "ajustes": 18,
     "altura": 1000,
     "bruto": {
-      "produto_oficial": 522442,
-      "produto_kit": null,
-      "kit_oficial": null
+      "produto_oficial": 516113,
+      "produto_kit": 493182,
+      "kit_oficial": 145088
     },
     "maior_regiao": null,
     "ok": true,
@@ -521,12 +521,12 @@
     "id": "14-penalidades",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 11,
+    "ajustes": 10,
     "altura": 1050,
     "bruto": {
-      "produto_oficial": 266608,
-      "produto_kit": null,
-      "kit_oficial": null
+      "produto_oficial": 260522,
+      "produto_kit": 237887,
+      "kit_oficial": 57061
     },
     "maior_regiao": null,
     "ok": true,
@@ -558,12 +558,12 @@
     "id": "15-reverter",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 13,
+    "ajustes": 12,
     "altura": 1000,
     "bruto": {
-      "produto_oficial": 321932,
-      "produto_kit": null,
-      "kit_oficial": null
+      "produto_oficial": 313834,
+      "produto_kit": 266720,
+      "kit_oficial": 70087
     },
     "maior_regiao": {
       "id": "confirmar-legivel",

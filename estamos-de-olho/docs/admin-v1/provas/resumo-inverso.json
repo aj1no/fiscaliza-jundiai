@@ -130,11 +130,11 @@
     "id": "10-moderacao-inverso",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 13,
+    "ajustes": 12,
     "altura": 1408,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": null,
+      "produto_kit": 191702,
       "kit_oficial": null
     },
     "maior_regiao": null,
@@ -167,11 +167,11 @@
     "id": "11-contas-inverso",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 13,
+    "ajustes": 12,
     "altura": 1423,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": null,
+      "produto_kit": 463563,
       "kit_oficial": null
     },
     "maior_regiao": {
@@ -213,11 +213,11 @@
     "id": "12-trecho-inverso",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 19,
+    "ajustes": 18,
     "altura": 1000,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": null,
+      "produto_kit": 495982,
       "kit_oficial": null
     },
     "maior_regiao": null,
@@ -296,11 +296,11 @@
     "id": "14-penalidades-inverso",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 11,
+    "ajustes": 10,
     "altura": 1050,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": null,
+      "produto_kit": 239837,
       "kit_oficial": null
     },
     "maior_regiao": null,
@@ -333,11 +333,11 @@
     "id": "15-reverter-inverso",
     "referencia": "kit-ajustado",
     "navegador": "159.0.4402.78",
-    "ajustes": 13,
+    "ajustes": 12,
     "altura": 1000,
     "bruto": {
       "produto_oficial": null,
-      "produto_kit": null,
+      "produto_kit": 281627,
       "kit_oficial": null
     },
     "maior_regiao": null,
