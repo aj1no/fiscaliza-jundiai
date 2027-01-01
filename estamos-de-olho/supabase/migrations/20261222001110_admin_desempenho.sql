@@ -397,10 +397,11 @@ begin
   v1 as materialized (
     select n.problema_id, n.categoria, n.dia, n.x, n.y, n.z, floor(n.lng * 100000 / p_raio)::bigint * 1000003 + floor(n.lat * 100000 / p_raio)::bigint as casa from n
   ),
+  -- offset 0: as casas são montadas antes da junção; sem isso, a base pequena junta só pela categoria e confere a casa depois
   w1 as not materialized (
     select c.id, c.categoria, c.dia, c.x, c.y, c.z, c.pos,
            (floor(c.lng * 100000 / p_raio)::bigint + g / 3 - 1) * 1000003 + floor(c.lat * 100000 / p_raio)::bigint + g % 3 - 1 as casa
-      from c cross join generate_series(0, 8) g
+      from c cross join generate_series(0, 8) g offset 0
   ),
   perto as materialized (
     select v.problema_id, min(((v.dia - w.dia)::bigint << 38) | (round(100 * sqrt((w.x - v.x) * (w.x - v.x) + (w.y - v.y) * (w.y - v.y) + (w.z - v.z) * (w.z - v.z)))::bigint << 24) | w.pos) as chave
@@ -416,7 +417,7 @@ begin
   w2 as not materialized (
     select c.id, c.categoria, c.dia, c.x, c.y, c.z, c.pos,
            (floor(c.lng * 1000)::bigint + g / 3 - 1) * 1000003 + floor(c.lat * 1000)::bigint + g % 3 - 1 as casa
-      from c cross join generate_series(0, 8) g where p_raio < 100
+      from c cross join generate_series(0, 8) g where p_raio < 100 offset 0
   ),
   longe as materialized (
     select v.problema_id, min((round(100 * sqrt((w.x - v.x) * (w.x - v.x) + (w.y - v.y) * (w.y - v.y) + (w.z - v.z) * (w.z - v.z)))::bigint << 24) | w.pos) as chave
