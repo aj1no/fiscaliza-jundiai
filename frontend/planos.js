@@ -238,8 +238,8 @@
         const query=fold(input.value.trim());
         const list=[reviews,proposals,actions][mode].filter(x=>{
             if(mode===0 && area.value && x.item.theme!==area.value)return false;
-            const filter=mode===0?x.status:mode===1?x.theme:x.unit;
-            if(select.value && select.value!==filter)return false;
+            const filter=mode===0?x.status:x.theme;
+            if(mode!==2 && select.value && select.value!==filter)return false;
             return fold([x.title,x.proposal,x.text,x.theme,x.metric,x.result,x.item?.text,x.item?.theme,x.missing].join(' ')).includes(query);
         });
         el('[role=status]').textContent=list.length===0?'Nenhum resultado. Tente outra palavra ou filtro.':list.length===1?'1 resultado':list.length+' resultados';
@@ -260,9 +260,15 @@
             proposals.length+' trechos marcados no plano eleitoral. Alguns são subtópicos de uma mesma proposta.',
             actions.length+' ações da lei original de 2026 a 2029. Os números são metas previstas para cada ano. A execução ainda precisa ser conferida.'
         ][i];
-        const opts=[reviews.map(r=>r.status),proposals.map(x=>x.theme),actions.map(x=>x.unit)][i];
-        select.replaceChildren(new Option(['Todas as situações','Todos os temas','Todas as unidades'][i],''));
-        for(const value of [...new Set(opts)].sort())select.add(new Option(value,value));
+        select.hidden=i===2;
+        select.replaceChildren();
+        if(!select.hidden){
+            const opts=i===0?reviews.map(r=>r.status):proposals.map(x=>x.theme);
+            select.add(new Option(i===0?'Todas as situações':'Todos os temas',''));
+            for(const value of [...new Set(opts)].sort())select.add(new Option(value,value));
+        }
+        input.placeholder=i===2?'Assunto ou código da ação':'Busque por assunto ou palavra';
+        input.setAttribute('aria-label',input.placeholder);
         input.value='';
         render();
     }
