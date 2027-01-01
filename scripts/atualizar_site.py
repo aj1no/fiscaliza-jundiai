@@ -17,7 +17,7 @@ import acervo
 import repasses
 
 def need_full(now, finance, records, pending):
-    return bool(pending) or any(datetime.fromisoformat(t).astimezone().date()!=now.date()
+    return bool(pending) or any(datetime.fromisoformat(t).astimezone(now.tzinfo).date()!=now.date()
                                 for t in (finance,records))
 
 def refresh_archive(database, view, base):
