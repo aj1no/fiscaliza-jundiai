@@ -772,7 +772,7 @@ A tela segue a do kit: as três abas, as 13 regras, os 13 emblemas, o rascunho c
 | Sem permissão de alterar | campos parados, sem os botões, e a tela diz por quê. O simulador continua | o kit não tem permissões |
 | Trocar de emblema | redesenha só o lado direito | o foco do teclado não se perde |
 | Embaixo do simulador | bloco "Como as perguntas estão funcionando", lido só ao abrir (D21) | vem da tela anterior |
-| Emblemas | linha "Pessoas em cada nível" (D21), só para quem vê a Comunidade | vem da tela anterior do servidor, que não tinha lugar |
+| Emblemas | linha "Pessoas em cada nível" (D21), só para quem vê a Comunidade | o servidor já fazia essa conta, e nenhuma tela mostrava |
 
 O link "Métricas das perguntas (tela anterior)" passou para dentro do bloco das perguntas. Ele e `#/admin?antigo` saem na parte C.
 
