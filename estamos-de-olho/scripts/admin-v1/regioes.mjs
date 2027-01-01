@@ -211,15 +211,17 @@ export function caixaDoQueFalta({ mapa }, largura) {
 //   sem ele (`kitSem[id]`, tirada à parte). Assim se confere o que foi para o lugar dele;
 // - com `texto`, também a conferência de uma região de texto: o painel mostra ali essa frase, com o fundo e a tinta do kit (ou a
 //   `tinta` declarada). Assim uma diferença nova não se esconde embaixo da que espera resposta;
-// - ou `fora_da_imagem: true` e `ajuste`: a diferença não aparece na captura, e o ajuste com esse id a compensa no kit.
+// - ou `fora_da_imagem: true` e `ajuste`: a diferença não aparece na captura, e o ajuste com esse id a compensa no kit;
+// - ou `no_kit_ajustado: true` e `ajuste`: a frase é desenhada num canvas, onde o texto não pode ser lido. O ajuste a escreve no kit, e a
+//   imagem inteira é comparada, a 0 px. Só falta a decisão.
 // `so`: além delas, nada falta explicar.
 export function esperaDoDono(r, pendentes, produto, ajustes = [], kitSem = {}, kitDele = null, textos = {}) {
   if (!pendentes.length || !r.mapa) return null
   const { largura } = produto
   const erros = []
   const partes = pendentes.flatMap((p) => {
-    if (p.fora_da_imagem) {
-      if (!ajustes.some((a) => a.id === p.ajuste)) erros.push(`pendência ${p.id}: fora da imagem, e sem o ajuste ${p.ajuste}`)
+    if (p.fora_da_imagem || p.no_kit_ajustado) {
+      if (!ajustes.some((a) => a.id === p.ajuste)) erros.push(`pendência ${p.id}: ${p.fora_da_imagem ? 'fora da imagem, e ' : ''}sem o ajuste ${p.ajuste}`)
       return []
     }
     const caixas = (p.caixas ?? [[p.x, p.y, p.w, p.h]]).map(([x, y, w, h]) => ({ x, y, w, h }))

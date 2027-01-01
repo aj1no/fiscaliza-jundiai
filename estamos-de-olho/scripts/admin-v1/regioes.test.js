@@ -187,6 +187,11 @@ describe('comparar', () => {
     const fora = [{ id: 'caixa', motivo: 'm', fora_da_imagem: true, ajuste: 'espaco' }]
     expect(de({}, fora, [{ id: 'espaco' }])).toEqual([true, { pixels: 0, resto: 0, outros: 0, so: true, erros: [], itens: [{ id: 'caixa', pixels: 0 }] }])
     expect(de({}, fora, [])[1]).toMatchObject({ so: false, erros: ['pendência caixa: fora da imagem, e sem o ajuste espaco'] })
+    // Escrita no kit ajustado: o resto da imagem continua a 0 px, e uma diferença nova não se esconde.
+    const noKit = [{ id: 'rodape', motivo: 'm', no_kit_ajustado: true, ajuste: 'rodape' }]
+    expect(de({}, noKit, [{ id: 'rodape' }])[1]).toMatchObject({ so: true, erros: [] })
+    expect(de({ '11,11': 0 }, noKit, [{ id: 'rodape' }])[1]).toMatchObject({ so: false, resto: 1 })
+    expect(de({}, noKit, [])[1]).toMatchObject({ so: false, erros: ['pendência rodape: sem o ajuste rodape'] })
     expect(motivosDeFalha({ resumo: [{ id: '09', ok: false, espera: { so: true, resto: 0 } }], errosDeCaptura: [] })).toEqual(['Sem aprovação do proprietário: 09.'])
     expect(motivosDeFalha({ resumo: [{ id: '09', ok: false, espera: { so: false, resto: 2, erros: ['pendência sem diferença: x (1,1)'] } }], errosDeCaptura: [] })).toEqual(['Há diferença sem explicação.', '09: pendência sem diferença: x (1,1).', 'Sem aprovação do proprietário: 09.'])
   })

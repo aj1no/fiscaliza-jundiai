@@ -62,9 +62,6 @@
         {"id": "dados-do-servidor", "tipo": "dado", "motivo": "Dados sintéticos: a fila, as contas e as penalidades são as que o servidor entrega com o cenário ligado (scripts/admin-v1/moderacao-kit.mjs), no lugar das sorteadas pelo kit. Quem desenha continua sendo o código do kit.", "arquivo": "dash.js", "de": "const moderationRows=[...db]\r\nscanTravel()", "para": "const doServidor=await (await fetch('moderacao-do-banco.json')).json(),moderationRows=doServidor.fila\r\nfor(const x of moderationRows)if(x.atividade){for(const e of x.atividade)if(e.stats)e.redFrom=x.atividade[e.anterior];x.travel=x.atividade[x.trecho]}"},
         {"id": "contagem-do-cenario", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): a contagem do menu é de todas as pendências, e não só as do período. O número é o do cenário.", "arquivo": "dash.js", "de": "moderationRows.filter(x=>x.flag&&queueDay(x)>=z&&queueDay(x)<=a).length+'</em>'", "para": "doServidor.total+'</em>'"}
       ],
-      "sem-exportar": [
-        {"id": "sem-exportar", "tipo": "dado", "motivo": "Aprovado pelo proprietário em 25/12/2026: o lote 05 fecha sem \"Exportar dados\" na Moderação e em Penalidades; a exportação é do lote 08. O período vai para o lugar do botão, e a tela toda continua comparada pixel a pixel.", "arquivo": "dash.js", "de": "$('#export').onclick=exportDialog", "para": "$('#export').remove()"}
-      ],
       "fila": [
         {"id": "sem-periodo", "tipo": "dado", "motivo": "Decisão do proprietário (24/12/2026): a fila e os cartões mostram todas as pendências, de qualquer data.", "arquivo": "dash.js", "de": "moderationRows.filter(x=>queueDay(x)>=z&&queueDay(x)<=a&&(", "para": "moderationRows.filter(x=>("},
         {"id": "ordem-do-servidor", "tipo": "dado", "motivo": "Dado: no mesmo dia, o servidor ordena pela hora do alerta; o kit só tem o dia e desempata pelo protocolo.", "arquivo": "dash.js", "de": "queueDay(x)-queueDay(y)||reportId(y)-reportId(x)))", "para": "x.ordem-y.ordem))"},
@@ -152,6 +149,18 @@
         {"id": "quando-chegam", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos.", "arquivo": "inteligencia.js", "de": "'<section class=\"box\"><h2>Quando chegam os relatos?</h2><p>Registros por dia da semana e faixas de três horas. Selecione uma célula para ver a comparação.</p><div class=\"scroll\"><div class=\"stat-calendar\"><span></span>'", "para": "'<section class=\"box\"><h2>Quando chegam as ocorrências?</h2><p>Registros por dia da semana e faixas de três horas. Selecione uma célula para ver a comparação.</p><div class=\"scroll\"><div class=\"stat-calendar\"><span></span>'"},
         {"id": "ocorrencias-da-celula", "tipo": "dado", "motivo": "D24: o painel conta ocorrências, não relatos. É só texto; está como dado porque a conferência toma uma palavra solta por código.", "arquivo": "inteligencia.js", "de": "n(v)+' relatos'+(valid", "para": "n(v)+' ocorrências'+(valid"}
       ],
+      "relatorio": [
+        {"id": "secao-da-evolucao", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos. No editor.", "arquivo": "relatorios.js", "de": "'chart-line','Evolução dos relatos']", "para": "'chart-line','Evolução das ocorrências']"},
+        {"id": "sem-etiqueta-na-folha", "tipo": "dado", "motivo": "Sai \"DADOS SIMULADOS\" da folha: rótulo de simulação.", "arquivo": "relatorios.js", "de": "rect(586,26,170,34,ink,18);text('DADOS SIMULADOS',671,48,12,mint,800,'center')", "para": ""},
+        {"id": "contornos-no-relatorio", "tipo": "dado", "motivo": "Dado (D4): no mapa da folha, os contornos que o servidor entrega, os mesmos das telas 05 e 06.", "arquivo": "dash.js", "de": "reportCenter({db,bairros,cats,states,polygons,", "para": "reportCenter({db,bairros,cats,states,polygons:areas,"},
+        {"id": "mapa-ja-enquadrado", "tipo": "estado", "motivo": "Estado: o kit abre o mapa da folha noutro lugar e depois o enquadra, e um nome de bairro às vezes fica com o espaçamento de antes (aqui, \"PONTE SÃO JOÃO\"). No painel o mapa já abre enquadrado, e a folha sai sempre igual. O enquadramento é o do kit.", "arquivo": "relatorios.js", "de": "interactive:false,preserveDrawingBuffer:true,pixelRatio:2})", "para": "interactive:false,preserveDrawingBuffer:true,pixelRatio:2,bounds:m.rows.map(x=>x.pt).concat(...(/^(districts|resolution)$/.test(cfg.mode)?m.byB.flatMap(r=>polygons[r.i].geometry.coordinates.map(p=>p[0])):[])).reduce((b,pt)=>b.extend(pt),new maplibregl.LngLatBounds()),fitBoundsOptions:{padding:20,maxZoom:16}})"},
+        {"id": "rodape-da-folha", "tipo": "texto", "motivo": "Sai \"Dados simulados\"; a folha diz quando foi gerada e que as recusadas não entram (R99 e R100).", "arquivo": "relatorios.js", "de": "'Juntos de Olho   /   Fiscaliza Jundiaí   ·   Dados simulados'", "para": "'Juntos de Olho   /   Fiscaliza Jundiaí   ·   Gerado em 22/12/2026 às 15:30   ·   Recusadas não entram'"},
+        {"id": "evolucao-na-folha", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos. Na folha.", "arquivo": "relatorios.js", "de": "heading('Evolução dos relatos',y", "para": "heading('Evolução das ocorrências',y"},
+        {"id": "maior-bairro-da-folha", "tipo": "dado", "motivo": "D24: o painel conta ocorrências, não relatos. É só texto; está como dado porque a conferência toma uma palavra solta por código.", "arquivo": "relatorios.js", "de": "num(m.byB[0].total)+' relatos'", "para": "num(m.byB[0].total)+' ocorrências'"},
+        {"id": "credito-na-folha", "tipo": "dado", "motivo": "D4: embaixo do crédito do mapa de fundo, o crédito dos contornos dos bairros, com o texto já usado nas telas 05 e 06.", "arquivo": "relatorios.js", "de": "text('GeoJundiaí  ·  © OpenStreetMap',756,y+357,13,muted,600,'right')", "para": "text('GeoJundiaí  ·  © OpenStreetMap',756,y+357,13,muted,600,'right');text('Bairros: GeoJundiaí e © OpenStreetMap (ODbL)',756,y+379,13,muted,600,'right')"},
+        {"id": "tipos-na-folha", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos. Na folha.", "arquivo": "relatorios.js", "de": "'Relatos recebidos')", "para": "'Ocorrências recebidas')"},
+        {"id": "bairros-na-folha", "tipo": "texto", "motivo": "D24: o painel conta ocorrências, não relatos. Na folha.", "arquivo": "relatorios.js", "de": "'Situação atual dos relatos')", "para": "'Situação atual das ocorrências')"}
+      ],
       "recorrencias": [
         {"id": "sem-rua-nas-recorrencias", "tipo": "dado", "motivo": "D15: só a distância forma par. O kit também junta por nome de rua, e por isso conta outros pares.", "arquivo": "recorrencias.js", "de": "const candidates=new Set(roads.get(roadKey(y)))", "para": "const candidates=new Set()"},
         {"id": "so-ate-100-m", "tipo": "dado", "motivo": "D15: idem, no limite. Só até 100 m, sem a exceção da mesma via.", "arquivo": "recorrencias.js", "de": "if(dist<=100||roadKey(x)===roadKey(y))links.push", "para": "if(dist<=100)links.push"},
@@ -172,12 +181,12 @@
       "07-ocorrencias": ["menu", "contagem", "lista", "apoios"],
       "08-ficha": ["menu", "contagem", "lista", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha"],
       "09-revisao": ["menu", "contagem", "lista", "apoios", "pontos", "ficha", "fotos", "sem-rua-na-ficha", "recusa"],
-      "10-moderacao": ["menu", "do-servidor", "sem-exportar", "fila"],
-      "11-contas": ["menu", "do-servidor", "sem-exportar", "fila"],
-      "12-trecho": ["menu", "do-servidor", "sem-exportar", "fila", "conta"],
+      "10-moderacao": ["menu", "do-servidor", "fila"],
+      "11-contas": ["menu", "do-servidor", "fila"],
+      "12-trecho": ["menu", "do-servidor", "fila", "conta"],
       "13-suspender": ["menu", "do-servidor", "fila", "ficha-do-servidor", "sem-rua-na-ficha"],
-      "14-penalidades": ["menu", "do-servidor", "sem-exportar", "penalidades"],
-      "15-reverter": ["menu", "do-servidor", "sem-exportar", "penalidades", "reverter"],
+      "14-penalidades": ["menu", "do-servidor", "penalidades"],
+      "15-reverter": ["menu", "do-servidor", "penalidades", "reverter"],
       "16-comunidade": ["menu", "contagem", "comunidade", "textos-do-diretorio"],
       "17-perfil": ["menu", "contagem", "fotos", "comunidade", "perfil", "nota-do-resumo"],
       "18-emblemas": ["menu", "contagem", "comunidade", "perfil", "texto-do-livro"],
@@ -186,6 +195,8 @@
       "21-categorias": ["menu", "contagem", "estatisticas", "indicadores"],
       "22-horarios": ["menu", "contagem", "estatisticas", "horarios"],
       "23-recorrencias": ["menu", "contagem", "pontos", "estatisticas", "recorrencias"],
+      "24-relatorios": ["menu", "contagem", "pontos", "bairros", "relatorio"],
+      "25-pagina-2": ["menu", "contagem", "pontos", "bairros", "relatorio"],
       "35-geral-escuro": ["menu", "contagem", "geral"],
       "36-calor-escuro": ["menu", "contagem", "mapa", "pontos"]
     }
@@ -291,5 +302,19 @@
       {"id": "nota-do-resumo", "motivo": "Aprovado pelo proprietário em 31/12/2026: a nota sob as contagens. O kit não tem frase ali. O texto, a cor e o fundo são conferidos aqui; em volta, a comparação é de 0 px.", "x": 232, "y": 370, "w": 848, "h": 13, "texto": "Contagens dos últimos 365 dias, incluindo relatos ocultos, ações em ocorrências recusadas e confirmações anuladas. Emblemas têm regras próprias.", "tinta": [178, 207, 195]}
     ]
   },
-  "pendentes": {}
+  "pendentes": {
+    "24-relatorios": [
+      {"id": "secao-da-evolucao", "motivo": "Texto do lote 08, sem aprovação: \"Evolução das ocorrências\", no editor, no lugar de \"Evolução dos relatos\".", "no_kit_ajustado": true, "ajuste": "secao-da-evolucao"},
+      {"id": "evolucao-na-folha", "motivo": "Texto do lote 08, sem aprovação: \"Evolução das ocorrências\", na folha, no lugar de \"Evolução dos relatos\".", "no_kit_ajustado": true, "ajuste": "evolucao-na-folha"},
+      {"id": "maior-bairro-da-folha", "motivo": "Texto do lote 08, sem aprovação: \"269 ocorrências\", na escala do mapa, no lugar de \"269 relatos\".", "no_kit_ajustado": true, "ajuste": "maior-bairro-da-folha"},
+      {"id": "credito-na-folha", "motivo": "Texto do lote 08, sem aprovação: \"Bairros: GeoJundiaí e © OpenStreetMap (ODbL)\", embaixo do mapa da folha; o kit não tem essa linha.", "no_kit_ajustado": true, "ajuste": "credito-na-folha"},
+      {"id": "rodape-da-folha", "motivo": "Texto do lote 08, sem aprovação: \"Gerado em … às … · Recusadas não entram\", no pé da folha, no lugar de \"Dados simulados\".", "no_kit_ajustado": true, "ajuste": "rodape-da-folha"}
+    ],
+    "25-pagina-2": [
+      {"id": "secao-da-evolucao", "motivo": "Texto do lote 08, sem aprovação: \"Evolução das ocorrências\", no editor, no lugar de \"Evolução dos relatos\".", "no_kit_ajustado": true, "ajuste": "secao-da-evolucao"},
+      {"id": "tipos-na-folha", "motivo": "Texto do lote 08, sem aprovação: \"Ocorrências recebidas\", no lugar de \"Relatos recebidos\".", "no_kit_ajustado": true, "ajuste": "tipos-na-folha"},
+      {"id": "bairros-na-folha", "motivo": "Texto do lote 08, sem aprovação: \"Situação atual das ocorrências\", no lugar de \"Situação atual dos relatos\".", "no_kit_ajustado": true, "ajuste": "bairros-na-folha"},
+      {"id": "rodape-da-folha", "motivo": "Texto do lote 08, sem aprovação: \"Gerado em … às … · Recusadas não entram\", no pé da folha, no lugar de \"Dados simulados\".", "no_kit_ajustado": true, "ajuste": "rodape-da-folha"}
+    ]
+  }
 }

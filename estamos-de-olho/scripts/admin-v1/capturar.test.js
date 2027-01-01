@@ -85,7 +85,7 @@ it('o que espera o proprietário: por tela, com motivo e retângulo, e fora das 
     expect(Number(chave.slice(0, 2)), chave).toBeGreaterThanOrEqual(9)
     expect(lista.length, chave).toBeGreaterThan(0)
     for (const p of lista) {
-      const lugar = p.fora_da_imagem ? ajustesDe(e, chave.replace('-inverso', '')).some((a) => a.id === p.ajuste) : (p.caixas ?? [[p.x, p.y, p.w, p.h]]).flat().every(Number.isInteger)
+      const lugar = p.fora_da_imagem || p.no_kit_ajustado ? ajustesDe(e, chave.replace('-inverso', '')).some((a) => a.id === p.ajuste) : (p.caixas ?? [[p.x, p.y, p.w, p.h]]).flat().every(Number.isInteger)
       expect([p.motivo.length > 20, lugar], p.id).toEqual([true, true])
     }
     const ids = lista.map((p) => p.id)
@@ -102,21 +102,28 @@ it('09 a 15: nada espera o proprietário, e o que ele aprovou em 25/12/2026 est�
   const aprovados = (id, inverso) => [...ajustesDe(e, id), ...regioesDe(e, id, inverso)].filter((x) => /aprovad[oa] pelo proprietário em 25\/12\/2026/i.test(x.motivo)).map((x) => x.id).filter((x) => x !== 'efeito-da-reversao')
   expect(Object.fromEntries(telas.map((id) => [id, aprovados(id)]))).toEqual({
     '09-revisao': ['analise-sem-causa', 'contador'],
-    '10-moderacao': ['sem-exportar', 'motivo-do-servidor'],
-    '11-contas': ['sem-exportar', 'motivo-do-servidor'],
-    '12-trecho': ['sem-exportar', 'motivo-do-servidor'],
+    '10-moderacao': ['motivo-do-servidor'],
+    '11-contas': ['motivo-do-servidor'],
+    '12-trecho': ['motivo-do-servidor'],
     '13-suspender': ['motivo-do-servidor', 'alertas-acima-da-vista', 'contador'],
-    '14-penalidades': ['sem-exportar'],
-    '15-reverter': ['sem-exportar', 'confirmar-legivel'],
+    '14-penalidades': [],
+    '15-reverter': ['confirmar-legivel'],
   })
-  expect(aprovados('15-reverter', true)).toEqual(['sem-exportar']) // no inverso, o texto já é legível no kit
+  expect(aprovados('15-reverter', true)).toEqual([]) // no inverso, o texto já é legível no kit
   expect(COM_CENARIO).toHaveLength(6)
+})
+
+it('24 e 25: todo texto novo da folha espera o proprietário, e está no kit ajustado', () => {
+  const e = lerExplicacoes()
+  expect(Object.keys(e.pendentes)).toEqual(['24-relatorios', '25-pagina-2'])
+  const quais = new Set(Object.values(e.pendentes).flat().map((p) => p.ajuste))
+  expect(e.ajustes.grupos.relatorio.map((a) => a.id).filter((id) => !quais.has(id))).toEqual(['sem-etiqueta-na-folha', 'contornos-no-relatorio', 'mapa-ja-enquadrado'])
 })
 
 it('16 a 23: nada espera o proprietário, e o que ele aprovou em 31/12/2026 está nas telas certas', () => {
   const e = lerExplicacoes()
   const telas = ['16-comunidade', '17-perfil', '18-emblemas', '19-ficha-perfil', '20-estatisticas', '21-categorias', '22-horarios', '23-recorrencias']
-  expect(e.pendentes).toEqual({})
+  expect(telas.flatMap((id) => [...pendentesDe(e, id), ...pendentesDe(e, id, true)])).toEqual([])
   const daData = (lista) => lista.filter((x) => /^Aprovado pelo proprietário em 31\/12\/2026: /.test(x.motivo)).map((x) => x.id)
   expect(Object.fromEntries(telas.map((id) => [id, daData(ajustesDe(e, id))]))).toEqual({
     '16-comunidade': ['nota-do-diretorio', 'busca-da-comunidade'],
