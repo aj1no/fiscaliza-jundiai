@@ -1,4 +1,11 @@
 // Respostas de admin_relatorio_dados inventadas, para os testes dos relatórios.
+// Como o servidor: cada seção pedida traz só as chaves dela.
+const CHAVES = { map: ['mapa'], trend: ['passo', 'tendencia'], categories: ['por_categoria'], districts: ['por_bairro'], compare: ['referencia', 'anterior', 'comparavel', 'motivo_sem_comparacao', 'variacao', 'motivos'], hours: ['horarios'] }
+export function respostaSo(secoes, extra = {}) {
+  const r = respostaDe({ secoes, ...extra })
+  for (const [secao, chaves] of Object.entries(CHAVES)) if (!secoes.includes(secao)) for (const k of chaves) delete r[k]
+  return r
+}
 export const medidas = (n, extra = {}) => ({ recebidos: n, taxa: n ? 33.3 : null, media_dias: n ? 5.1 : null, mediana_dias: n ? 4 : null, abertos: Math.round(n / 2), validacao: n - Math.round(n / 2) - Math.round(n / 3), resolvidos: Math.round(n / 3), expirados: 0, ...extra })
 
 export const respostaDe = (extra = {}) => ({

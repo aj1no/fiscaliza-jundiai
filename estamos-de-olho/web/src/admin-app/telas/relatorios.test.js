@@ -1,7 +1,7 @@
 // Relatórios: o editor, a prévia da última resposta, as permissões e a geração. O mapa, o desenho e os arquivos são falsos aqui.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { adiada, assentar, comTexto, instalarDom } from '../../teste/dom-painel.js'
-import { medidas, respostaDe } from '../../teste/massa-relatorio.js'
+import { medidas, respostaDe, respostaSo } from '../../teste/massa-relatorio.js'
 import { ErroPainel } from '../erros.js'
 import { criarRecorte } from '../filtros.js'
 import { fecharTodos } from '../dialogo.js'
@@ -47,7 +47,7 @@ beforeEach(() => {
   falso.gerar = async () => {}
   falso.descartes = 0
   responder = async (nome, a) => (nome === 'admin_mapa_bairros' ? BAIRROS : nome === 'admin_bairros_contornos' ? { fontes: ['osm'], features: [] }
-    : respostaDe({ secoes: a.p_secoes, filtros: a.p_filtros }))
+    : respostaSo(a.p_secoes, { filtros: a.p_filtros }))
   configurarDesmontagem({ esvaziar: () => {}, esvaziarShell: () => {}, fecharDialogos: fecharTodos, revogar: () => {} })
 })
 afterEach(() => { tela?.dispose(); desmontarTudo(); vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -208,6 +208,24 @@ describe('permissões', () => {
     expect(folha().m.blocos[0]).toBe('districts')
     expect(raiz.textContent).toContain('a tabela de bairros entra no lugar dele')
     expect(id('r-map').hidden).toBe(true)
+  })
+  it('o Mapa retirado com a tela aberta: a tabela com as linhas, a frase, e a geração pede o mesmo; devolvido, o mapa volta', async () => {
+    falso.gerar = vi.fn(async () => {})
+    await abrir()
+    await escolher('r-model', '2')
+    expect(folha().m.blocos).toContain('map')
+    expect(folha().m.blocos).not.toContain('districts')
+    const com = responder
+    responder = async (nome, a) => (a.p_secoes ? respostaSo(a.p_secoes, { filtros: a.p_filtros, mapa: { com_pontos: false, pontos: null, bairros: [] } }) : com(nome, a))
+    await escolher('r-status', 'aberto')
+    expect([folha().m.blocos[0], folha().m.bairros.length, recado(), id('r-map').hidden]).toEqual(['districts', 3, '', true])
+    expect(raiz.textContent).toContain('a tabela de bairros entra no lugar dele')
+    id('make-pdf').click()
+    await assentar()
+    expect(falso.gerar.mock.calls[0][0].secoes).toEqual(['overview', 'map', 'trend', 'categories', 'districts', 'compare'])
+    responder = com
+    await escolher('r-status', '')
+    expect([folha().m.blocos.includes('map'), id('r-map').hidden, raiz.textContent.includes('no lugar dele')]).toEqual([true, false, false])
   })
   it('sem exportar: a prévia, sem os botões', async () => {
     await abrir({ nega: ['relatoriosx'] })

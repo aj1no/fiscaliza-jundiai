@@ -54,6 +54,7 @@ export function montarRelatorios({ raiz, cabecalho, dados, can, recorte, avisar 
   let revisao = 0
   let ocupado = false
   let lido = null // { chave, resposta }: a última leitura dos números
+  let perdeuMapa = false // o servidor respondeu sem os pontos: o acesso ao Mapa caiu com a tela aberta
   let folha = null // { m, composicao, mapa }: o que está à vista
 
   // ===== moldura =====
@@ -213,10 +214,10 @@ export function montarRelatorios({ raiz, cabecalho, dados, can, recorte, avisar 
     quantas.textContent = `${cfg.secoes.length} de ${SECOES.length}`
     for (const [k, marca] of partes) marca.checked = cfg.secoes.includes(k)
     const temMapa = cfg.secoes.includes('map')
-    mapa.hidden = !temMapa || !podeMapa
+    mapa.hidden = !temMapa || !podeMapa || perdeuMapa
     mapa.value = modoDoMapa(cfg)
     for (const o of mapa.children) o.disabled = o.value === 'resolution' && cfg.situacao != null
-    notaDoMapa.textContent = !temMapa ? '' : !podeMapa ? SEM_MAPA : cfg.mapa === 'resolution' && cfg.situacao != null ? TAXA_COM_SITUACAO : ''
+    notaDoMapa.textContent = !temMapa ? '' : !podeMapa || perdeuMapa ? SEM_MAPA : cfg.mapa === 'resolution' && cfg.situacao != null ? TAXA_COM_SITUACAO : ''
     notaDoMapa.hidden = !notaDoMapa.textContent
   }
   function mudou() { pintarEditor(); atualizar() }
@@ -268,7 +269,11 @@ export function montarRelatorios({ raiz, cabecalho, dados, can, recorte, avisar 
     const desenho = mapaDoModelo({ modo: m.modo, mapa: resposta.mapa, contornos: guardado.contornos })
     return { ...desenho, imagem: await captura.pedir(JSON.stringify([m.modo, resposta.mapa]), desenho) }
   }
-  const montar = (resposta) => montarModelo({ cfg, resposta, nomes, podeMapa })
+  function montar(resposta) {
+    const m = montarModelo({ cfg, resposta, nomes, podeMapa })
+    if (perdeuMapa !== (podeMapa && m.semMapa)) { perdeuMapa = !perdeuMapa; pintarEditor() }
+    return m
+  }
 
   // Cada mudança recomeça daqui. Título e observação só redesenham: os números são os mesmos.
   async function atualizar() {

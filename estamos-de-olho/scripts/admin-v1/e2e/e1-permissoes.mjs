@@ -16,7 +16,7 @@ import { comLimpeza, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel } from '
 import { CENARIO, criarCasosModeracao, idDaConta, ULTIMO_PROTOCOLO } from '../casos-moderacao.mjs'
 import { CONTAS, FIXTURE, matrizDe } from '../contas.mjs'
 import { abrirNavegador, armazenamentoCom, codigoDe, entrar, subirPrevia } from '../previa.mjs'
-import { abrir, abrirDaFila, assentar, baixarPelaTela, baixarRelatorio, comBancoDeVolta, criarConferencia, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela } from './apoio.mjs'
+import { abrir, abrirDaFila, assentar, baixarPelaTela, baixarRelatorio, comBancoDeVolta, criarConferencia, dadosDe, lerCSV, lerXLSX, previaPronta, rpc, totalDaTela } from './apoio.mjs'
 
 const AREAS = FIXTURE.areas
 const TELAS = [...AREAS, 'administradores']
@@ -417,11 +417,14 @@ select app.revisar_banimentos();`)
   },
   apagar: CENARIO.apagar,
 }
-export async function e1() {
-  await comBancoDeVolta(contador, CASOS, percorrer)
+// so: o id das sessões e o nome das partes, para rodar só algumas; sem nada, todas.
+const PARTES = { sessaoAberta, formularioAberto, semOMapa, relatoriosPorLetra, outrosCaminhos }
+export async function e1(so = []) {
+  const quer = (nome) => !so.length || so.includes(nome)
+  await comBancoDeVolta(contador, CASOS, (o) => percorrer({ ...o, quer }))
   return { total: contador.total, falhas, porParte }
 }
-async function percorrer({ contas, aoAbrir }) {
+async function percorrer({ contas, aoAbrir, quer }) {
   em('preparo')
   // A tabela cobre todas as admin_* do catálogo: uma função nova sem linha aqui reprova.
   const catalogo = sqlDescartavel("select string_agg(distinct p.proname, ',' order by p.proname) from pg_proc p join pg_namespace n on n.oid = p.pronamespace where n.nspname = 'public' and p.proname like 'admin\\_%'").split(',')
@@ -446,7 +449,7 @@ async function percorrer({ contas, aoAbrir }) {
       return { ctx, page }
     }
 
-    for (const s of SESSOES) {
+    for (const s of SESSOES.filter((x) => quer(x.id))) {
       em(s.id)
       const { ctx, page } = await contexto(s.conta ? await entrar(contas[s.conta], s.nivel) : null)
       await telasDaSessao(s, page, previa.base)
@@ -455,11 +458,7 @@ async function percorrer({ contas, aoAbrir }) {
       console.log(`${s.id}: ${porParte[contador.parte]} conferências`)
     }
 
-    await sessaoAberta({ contas, contexto, base: previa.base })
-    await formularioAberto({ contas, contexto, base: previa.base })
-    await semOMapa({ contas, contexto, base: previa.base })
-    await relatoriosPorLetra({ contas, contexto, base: previa.base })
-    await outrosCaminhos({ contas, contexto, base: previa.base })
+    for (const [nome, parte] of Object.entries(PARTES)) if (quer(nome)) await parte({ contas, contexto, base: previa.base })
     em('página')
     igual('sem erro de página nem violação de CSP', problemas, [])
   }, () => navegador?.close(), () => previa.parar())
@@ -686,6 +685,23 @@ async function relatoriosPorLetra({ contas, contexto, base }) {
     const lidas = await Promise.all(respostas)
     igual('sem o Mapa: nenhum contorno pedido e nenhum ponto nas respostas', [lidas.some((r) => r.nome === 'admin_bairros_contornos'), lidas.flatMap((r) => chavesDePonto(r.corpo, r.nome)), lidas.filter((r) => r.corpo?.mapa).length], [false, [], 0])
 
+    // O dono tira o Mapa com a tela aberta, num modelo que tem o mapa e não tem os bairros: a tabela entra no lugar, com as linhas.
+    sqlDescartavel(`insert into app.admin_permissoes (membro_id, area, ler, alterar, exportar) select membro_id, 'mapa', true, false, false from app.admin_permissoes where ${dele} limit 1`)
+    await abrir(page, base, 'relatorios')
+    await page.locator('#r-model').selectOption({ label: 'Acompanhamento de consertos' })
+    await previaPronta(page)
+    igual('com o Mapa: o tipo de mapa se escolhe, e nenhuma frase', [await page.locator('#r-map').isVisible(), await page.getByText('a tabela de bairros entra no lugar dele').count()], [true, 0])
+    sqlDescartavel(`delete from app.admin_permissoes where ${dele} and area = 'mapa'`)
+    for (const [quando, mudar] of [['ao baixar', null], ['na prévia seguinte', () => page.locator('#r-status').selectOption('resolvido')]]) {
+      await mudar?.()
+      if (mudar) await previaPronta(page)
+      const x = await lerXLSX((await baixarRelatorio(page, 'xlsx')).bytes)
+      const bairros = x.Bairros ? dadosDe(x.Bairros) : []
+      const total = Object.fromEntries(dadosDe(x.Resumo)).Registros
+      igual(`Mapa retirado no meio, ${quando}: a tabela de bairros tem linhas e soma o total`, [bairros.length > 1, bairros.reduce((n, l) => n + l[1], 0)], [true, total])
+      igual(`Mapa retirado no meio, ${quando}: as ocorrências vão sem coordenada, e a tela diz`, [x['Ocorrências'].linhas[0].includes('Latitude'), await page.getByText('a tabela de bairros entra no lugar dele').isVisible(), await page.locator('#r-map').isVisible()], [false, true, false])
+    }
+
     sqlDescartavel(`delete from app.admin_permissoes where ${dele} and area in ('lista', 'moderacao')`)
     await abrir(page, base, 'relatorios')
     await previaPronta(page)
@@ -808,7 +824,10 @@ async function outrosCaminhos({ contas, contexto, base }) {
 
 if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
-    const r = await e1()
+    const so = process.argv.slice(2)
+    const nomes = [...SESSOES.map((s) => s.id), ...Object.keys(PARTES)]
+    if (so.some((p) => !nomes.includes(p))) throw new ErroCurto(`Partes: ${nomes.join(', ')}`)
+    const r = await e1(so)
     console.log(`E1: ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E1 reprovou.')
   })

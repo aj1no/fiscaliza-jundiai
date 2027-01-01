@@ -1,7 +1,7 @@
 // O que o relatório diz: a configuração do editor, o pedido ao servidor e os textos de cada bloco, com a resposta dele.
 import { describe, expect, it } from 'vitest'
 import { MODELOS, SECOES, configInicial, filtrosDe, mapaDoModelo, modoDoMapa, montarModelo, periodoDe, secoesDoPedido, usarModelo } from './modelo.js'
-import { medidas, respostaDe } from '../../teste/massa-relatorio.js'
+import { medidas, respostaDe, respostaSo } from '../../teste/massa-relatorio.js'
 
 const HOJE = '2026-12-22'
 const cfg = (m = {}) => ({ ...configInicial({}, HOJE), ...m })
@@ -38,8 +38,12 @@ describe('a configuração', () => {
     c.mapa = 'heat'
     expect(modoDoMapa(c)).toBe('heat')
   })
+  it('com o mapa, os bairros vão sempre no pedido: se o acesso cair no meio, a tabela do lugar dele tem linhas', () => {
+    expect(secoesDoPedido(cfg({ secoes: ['overview', 'map'] }), true)).toEqual(['overview', 'map', 'districts'])
+    expect(secoesDoPedido(cfg({ secoes: ['map', 'districts'] }), true)).toEqual(['map', 'districts'])
+    expect(secoesDoPedido(cfg({ secoes: ['overview', 'trend'] }), true)).toEqual(['overview', 'trend'])
+  })
   it('quem não tem o Mapa pede a tabela de bairros no lugar dele', () => {
-    expect(secoesDoPedido(cfg({ secoes: ['overview', 'map'] }), true)).toEqual(['overview', 'map'])
     expect(secoesDoPedido(cfg({ secoes: ['overview', 'map'] }), false)).toEqual(['overview', 'districts'])
     expect(secoesDoPedido(cfg({ secoes: ['map', 'districts'] }), false)).toEqual(['districts'])
   })
@@ -98,8 +102,14 @@ describe('montarModelo', () => {
     expect(montar().blocos).toEqual(['map', 'trend', 'categories', 'districts', 'compare', 'hours'])
     expect(montar({}, {}, { podeMapa: false }).blocos).toEqual(['districts', 'trend', 'categories', 'compare', 'hours'])
   })
-  it('a conta que perdeu o Mapa no meio também fica com a tabela', () => {
-    expect(montar({}, { mapa: { com_pontos: false, pontos: null, bairros: [] } }).blocos[0]).toBe('districts')
+  it('a conta que perdeu o Mapa no meio também fica com a tabela, com as linhas; com o Mapa, a seção não escolhida não aparece', () => {
+    const c = cfg()
+    usarModelo(c, 2) // mapa, sem a seção de bairros
+    const ler = (com_pontos) => montarModelo({ cfg: c, nomes, podeMapa: true, resposta: respostaSo(secoesDoPedido(c, true), com_pontos ? {} : { mapa: { com_pontos: false, pontos: null, bairros: [] } }) })
+    const sem = ler(false)
+    expect([sem.blocos, sem.semMapa, sem.bairros.map((b) => b.nome)]).toEqual([['districts', 'trend', 'categories', 'compare'], true, ['Centro', 'Eloy', 'Sem bairro']])
+    const com = ler(true)
+    expect([com.blocos, com.semMapa]).toEqual([['map', 'trend', 'categories', 'compare'], false])
   })
 })
 

@@ -50,7 +50,8 @@ export const filtrosDe = (cfg, hoje) => ({ ...periodoDe(cfg, hoje), bairros: [..
 export const modoDoMapa = ({ mapa, situacao }) => (mapa === 'resolution' && situacao != null ? 'districts' : mapa)
 // R103: sem o Mapa, a tabela de bairros fica no lugar dele, uma vez só.
 const trocarMapa = (secoes, podeMapa) => (podeMapa || !secoes.includes('map') ? [...secoes] : secoes.filter((k) => k !== 'districts').map((k) => (k === 'map' ? 'districts' : k)))
-export const secoesDoPedido = ({ secoes }, podeMapa) => trocarMapa(SECOES.map(([k]) => k).filter((k) => secoes.includes(k)), podeMapa)
+// Com o mapa vão sempre os bairros, à vista ou não: se o acesso ao Mapa cair com a tela aberta, a resposta já traz a tabela do lugar dele.
+export const secoesDoPedido = ({ secoes }, podeMapa) => trocarMapa(SECOES.map(([k]) => k).filter((k) => secoes.includes(k) || (k === 'districts' && secoes.includes('map'))), podeMapa)
 
 // ===== o que o relatório diz =====
 const ateODia = (de, ate) => dataDoDia(de) + (de === ate ? '' : ' a ' + dataDoDia(ate))
@@ -106,6 +107,7 @@ export function montarModelo({ cfg, resposta: r, nomes, podeMapa }) {
     notaDaTendencia: primeiro?.parcial ? `O primeiro intervalo tem ${diasEntre(primeiro.de, primeiro.ate) + 1} de ${r.passo} dias.` : '',
     horarios: grade,
     modo: modoDoMapa(cfg),
+    semMapa: !comMapa,
   }
 }
 

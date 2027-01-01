@@ -1,8 +1,8 @@
 // As planilhas do relatório: o que cada uma leva, antes do ExcelJS, e a conferência de que as linhas fecham com os totais.
 import { describe, expect, it } from 'vitest'
 import { fecha, planilhasDe } from './planilhas.js'
-import { SECOES, configInicial, montarModelo } from './modelo.js'
-import { medidas, respostaDe } from '../../teste/massa-relatorio.js'
+import { SECOES, configInicial, montarModelo, secoesDoPedido } from './modelo.js'
+import { medidas, respostaDe, respostaSo } from '../../teste/massa-relatorio.js'
 
 const TODAS = SECOES.map(([k]) => k)
 const COLUNAS = [['protocolo', 'Protocolo', 'texto'], ['data', 'Data', 'data'], ['horario', 'Horário', 'texto'], ['bairro', 'Bairro', 'texto'], ['categoria', 'Categoria', 'categoria'], ['situacao', 'Situação', 'situacao'], ['dias_conserto', 'Dias até conserto', 'decimal'], ['latitude', 'Latitude', 'coordenada'], ['longitude', 'Longitude', 'coordenada']].map(([chave, rotulo, tipo]) => ({ chave, rotulo, tipo }))
@@ -89,6 +89,12 @@ describe('fecha', () => {
     for (const troca of [{ situacao: 'expirado' }, { bairro: 'Eloy' }, { bairro: null }, { categoria: 'outros' }, { data: '2026-11-24' }]) {
       expect(fecha(m, [{ ...linhas[0], ...troca }, ...linhas.slice(1)]), JSON.stringify(troca)).toBe(false)
     }
+  })
+  it('sem o Mapa no meio, só com as seções pedidas: fecha, e a planilha Bairros tem as linhas', () => {
+    const cfg = { ...configInicial({}, '2026-12-22'), secoes: ['overview', 'map'] }
+    const sem = montarModelo({ cfg, resposta: respostaSo(secoesDoPedido(cfg, true), { mapa: { com_pontos: false, pontos: null, bairros: [] } }), nomes: new Map(), podeMapa: true })
+    expect(fecha(sem, linhas)).toBe(true)
+    expect(achar(planilhasDe(sem, null), 'Bairros').linhas.map((l) => l[1])).toEqual([20, 7, 3])
   })
   it('dois bairros com o mesmo nome somam juntos', () => {
     const dois = modelo({}, { por_bairro: [{ bairro_id: 1, nome: 'Centro', atual: medidas(12) }, { bairro_id: 4, nome: 'Centro', atual: medidas(8) }, { bairro_id: 2, nome: 'Eloy', atual: medidas(7) }, { bairro_id: null, nome: null, atual: medidas(3) }] })
