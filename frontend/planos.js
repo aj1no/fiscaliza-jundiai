@@ -174,14 +174,21 @@
              '<span class="plan-tag">'+esc(r.status)+'</span><br>'+esc(r.result)+' '+esc(x.how||''),r.url?link(r.url,r.source):''],
             ['Resultado','O que falta conferir?',esc(r.missing),'']
         ];
-        return '<small class="plan-theme">'+esc(r.item.theme)+'</small>'+stages.map(([name,q,text,ref])=>`<div class="plan-step"><small>${name}</small><h4>${q}</h4><p>${text}</p>${ref}</div>`).join('');
+        return stages.map(([name,q,text,ref])=>`<div class="plan-step"><small>${name}</small><h4>${q}</h4><p>${text}</p>${ref}</div>`).join('');
     }
     root.innerHTML=`
     <div class="plan-content"><h3>O que saiu do papel?</h3>
     <p>Gustavo Martinelli e Ricardo Benassi · Mandato de 2025 a 2028</p>
     ${examples.length?`<details class="plan-guide plan-cases"><summary>Da proposta ao resultado em Jundiaí</summary>
     <p>${examples.length} propostas em ${themes.length} áreas do plano. As ações do orçamento são relacionadas por tema e podem atender a mais de uma proposta.</p>
-    <label>Escolha uma proposta<select data-example>${themes.map(t=>`<optgroup label="${esc(t)}">${examples.map((x,i)=>x.review.item.theme===t?`<option value="${i}" ${i===0?'selected':''}>${esc(x.title)}</option>`:'').join('')}</optgroup>`).join('')}</select></label>
+    <button type="button" data-example aria-haspopup="dialog" aria-controls="plan-options"></button>
+    <dialog id="plan-options" aria-labelledby="plan-options-title">
+        <div class="plan-options-head">
+            <h4 id="plan-options-title">Escolha uma proposta</h4>
+            <button type="button" data-dismiss aria-label="Fechar" autofocus>×</button>
+        </div>
+        <div class="plan-options-list"></div>
+    </dialog>
     <div data-stages></div></details>`:''}
     <details class="plan-guide"><summary>Entenda o caminho do orçamento</summary>
     ${glossary.map(([name,q,a])=>`<h4>${name} · ${q}</h4><p>${a}</p>`).join('')}
@@ -215,16 +222,37 @@
         ${r.action?'<p>Esta ação do PPA agrupa serviços. A meta abaixo não mede sozinha o cumprimento da proposta.</p>'+goals(r.action):''}</details>`;
     }
     const picker=el('[data-example]');
+    const chooser=el('#plan-options');
+    function showExample(index){
+        const current=examples[index];
+        picker.value=String(index);
+        picker.innerHTML=`<span><small>${esc(current.review.item.theme)}</small>${esc(current.title)}</span>`;
+        el('[data-stages]').innerHTML=example(current);
+    }
     if(picker){
-        const showExample=()=>{el('[data-stages]').innerHTML=example(examples[Number(picker.value)]);};
-        picker.onchange=showExample;
-        showExample();
+        const list=el('.plan-options-list');
+        const choices=examples.map((x,i)=>({title:x.title,i})).sort((a,b)=>a.title.localeCompare(b.title,'pt-BR'));
+        picker.onclick=()=>{
+            const selected=Number(picker.value);
+            const ordered=[...choices.filter(x=>x.i===selected),...choices.filter(x=>x.i!==selected)];
+            list.innerHTML=ordered.map(({i,title})=>
+                `<button type="button" data-choice="${i}" aria-current="${i===selected}">${esc(title)}</button>`).join('');
+            chooser.showModal();
+            list.scrollTop=0;
+        };
+        el('[data-dismiss]').onclick=()=>chooser.close();
+        list.onclick=event=>{
+            const option=event.target.closest('[data-choice]');
+            if(!option)return;
+            showExample(Number(option.dataset.choice));
+            chooser.close();
+        };
+        showExample(0);
     }
     el('[data-results]').addEventListener('click',event=>{
         const button=event.target.closest('[data-detail]');
         if(!button || !picker)return;
-        picker.value=button.dataset.detail;
-        picker.onchange();
+        showExample(Number(button.dataset.detail));
         const guide=picker.closest('details');
         guide.open=true;
         picker.focus({preventScroll:true});

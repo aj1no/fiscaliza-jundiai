@@ -107,8 +107,6 @@ a.management-card:hover{box-shadow:inset 0 0 0 3px var(--rose)}
 #historico .price-status{text-align:center}
 #historico .price-method{background:none;color:var(--ink);padding:10px 0;border:0;font-size:.88rem;text-decoration:underline;text-underline-offset:3px}
 #historico .trend-compare{margin-top:10px}
-#planos .plan-cases label{display:block;font-weight:750}
-#planos .plan-cases select{margin-top:6px}
 #planos .plan-step{border-inline-start:3px solid var(--soft);padding:0 0 0 14px;margin:22px 0 0}
 #planos .plan-step small{font-weight:750;color:var(--ink)}
 #planos .plan-step h4{margin:3px 0 0}
@@ -116,7 +114,22 @@ a.management-card:hover{box-shadow:inset 0 0 0 3px var(--rose)}
 #planos .plan-step strong{color:var(--ink)}
 #planos .plan-step .plan-tag{margin-bottom:6px;color:var(--ink)}
 #planos [data-theme]{margin-bottom:10px}
-#planos .plan-cases select{max-width:100%;text-overflow:ellipsis}
-#planos .plan-theme{margin-top:10px}
 #planos .plan-open{background:var(--soft);color:var(--ink);border:0;padding:10px 14px;border-radius:15px;font:inherit;font-weight:750}
 #planos .plan-cases{scroll-margin-top:24px}
+#planos [data-example],#plan-options button{color:var(--ink);font:inherit;font-weight:750;text-align:left;display:flex;align-items:center;justify-content:space-between;gap:10px}
+#planos [data-example]{width:100%;padding:12px 15px;border:1px solid var(--line);border-radius:16px;background:var(--soft)}
+#planos [data-example] small{margin-bottom:3px;font-weight:600;color:var(--ink)}
+#planos [data-example]::after{content:"";width:8px;height:8px;flex:none;border:solid currentColor;border-width:0 2px 2px 0;transform:rotate(45deg);margin:0 3px 4px 0}
+body:has(#plan-options[open]){overflow:hidden}
+#plan-options{padding:0;max-height:78vh;max-height:78dvh;overflow:hidden;border-radius:22px;margin:auto}
+#plan-options[open]{display:flex;flex-direction:column}
+#plan-options .plan-options-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 12px 12px 18px;border-bottom:1px solid var(--line)}
+#plan-options h4{margin:0}
+#plan-options button{float:none;border:0;background:transparent}
+#plan-options [data-dismiss]{justify-content:center;flex:none;width:44px;height:44px;font-size:1.5rem;border-radius:50%;background:var(--soft)}
+#plan-options .plan-options-list{overflow-y:auto;overscroll-behavior:contain;padding:10px}
+#plan-options [data-choice]{padding:12px;min-height:50px;width:100%;line-height:1.35;border-radius:12px;font-weight:600}
+#plan-options [aria-current=true]{background:var(--soft);font-weight:800}
+#plan-options [aria-current=true]::after{content:"✓";font-weight:800}
+#plan-options button:focus-visible{outline:2px solid var(--ink);outline-offset:-3px}
+@media(hover:hover){#plan-options [data-choice]:hover{background:var(--soft)}}
