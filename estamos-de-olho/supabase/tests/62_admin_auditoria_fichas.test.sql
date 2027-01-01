@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(129);
+select plan(138);
 
 -- A ficha por cima do histórico (lote 10, telas K / 33 e 34): admin_auditoria_decisoes, a sequência das aprovações e
 -- recusas que têm ficha, e admin_auditoria_ficha, a decisão gravada com a ficha da ocorrência dela. Só o dono.
@@ -349,6 +349,17 @@ select ok(strpos((admin_auditoria_item(:m_propria) - 'ator')::text, left(:'u_mod
 select is((select string_agg(i->>'rotulo', ',') from jsonb_array_elements(admin_auditoria_listar(jsonb_build_object('ator', :'m_conv'), 1, 100)->'itens') i where i->>'acao' = 'equipe'), 'Acesso vinculado', 'filtro pelo membro que saiu: acha o primeiro acesso');
 select is((admin_auditoria_listar(jsonb_build_object('ator', :'m_conv'), 1, 100)->>'total')::int, 2, 'e o que ele fez depois');
 select is((admin_auditoria_listar(jsonb_build_object('ator', :'m_mod'), 1, 100)->>'total')::int, 0, 'sem vínculo gravado, não adivinha: nada');
+
+-- ===== registrar a consulta: o id é um id =====
+-- Um texto com o id dentro (conta:<id>) escaparia da regra da conta excluída, que reconhece a conta pelo id inteiro.
+select tests.ator(:'u_dono');
+select tests.ultima() as a3 \gset
+select is(tests.erro(format('select admin_registrar_acesso(%L, %L, %L)', 'moderacao', 'conta', x.id)), 'parametros_invalidos', 'registrar: recusa ' || x.oque)
+  from (values (1, 'conta:' || :'u_saiu', 'o id com um prefixo'), (2, :'u_saiu' || ' ', 'o id com um espaço'), (3, left(:'u_saiu', 8), 'um pedaço do id'),
+               (4, '{' || :'u_saiu' || '}', 'o id entre chaves'), (5, 'bia_teste', 'um apelido'), (6, '', 'texto vazio')) x(n, id, oque) order by x.n;
+select is(tests.ultima(), :a3::bigint, 'e nada é registrado');
+select is(tests.erro(format('select admin_registrar_acesso(%L, %L, %L)', 'moderacao', 'conta', upper(:'u_saiu'))), 'ok', 'registrar: o id inteiro vale, também em maiúsculas');
+select is(tests.erro('select admin_registrar_acesso(''mapa'', null, null)'), 'ok', 'registrar: sem id, como a tela manda');
 
 -- ===== sem lista R =====
 -- o dono tem todas as letras: o caso só existe se a regra mudar. Aqui ela é trocada, e a transação é desfeita no fim

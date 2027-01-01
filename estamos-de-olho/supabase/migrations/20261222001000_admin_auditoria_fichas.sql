@@ -3,6 +3,7 @@
 -- gravada. "Tem ficha": a decisão é sobre uma ocorrência (objeto_tipo 'problema') que ainda existe, pelo id gravado. O
 -- protocolo, o lugar e o texto nunca servem para achar outra.
 -- Também fecha a D9 no histórico: a linha sobre uma conta que foi excluída não diz de quem era, e a busca não a acha pelo id.
+-- Por isso a consulta registrada pela tela só aceita um id inteiro.
 -- Reversão: supabase/reversao/20261222001000_admin_auditoria_fichas.sql.
 
 -- ===== a conta excluída (D9) =====
@@ -15,6 +16,33 @@ set search_path = public, app, extensions, pg_temp
 as $$
   select exists (select 1 from public.perfis pf where pf.id = app.uuid_ou_nulo(a.objeto_id) and pf.excluido)
       or (a.acao = 'expiracao' and a.objeto_tipo = 'conta' and a.objeto_id is null)
+$$;
+
+-- ===== consultas (D22) =====
+-- Como a de 20261222000220, mas o objeto só entra como id inteiro, ou nulo: um texto com o id dentro (conta:<id>) ficaria fora da
+-- regra da conta excluída, acima, e continuaria à vista.
+create or replace function public.admin_registrar_acesso(p_area text, p_objeto_tipo text, p_objeto_id text) returns void
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_protocolo bigint;
+begin
+  if p_area in ('equipe', 'auditoria') then
+    perform app.exigir_proprietario();
+  else
+    perform app.exigir_permissao(p_area, 'r');
+  end if;
+  if (p_objeto_tipo is not null and p_objeto_tipo !~ '^[a-z_]{1,40}$')
+     or (p_objeto_id is not null and app.uuid_ou_nulo(p_objeto_id) is null) then
+    raise exception 'parametros_invalidos';
+  end if;
+  if p_objeto_tipo = 'problema' then
+    select pr.protocolo into v_protocolo from public.problemas pr where pr.id = p_objeto_id::uuid;
+  end if;
+  perform app.auditar(null, 'consulta', p_area, p_objeto_tipo, p_objeto_id, v_protocolo, null, null, null,
+                      jsonb_build_object('origem', 'painel'));
+end;
 $$;
 
 -- ===== o recorte dos filtros, um só para a listagem e a sequência =====

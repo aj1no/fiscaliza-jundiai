@@ -1,6 +1,6 @@
 -- Reversão de migrations/20261222001000_admin_auditoria_fichas.sql (não é migração: roda à mão ou por
 -- scripts/admin-v1/reversao.mjs, só na pilha descartável). Nenhum dado muda. A listagem volta a ter o recorte no próprio corpo, e ela e o
--- detalhe voltam a mostrar o id de conta excluída.
+-- detalhe voltam a mostrar o id de conta excluída. A consulta volta a aceitar qualquer texto de até 100 letras como objeto.
 
 drop function public.admin_auditoria_ficha(bigint);
 drop function public.admin_auditoria_decisoes(jsonb);
@@ -146,6 +146,30 @@ begin
     raise exception 'nao_encontrado';
   end if;
   return v;
+end;
+$$;
+
+create or replace function public.admin_registrar_acesso(p_area text, p_objeto_tipo text, p_objeto_id text) returns void
+language plpgsql security definer
+set search_path = public, app, extensions, pg_temp
+as $$
+declare
+  v_protocolo bigint;
+begin
+  if p_area in ('equipe', 'auditoria') then
+    perform app.exigir_proprietario();
+  else
+    perform app.exigir_permissao(p_area, 'r');
+  end if;
+  if (p_objeto_tipo is not null and p_objeto_tipo !~ '^[a-z_]{1,40}$')
+     or char_length(p_objeto_id) > 100 then
+    raise exception 'parametros_invalidos';
+  end if;
+  if p_objeto_tipo = 'problema' and p_objeto_id ~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    select pr.protocolo into v_protocolo from public.problemas pr where pr.id = p_objeto_id::uuid;
+  end if;
+  perform app.auditar(null, 'consulta', p_area, p_objeto_tipo, p_objeto_id, v_protocolo, null, null, null,
+                      jsonb_build_object('origem', 'painel'));
 end;
 $$;
 
