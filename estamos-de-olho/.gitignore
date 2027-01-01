@@ -17,8 +17,12 @@ web/public/juntos/locais.json
 docs/admin-v1/provas/*/0[1-68]-*.png
 docs/admin-v1/provas/*/1[239]-*.png
 docs/admin-v1/provas/*/23-*.png
+docs/admin-v1/provas/*/24-*.png
 docs/admin-v1/provas/*/3[3-6]-*.png
 docs/v5/depois/escolha-*.png
 docs/v5/etapa2/**/*.png
 docs/v5/final/*/*-05.png
 docs/v5/final/invertido/*-06.png
+# Arquivos que o editor de relatórios gera (a primeira página leva o mapa)
+*.xlsx
+docs/admin-v1/**/*.pdf
