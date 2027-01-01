@@ -115,9 +115,22 @@ it('09 a 15: nada espera o proprietário, e o que ele aprovou em 25/12/2026 est�
 
 it('24 e 25: todo texto novo da folha espera o proprietário, e está no kit ajustado', () => {
   const e = lerExplicacoes()
-  expect(Object.keys(e.pendentes)).toEqual(['24-relatorios', '25-pagina-2'])
-  const quais = new Set(Object.values(e.pendentes).flat().map((p) => p.ajuste))
+  const quais = new Set(['24-relatorios', '25-pagina-2'].flatMap((id) => pendentesDe(e, id)).map((p) => p.ajuste))
   expect(e.ajustes.grupos.relatorio.map((a) => a.id).filter((id) => !quais.has(id))).toEqual(['sem-etiqueta-na-folha', 'contornos-no-relatorio', 'mapa-ja-enquadrado'])
+})
+
+it('26 a 28 e 37: todo texto novo das Configurações espera o proprietário, e nenhuma outra tela além da 24 e da 25', () => {
+  const e = lerExplicacoes()
+  const telas = ['26-validacao', '27-metas', '28-revisar', '37-metas-escuro']
+  expect(Object.keys(e.pendentes)).toEqual(['24-relatorios', '25-pagina-2', ...telas])
+  for (const id of telas) {
+    const postos = e.ajustes.telas[id].filter((g) => !['menu', 'contagem'].includes(g)).flatMap((g) => e.ajustes.grupos[g]).map((a) => a.id)
+    const esperam = pendentesDe(e, id)
+    // Na 28, o canto diz "Descartar 1 alteração": o texto dele não aparece.
+    const naoAparece = (x) => (id === '28-revisar' && x === 'salvo-no-servidor') || (id.includes('metas') && x.startsWith('ajuda-'))
+    expect(esperam.filter((p) => p.ajuste).map((p) => p.ajuste).sort(), id).toEqual(postos.filter((x) => !naoAparece(x)).sort())
+    expect(esperam.filter((p) => !p.ajuste).map((p) => p.id), id).toEqual(id.includes('metas') ? [] : ['bloco-das-perguntas'])
+  }
 })
 
 it('16 a 23: nada espera o proprietário, e o que ele aprovou em 31/12/2026 está nas telas certas', () => {
