@@ -663,7 +663,7 @@ A tela segue a do kit: quatro modelos, sete seções, quatro mapas, prévia ao v
 
 ### Textos novos
 
-Aprovados pelo proprietário em 01/01/2027.
+Aprovados pelo proprietário em 01/01/2027, menos a linha que diz "Ainda espera o proprietário".
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -684,7 +684,7 @@ Aprovados pelo proprietário em 01/01/2027.
 | Editor, sem o Mapa | "Seu acesso não inclui o Mapa: a tabela de bairros entra no lugar dele." | não tem permissões |
 | Editor, sem Ocorrências | "Seu acesso não inclui Ocorrências: o Excel sai sem a planilha com a lista delas." | não tem permissões |
 | Ao baixar, se as ocorrências não fecharem com os totais | "Os totais e a lista de ocorrências não fecharam entre si. Nada foi baixado. Tente de novo." | não confere |
-| Ao baixar, se a lista mudou entre uma página e outra (o texto é o das outras exportações) | "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." | não confere |
+| Ao baixar, se a lista mudou entre uma página e outra (o texto é o das outras exportações). **Ainda espera o proprietário** | "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." | não confere |
 | Ao baixar, se o mapa falhar | "O mapa não pôde ser desenhado. Nada foi baixado. Tente de novo." | não falha |
 | Ao carregar | "Carregando…", "Não foi possível carregar os bairros." | não espera resposta |
 | Recorte com bairro que saiu da lista | "Bairro selecionado" | não acontece |
@@ -706,7 +706,7 @@ O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúd
 | CSV | todo texto que parece fórmula leva o apóstrofo, também "+30%" num motivo | só a coluna da variação, nas Estatísticas, fica sem ele |
 | Nome do arquivo e JSON | sem "simulado" | rótulo de simulação |
 
-**Textos novos.** Aprovados pelo proprietário em 01/01/2027.
+**Textos novos.** Aprovados pelo proprietário em 01/01/2027, menos a linha que diz "Ainda espera o proprietário".
 
 | Onde | Texto novo | No kit |
 |---|---|---|
@@ -716,7 +716,7 @@ O botão fica no lugar do kit e abre o mesmo diálogo, sem a escolha do conteúd
 | Moderação, histórico, sem o número | "Decisões de … a …. Todos os filtros ativos…" | idem |
 | Moderação, nota | "Inclui apelido e número da conta, sem e-mail nem telefone. CSV em UTF-8…" | "Base fictícia, sem dados pessoais. CSV em UTF-8…" |
 | Penalidades, nota | "Inclui apelido, número da conta e os motivos escritos pela equipe. CSV em UTF-8…" | idem |
-| Penalidades, sem o número | "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões." | sempre com o número |
+| Penalidades, sem o número. **Ainda espera o proprietário** | "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões." | sempre com o número |
 | Moderação, lista sem exportação | "Esta lista não tem exportação. Volte às pendências para exportar." | não tem essa lista |
 | Colunas do arquivo | "Data do alerta ou do registro", "Apelido", "Decisão da equipe" | não tem |
 
@@ -726,7 +726,7 @@ A frase das Penalidades ("N penalidades do filtro atual, em todas as páginas. I
 
 ### Mapa de fundo que não voltava
 
-Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte, também para quem saiu da tela no meio da carga. O app dos moradores tinha o mesmo defeito, no Mapa e no mapa de relatar, e o proprietário aprovou o conserto em 01/01/2027 (lote 08, parte D). O conserto é um só, em `web/src/v5/base.js`, e vale para os mapas do app e do painel: a leitura que falha troca o leitor. Nada tenta sozinho, e o mapa que já veio não é lido de novo. Não há texto novo na tela. Com o mapa aberto, a volta da rede não o redesenha: é preciso sair e voltar à tela, ou recarregar.
+Se a leitura do mapa de fundo falhasse, os Mapas do painel ficavam em branco até recarregar a página, mesmo com a rede de volta. Agora o painel lê de novo na abertura seguinte, também para quem saiu da tela no meio da carga. O app dos moradores tinha o mesmo defeito, no Mapa e no mapa de relatar, e o proprietário aprovou o conserto em 01/01/2027 (lote 08, parte D). O conserto é um só, em `web/src/v5/base.js`, e vale para os mapas do app e do painel: o leitor é trocado quando uma leitura falha e quando o último mapa que esperava pelo começo do arquivo sai da tela sem ele ter chegado (no relatório, também quando vence o prazo da captura). Nada tenta sozinho. Sem falha, o começo do arquivo, já lido, não é lido de novo; depois de uma falha, mesmo com o mapa já na tela, ele é lido mais uma vez. Não há texto novo na tela. Com o mapa aberto, a volta da rede não o redesenha: é preciso sair e voltar à tela, ou recarregar.
 
 ### Pares 24 e 25
 
@@ -800,7 +800,7 @@ Provisórios: o proprietário ainda não os viu.
 | Revisão, regras de voto | "A regra de votos não reavalia os casos de hoje ao salvar: entra na próxima avaliação de cada um." | não avisa |
 | Revisão, impacto | "Calculando o impacto…", "12 pessoas ganham · 1 pessoa perde", "Ninguém ganha nem perde nível agora.", "Impacto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
 | Revisão, conserto | "Contando os consertos…", "Ao salvar, 1 ocorrência é resolvida e 2 vão para análise.", "Ao salvar, nenhuma ocorrência de hoje muda de situação.", "Prévia do conserto indisponível: a conta demorou demais. Você pode salvar mesmo assim." | não tem |
-| Salvar sem resposta certa | "Não foi possível confirmar se as alterações foram salvas.", o botão "Conferir agora" e, quando o servidor mostra que não salvou, "As alterações não foram salvas. Tente de novo.", sem a segunda frase se a pessoa já descartou tudo. Com outra alteração já em andamento, "As alterações anteriores foram salvas." ou "As alterações anteriores não foram salvas." | não acontece |
+| Salvar sem resposta certa | "Não foi possível confirmar se as alterações foram salvas.", o botão "Conferir agora" e, quando o servidor mostra que não salvou, "As alterações não foram salvas. Tente de novo.", sem a segunda frase se a pessoa já descartou tudo. Com outra alteração já em andamento, ou se o que foi enviado saiu do rascunho e há outra alteração, "As alterações anteriores foram salvas." ou "As alterações anteriores não foram salvas." | não acontece |
 | Depois de salvar | "Configurações salvas" e, com consertos, "2 ocorrências resolvidas e 1 enviada para análise."; se outra alteração ficou pendente, "As alterações anteriores foram salvas." no lugar da primeira frase | "Configurações salvas neste navegador" |
 | Recálculo | "Os níveis dos emblemas começam a ser recalculados em até 1 minuto.", "Recalculando os níveis dos emblemas: 110 de 320 contas conferidas.", "O recálculo dos níveis parou em 110 de 320 contas. O servidor tenta de novo a cada minuto.", "Níveis dos emblemas recalculados: 320 contas conferidas.", "Andamento do recálculo indisponível agora. O painel continua tentando." | não tem |
 | Conflito | "As configurações mudaram enquanto você editava. Recarregue antes de salvar." e o botão "Recarregar" | "Outra aba salvou alterações. Recarregue antes de editar." |

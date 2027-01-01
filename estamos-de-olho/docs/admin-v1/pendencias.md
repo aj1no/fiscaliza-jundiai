@@ -134,7 +134,7 @@ As diferenças que já existem estão em `divergencias.md`.
 
 ## Lote 08 (exportações e Central de Relatórios)
 
-- **Textos novos:** aprovados pelo proprietário em 01/01/2027, como estão nas tabelas "Textos novos" do lote 08, partes B e C, em `divergencias.md`. Os pares 24 e 25 foram gravados nos dois temas. A imagem da 24 mostra o mapa da Prefeitura e continua fora do repositório.
+- **Textos novos:** aprovados pelo proprietário em 01/01/2027, como estão nas tabelas "Textos novos" do lote 08, partes B e C, em `divergencias.md`, menos duas frases, que não estavam na lista dele e ainda esperam a resposta: "Os dados mudaram enquanto o arquivo era preparado. Nada foi baixado. Tente de novo." e "Penalidades do filtro atual, em todas as páginas. Inclui motivos e reversões.", a forma sem o número. Os pares 24 e 25 foram gravados nos dois temas. A imagem da 24 mostra o mapa da Prefeitura e continua fora do repositório.
 - **Mapa do app dos moradores que não voltava depois de uma falha: feito em 01/01/2027,** com a aprovação do proprietário. Ao sair da tela e voltar, o mapa é lido de novo (`web/src/v5/base.js`), no Mapa e no mapa de relatar. O E7 prova os dois.
 - **Função `montarRelatorios` grande** (`telas/relatorios.js`): dividir não muda o que ela faz. Fica para quando a tela mudar de novo.
 - **Licenças do que vem dentro do ExcelJS (lote 11):** a lista de licenças do app mostra o ExcelJS e o JSZip. O `exceljs.min.js` embute outros pacotes, que não estão nela. Achar a versão e a licença de cada um e acrescentar. Os nomes foram tirados dos `require` do próprio arquivo, que não diz as versões:
