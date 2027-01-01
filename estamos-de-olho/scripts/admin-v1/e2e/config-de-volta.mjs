@@ -1,6 +1,7 @@
 // O que salvar nas Configurações muda no banco descartável, e como volta: as regras, as metas, as versões, o histórico, os
-// recálculos e os níveis dos emblemas. O estado original vai para um arquivo antes da prova (fora do repositório, como o da
-// guarda.mjs): se ela for interrompida, a execução seguinte de qualquer prova o devolve. A auditoria fica: é imutável.
+// recálculos, os níveis dos emblemas e as festas já dadas ou puladas. O estado original vai para um arquivo antes da prova (fora
+// do repositório, como o da guarda.mjs): se ela for interrompida, a execução seguinte de qualquer prova o devolve. A auditoria
+// fica: é imutável.
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { DIR_TRABALHO, lit, sqlDescartavel } from '../comum.mjs'
@@ -13,6 +14,7 @@ export function guardarConfig() {
   'config', (select json_agg(c) from public.config c),
   'metas', (select json_agg(m) from app.metas_especialidades m),
   'niveis', (select coalesce(json_agg(n), '[]') from app.emblemas_nivel n),
+  'festas', (select coalesce(json_agg(x), '[]') from app.conquistas_exibicao x),
   'versao', (select max(versao) from app.config_versoes),
   'recalculo', (select coalesce(max(id), 0) from app.recalculos_metas),
   'historico', (select coalesce(max(id), 0) from public.config_historico))`))
@@ -34,6 +36,8 @@ update app.metas_especialidades m set quantidade = v.quantidade, variedade = v.v
  where (v.codigo, v.nivel) = (m.codigo, m.nivel) and (v.quantidade, v.variedade) is distinct from (m.quantidade, m.variedade);
 delete from app.emblemas_nivel;
 insert into app.emblemas_nivel select v.* from ${de('app.emblemas_nivel', o.niveis)} where exists (select 1 from public.perfis p where p.id = v.usuario_id);
+delete from app.conquistas_exibicao;
+insert into app.conquistas_exibicao select v.* from ${de('app.conquistas_exibicao', o.festas)} where exists (select 1 from public.perfis p where p.id = v.usuario_id);
 commit;`)
   }
   rmSync(ARQUIVO)

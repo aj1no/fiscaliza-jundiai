@@ -2,13 +2,14 @@
 // 1. editar: o que a tela mostra é o do banco; editar, simular, descartar, cancelar a revisão, salvar com duplo clique (uma versão
 //    só), recarregar, recuperar uma versão e restaurar os padrões (nada se salva sozinho).
 // 2. conflito: duas abas; a segunda não salva por cima, e ao recarregar mantém o que a pessoa mudou.
-// 3. perdida: o servidor salva e a resposta não chega; a repetição leva o mesmo uuid e não salva de novo.
+// 3. perdida: o servidor salva e a resposta não chega; a repetição leva o mesmo uuid e não salva de novo. Sem repetir, a tela relê e
+//    mostra o que está em vigor, também para quem descartou.
 // 4. consequencias: a prévia do conserto e a do impacto, iguais às do servidor; conta atrasada e tempo esgotado não seguram o salvamento.
 // 5. recalculo: metas novas até "concluido", pelo cron de verdade; os níveis no banco são os da regra nova, e a volta também.
 // 6. morador: o raio salvo na tela vale na hora para quem relata pelo app, dos dois lados do limite.
 // 7. permissoes: sem alterar, sem a Comunidade e perda de acesso no meio.
 // 8. perguntas: as métricas da tela anterior e as pessoas por nível, contadas no banco.
-// No fim as regras, as metas, as versões e os níveis voltam (config-de-volta.mjs). A auditoria fica: é imutável.
+// No fim as regras, as metas, as versões, os níveis e as festas voltam (config-de-volta.mjs). A auditoria fica: é imutável.
 // Para rodar só algumas partes: node e6-config.mjs editar morador
 import { CENARIO } from '../casos-moderacao.mjs'
 import { cliente, comLimpeza, ehPrincipal, ErroCurto, lerAmbiente, lit, rodar, sqlDescartavel } from '../comum.mjs'
@@ -134,7 +135,7 @@ async function conflito({ base, contexto }) {
   await revisar(page)
   await page.locator('#cfg-confirm').click()
   await page.locator('#cfg-reload').waitFor()
-  igual('a segunda aba não salva por cima', [(await page.locator('#cfg-error').textContent()).includes('Outra aba salvou alterações. Recarregue antes de editar.'), await page.locator('#cfg-save').isDisabled(), versaoAtual(), regra(RAIO)], [true, true, v, inicio[0]])
+  igual('a segunda aba não salva por cima', [(await page.locator('#cfg-error').textContent()).includes('As configurações mudaram enquanto você editava. Recarregue antes de salvar.'), await page.locator('#cfg-save').isDisabled(), versaoAtual(), regra(RAIO)], [true, true, v, inicio[0]])
   await page.locator('#cfg-reload').click()
   await page.locator('#cfg-reload').waitFor({ state: 'detached' })
   igual('recarregar traz o valor da outra e mantém o que ela mudou', [await valor(page, 'idade_max_s'), await valor(page, RAIO), await topo(page)], ['40', '180', 'Descartar 1 alteração'])
@@ -157,19 +158,44 @@ async function perdida({ base, contexto }) {
     await rota.fetch()
     await rota.abort('connectionreset')
   })
+  // A releitura também não chega: a pessoa repete antes dela.
+  await page.route('**/rpc/admin_config_ler', (rota) => rota.abort('connectionreset'))
   await campo(page, RAIO).fill('180')
   await revisar(page)
   await page.locator('#cfg-confirm').click()
-  await page.waitForFunction(() => document.querySelector('.cfg-review .exp-erro')?.textContent)
-  igual('a revisão continua aberta, com o erro', [await page.locator('.cfg-review .exp-erro').textContent(), await page.locator('#cfg-confirm').isEnabled()], ['Sem conexão. Confira sua internet e tente de novo.', true])
+  await page.locator('#cfg-check').waitFor({ state: 'attached' })
+  igual('a revisão continua aberta, com o erro', [await page.locator('.cfg-review .exp-erro').textContent(), await page.locator('#cfg-confirm').isEnabled()], ['Não foi possível confirmar se as alterações foram salvas. Sem conexão. Confira sua internet e tente de novo.', true])
   igual('o servidor salvou', [versaoAtual(), regra(RAIO)], [v + 1, '180'])
   await page.unroute('**/rpc/admin_config_salvar')
+  await page.unroute('**/rpc/admin_config_ler')
   await page.locator('#cfg-confirm').click()
   await esperarAviso(page, 'Configurações salvas')
   igual('a repetição leva os mesmos argumentos e não salva de novo', [pedidos.length >= 2, pedidos.every((p) => JSON.stringify(p) === JSON.stringify(pedidos[0])), versaoAtual()], [true, true, v + 1])
   await campo(page, RAIO).fill(antes)
   await salvar(page)
   igual('o salvamento seguinte é outra operação', [pedidos.at(-1).p_operacao === pedidos[0].p_operacao, versaoAtual()], [false, v + 2])
+
+  // Agora a pessoa fecha a revisão e descarta, com o servidor já noutro valor.
+  await page.route('**/rpc/admin_config_ler', (rota) => rota.abort('connectionreset'))
+  await page.route('**/rpc/admin_config_salvar', async (rota) => {
+    if (rota.request().method() !== 'POST') return rota.continue()
+    await rota.fetch()
+    await rota.abort('connectionreset')
+  })
+  await campo(page, RAIO).fill('170')
+  await revisar(page)
+  await page.locator('#cfg-confirm').click()
+  await page.locator('#cfg-check').waitFor({ state: 'attached' })
+  await page.keyboard.press('Escape')
+  await page.locator('#cfg-discard').click()
+  igual('descartar sem saber o resultado: a tela não diz que está salvo', [await topo(page), regra(RAIO)], ['Conferindo o que está em vigor…', '170'])
+  await page.unroute('**/rpc/admin_config_ler')
+  await page.unroute('**/rpc/admin_config_salvar')
+  await page.waitForFunction(() => document.querySelector('#cfg-state').textContent === 'Salvo no servidor')
+  igual('a releitura mostra o que está em vigor', [await valor(page, RAIO), await page.locator('#cfg-error').textContent()], ['170', ''])
+  await campo(page, RAIO).fill(antes)
+  await salvar(page)
+  igual('e o salvamento seguinte parte dele', [regra(RAIO), versaoAtual()], [antes, v + 4])
   await ctx.close()
 }
 
