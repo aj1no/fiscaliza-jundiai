@@ -24,10 +24,10 @@ const CASOS = {
   filtrado: {
     titulo: 'Só os resolvidos', nota: 'um\ndois\n\ntrês',
     async preparar(page) {
-      const [bairro] = sqlDescartavel(`select bairro_id from public.problemas where status = 'resolvido' and categoria = 'buraco' and criado_em > '${DE}' and bairro_id is not null group by 1 order by count(*) desc, 1 limit 1`).split(/\r?\n/)
-      for (const [i, id] of [[0, `sel-bairros-${bairro}`], [1, 'sel-categorias-buraco']]) {
+      const dois = sqlDescartavel(`select bairro_id from public.problemas where status = 'resolvido' and categoria = 'buraco' and criado_em > '${DE}' and bairro_id is not null group by 1 order by count(*) desc, 1 limit 2`).split(/\r?\n/)
+      for (const [i, ids] of [[0, dois.map((b) => `sel-bairros-${b}`)], [1, ['sel-categorias-buraco']]]) {
         await page.locator('.r-choose').nth(i).locator('summary').click()
-        await page.locator('#' + id).check()
+        for (const id of ids) await page.locator('#' + id).check()
         await page.keyboard.press('Escape')
       }
       await page.locator('#r-status').selectOption('resolvido')
@@ -65,16 +65,23 @@ async function gerar(page, base, nome, { titulo, nota, secoes = SECOES, de = DE,
   await page.locator('#r-note').fill(nota)
   if (await page.locator('#r-title').inputValue() !== titulo || await page.locator('#r-note').inputValue() !== nota) throw new ErroCurto(`${nome}: o texto não cabe no campo`)
   await previaPronta(page)
-  const pdf = await baixarRelatorio(page, 'pdf')
   // A última leitura dos números antes do arquivo é a dele.
-  let resposta
-  const ouvir = async (r) => { if (r.url().endsWith('/rpc/admin_relatorio_dados') && r.ok()) resposta = r.text() }
-  page.on('response', ouvir)
-  const excel = await baixarRelatorio(page, 'xlsx')
-  page.off('response', ouvir)
-  const caminhos = [['pdf', pdf.bytes], ['xlsx', excel.bytes], ['json', await resposta]].map(([tipo, conteudo]) => { const c = join(PASTA, `${nome}.${tipo}`); writeFileSync(c, conteudo); return c })
-  if (muitos && JSON.parse(await resposta).por_bairro.length <= 35) throw new ErroCurto(`${nome}: a tabela de bairros coube numa folha`)
-  return [...caminhos, `--titulo=${titulo}`, `--nota=${nota}`]
+  const baixar = async (formato) => {
+    let resposta
+    const ouvir = (r) => { if (r.url().endsWith('/rpc/admin_relatorio_dados') && r.ok()) resposta = r.text() }
+    page.on('response', ouvir)
+    const { bytes } = await baixarRelatorio(page, formato)
+    page.off('response', ouvir)
+    return { bytes, resposta: await resposta }
+  }
+  // A folha diz o minuto em que foi gerada: para as imagens serem as mesmas, o PDF e o Excel têm de sair no mesmo.
+  const minuto = (a) => Math.floor(Date.parse(JSON.parse(a.resposta).gerado_em) / 60000)
+  let pdf
+  let excel
+  for (let i = 0; i < 3 && (!pdf || minuto(pdf) !== minuto(excel)); i++) [pdf, excel] = [await baixar('pdf'), await baixar('xlsx')]
+  const caminhos = [['pdf', pdf.bytes], ['xlsx', excel.bytes], ['json', excel.resposta]].map(([tipo, conteudo]) => { const c = join(PASTA, `${nome}.${tipo}`); writeFileSync(c, conteudo); return c })
+  if (muitos && JSON.parse(excel.resposta).por_bairro.length <= 35) throw new ErroCurto(`${nome}: a tabela de bairros coube numa folha`)
+  return [...caminhos, `--titulo=${titulo}`, `--nota=${nota}`, ...(secoes.includes('districts') ? [] : ['--sem-bairros'])]
 }
 
 export async function arquivos() {
@@ -91,7 +98,7 @@ export async function arquivos() {
     page.setDefaultTimeout(30000)
     for (const [nome, caso] of Object.entries(CASOS)) {
       const args = await (caso.muitos ? espalhado(() => gerar(page, previa.base, nome, caso)) : gerar(page, previa.base, nome, caso))
-      const r = spawnSync(process.env.PYTHON || 'python', [join(AQUI, 'conferir-arquivos.py'), ...args, ...(nome === 'completo' ? ['--autoteste'] : [])], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } })
+      const r = spawnSync(process.env.PYTHON || 'python', [join(AQUI, 'conferir-arquivos.py'), ...args, ...(['completo', 'filtrado'].includes(nome) ? ['--autoteste'] : [])], { encoding: 'utf8', env: { ...process.env, PYTHONUTF8: '1' } })
       if (r.error) throw new ErroCurto('python não encontrado: defina PYTHON.')
       console.log(`${nome}: ${(r.stdout + r.stderr).trim()}`)
       if (r.status !== 0) falhas.push(nome)
