@@ -14,18 +14,35 @@ if (globalThis.atlasLocal) {
 const criarLeitor = () => {
   const p = new Protocol()
   if (embutido) p.add(embutido)
-  return p
+  return { ler: p.tile, esperando: 0, leu: false }
 }
 let leitor = criarLeitor()
-// O pmtiles guarda até a leitura que falhou, e todo mapa aberto depois repetiria o erro até recarregar a página.
-// Troca o leitor só nessa hora, também se o mapa já saiu da tela: nada é pedido de novo até alguém abrir um mapa.
+// O pmtiles guarda até a leitura que falhou, e lê o começo do arquivo sem o sinal de cancelar: sem trocar o leitor, todo mapa aberto depois
+// repetiria o erro, ou esperaria pela leitura presa, até recarregar a página. Troca quando uma leitura falha e quando sai o último mapa que
+// esperava por um começo que não veio. Nada é pedido de novo até alguém abrir um mapa, e quem ainda espera continua no leitor de antes.
 maplibregl.addProtocol('pmtiles', async (pedido, cancelar) => {
+  const { signal } = cancelar
+  signal.throwIfAborted()
   const meu = leitor
+  const trocar = () => {
+    if (meu === leitor) leitor = criarLeitor()
+  }
+  const aoSair = () => {
+    meu.esperando--
+    if (!meu.leu && !meu.esperando) trocar()
+  }
+  meu.esperando++
+  signal.addEventListener('abort', aoSair, { once: true })
   try {
-    return await meu.tile(pedido, cancelar)
+    const resposta = await meu.ler(pedido, cancelar)
+    meu.leu = true
+    return resposta
   } catch (e) {
-    if (e?.name !== 'AbortError' && meu === leitor) leitor = criarLeitor()
+    if (e?.name !== 'AbortError') trocar()
     throw e
+  } finally {
+    signal.removeEventListener('abort', aoSair)
+    if (!signal.aborted) meu.esperando--
   }
 })
 export const origem = [-46.8858, -23.189]
