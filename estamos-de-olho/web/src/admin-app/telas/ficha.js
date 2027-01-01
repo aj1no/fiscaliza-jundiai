@@ -54,10 +54,11 @@ const falhaAoAcompanhar = (protocolo, e) => ({ minha: e.message, outra: `O acomp
 // modo: 'lista' | 'moderacao' | 'perfil' | 'historico' | 'par' (as duas de uma recorrência). contexto(item): o que abre o corpo nos três
 // últimos.
 // foco(item): para onde o foco volta ao fechar; reserva(): para onde, se quem abriu também sumiu.
+// ler(item, sinal): a ficha deste item, ou { indisponivel: o texto que diz por quê }; o histórico lê a da decisão.
 // abaInicial: a aba aberta primeiro. aoDecidir(): uma decisão mudou o que está atrás da ficha.
 // aoSairDaPrimeira(): a ficha do endereço deixou de ser a aberta.
 export function abrirFicha(primeiro, {
-  modo = 'lista', sequencia, dados, cliente, can, avisar, contexto, foco, reserva, aoSairDaPrimeira, aoDecidir, abaInicial = ABAS[0], importar = () => import('../mapa-base.js'),
+  modo = 'lista', sequencia, dados, ler = (i, s) => dados.rpc('admin_ocorrencia_ficha', { p_problema: i.id }, { sinal: s }), cliente, can, avisar, contexto, foco, reserva, aoSairDaPrimeira, aoDecidir, abaInicial = ABAS[0], importar = () => import('../mapa-base.js'),
 }) {
   const controle = new AbortController()
   const sinal = controle.signal
@@ -167,18 +168,22 @@ export function abrirFicha(primeiro, {
     let r
     let erro
     try {
-      r = await lerFicha((s) => dados.rpc('admin_ocorrencia_ficha', { p_problema: novo.id }, { sinal: s }))
+      r = await lerFicha((s) => ler(novo, s))
     } catch (e) { erro = e }
     if (r?.velha || sinal.aborted) return
     corpo.removeAttribute('aria-busy')
     corpo.inert = marca.inert = abas.inert = false
-    if (erro) {
+    const falta = r?.dados?.indisponivel
+    if (erro || falta) {
       protocolo.textContent = novo.protocolo == null ? '' : protocoloTexto(novo.protocolo)
       titulo.textContent = 'Ficha indisponível'
       bairro.textContent = ''
       emblema.replaceChildren()
       marca.hidden = resumo.hidden = abas.hidden = true
-      corpo.replaceChildren(estadoDoErro(erro, () => { corpo.replaceChildren(carregando()); titulo.focus({ preventScroll: true }); mostrar(novo) }))
+      // O que se sabe de quem abriu a ficha (a decisão, no histórico) continua à vista; sem a ficha, não há o que tentar de novo.
+      corpo.replaceChildren(...(falta
+        ? [contexto?.(novo), no('p', null, falta)].filter(Boolean)
+        : [estadoDoErro(erro, () => { corpo.replaceChildren(carregando()); titulo.focus({ preventScroll: true }); mostrar(novo) })]))
       return
     }
     ficha = r.dados
@@ -197,7 +202,7 @@ export function abrirFicha(primeiro, {
     procurarLugar()
     let r
     let erro
-    try { r = await lerFicha((s) => dados.rpc('admin_ocorrencia_ficha', { p_problema: item.id }, { sinal: s })) } catch (e) { erro = e }
+    try { r = await lerFicha((s) => ler(item, s)) } catch (e) { erro = e }
     if (r?.velha || velha !== minha || sinal.aborted) return
     if (erro) { velha = { erro, antiga: true }; resumo.hidden = true } else {
       velha = null

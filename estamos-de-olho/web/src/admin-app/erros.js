@@ -24,6 +24,7 @@ const MENSAGENS = {
   ja_penalizada: 'Esta conta já tem uma penalidade em vigor. Confira antes de decidir.',
   penalidade_mudou: 'Esta penalidade já terminou ou foi alterada. Confira a lista atualizada.',
   nao_encontrado: 'Não encontramos este registro. Atualize a lista.',
+  nao_e_decisao: 'Esta atividade não é uma aprovação nem uma recusa de ocorrência.',
   nota_invalida: 'Escreva a nota com até 600 caracteres.',
   operacao_reutilizada: 'Não foi possível concluir. Tente de novo.',
   operacao_obrigatoria: 'Não foi possível concluir. Tente de novo.',

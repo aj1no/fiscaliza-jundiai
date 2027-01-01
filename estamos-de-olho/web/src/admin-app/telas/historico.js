@@ -1,14 +1,13 @@
 // Tela K · Histórico de atividades (kit: historico.js, captura 32). Só o dono. Filtros (pessoa, tipo,
 // período, busca), cabeçalhos por dia, paginação de 10 e o detalhe da atividade, tudo do servidor
 // (admin_auditoria_listar e admin_auditoria_item). Uma aprovação ou recusa de ocorrência abre a ficha por cima,
-// com a decisão no topo (captura 33). A própria leitura do histórico não é registrada.
+// com a decisão no topo (captura 33). A própria leitura do histórico não é registrada; abrir a ficha é, pelo servidor.
 import { no } from '../../dom.js'
-import { ESTADOS } from '../../v5/pinos.js'
 import { icone } from '../icones.js'
 import { modelo } from '../shell.js'
 import { montarEstado } from '../estados.js'
 import { mensagemDe } from '../erros.js'
-import { dataHora, diaDe, hora, iniciais, numero, rotuloDia, rotuloSituacao, somarDias } from '../formato.js'
+import { dataHora, diaDe, dias, hora, iniciais, numero, rotuloDia, rotuloSituacao, somarDias } from '../formato.js'
 import { paginaCerta } from '../pecas.js'
 import { rotuloDe, tituloDe, TELAS } from '../rotas.js'
 import { NOMES_PERFIS, descreverLetras, AREAS } from '../permissoes.js'
@@ -40,29 +39,16 @@ export const FASES = { solicitada: 'Solicitada', falhou: 'Falhou' }
 const decide = (e) => e.acao === 'aprovacao' || e.acao === 'recusa'
 export const abreFicha = (e) => decide(e) && e.objeto_tipo === 'problema' && Boolean(e.objeto_id)
 
-// As decisões com ficha dentro dos filtros, em todas as páginas e na ordem da lista: por onde Anterior e Próxima
-// andam. O servidor conta também as que não têm ficha; para a posição e o total saírem certos, a lista é lida
-// inteira, uma vez por abertura, em páginas grandes. É um retrato: uma decisão nova no meio não desloca ninguém.
-const DECISOES_POR_PAGINA = 100
+// As decisões com ficha dentro dos filtros, na ordem da lista: por onde Anterior e Próxima andam. Vem inteira do servidor
+// (admin_auditoria_decisoes), uma vez por abertura. É um retrato: uma decisão nova no meio não desloca ninguém.
 export function sequenciaDeDecisoes({ dados, filtros }) {
-  const { acao } = filtros
-  const p_filtros = { ...filtros, acao: acao ? [acao].flat() : ['aprovacao', 'recusa'] }
-  const itemDe = (e) => (e ? { id: e.objeto_id, protocolo: e.protocolo, decisao: e } : null)
+  const itemDe = (d) => (d ? { id: d.problema_id, protocolo: d.protocolo, auditoria: d.auditoria_id } : null)
   let lidas = null
   let ultimo = 0
-  async function ler(sinal) {
-    const vistas = new Map()
-    for (let p = 1; ; p++) {
-      const { itens } = await dados.rpc('admin_auditoria_listar', { p_filtros, p_pagina: p, p_tamanho: DECISOES_POR_PAGINA }, { sinal })
-      for (const e of itens) vistas.set(e.id, e)
-      if (itens.length < DECISOES_POR_PAGINA) return [...vistas.values()].filter(abreFicha)
-    }
-  }
   return {
-    itemDe,
-    async lugar({ decisao }, sinal) {
-      lidas ??= await ler(sinal)
-      const i = decisao ? lidas.findIndex((e) => e.id === decisao.id) : -1
+    async lugar({ auditoria }, sinal) {
+      lidas ??= await dados.rpc('admin_auditoria_decisoes', { p_filtros: filtros }, { sinal })
+      const i = lidas.findIndex((d) => d.auditoria_id === auditoria)
       // Uma possível duplicata não é decisão: como no kit fora do filtro, Próxima volta para a decisão de onde veio.
       if (i < 0) return { anterior: itemDe(lidas[ultimo - 1]), proxima: itemDe(lidas[ultimo]), fora: true, rotulo: 'Fora do histórico' }
       ultimo = i
@@ -74,37 +60,81 @@ export function sequenciaDeDecisoes({ dados, filtros }) {
 export const quemDe = (e) => (e.ator == null ? 'Sistema' : e.ator_nome || 'Administrador anterior')
 export const rotuloDaAtividade = (e) => e.rotulo || TIPOS[e.acao]?.[1] || 'Atividade'
 export function alvoDe(e) {
+  if (e.excluida) return 'Conta excluída'
   if (e.alvo) return e.alvo
   if (e.protocolo_texto) return e.protocolo_texto
   if (e.area === 'equipe') return 'Administradores'
   if (e.area === 'auditoria') return 'Histórico de atividades'
   if (e.area && TELAS.includes(e.area)) return tituloDe(e.area)
   if (e.objeto_tipo === 'conta' && e.objeto_id) return 'Conta #' + e.objeto_id.slice(0, 8)
-  return e.objeto_id || '—'
+  return '—'
 }
 
-const CAMPOS = { status: 'Situação', nome: 'Nome', email: 'E-mail', perfil: 'Perfil', ativo: 'Acesso', convite: 'Primeiro acesso', acompanhando: 'Acompanhando',
-  // a devolução aos moradores (admin_devolver_banimento)
-  situacao: 'Situação', ocorrencias_mudaram: 'Ocorrências que mudaram de situação', pessoas: 'Pessoas que receberam pontos', pontos: 'Pontos recebidos' }
-const valor = (k, v) => {
-  if (v == null) return '—'
-  if (k === 'status') return ESTADOS[v] ?? String(v)
-  if (k === 'situacao') return rotuloSituacao(v)
-  if (k === 'perfil') return NOMES_PERFIS[v] ?? String(v)
-  if (k === 'ativo') return v ? 'Ativo' : 'Desativado'
-  if (k === 'convite') return v === 'vinculado' ? 'Feito' : v === 'pendente' ? 'Aguardando' : String(v)
-  if (k === 'acompanhando') return v ? 'Sim' : 'Não'
-  if (typeof v === 'number') return numero(v)
-  return typeof v === 'object' ? JSON.stringify(v) : String(v)
+// ===== o que mudou =====
+// Cada chave que o servidor grava em antes/depois com o nome e o jeito de escrever o valor. Nas Configurações, a chave já é o
+// nome da regra, e o valor já vem com a unidade. O que não está aqui nunca aparece cru: haSemNome diz que há mais.
+export const SEM_NOME = 'Valor sem nome no painel'
+const de = (nomes) => (v) => (typeof v === 'string' && Object.hasOwn(nomes, v) ? nomes[v] : SEM_NOME)
+const simNao = (v) => (typeof v === 'boolean' ? (v ? 'Sim' : 'Não') : SEM_NOME)
+const quantos = (v) => (typeof v === 'number' ? numero(v) : SEM_NOME)
+const texto = (v) => (typeof v === 'string' ? v : SEM_NOME)
+const SITUACOES = Object.fromEntries(['aberto', 'validacao', 'resolvido', 'recusado', 'expirado'].map((s) => [s, rotuloSituacao(s)]))
+const DECISOES = {
+  aprovar: 'Aprovar', recusar: 'Recusar', continua: 'Continua aberto', resolvido: 'Resolvido', falso: 'Falso', // os botões da ficha
+  ocultado: 'Relato ocultado', dispensado: 'Denúncia dispensada',
+  liberada: 'Conta liberada', mantida: 'Observação mantida', sem_restricao: 'Sinal revisado, sem restrição', colocada: 'Conta colocada em observação',
 }
+const CAMPOS = { // na ordem da tela
+  valor: ['Regra', quantos], // com a chave, o nome da regra (abaixo)
+  status: ['Situação', de({ ...SITUACOES, pendente: SITUACOES.validacao })],
+  situacao: ['Situação', de(SITUACOES)],
+  em_analise: ['Em análise', simNao],
+  analise_motivo: ['Motivo da análise', de({ publicacao: 'Publicação', resolucao: 'Conserto', verificacao: 'Verificação' })],
+  ciclo_atual: ['Ciclo', quantos],
+  decisao: ['Decisão', de(DECISOES)],
+  aprovar: ['Decisão', (v) => (typeof v === 'boolean' ? DECISOES[v ? 'aprovar' : 'recusar'] : SEM_NOME)],
+  oculto: ['Oculto no aplicativo', simNao],
+  denuncias_abertas: ['Denúncias abertas', quantos],
+  em_observacao: ['Em observação', simNao],
+  sinais_revisados: ['Sinais revisados', quantos],
+  problemas_mudaram: ['Ocorrências que mudaram de situação', quantos],
+  ocorrencias_mudaram: ['Ocorrências que mudaram de situação', quantos],
+  banido: ['Conta banida', simNao],
+  tipo: ['Penalidade', de({ suspensao: 'Suspensão', banimento: 'Banimento' })],
+  dias: ['Duração', (v) => (typeof v === 'number' ? dias(v) : SEM_NOME)],
+  termina_em: ['Término', (v) => (Number.isFinite(Date.parse(v)) ? dataHora(v) : SEM_NOME)],
+  problemas: ['Ocorrências em que a conta participou', quantos],
+  pessoas: ['Pessoas que receberam pontos', quantos], // a devolução aos moradores
+  pontos: ['Pontos recebidos', quantos],
+  nome: ['Nome', texto],
+  email: ['E-mail', texto],
+  perfil: ['Perfil', de(NOMES_PERFIS)],
+  ativo: ['Acesso', (v) => (typeof v === 'boolean' ? (v ? 'Ativo' : 'Desativado') : SEM_NOME)],
+  convite: ['Primeiro acesso', de({ pendente: 'Aguardando', vinculado: 'Feito' })],
+  proprietario: ['Proprietário', simNao],
+  acompanhando: ['Acompanhando', simNao],
+}
+// As duas regras que as funções antigas mudavam gravando o nome interno.
+const REGRAS = { relatos_para_publicar: 'Relatos para publicar sem sorteio', confirmacoes_para_resolver: 'Confirmar conserto' }
+const INTERNOS = new Set(['suspensao_substituida', 'membros']) // ids do servidor: não dizem nada a quem lê
+const escrito = (k) => /[^a-z0-9_]/.test(k) // um rótulo, e não um código
+const mudou = (a, d, k) => JSON.stringify(a[k]) !== JSON.stringify(d[k])
+const ORDEM = Object.keys(CAMPOS)
+const chavesDe = (a, d) => [...new Set([...Object.keys(a), ...Object.keys(d)])].filter((k) => !INTERNOS.has(k)).sort((x, y) => ORDEM.indexOf(x) - ORDEM.indexOf(y))
+
 // Antes → Depois, só com os campos gravados (antes/depois do servidor). A matriz vira uma linha por área.
 export function mudancasDe(antes, depois) {
   const a = antes ?? {}
   const d = depois ?? {}
-  const chaves = [...new Set([...Object.keys(a), ...Object.keys(d)])]
+  const chaves = chavesDe(a, d)
+  const regra = d.chave ?? a.chave
   const r = []
-  for (const k of chaves.filter((x) => x !== 'permissoes')) {
-    if (JSON.stringify(a[k]) !== JSON.stringify(d[k])) r.push([CAMPOS[k] ?? k, valor(k, a[k]), valor(k, d[k])])
+  for (const k of chaves) {
+    if (!mudou(a, d, k) || (k === 'status' && chaves.includes('situacao'))) continue // a do painel separa Recusado de Em validação
+    const [nome, comoDizer] = Object.hasOwn(CAMPOS, k) ? CAMPOS[k] : escrito(k) ? [k, (v) => (typeof v === 'number' ? numero(v) : texto(v))] : []
+    if (!nome) continue
+    const dizer = (v) => (v == null ? '—' : comoDizer(v))
+    r.push([k === 'valor' && Object.hasOwn(REGRAS, regra) ? REGRAS[regra] : nome, dizer(a[k]), dizer(d[k])])
   }
   if (chaves.includes('permissoes')) {
     for (const area of AREAS) {
@@ -114,6 +144,12 @@ export function mudancasDe(antes, depois) {
     }
   }
   return r
+}
+// Mudou também algo que este painel não sabe nomear (gravado por uma versão mais nova do servidor)?
+export function haSemNome(antes, depois) {
+  const a = antes ?? {}
+  const d = depois ?? {}
+  return chavesDe(a, d).some((k) => k !== 'permissoes' && !escrito(k) && mudou(a, d, k) && !Object.hasOwn(CAMPOS, k) && k !== 'chave')
 }
 
 export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, sessao, rota }) {
@@ -125,6 +161,7 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
   let itens = []
   let total = 0
   let listados = {} // os filtros de `itens`
+  let daEquipe = new Set() // os ids dos cadastros; o filtro também aceita 'sistema' e a conta de quem fez
   let escolhido = null
   let espera
 
@@ -152,6 +189,7 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
   const opcao = (v, t) => { const o = no('option', null, t); o.value = v; return o }
   function pessoas(membros) {
     const atual = pessoa.value
+    daEquipe = new Set(membros.map((m) => m.id))
     pessoa.replaceChildren(opcao('', 'Toda a equipe'), ...membros.map((m) => opcao(m.id, m.nome)))
     pessoa.value = [...pessoa.options].some((o) => o.value === atual) ? atual : ''
   }
@@ -212,7 +250,11 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
       nos.push(b)
     })
     if (!nos.length) {
-      const vazio = no('div', 'au-empty', 'Nenhuma atividade com esses filtros.')
+      // O cadastro de quem excluiu a conta pode ter perdido o elo com o que a pessoa fez. A tela não sabe se é o caso.
+      const soOCadastro = daEquipe.has(listados.ator) && listados.periodo === 'tudo' && Object.keys(listados).length === 2
+      const vazio = no('div', 'au-empty', soOCadastro
+        ? 'Nenhuma atividade ligada a este cadastro. Se a pessoa excluiu a conta, o que ela fez pode estar em Toda a equipe, com o nome dela.'
+        : 'Nenhuma atividade com esses filtros.')
       const limpar = no('button', 'btn', 'Limpar filtros')
       limpar.type = 'button'
       limpar.id = 'au-clear'
@@ -269,6 +311,7 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
         bloco.append(no('strong', null, titulo), linha)
         mudancas.append(bloco)
       }
+      if (haSemNome(item.antes, item.depois)) mudancas.append(no('p', null, 'Há outra mudança registrada que o painel ainda não sabe nomear.'))
       if (e.acao === 'nota' && typeof item.contexto?.texto === 'string') extra.append(no('h3', null, 'Nota interna'), no('p', null, item.contexto.texto))
       if (typeof item.contexto?.detalhe === 'string') extra.append(no('h3', null, 'Contexto'), no('p', null, item.contexto.detalhe))
     } catch (err) {
@@ -281,18 +324,26 @@ export function montarHistorico({ raiz, cabecalho, dados, cliente, can, avisar, 
   // pessoa ande até decisões de outras páginas.
   function abrirEscolhida() {
     if (!escolhido || !abreFicha(escolhido)) return
-    const sequencia = sequenciaDeDecisoes({ dados, filtros: listados })
-    abrirFicha(sequencia.itemDe(escolhido), {
-      modo: 'historico', dados, cliente, can, avisar, sequencia,
+    abrirFicha({ id: escolhido.objeto_id, protocolo: escolhido.protocolo, auditoria: escolhido.id }, {
+      modo: 'historico', dados, cliente, can, avisar, sequencia: sequenciaDeDecisoes({ dados, filtros: listados }),
+      ler: lerDecisao,
       contexto: ({ decisao }) => decisaoNoTopo(decisao),
       reserva: () => busca,
     })
   }
+  // A decisão gravada e a ficha dela, numa leitura que o servidor registra. Uma possível duplicata, aberta a partir da ficha, não é
+  // decisão: lê a ocorrência, como nas outras telas.
+  async function lerDecisao(item, sinal) {
+    if (item.auditoria == null) return dados.rpc('admin_ocorrencia_ficha', { p_problema: item.id }, { sinal })
+    const r = await dados.rpc('admin_auditoria_ficha', { p_auditoria: item.auditoria }, { sinal })
+    item.decisao = r.decisao
+    return r.ficha ?? { indisponivel: r.indisponivel === 'sem_permissao' ? 'Você não tem permissão para ver esta ficha.' : 'Ficha indisponível para este protocolo.' }
+  }
   function decisaoNoTopo(e) {
-    if (!e) return null // uma possível duplicata aberta a partir da ficha: a decisão não é dela
+    if (!e) return null // uma possível duplicata: a decisão não é dela
     const caixa = no('div', 'activity-source au-decision' + (e.acao === 'recusa' ? ' au-refused' : ''))
     const texto = no('div')
-    texto.append(no('b', null, rotuloDaAtividade(e)), no('small', null, `${quemDe(e)} · ${dataHora(e.criado_em)}`))
+    texto.append(no('b', null, rotuloDaAtividade(e)), no('small', null, `${quemDe(e)} · ${dataHora(e.em)}`))
     if (e.motivo) texto.append(no('p', null, e.motivo))
     caixa.append(icone(e.acao === 'recusa' ? 'circle-x' : 'circle-check'), texto)
     return caixa
