@@ -35,6 +35,7 @@
     "admin-v1:contas": "node ../scripts/admin-v1/contas.mjs",
     "admin-v1:volume": "node ../scripts/admin-v1/volume.mjs",
     "admin-v1:desempenho": "node ../scripts/admin-v1/desempenho.mjs",
+    "admin-v1:escritas": "node ../scripts/admin-v1/escritas.mjs",
     "admin-v1:casos-ficha": "node ../scripts/admin-v1/casos-ficha.mjs",
     "admin-v1:casos-moderacao": "node ../scripts/admin-v1/casos-moderacao.mjs",
     "admin-v1:relogio": "node ../scripts/admin-v1/relogio.mjs",
