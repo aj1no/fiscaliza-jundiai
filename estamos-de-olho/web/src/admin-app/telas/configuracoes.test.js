@@ -481,6 +481,25 @@ describe('resposta perdida: o que está em vigor é o que o servidor diz', () =>
     await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações anteriores foram salvas.'))
     expect([estadoDoTopo(), avisos.includes('Configurações salvas')]).toEqual(['Descartar 1 alteração', false])
   })
+  it('a resposta chegou, com a revisão fechada e outra alteração pendente: também não diz que tudo foi salvo', async () => {
+    await abrir()
+    escrever('raio_presenca_m', 180)
+    await revisar()
+    let responder
+    respostas.admin_config_salvar = () => new Promise((ok) => { responder = ok })
+    id('cfg-confirm').click(); await assentar()
+    dialogo().querySelector('.close').click(); await assentar()
+    escrever('idade_max_s', 20)
+    responder({ ...SALVO, resolvidos: 2 }); await assentar()
+    expect([avisos.at(-1), estadoDoTopo()]).toEqual(['As alterações anteriores foram salvas. 2 ocorrências resolvidas.', 'Descartar 1 alteração'])
+  })
+  it('não salvou, com a revisão fechada e tudo descartado: não manda tentar de novo', async () => {
+    await perderSemReler()
+    id('cfg-discard').click(); await assentar()
+    respostas.admin_config_ler = configDe()
+    await vi.waitFor(() => expect(avisos.at(-1)).toBe('As alterações não foram salvas.'))
+    expect(estadoDoTopo()).toBe('Salvo no servidor')
+  })
   it('não salvou, com outra revisão aberta: ela não diz que as alterações dela não foram salvas', async () => {
     await perderSemReler()
     await outraRevisao()

@@ -63,6 +63,8 @@ const comId = (e, id) => { e.id = id; return e }
 const guardado = registrarCache({ clear() { Object.assign(this, { atual: null, rascunho: null, versao: null, enviado: null, fixas: [], aba: 0, emblema: ORDEM_DO_PAINEL[0], amostra: { ...AMOSTRA } }) } })
 guardado.clear()
 
+const ANTERIORES_SALVAS = 'As alterações anteriores foram salvas.'
+
 export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisar, aoDecidir, intervalo = 5000 }) {
   const controle = new AbortController()
   const sinal = controle.signal
@@ -586,7 +588,8 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
         fechar()
         mostrar()
         const casos = [r.resolvidos && `${contagem(r.resolvidos, 'ocorrência resolvida', 'ocorrências resolvidas')}`, r.em_analise && (r.resolvidos ? contagem(r.em_analise, 'enviada', 'enviadas') : contagem(r.em_analise, 'ocorrência enviada', 'ocorrências enviadas')) + ' para análise'].filter(Boolean)
-        avisar('Configurações salvas' + (casos.length ? `. ${casos.join(' e ')}.` : ''))
+        const contados = casos.length ? ` ${casos.join(' e ')}.` : ''
+        avisar(temRascunho() ? ANTERIORES_SALVAS + contados : 'Configurações salvas' + (contados && '.' + contados))
         aoDecidir()
         if (r.recalculo_id) acompanhar(r.recalculo_id, { novo: true })
       } catch (e) {
@@ -640,7 +643,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
       if (iguais + 1 < LEITURAS_IGUAIS) { atualizar(); return depois(iguais + 1) }
       g.enviado = null
       atualizar()
-      const falhou = 'As alterações não foram salvas. Tente de novo.'
+      const falhou = 'As alterações não foram salvas.' + (temRascunho() ? ' Tente de novo.' : '') // sem rascunho, não há o que tentar
       if (!revisao) return dizer(falhou)
       return revisao === doEnvio ? revisao.dizer(falhou) : dizer('As alterações anteriores não foram salvas.')
     }
@@ -654,7 +657,7 @@ export function montarConfiguracoes({ raiz: pagina, cabecalho, dados, can, avisa
     else revisao?.fechar()
     mostrar()
     if (!salvou) return
-    dizer(temRascunho() ? 'As alterações anteriores foram salvas.' : 'Configurações salvas', true)
+    dizer(temRascunho() ? ANTERIORES_SALVAS : 'Configurações salvas', true)
     aoDecidir()
     acompanhar(null, { novo: mudouMetas })
   }
