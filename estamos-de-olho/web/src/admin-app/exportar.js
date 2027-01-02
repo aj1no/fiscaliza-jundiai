@@ -13,6 +13,8 @@ import { abrirDialogo } from './dialogo.js'
 import { icone } from './icones.js'
 
 const TAMANHO = 1000
+// As Ocorrências detalhadas da lista vêm em páginas maiores: cada página confere o recorte inteiro (o servidor aceita até 10.000).
+const TAMANHO_DA_LISTA = 10000
 const TENTATIVAS = 4
 const VIDA_DA_URL_MS = 30000
 
@@ -128,7 +130,7 @@ export function montarArquivo({ area, tipo, formato, recorte, filtros, nomeBairr
 // ===== leitura =====
 const conferirSinal = (sinal) => { if (sinal?.aborted) throw new ErroPainel('abortado') }
 
-export async function juntarPaginas({ dados, operacao, area, tipo, sinal, aoAvancar = () => {}, tamanho = TAMANHO, tentativas = TENTATIVAS }) {
+export async function juntarPaginas({ dados, operacao, area, tipo, sinal, aoAvancar = () => {}, tamanho = area === 'lista' && tipo === 'all' ? TAMANHO_DA_LISTA : TAMANHO, tentativas = TENTATIVAS }) {
   const pagina = async (n) => {
     const r = await dados.rpc('admin_exportar', { p_operacao: operacao, p_area: area, p_tipo: tipo, p_pagina: n, p_tamanho: tamanho }, { sinal })
     conferirSinal(sinal)

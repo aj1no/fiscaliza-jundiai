@@ -78,6 +78,11 @@ function servidor({ total = 2500, mexer = () => ({}), falhar = () => null } = {}
 const pedir = (s, extra = {}) => juntarPaginas({ dados: s.dados, operacao: 'op', area: 'geral', tipo: 'all', ...extra })
 
 describe('juntarPaginas', () => {
+  it.each([['lista', 'all', 10000], ['lista', 'matrix', 1000], ['geral', 'all', 1000]])('%s, %s: pede páginas de %i linhas', async (area, tipo, tamanho) => {
+    const s = servidor()
+    await pedir(s, { area, tipo })
+    expect(s.chamadas[0][2].p_tamanho).toBe(tamanho)
+  })
   it('traz os registros além da primeira página, em ordem', async () => {
     const s = servidor()
     const r = await pedir(s)
