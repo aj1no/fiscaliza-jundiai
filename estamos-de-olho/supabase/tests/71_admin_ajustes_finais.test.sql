@@ -20,6 +20,7 @@ select throws_ok($$ select admin_exportar('71000000-0000-4000-8000-000000000001'
 select throws_ok($$ select admin_exportar('71000000-0000-4000-8000-000000000002', 'lista', 'matrix', 1, 1001) $$, 'P0001', 'parametros_invalidos', 'lista, agregadas: continuam em 1.000');
 
 -- ===== A3: "#fada" é apelido e é número de conta =====
+select tests.como_admin_db();
 create temp table c as select tests.criar_usuario('fada') as apelido, 'fada0000-0000-4000-8000-000000000071'::uuid as numero, tests.criar_usuario('bruxa_71') as fora;
 insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at)
 select numero, 'authenticated', 'authenticated', 'numero_71@teste.local', app.agora(), app.agora(), app.agora() from c;
