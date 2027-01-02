@@ -191,7 +191,7 @@ async function todosOsTipos({ page, base, total, quem }, areas) {
         page.off('request', ouvir)
         json = await exportarEConferir(page, { area, tipo, formato: 'json', total, quem })
       } finally { if (hora) await porRelogio(hora) }
-      igual(`${area}/${tipo}: páginas pedidas`, paginas, tipo === 'all' ? Array.from({ length: Math.ceil(total / PAGINA) }, (_, i) => i + 1) : [1])
+      igual(`${area}/${tipo}: páginas pedidas`, paginas, tipo === 'all' ? Array.from({ length: Math.ceil(total / (area === 'lista' ? 10000 : PAGINA)) }, (_, i) => i + 1) : [1])
       igual(`${area}/${tipo}: CSV e JSON com as mesmas colunas`, csv.cabecalho, json.cabecalho)
       igual(`${area}/${tipo}: CSV e JSON com as mesmas linhas`, csv.dados, json.dados)
       operacoes.add(csv.operacao).add(json.operacao)
