@@ -20,7 +20,7 @@ const SOURCES = [
 ];
 
 const state = {
-    activeTab: ['#gestao','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash) ? 'gestao' : ['#fontes','#documentos'].includes(location.hash) ? 'documentos' : ['#vereadores','#comparar'].includes(location.hash) ? 'camara' : 'prefeitura',
+    activeTab: ['#gestao','#obras','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash) ? 'gestao' : ['#fontes','#documentos'].includes(location.hash) ? 'documentos' : ['#vereadores','#comparar'].includes(location.hash) ? 'camara' : 'prefeitura',
     selectedFinanceYear: null,
     councilYear: null,
 };
@@ -790,6 +790,11 @@ function refreshVerification() {
           ', refizemos os cálculos das contas e dos repasses e conferimos os registros com os arquivos guardados. Esta versão não acompanha mudanças em tempo real.'
         : 'Prévia local. As datas abaixo indicam as consultas de cada fonte. A conferência final ocorre ao preparar a publicação.';
     const delayed=rows.filter(r=>r.pending);
+    const missing=typeof recordAudit!=='undefined' && recordAudit.semPrevisao?.length;
+    if(missing){
+        rows[1].note+=' Em '+recordAudit.semPrevisao.join(' e ')+', o portal retornou apenas receitas com arrecadação. A previsão ficou indisponível.';
+        if(!rows[1].pending)rows[1].status='Cobertura parcial';
+    }
     const banner=document.getElementById('data-notice');
     banner.hidden=!delayed.length;
     banner.textContent=delayed.length?'Dados com revisão ou atualização pendente · Ver em Fontes':'';
@@ -813,7 +818,7 @@ function refreshVerification() {
         (typeof repassesDados==='undefined'||repassesDados.pressPending?' · cruzamento pendente':'')+
         '. Cada entidade tem seu próprio período. Meses sem registros não significam gasto zero. Os temas, resumos e vínculos entre promessas e entregas são interpretações do Fiscaliza.';
     const heading=document.getElementById('check-heading');
-    heading.textContent=delayed.length?'Consultas pendentes · '+delayed.length+' de '+rows.length:'Datas e critérios de conferência';
+    heading.textContent=delayed.length?'Consultas pendentes · '+delayed.length+' de '+rows.length:missing?'Conferência · dados parciais':'Datas e critérios de conferência';
 }
 
 function bindEvents() {

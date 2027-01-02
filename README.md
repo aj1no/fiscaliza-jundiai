@@ -20,6 +20,10 @@ Fiscaliza Jundiaí is an independent civic project covering public spending and 
 
 *Screenshots from the [January 1, 2027 release](https://github.com/aj1no/fiscaliza-jundiai/tree/350bd6823f7635b6b81dd13746ad9984ea00bbba/public). Coverage varies by source.*
 
+## Automated checks
+
+The [source panel](https://fiscalizajundiai.com.br/#fontes) shows coverage and recent changes. The [public works pilot](https://fiscalizajundiai.com.br/#obras) links two health projects to contracts and potential payments. See the [audit method and limitations](docs/conferencia.md). Run `python scripts/auditar_publicado.py` to compare the live files with the deployment manifest. This requires Git and curl.
+
 ## Verify a figure
 
 1. Identify the agency, fiscal year and spending stage. A budget commitment, a verified liability and a payment represent different stages of a single expense.

@@ -1,5 +1,27 @@
 # Conferência das contas
 
+## Auditoria automática e histórico
+
+Na coleta completa, o painel confronta os campos publicados com as respostas guardadas de cada fonte. A preparação do pacote refaz os cálculos e verifica os arquivos de evidência. Se uma conferência obrigatória falhar, o pacote não segue para publicação. Quando o portal ainda não divulgou um exercício ou uma consulta permite usar a última resposta, o painel identifica o período disponível e a pendência.
+
+Nas consultas da Imprensa Oficial sem novidades, a rotina confere a cópia armazenada sem publicar outra versão. Isso não significa que as outras fontes foram consultadas de novo.
+
+Depois de cada execução, inclusive quando a coleta falha, a rotina compara o [manifesto público](https://fiscalizajundiai.com.br/conferencia.json) com o da versão no GitHub e verifica o SHA-256 de cada arquivo listado contra o que o domínio entrega. Ela sinaliza divergências e conferências financeiras ou documentais com mais de 48 horas. Uma falha nessa etapa aparece no GitHub Actions. Ela não reverte uma implantação já concluída. A comparação confirma a integridade dos arquivos, mas a fonte oficial pode conter erros ou ter sido atualizada depois da coleta.
+
+Para repetir a verificação do site, use `python scripts/auditar_publicado.py` com Git e curl instalados. Os testes locais rodam com `python -m unittest discover -s scripts`.
+
+Em [Fontes](https://fiscalizajundiai.com.br/#fontes), abra **O que mudou nos dados?** para comparar os valores anteriores e atuais e ver quantos registros entraram, mudaram ou saíram do catálogo. O histórico cobre até 90 execuções por rotina. Uma redução na quantidade de registros pode refletir uma mudança na consulta.
+
+Na virada do ano, a consulta de receitas da Prefeitura passou a retornar apenas rubricas com arrecadação e todas as previsões vieram zeradas. Nesse caso, a rotina confere os três totais e só permite retirar rubricas sem arrecadação e com previsão anterior positiva. O painel indica que a previsão está indisponível. A ausência de uma rubrica que tinha arrecadação interrompe a atualização.
+
+## Obras públicas
+
+A [amostra de obras](https://fiscalizajundiai.com.br/#obras) acompanha as UBSs Tamoio e Centenário/Corrupira. O [Portal da Transparência](https://web21.cijun.sp.gov.br/PMJ/YC/Despesas/Contrato) fornece o contrato, o valor reservado e a data de término, incluindo prorrogações. O painel verifica a consistência desses campos e conta o contrato uma só vez. O [Observatório de Jundiaí](https://observatorio.jundiai.sp.gov.br/detalhes_entrega.php?setor=smps) informa o andamento e a previsão do projeto. O vínculo usa o número e o ano do contrato, o código do projeto e o nome da unidade.
+
+Nos arquivos mensais do TCESP, procuramos os empenhos da Prefeitura pelo número e exercício. Conferimos a data e o valor inicial e verificamos os dígitos e a consistência do CNPJ entre os lançamentos do Tribunal. Somamos em centavos apenas eventos de pagamento. Cada referência inclui mês e posição na resposta arquivada. A ordem pode mudar em consultas futuras. O portal de contratos não informa o CNPJ nessa consulta. Se o nome do fornecedor difere, mostramos um vínculo possível, sujeito a confirmação.
+
+O recorte pode ter meses ausentes. A falta de correspondência mantém o pagamento em aberto. Um pagamento ou um indicador de andamento não comprova a entrega da obra.
+
 ## Produção e execução local
 
 O painel publicado recebe dados após a conferência em ambiente privado. Contas da Prefeitura e da Câmara têm exercícios independentes. A cada ano, a rotina consulta as duas fontes e preserva o último exercício válido enquanto o novo ainda não tem execução verificável. O histórico registra até 90 verificações.

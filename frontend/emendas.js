@@ -152,7 +152,7 @@ function setupTransfers(root, pix) {
         }else if(['242999010108012','242999010108013'].includes(code) && /KIKO|DEP.FEDERAL/.test(x.name)){
             note='<p><b>Origem em revisão.</b> A classificação é estadual, mas a descrição menciona uma fonte federal. Mantivemos a classificação original na soma.</p>';
         }
-        return `<p>Na fonte · ${e(x.name)}</p><p>Rubrica ${code} · ${code.startsWith('17')?'Transferência corrente':'Transferência de capital'}<br>Orçado · ${cash(x.budget)}<br>Registrado · ${cash(x.amount)}</p>
+        return `<p>Na fonte · ${e(x.name)}</p><p>Rubrica ${code} · ${code.startsWith('17')?'Transferência corrente':'Transferência de capital'}<br>${city.rows.every(row=>row.budget===0)?'Previsão indisponível nesta consulta':'Orçado · '+cash(x.budget)}<br>Registrado · ${cash(x.amount)}</p>
         ${link(city.url,'Receitas da Prefeitura · linha '+x.pos)}${note}
         <p>Procure o código da rubrica no arquivo. A posição corresponde à coleta indicada.</p>${pressRefs(x)}`;
     }
@@ -229,6 +229,51 @@ function setupManagement(){
     const timeline=document.createElement('section');
     timeline.id='historico';
     transfers.after(timeline);
+    const works=document.createElement('section');
+    works.id='obras';
+    timeline.after(works);
+    function showWorks(){
+        const list=typeof recordAudit==='undefined'?[]:recordAudit.obras||[];
+        const cash=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+        const e=escapeHtml;
+        const cards=list.map(x=>{
+            const report=typeof indirectReport==='undefined'?null:indirectReport;
+            const matches=report?.works?.[x.num+'/'+x.year]||[];
+            const total=matches.reduce((sum,row)=>sum+row.amount,0);
+            const lines=matches.map(row=>{
+                const links=row.lines.map(([period,pos,value])=>{
+                    const [year,month]=period.split('-');
+                    const source=report.years[year].find(item=>item.month===Number(month));
+                    return `<li><a href="${e(source.url)}" target="_blank" rel="noopener noreferrer">${month}/${year} · linha ${pos} ↗</a><br>${cash(value)}</li>`;
+                }).join('');
+                return `<p>Empenho ${e(row.key)} · ${cash(row.amount)}</p><ul>${links}</ul>`;
+            }).join('');
+            const months=Object.entries(report?.years||{}).flatMap(([year,rows])=>rows.filter(m=>m.sha256).map(m=>String(m.month).padStart(2,'0')+'/'+year));
+            const url='https://web21.cijun.sp.gov.br/PMJ/YC/Despesas/Contrato?tipo=C&ano='+x.year+'&secretaria=0&contrato='+x.num+'&tipo_contrato=1';
+            return `<article><h4>${e(x.title)}</h4>
+                <small>Contrato ${x.num}/${x.year} · ${e(x.company)}</small>
+                <p>Valor do contrato<br><strong>${cash(x.amount)}</strong></p>
+                <p>Reservado pela Prefeitura<br><strong>${cash(x.reserved)}</strong></p>
+                <p>${matches.some(row=>row.different)?'Possíveis pagamentos no TCESP':'Pagamentos localizados no TCESP'}<br><strong>${matches.length?cash(total):'A confirmar'}</strong></p>
+                ${matches.some(row=>row.different)?'<p>Vínculo a confirmar. O nome da empresa difere entre as fontes.</p>':''}
+                <small>${months.length?'Último mês consultado com registros · '+months.at(-1):'Sem período disponível'}</small>
+                <p>Prazo do contrato · ${e(x.deadline)}</p>
+                ${x.progress?`<p>Andamento do projeto · <strong>${e(x.progress)}</strong><br>Fim previsto pelo Observatório · ${e(x.end)}</p>`:'<p>Andamento a confirmar no Observatório.</p>'}
+                <details><summary>Como conferir esta obra</summary>
+                <p>Buscamos os pagamentos da Prefeitura pelo número e ano da reserva (empenho). Conferimos a data e o valor da reserva e se o CNPJ coincide entre os registros do Tribunal.</p>
+                ${lines?`<p>CNPJ no TCESP · ${e(matches[0].cnpj)}</p>${lines}`:'<p>A falta de um pagamento nos arquivos consultados não significa que a Prefeitura não pagou.</p>'}
+                <p>O contrato aparece em ${x.lines.length} registros. Contamos o valor uma só vez.</p>
+                <p>O projeto inclui outras etapas além da obra. Por isso, o percentual e o prazo do projeto podem diferir dos da construção.</p>
+                <p><a href="${e(url)}" target="_blank" rel="noopener noreferrer">Consultar contrato ${x.num}/${x.year} ↗</a></p>
+                <p><a href="${e(x.url)}" target="_blank" rel="noopener noreferrer">Ver projeto no Observatório ↗</a></p></details>
+            </article>`;
+        }).join('');
+        works.innerHTML=`<div class="plan-content"><h3>Obras públicas</h3>
+            ${cards?`<small>Saúde · Consulta de ${new Date(recordAudit.time).toLocaleDateString('pt-BR',{timeZone:'America/Sao_Paulo'})}</small>
+            <p>Acompanhamos duas obras em unidades de saúde. O valor reservado é o que a Prefeitura separou para pagar o contrato.</p>
+            <p><strong>Dados parciais.</strong> Os pagamentos encontrados podem não cobrir todos os meses. A entrega de cada obra ainda precisa de confirmação.</p>${cards}`:'<p>Os contratos estão em conferência.</p>'}</div>`;
+    }
+
     let archive;
     function loadHistory(){
         if (!archive) archive = new Promise((resolve,reject)=>{
@@ -272,13 +317,13 @@ function setupManagement(){
     const topics=[
         ['planos','Promessas de governo','O que o prefeito propôs e o que já tem comprovação?',
          '<g transform="rotate(9 63 40)"><rect x="40" y="10" width="47" height="61" rx="7" fill="#fffcf4"/><rect x="52" y="6" width="22" height="10" rx="4" fill="#f2b1ce"/><path d="m51 32 4 4 7-9m-11 23 4 4 7-9M68 33h10M68 51h10"/></g>'],
-        ['planejamento','Planejamento da cidade','Entenda PPA, LDO e LOA e consulte as metas anuais.',
+        ['planejamento','Metas e orçamento','Veja as metas de cada ano e entenda como a cidade planeja os gastos.',
          '<path fill="#fffcf4" d="M33 18 50 9l19 10 18-9v53L69 73 50 63 33 73Z"/><path d="M50 9v54m19-44v54" stroke="#ba9bbd"/><path d="M49 49q12-14 19 0l10-9" stroke-dasharray="3 5"/><path fill="#83d6b9" d="M70 39q-21-20-7-28a13 13 0 0 1 19 11q0 6-12 17Z"/><circle cx="70" cy="21" r="4" fill="#fff"/>'],
         ['repasses','Emendas e repasses','Quem indicou os recursos e quanto a Prefeitura recebeu?',
          '<g transform="rotate(14 60 40)"><rect x="28" y="17" width="59" height="39" rx="6" fill="#87d8ba"/><circle cx="57" cy="36" r="12" fill="#ebffe5"/><path d="M36 35h3m36 0h4"/></g><circle cx="70" cy="55" r="17" fill="#ffcb6b"/><path d="M75 49c-11-7-15 6-5 6s1 13-6 5m6-15v20"/>'],
         ['historico','Jundiaí ao longo do tempo','Compare receitas e pagamentos desde 2003.',
          '<rect x="31" y="10" width="58" height="60" rx="9" fill="#fffcf4"/><path d="M43 56V45h9v11m7 0V35h9v21m7 0V24h8v32" fill="#bc94ec"/><path d="M40 37l15-13 6 3 10-10m-7 0h7v7" stroke="#c84c80"/>'],
-        [null,'Obras públicas','Custos, prazos e andamento das obras.',
+        ['obras','Obras públicas','Acompanhe os contratos e os prazos de duas obras de saúde.',
          '<path d="M32 66h56M44 66V19h10v47m1-47 11-8 20 12H28l16-12 10 8M77 24v17m-4 0a5 5 0 1 0 8 0"/><rect x="63" y="51" width="24" height="15" rx="2" fill="#fbb566"/>']
     ];
     home.querySelector('.management-grid').innerHTML=topics.map(([id,title,desc,art])=>
@@ -294,7 +339,9 @@ function setupManagement(){
         const showTransfers=['#repasses','#emendas'].includes(hash);
         timeline.hidden=hash!=='#historico';
         if(!timeline.hidden)showHistory();
-        home.hidden=showPlans||showTransfers||!timeline.hidden;
+        works.hidden=hash!=='#obras';
+        if(!works.hidden)showWorks();
+        home.hidden=showPlans||showTransfers||!timeline.hidden||!works.hidden;
         back.hidden=!home.hidden;
         plans.hidden=!showPlans;
         transfers.hidden=!showTransfers;
@@ -304,7 +351,7 @@ function setupManagement(){
         if(showTransfers)transfers.querySelector(hash==='#emendas'?'[data-which="2"]':'[data-which="0"]').click();
     }
     function follow(){
-        if(!['#gestao','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash.split('/')[0]))return;
+        if(!['#gestao','#obras','#historico','#planos','#planejamento','#repasses','#emendas'].includes(location.hash.split('/')[0]))return;
         switchTab('gestao');
         display(location.hash);
         if(!location.hash.includes('/'))requestAnimationFrame(()=>scrollToTab('gestao'));
@@ -320,3 +367,31 @@ function setupManagement(){
     follow();
 }
 setupManagement();
+function showDataChanges(){
+    const guide=document.getElementById('quality-guide');
+    if(!guide || typeof portalRuns==='undefined' || typeof recordRuns==='undefined')return;
+    const names={paid:'Pagamentos',checked:'Despesas liquidadas',booked:'Valores empenhados',budget:'Orçamento',revenue:'Receitas'};
+    const cash=n=>(n/100).toLocaleString('pt-BR',{style:'currency',currency:'BRL'});
+    const events=[];
+    for(const run of portalRuns){
+        if(run.status!=='ok')continue;
+        const lines=run.changes.filter(x=>names[x.mode] && Number.isSafeInteger(x.before) && Number.isSafeInteger(x.after)).map(x=>
+            `<p><strong>${x.key.startsWith('PMJ')?'Prefeitura':'Câmara'} · ${escapeHtml(x.key.slice(-4))}</strong><br>${names[x.mode]}<br>Antes · ${cash(x.before)}<br>Depois · ${cash(x.after)}</p>`);
+        if(lines.length)events.push([run.time,'Contas',lines.join('')]);
+    }
+    for(const run of recordRuns){
+        if(!run.ok || !(run.added||run.updated||run.removed))continue;
+        events.push([run.time,'Documentos',`<p>Novos registros · ${Number(run.added)||0}<br>Alterados · ${Number(run.updated)||0}<br>Saíram do catálogo · ${Number(run.removed)||0}</p>`]);
+    }
+    const log=document.createElement('details');
+    log.id='data-changes';
+    guide.after(log);
+    log.innerHTML='<summary>O que mudou nos dados?</summary>';
+    log.addEventListener('toggle',()=>{
+        if(!log.open||log.childElementCount>1)return;
+        const items=events.sort((a,b)=>Date.parse(b[0])-Date.parse(a[0])).map(([time,title,content])=>
+            `<details><summary>${title} · ${new Date(time).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short',timeZone:'America/Sao_Paulo'})}</summary>${content}</details>`).join('');
+        log.insertAdjacentHTML('beforeend',`<p>Aqui aparecem as mudanças nas contas da Prefeitura e da Câmara e no catálogo municipal. Guardamos até 90 conferências por rotina. As fontes podem atualizar valores ou mudar o que exibem.</p>${items||'<p>Nenhuma mudança registrada nesse período.</p>'}`);
+    });
+}
+showDataChanges();

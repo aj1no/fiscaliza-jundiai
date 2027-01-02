@@ -103,10 +103,23 @@ def check_docs(cache,docs,trace=None):
 def preview_docs(html):
     return json.loads(html.split('const snapshot = ',1)[1].split(';\n',1)[0])['/documents/catalogo?apos=0']['itens']
 
+def actuals_only(rows):
+    # At rollover PMJ may suppress every forecast and every forecast-only row.
+    if not rows or any(numeric(x['orcado'])!=0 or not numeric(x['arrecadado']) for x in rows):
+        return False
+    totals=[]
+    for label in ('TOTAL RECEITA ORÇAMENTÁRIA','TOTAL RECEITA EXTRA - ORÇAMENTÁRIA','TOTAL GERAL DAS RECEITAS'):
+        values=[numeric(x['arrecadado']) for x in rows if x['descricao']==label]
+        if len(values)!=1:raise ValueError('Total de receitas ausente ou duplicado')
+        totals.append(values[0])
+    if totals[0]+totals[1]!=totals[2]:raise ValueError('Totais de receitas divergentes')
+    return True
+
 def sync_catalog(docs,prior,contracts,receipts,y,cache,changed):
     def stamp(name):
         return datetime.datetime.fromtimestamp((cache/name).stat().st_mtime).astimezone().isoformat()
     kind='receita_classificacao'
+    unavailable=actuals_only(receipts)
     income={signature(kind,r,True)[:2]:r for r in receipts}
     if len(income)!=len(receipts):raise ValueError('Rubrica ambígua')
     current={signature('contrato',r,True):r for r in contracts}
@@ -116,7 +129,11 @@ def sync_catalog(docs,prior,contracts,receipts,y,cache,changed):
         if d['tipo_documento']==kind:
             key=signature(kind,d,False)
             row=income.pop(key[:2],None)
-            if row is None:raise ValueError('Rubrica ausente')
+            if row is None:
+                if unavailable and key[2]==0 and key[3] and key[3]>0:
+                    retired.append(d)
+                    continue
+                raise ValueError('Rubrica ausente '+str(key[:2]))
             if key!=signature(kind,row,True):
                 changed.append(d.copy())
                 d.update(valor_arrecadado=row['arrecadado'],valor_orcado=row['orcado'],data_coleta=stamp(f'receitas{y}.json'))
@@ -132,6 +149,15 @@ def sync_catalog(docs,prior,contracts,receipts,y,cache,changed):
             if key[1] or not matches or len({norm(r['nome_fornecedor']) for r in matches})!=1:
                 raise ValueError('Contrato requer revisão')
             retired.append(d)
+    for (code,name),r in income.items():
+        if not code.isdigit() or not name or not numeric(r['orcado']) or numeric(r['arrecadado'])!=0:
+            raise ValueError('Revisar nova rubrica '+code)
+        params=urlencode(dict(ano=y,mes_inicial=1,mes_final=12,rubrica=code,granularidade='anual',descricao=r['descricao']))
+        docs.append(dict(id=max(x['id'] for x in docs)+1,fonte='portal_transparencia',tipo_documento=kind,
+            titulo=f"Receita {y} - {r['descricao']}",ano_referencia=y,data_publicacao=None,
+            data_coleta=stamp(f'receitas{y}.json'),status_processamento='processado',
+            url_origem=city+'Receitas/ClassificacaoOrcamentaria?'+params,descricao=r['descricao'],
+            valor_orcado=r['orcado'],valor_arrecadado=r['arrecadado']))
     for key,r in current.items():
         if key in existing:continue
         n=r['numero_contrato']
@@ -378,12 +404,19 @@ def run_checks(cache,view):
         initial=check_docs(cache,docs)
         if any(row['pending'] or row['extra'] for row in initial):
             html=refresh(html,cache)
-            report['updated']=sum(len(r['pending']) for r in initial)
-            report['added']=sum(r['extra']-len(r['pending']) for r in initial)
+            before={x['id']:x for x in docs}
+            after={x['id']:x for x in preview_docs(html)}
+            report['updated']=sum(before[i]!=after[i] for i in before.keys() & after.keys())
+            report['added']=len(after.keys()-before.keys())
+            report['removed']=len(before.keys()-after.keys())
+        report['semPrevisao']=[y for y in (2025,2026) if actuals_only(json.loads((cache/f'receitas{y}.json').read_bytes()))]
         docs_trace={}
         report['documents']=check_docs(cache,preview_docs(html),docs_trace)
         if any(r['pending'] or r['extra'] for r in report['documents']):raise ValueError('Documentos divergentes')
         report['docTrace']=docs_trace
+        import obras
+        obras.collect(cache)
+        report['obras']=obras.build(cache,links)
         html=html.replace('Os 7.248 documentos mantêm o registro de 23/12/2026.', 'Cada documento tem a data da sua coleta.')
     except Exception as exc:
         report['documents']=None
@@ -415,7 +448,7 @@ def run_checks(cache,view):
     runs=[]
     if dest.exists():
         runs=json.loads(dest.read_text(encoding='utf8').split('const recordRuns = ')[1].split(';\n')[0])
-    runs.append(dict(time=report['time'],parliamentChecked=report.get('parliamentChecked'),ok=not errors,updated=report.get('updated',0),added=report.get('added',0)))
+    runs.append(dict(time=report['time'],parliamentChecked=report.get('parliamentChecked'),ok=not errors,updated=report.get('updated',0),added=report.get('added',0),removed=report.get('removed',0)))
     script='const recordAudit = '+encode(report)+';\nconst recordRuns = '+encode(runs[-90:])+';\n'
     anchor='<script>const recordAudit = '
     if anchor in html:

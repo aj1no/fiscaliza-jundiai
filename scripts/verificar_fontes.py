@@ -80,6 +80,11 @@ def check_records(folder, html, audit):
     records.links.clear()
     docs, proofs, traces, errors = {}, {}, {}, []
     same(records.check_docs(folder,records.preview_docs(html),docs),audit['documents'],'catálogo')
+    years=[y for y in (2025,2026) if records.actuals_only(json.loads((folder/f'receitas{y}.json').read_bytes()))]
+    same(years,audit.get('semPrevisao',[]),'previsões indisponíveis')
+    if 'obras' in audit:
+        import obras
+        same(obras.build(folder,records.links),audit['obras'],'obras e prazos')
     same(docs,audit['docTrace'],'linhas do catálogo')
     same(records.check_members(folder,FRONT,proofs,traces,html),audit['legislature'],'vereadores')
     same(proofs,audit['projects'],'projetos')
@@ -152,7 +157,7 @@ def verify(database, html, load, years):
     same(coletar_dae.collect(True),get('daeReport'),'DAE')
     same(coletar_entidades.cijun(True),get('entityReport')['cijun'],'CIJUN')
     same(coletar_entidades.fumas(database),get('entityReport')['fumas'],'FUMAS')
-    same(pagamentos_tce.history(base/'tce',date.today()),get('indirectReport'),'pagamentos do TCESP')
+    same(pagamentos_tce.history(base/'tce',date.today(),get('recordAudit').get('obras',())),get('indirectReport'),'pagamentos do TCESP')
     plans(base/'planos',get('planosDados'))
     with closing(sqlite3.connect(database.resolve().as_uri()+'?mode=ro',uri=True)) as db:
         db.row_factory=sqlite3.Row

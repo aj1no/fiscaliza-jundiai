@@ -71,7 +71,9 @@ def refresh(preview,folder=CACHE):
     publish(preview,folder)
 
 
-def history(folder,today):
+def history(folder,today,projects=()):
+    groups={key:[] for project in projects for key in project['entries']}
+    if len(groups)!=sum(len(x['entries']) for x in projects):raise ValueError('Empenho em mais de uma obra')
     status=read_status(folder)
     years={}
     for year,month in periods(today):
@@ -81,7 +83,13 @@ def history(folder,today):
                     status=info.get('state','pending'))
         if path.exists():
             raw=path.read_bytes()
-            paid,counts=summarize(validate(raw,year,month))
+            rows=validate(raw,year,month)
+            paid,counts=summarize(rows)
+            if groups:
+                for pos,row in enumerate(rows,1):
+                    key=row['nr_empenho']
+                    if key in groups and row['orgao']=='PREFEITURA MUNICIPAL DE JUNDIAÍ':
+                        groups[key].append((path.stem,pos,row))
             stamp=datetime.fromtimestamp(path.stat().st_mtime).astimezone()
             if stamp.isoformat(timespec='seconds')>=info.get('checked',''):
                 result['status']='ok'
@@ -90,13 +98,19 @@ def history(folder,today):
         years.setdefault(year,[]).append(result)
     if not any(m['paid'] for rows in years.values() for m in rows):
         raise ValueError('Histórico indisponível')
-    return dict(years=years)
+    report=dict(years=years)
+    if projects:
+        import obras
+        report['works']=obras.payments(projects,groups)
+    return report
 
 
 def publish(preview,folder=CACHE):
-    report=history(folder,date.today())
-    script='const indirectReport = '+encode(report)+';\n'+Path(__file__).with_name('indireta.js').read_text('utf8')
+    import json
     html=preview.read_text(encoding='utf8')
+    audit=json.loads(html.split('const recordAudit = ',1)[1].split(';\n',1)[0])
+    report=history(folder,date.today(),audit.get('obras',()))
+    script='const indirectReport = '+encode(report)+';\n'+Path(__file__).with_name('indireta.js').read_text('utf8')
     start=html.index('<script>const indirectReport = ')+8
     end=html.index('</script>',start)
     atomic(preview,html[:start]+script+html[end:])

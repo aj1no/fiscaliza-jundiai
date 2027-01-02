@@ -370,7 +370,9 @@ const documentBrowser = (() => {
             ? 'Uso de uma ata de registro de preços já existente' : doc.modalidade && readable(doc.modalidade));
         field('Nº da reserva (empenho)', doc.numero_empenho);
         money('Valor atual do contrato', doc.valor_atual_contrato);
-        money('Receita prevista', doc.valor_orcado);
+        if (type === 'receita_classificacao' && recordAudit.semPrevisao?.includes(doc.ano_referencia))
+            field('Receita prevista', 'Previsão indisponível nesta consulta.');
+        else money('Receita prevista', doc.valor_orcado);
         money('Quanto entrou', doc.valor_arrecadado);
         money('Reservado', doc.valor_empenhado);
         money('Conferido', doc.valor_liquidado);
