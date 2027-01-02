@@ -56,6 +56,7 @@
     "admin-v1:decisao-concorrencia": "node ../scripts/admin-v1/decisao-concorrencia.mjs",
     "admin-v1:penalidade-concorrencia": "node ../scripts/admin-v1/penalidade-concorrencia.mjs",
     "admin-v1:metas-concorrencia": "node ../scripts/admin-v1/metas-concorrencia.mjs",
+    "admin-v1:equipe-concorrencia": "node ../scripts/admin-v1/equipe-concorrencia.mjs",
     "admin-v1:conferir-kit": "node ../scripts/admin-v1/conferir-kit.mjs"
   },
   "devDependencies": {
