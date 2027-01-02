@@ -193,3 +193,11 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Não feito (não investigado):** B11, `projeto-html.test.js` falha num clone Windows com autocrlf.
 - **Não feito (não investigado):** B12, conta de teste que lê Configurações e não altera, no fixture de permissões e no E1.
 - **Pedido de exportação que nunca termina:** sem texto de busca, não vence; não guarda apelido nem atrapalha nada.
+
+## Achados do axe que esperam o proprietário (lote 11C)
+
+A prova `admin-v1:e8` aceita só estes; qualquer outro reprova.
+
+- **"Desativado" na equipe e item desligado da legenda:** o `.off` geral do kit (opacidade 0,5 e, na equipe, texto riscado) dá contraste de 1,96 no tema claro e 1,06 no escuro na etiqueta "Desativado"; 3,89 na legenda. Proposta: `.tm-state.off{opacity:1;text-decoration:none}`; a legenda pode ficar como está.
+- **Matriz bairro × categoria (Mapa):** número branco sobre o verde `#329a6f`, contraste 3,5 (a escala é a do kit). Proposta: trocar para texto escuro um degrau antes.
+- **Nome falado diferente do escrito:** o botão do tema se chama "Alternar tema" e mostra "Modo claro/escuro"; o item "Moderação" se chama "Moderação, N pendências". Quem usa comando de voz pode não acertar o nome. Proposta: o botão sem `aria-label` (vale o texto) e o número lido como texto escondido dentro do item.

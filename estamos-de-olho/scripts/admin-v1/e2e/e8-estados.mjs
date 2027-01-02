@@ -3,15 +3,22 @@
 // 2. Erro do servidor e falta de conexão, na lista e na ficha, com a volta pelo "Tentar novamente".
 // 3. Sessão que expira com a ficha aberta.
 // 4. Foto que não abre, conta excluída (a foto não abre para ninguém) e relato oculto.
+// 5. As 12 telas nos dois temas (axe-core sem violação séria nem crítica, foco do teclado à mostra) e em 1320,
+//    1366 e 1920 de largura; só o teclado; nome e motivo nos limites do servidor; erro, falta de conexão, rede
+//    lenta e recorte vazio em cada tela; escrita só aparece como feita depois do sucesso.
+//    Nestas partes nada é gravado: os textos longos e as falhas são postos na resposta, no caminho.
 // Os números esperados saem das tabelas, sem as funções do painel. O que a prova muda volta, também se
 // ela for interrompida (guarda.mjs).
 // Para rodar só algumas partes: node e8-estados.mjs vazio fotos
 import { randomUUID } from 'node:crypto'
-import { cliente, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel, statusDescartavel } from '../comum.mjs'
+import { readFileSync } from 'node:fs'
+import { createRequire } from 'node:module'
+import { join } from 'node:path'
+import { cliente, ehPrincipal, ErroCurto, lit, rodar, sqlDescartavel, statusDescartavel, WEB } from '../comum.mjs'
 import { desenharFotos } from '../fotos-prova.mjs'
 import { entrar } from '../previa.mjs'
 import {
-  abrir, abrirDaLista, abrirLista, buscarNaLista, contarNo, criarConferencia, esperarFicha, fecharFicha,
+  abrir, abrirDaLista, abrirLista, ateOFoco, buscarNaLista, contarNo, criarConferencia, esperarFicha, fecharFicha,
   linhas, noPeriodo, numeroDe, procurar, rodarPartes, rpc, SITUACAO, totalDaTela,
 } from './apoio.mjs'
 
@@ -202,7 +209,319 @@ async function fotos({ base, contas, contexto, guarda }) {
   await ctx.close()
 }
 
-const PARTES = { vazio, falhas: falhasDeLeitura, sessao, fotos }
+// ===== as telas =====
+const AXE = createRequire(join(WEB, 'package.json')).resolve('axe-core/axe.min.js')
+const MENU_DAS_TELAS = ['geral', 'mapa', 'lista', 'moderacao', 'penalidades', 'comunidade', 'estatisticas', 'relatorios', 'configuracoes', 'administradores', 'historico']
+const TELAS_12 = [...MENU_DAS_TELAS, 'ficha']
+
+// A tela pronta: sem "Carregando…", sem bloco ocupado e com a rede parada.
+async function pronta(page) {
+  await page.waitForLoadState('networkidle')
+  await page.waitForFunction(() => !document.querySelector('.estado-carregando, main [aria-busy=true], dialog [aria-busy=true]'))
+}
+
+async function abrirTela(page, base, tela) {
+  if (tela === 'ficha') {
+    await abrirLista(page, base)
+    await page.locator('tr[data-record] .opencase').first().click()
+    await page.locator('#sheet .case-tabs').waitFor()
+  } else await abrir(page, base, tela)
+  await pronta(page)
+}
+
+const temaEscuro = async (page) => {
+  await page.locator('#theme').evaluate((b) => b.click())
+  await page.waitForFunction(() => document.body.classList.contains('dark'))
+  await pronta(page)
+}
+
+// O que o axe reprova e é cor ou nome já aprovado (o CSS é o do kit): não se muda sem o
+// proprietário (docs/admin-v1/pendencias.md). Qualquer outra violação reprova.
+const DO_KIT = [
+  // nome falado diferente do escrito: o botão do tema e o item "Moderação" com o número das pendências
+  /^label-content-name-mismatch (#theme|\.active|a\[href\$="#moderacao"\]|a\[aria-label="Moderação, [\d.]+ pendências"\])$/,
+  // o .off geral do kit (opacidade 0,5) na legenda desligada e no "Desativado" da equipe
+  /^color-contrast \.off /,
+  // número branco sobre o verde claro da matriz bairro × categoria
+  /^color-contrast button\[data-cross=/,
+]
+
+async function axe(page) {
+  await page.evaluate(readFileSync(AXE, 'utf8'))
+  return page.evaluate(async () => {
+    const r = await window.axe.run(document, { resultTypes: ['violations'] })
+    return r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical')
+      .flatMap((v) => v.nodes.map((n) => `${v.id} ${n.target.join(' ')}${v.id === 'color-contrast' ? ` [${n.any[0]?.data?.fgColor} em ${n.any[0]?.data?.bgColor}, ${n.any[0]?.data?.contrastRatio}]` : ''}`))
+  })
+}
+
+// Os primeiros 60 passos do Tab: em cada parada, algo do desenho tem de mudar em relação ao mesmo elemento sem foco.
+async function focoInvisivel(page) {
+  await page.evaluate(() => {
+    const sem = new CSSStyleSheet()
+    sem.replaceSync('*, *::before, *::after { transition: none !important }')
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sem]
+    document.activeElement?.blur()
+    window.retratoDoFoco = (e) => [e, e.parentElement, e.parentElement?.parentElement].filter(Boolean).flatMap((x) => ['', '::before', '::after'].map((p) => {
+      const c = getComputedStyle(x, p)
+      return [c.outlineStyle === 'none' ? '' : `${c.outlineWidth} ${c.outlineStyle} ${c.outlineColor}`, c.boxShadow, c.borderColor, c.borderWidth, c.backgroundColor, c.color, c.textDecorationLine].join('|')
+    })).join('¦')
+    window.paradas = []
+  })
+  for (let i = 0; i < 60; i++) {
+    await page.keyboard.press('Tab')
+    const fim = await page.evaluate(() => {
+      const e = document.activeElement
+      if (!e || e === document.body) return false
+      if (window.paradas.some((p) => p.e === e)) return true
+      window.paradas.push({ e, com: window.retratoDoFoco(e) })
+      return false
+    })
+    if (fim) break
+  }
+  return page.evaluate(() => {
+    document.activeElement?.blur()
+    const nome = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.classList[0] ? '.' + e.classList[0] : ''}`
+    return { total: window.paradas.length, sem: [...new Set(window.paradas.filter((p) => p.e.isConnected && window.retratoDoFoco(p.e) === p.com).map((p) => nome(p.e)))] }
+  })
+}
+
+const sobraNaLargura = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)
+
+async function telas({ base, contexto }) {
+  const { ctx, page } = await contexto('dono_teste')
+  for (const tela of TELAS_12) {
+    for (const tema of ['claro', 'escuro']) {
+      await abrirTela(page, base, tela)
+      if (tema === 'escuro') {
+        // Com a ficha aberta, o botão do tema está atrás do diálogo: a classe é a mesma que ele põe.
+        if (tela === 'ficha') await page.evaluate(() => document.body.classList.add('dark'))
+        else await temaEscuro(page)
+      }
+      igual(`${tela}, ${tema}: axe sem violação séria nem crítica além das do kit`, (await axe(page)).filter((v) => !DO_KIT.some((k) => k.test(v))), [])
+      const foco = await focoInvisivel(page)
+      igual(`${tela}, ${tema}: foco do teclado à mostra (${foco.total} paradas)`, [foco.total > 3, foco.sem], [true, []])
+      const texto = await page.locator('body').innerText()
+      igual(`${tela}, ${tema}: sem "undefined", "NaN" nem "null" na tela`, texto.match(/\b(undefined|NaN|null)\b/g), null)
+    }
+    for (const largura of [1320, 1366, 1920]) {
+      await page.setViewportSize({ width: largura, height: 1000 })
+      await abrirTela(page, base, tela)
+      igual(`${tela}: ${largura} sem rolagem horizontal do documento`, await sobraNaLargura(page), 0)
+    }
+    await page.setViewportSize({ width: 1440, height: 1000 })
+  }
+  await ctx.close()
+}
+
+async function teclado({ base, contexto }) {
+  const { ctx, page } = await contexto('gestao_teste')
+  await abrirTela(page, base, 'geral')
+  await ateOFoco(page, 'aside nav a[href$="#lista"]')
+  await page.keyboard.press('Enter')
+  await page.locator('tr[data-record]').first().waitFor()
+  await pronta(page)
+  igual('menu pelo teclado: abre Ocorrências', await page.locator('main header h1').textContent(), 'Central de ocorrências')
+  const filtro = '#filters select[data-filter="c"]'
+  await ateOFoco(page, filtro)
+  const antes = await page.inputValue(filtro)
+  await page.keyboard.press('ArrowDown')
+  await page.waitForFunction(([s, v]) => document.querySelector(s).value !== v, [filtro, antes])
+  await pronta(page)
+  conferir('filtro pelo teclado: o valor muda e a lista responde', await page.inputValue(filtro) !== antes)
+
+  await abrirLista(page, base)
+  await ateOFoco(page, 'tr[data-record] .opencase')
+  const abridor = () => page.evaluate(() => document.activeElement?.closest('tr')?.dataset.record ?? null)
+  const registro = await abridor()
+  await page.keyboard.press('Enter')
+  await page.locator('#sheet .case-tabs').waitFor()
+  await pronta(page)
+  conferir('a ficha abre com o foco dentro dela', await page.evaluate(() => Boolean(document.activeElement?.closest('#sheet'))))
+  await page.keyboard.press('Escape')
+  await page.locator('#sheet').waitFor({ state: 'detached' })
+  igual('Esc fecha a ficha e o foco volta à linha', await abridor(), registro)
+
+  await ateOFocoVoltando(page, '#export')
+  await page.keyboard.press('Enter')
+  await page.locator('dialog[open] #format').waitFor()
+  conferir('o diálogo abre com o foco dentro dele', await page.evaluate(() => Boolean(document.activeElement?.closest('dialog'))))
+  await page.keyboard.press('Escape')
+  await page.locator('dialog[open]').waitFor({ state: 'detached' })
+  igual('Esc fecha o diálogo e o foco volta ao botão', await page.evaluate(() => document.activeElement?.id), 'export')
+  await ctx.close()
+}
+
+// Shift+Tab até o elemento: o que está no cabeçalho fica antes do que acabou de ser usado.
+async function ateOFocoVoltando(page, seletor) {
+  for (let i = 0; i < 120; i++) {
+    if (await page.locator(seletor).evaluate((e) => e === document.activeElement)) return
+    await page.keyboard.press('Shift+Tab')
+  }
+  throw new ErroCurto(`o teclado não voltou a ${seletor}`)
+}
+
+// ===== nos limites =====
+// Com acento e do tamanho exato que o servidor aceita: nome 70, motivo 500.
+const encher = (base, n) => base.repeat(Math.ceil(n / base.length)).slice(0, n)
+const NOMES = { 'com espaços': encher('Antônia Conceição Araújo Guimarães Évora ', 70), 'sem espaço': encher('Çãéíõúâêô', 70) }
+const MOTIVOS = { 'com espaços': encher('Revisão após reclamação: não há indício de má-fé nem repetição. ', 500), 'sem espaço': encher('açãoéíõú', 500) }
+
+// O que passa da borda: o documento, uma caixa que ganhou rolagem para o lado ou um texto longo fora do pai.
+const estouros = (page, textos) => page.evaluate((textos) => {
+  const nome = (e) => `${e.tagName.toLowerCase()}${e.id ? '#' + e.id : ''}${e.classList[0] ? '.' + e.classList[0] : ''}`
+  const achados = []
+  if (document.documentElement.scrollWidth > document.documentElement.clientWidth) achados.push('documento')
+  let vistos = 0
+  const andar = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT)
+  for (let no = andar.nextNode(); no; no = andar.nextNode()) {
+    if (!textos.some((t) => no.textContent.includes(t))) continue
+    const faixa = document.createRange()
+    faixa.selectNodeContents(no)
+    const rects = [...faixa.getClientRects()]
+    if (!rects.length) continue
+    vistos++
+    const direita = Math.max(...rects.map((r) => r.right))
+    // Sobe até a primeira caixa que corta (aí está contido) ou que desenha uma borda ou um fundo.
+    for (let e = no.parentElement; e && e !== document.body; e = e.parentElement) {
+      const c = getComputedStyle(e)
+      if (c.overflowX === 'hidden' || c.overflowX === 'clip') break
+      const desenha = c.overflowX !== 'visible' || c.borderRightStyle !== 'none' || c.backgroundColor !== 'rgba(0, 0, 0, 0)' || e.tagName === 'DIALOG'
+      if (!desenha) continue
+      if (c.overflowX !== 'visible' ? e.scrollWidth > e.clientWidth + 1 : direita > e.getBoundingClientRect().right + 1) achados.push(nome(e))
+      break
+    }
+  }
+  return { vistos: vistos > 0, achados: [...new Set(achados)] }
+}, textos)
+
+// A resposta do servidor passa com os nomes e os motivos trocados pelos do limite.
+async function alongar(page, rpcs, nome, motivo) {
+  const trocar = (v, k) => Array.isArray(v) ? v.map((x) => trocar(x, k))
+    : v && typeof v === 'object' ? Object.fromEntries(Object.entries(v).map(([c, x]) => [c, trocar(x, c)]))
+      : typeof v === 'string' && v && (k === 'nome' || k === 'ator_nome') ? nome
+        : typeof v === 'string' && v && (k === 'motivo' || k === 'motivo_reversao') ? motivo : v
+  for (const r of rpcs) await page.route(`**/rpc/${r}`, async (rota) => { const resposta = await rota.fetch(); await rota.fulfill({ response: resposta, json: trocar(await resposta.json()) }) })
+}
+
+async function limites({ base, contexto }) {
+  const { ctx, page } = await contexto('dono_teste')
+  // Os campos param no limite do servidor.
+  await abrirTela(page, base, 'administradores')
+  await page.locator('#tm-new').click()
+  const pessoa = page.locator('.tm-form [name=person]')
+  await pessoa.fill('')
+  await pessoa.focus()
+  await page.keyboard.insertText(encher('É', 80))
+  igual('o campo do nome para em 70', (await pessoa.inputValue()).length, 70)
+  const recusa = await rpc(page, 'admin_equipe_salvar', { p_membro: null, p_nome: encher('É', 71), p_email: 'limite_e8@teste.local', p_perfil: 'consulta', p_matriz: null, p_versao: null, p_operacao: randomUUID() })
+  conferir('o servidor recusa o nome de 71', Boolean(recusa.erro))
+
+  const EQUIPE = ['admin_sessao', 'admin_equipe_listar', 'admin_auditoria_listar', 'admin_auditoria_item', 'admin_penalidades_listar', 'admin_penalidade_detalhe', 'admin_fila_listar', 'admin_ocorrencia_ficha', 'admin_config_historico']
+  for (const caso of Object.keys(NOMES)) {
+    const [nome, motivo] = [NOMES[caso], MOTIVOS[caso]]
+    await page.unrouteAll({ behavior: 'wait' })
+    await alongar(page, EQUIPE, nome, motivo)
+    for (const largura of [1320, 1440]) {
+      await page.setViewportSize({ width: largura, height: 1000 })
+      for (const tela of ['administradores', 'historico', 'penalidades', 'geral']) {
+        await abrirTela(page, base, tela)
+        const r = await estouros(page, [nome, motivo])
+        igual(`${tela}, ${largura}, nome e motivo no limite ${caso}: nada estoura`, r.achados, [])
+      }
+    }
+  }
+  await page.unrouteAll({ behavior: 'wait' })
+  await ctx.close()
+}
+
+// ===== os estados de cada tela =====
+const DE_LEITURA = /\/rpc\/admin_(?!sessao|registrar_acesso|fila_contagem)/
+const deNovo = (page) => page.getByRole('button', { name: /^Tentar (de novo|novamente)$/ })
+const avisos = async (page) => (await page.locator('[role=alert]:visible, [role=status]:visible, .estado-erro, .estado-offline').allInnerTexts()).filter((t) => t.trim())
+
+async function voltar(page, nome) {
+  for (let i = 0; i < 8 && await deNovo(page).count(); i++) {
+    await deNovo(page).first().click({ timeout: 2000 }).catch(() => {}) // a retomada de um bloco pode tirar o botão do outro
+    await pronta(page)
+  }
+  igual(`${nome}: "Tentar" traz a tela de volta`, [await deNovo(page).count(), await page.locator('.estado-erro, .estado-offline').count()], [0, 0])
+}
+
+async function estados({ base, contexto }) {
+  const { ctx, page } = await contexto('dono_teste')
+  for (const tela of MENU_DAS_TELAS) {
+    await page.route(DE_LEITURA, erroDoServidor)
+    await abrir(page, base, tela)
+    await pronta(page)
+    const doErro = await avisos(page)
+    igual(`${tela}, erro do servidor: a tela diz, oferece tentar de novo e não mostra o detalhe`, [doErro.length > 0, await deNovo(page).count() > 0, (await page.locator('body').innerText()).includes('detalhe interno')], [true, true, false])
+    await page.unroute(DE_LEITURA)
+    await voltar(page, `${tela}, depois do erro`)
+
+    // Rede lenta: enquanto a resposta não vem, a tela diz que está lendo, sem erro.
+    let soltar
+    const preso = new Promise((r) => { soltar = r })
+    const segurar = async (rota) => { await preso; await rota.continue() }
+    await page.route(DE_LEITURA, segurar)
+    await abrir(page, base, tela)
+    await page.waitForTimeout(700)
+    igual(`${tela}, rede lenta: sem erro enquanto espera`, await page.locator('.estado-erro, .estado-offline').count(), 0)
+    conferir(`${tela}, rede lenta: a tela diz que está lendo`, await page.locator('.estado-carregando, [aria-busy=true], [role=status]:visible').count() > 0)
+    soltar()
+    await pronta(page)
+    await page.unroute(DE_LEITURA, segurar)
+
+    // Sem internet: entra-se na tela pelo menu, com o painel já aberto em outra.
+    await abrir(page, base, tela === 'geral' ? 'lista' : 'geral')
+    await pronta(page)
+    await ctx.setOffline(true)
+    await page.evaluate((t) => { location.hash = t }, tela)
+    await page.waitForTimeout(1500)
+    conferir(`${tela}, sem internet: a tela diz e oferece tentar de novo`, (await avisos(page)).length > 0 && await deNovo(page).count() > 0)
+    await ctx.setOffline(false)
+    await voltar(page, `${tela}, a internet volta`)
+  }
+
+  const hoje = sqlDescartavel("select (now() at time zone 'America/Sao_Paulo')::date")
+  for (const tela of ['geral', 'mapa', 'estatisticas']) {
+    await abrir(page, base, `${tela}?de=${hoje}&ate=${hoje}`)
+    await pronta(page)
+    igual(`${tela}, período sem registro: sem erro nem valor quebrado`, [await page.locator('.estado-erro').count(), (await page.locator('body').innerText()).match(/\b(undefined|NaN|null|Infinity)\b/g)], [0, null])
+  }
+  for (const [tela, campo] of [['moderacao', '#qfind'], ['penalidades', '#pen-search'], ['comunidade', '#member-query']]) {
+    await abrirTela(page, base, tela)
+    await page.locator(campo).first().fill('zzz nada tem isto')
+    await page.waitForTimeout(800)
+    await pronta(page)
+    conferir(`${tela}, busca sem resultado: a tela diz`, await page.locator('#work .empty:visible, #work .estado-vazio:visible').count() > 0)
+  }
+  await ctx.close()
+}
+
+// ===== escrita =====
+async function escrita({ base, contexto }) {
+  const { ctx, page } = await contexto('dono_teste')
+  const SALVAR = '**/rpc/admin_equipe_salvar'
+  await abrirTela(page, base, 'administradores')
+  await page.locator('#tm-new').click()
+  await page.locator('.tm-form [name=person]').fill('Prova de Escrita')
+  await page.locator('.tm-form [name=email]').fill('escrita_e8@teste.local')
+  let soltar
+  const preso = new Promise((r) => { soltar = r })
+  await page.route(SALVAR, async (rota) => { await preso; await erroDoServidor(rota) })
+  await page.locator('#tm-save').click()
+  await page.waitForTimeout(600)
+  const dito = async () => [await page.locator('#toast').textContent(), await page.locator('#tm-list').innerText().then((t) => t.includes('Prova de Escrita'))]
+  igual('gravação sem resposta: nada é dito como feito', await dito(), ['', false])
+  soltar()
+  await page.locator('#tm-error').filter({ hasText: /\S/ }).waitFor()
+  igual('gravação com erro: continua sem dizer que foi, e o digitado fica', [await dito(), await page.inputValue('.tm-form [name=person]')], [['', false], 'Prova de Escrita'])
+  igual('e o banco não mudou', contarNo("select count(*) from app.admin_equipe where email = 'escrita_e8@teste.local'"), 0)
+  await ctx.close()
+}
+
+const PARTES = { vazio, falhas: falhasDeLeitura, sessao, fotos, telas, teclado, limites, estados, escrita }
 
 export const e8 = (so) => rodarPartes(contador, PARTES, so)
 
@@ -211,7 +530,7 @@ if (ehPrincipal(import.meta.url)) {
     const so = process.argv.slice(2)
     if (so.some((p) => !PARTES[p])) throw new ErroCurto(`Partes: ${Object.keys(PARTES).join(', ')}`)
     const r = await e8(so.length ? so : undefined)
-    console.log(`E8 (lista e ficha): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
+    console.log(`E8 (estados): ${r.total} conferências, ${r.falhas.length} falhas. ${JSON.stringify(r.porParte)}`)
     if (r.falhas.length) throw new ErroCurto('E8 reprovou.')
   })
 }
