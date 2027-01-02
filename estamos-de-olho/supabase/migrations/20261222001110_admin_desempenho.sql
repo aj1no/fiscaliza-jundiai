@@ -555,6 +555,9 @@ begin
     v_proto := regexp_replace(v_busca, '\D', '', 'g')::bigint;
   elsif v_busca ~ '^#.' then
     v_conta := substr(v_busca, 2);
+  elsif char_length(v_busca) > 1000 then
+    -- não cabe em nenhum campo pesquisado: o maior, o motivo, tem até 500 letras (e uma letra em minúscula nunca vira mais de duas)
+    return;
   else
     v_padrao := app.padrao_busca(v_busca);
   end if;

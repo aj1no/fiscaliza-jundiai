@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(21);
+select plan(24);
 
 -- Lote 11A: as funções reescritas para o volume dão a mesma resposta que a regra que já existia.
 select tests.em('2026-12-22 15:30-03');
@@ -95,6 +95,12 @@ select l.id, 3, (select id from tests.gente where n = 1), 'buraco', app.ponto_de
 select is(tests.achados('corrego'), 1::bigint, 'lista: acha o texto gravado com o acento separado, e não acha o relato ocultado');
 select is(tests.achados('100%'), 1::bigint, 'lista: % é texto');
 select is(tests.achados('1.0%'), 0::bigint, 'lista: o ponto não vale por qualquer letra');
+
+-- ===== a busca no histórico: o maior motivo possível tem 500 letras =====
+insert into app.admin_auditoria (acao, objeto_tipo, motivo) values ('nota', 'problema', repeat('ação, ', 83) || 'çé');
+select is((select count(*) from app.auditoria_recorte(jsonb_build_object('busca', repeat('ação, ', 83) || 'çé'))), 1::bigint, 'histórico: acha pelo motivo inteiro, de 500 letras');
+select is((select count(*) from app.auditoria_recorte(jsonb_build_object('busca', repeat('a', 1001)))), 0::bigint, 'histórico: o texto que não cabe em nenhum campo não acha nada');
+select lives_ok($$ select * from app.auditoria_recorte(jsonb_build_object('busca', repeat('a', 100000))) $$, 'histórico: um texto enorme não vira expressão');
 
 -- ===== índices e acesso =====
 select has_index('public', 'confirmacoes_resolucao', 'confirmacoes_resolucao_problema', array['problema_id', 'ciclo'], 'índice das confirmações de uma ocorrência');
