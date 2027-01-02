@@ -51,7 +51,7 @@ export function criarPortaDoPainel({ local = globalThis.location, sw = globalThi
       el.replaceChildren(aviso)
       const limite = new Promise((_, falha) => { relogio = setTimeout(() => falha(new Error('o service worker novo demorou')), LIMITE) })
       Promise.race([semWorkerAntigo(sw), limite])
-        .then(() => { if (ativo) local.replace('admin.html#geral') }, (e) => { if (ativo) falhou(e, denovo) })
+        .then(() => { if (ativo) local.replace('admin.html') }, (e) => { if (ativo) falhou(e, denovo) })
         .finally(() => clearTimeout(relogio))
     }
     tentar()

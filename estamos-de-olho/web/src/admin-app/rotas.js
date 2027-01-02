@@ -41,16 +41,17 @@ export function lerRota({ hash = '', search = '' } = {}) {
   const [caminho, busca = ''] = String(hash).replace(/^#/, '').split('?', 2)
   const historico = caminho === 'historico'
   const tela = historico ? 'administradores' : TELAS.includes(caminho) ? caminho : 'geral'
-  return { tela, historico, params: objeto(busca), consulta: objeto(search) }
+  return { tela, historico, params: objeto(busca), consulta: objeto(search), ...(caminho ? {} : { semTela: true }) }
 }
 
 // A rota lida contra as permissões: a tela sem can(tela,'r') troca para a primeira permitida (com o aviso);
 // o histórico também exige can('historico'). Sem nenhuma permitida, tela nula.
 export function decidirRota(rota, can) {
   const pode = (tela, historico) => can(tela, 'r') && (!historico || can('historico', 'r'))
-  if (pode(rota.tela, rota.historico)) return { tela: rota.tela, historico: rota.historico, destino: null, aviso: null }
+  // Sem tela no endereço (admin.html puro, a chegada por #/admin), ninguém pediu uma área: nada de "indisponível".
+  if (pode(rota.tela, rota.historico)) return { tela: rota.tela, historico: rota.historico, destino: rota.semTela ? '#' + rota.tela : null, aviso: null }
   const primeira = TELAS.find((t) => can(t, 'r')) ?? null
-  return { tela: primeira, historico: false, destino: primeira ? '#' + primeira : null, aviso: AVISO_AREA }
+  return { tela: primeira, historico: false, destino: primeira ? '#' + primeira : null, aviso: rota.semTela && primeira ? null : AVISO_AREA }
 }
 
 // O endereço da mesma tela sem o que vinha depois do ? (filtros, ficha): é de quem estava na conta.

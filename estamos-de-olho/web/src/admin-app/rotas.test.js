@@ -31,6 +31,10 @@ describe('decidirRota', () => {
     expect(d).toEqual({ tela: 'lista', historico: false, destino: '#lista', aviso: 'Área indisponível para este perfil' })
     expect(AVISO_AREA).toBe('Área indisponível para este perfil')
   })
+  it('sem tela no endereço (a chegada por #/admin): vai à primeira que a pessoa tem, sem aviso', () => {
+    expect(decidirRota(lerRota({ hash: '', search: '' }), so('lista', 'mapa'))).toEqual({ tela: 'mapa', historico: false, destino: '#mapa', aviso: null })
+    expect(decidirRota(lerRota({ hash: '', search: '' }), so('geral', 'lista'))).toEqual({ tela: 'geral', historico: false, destino: '#geral', aviso: null })
+  })
   it('administradores e histórico exigem o dono', () => {
     expect(decidirRota(lerRota({ hash: '#administradores', search: '' }), so('geral')).destino).toBe('#geral')
     expect(decidirRota(lerRota({ hash: '#historico', search: '' }), so('geral', 'administradores')).destino).toBe('#geral')

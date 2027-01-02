@@ -32,7 +32,7 @@ describe('#/admin', () => {
     novo.virar('installed'); novo.virar('activating'); await assentar()
     expect(idas()).toBe(0)
     novo.virar('activated'); await assentar()
-    expect(local.replace.mock.calls).toEqual([['admin.html#geral']])
+    expect(local.replace.mock.calls).toEqual([['admin.html']])
   })
   it('o novo já está esperando ou assumindo: espera do mesmo jeito', async () => {
     const [a, b] = [operario('installed'), operario('activating')]
@@ -63,7 +63,7 @@ describe('#/admin', () => {
   it('?antigo, guardado nos favoritos, também leva ao painel novo', async () => {
     local.hash = '#/admin?antigo'
     montar(undefined); await assentar()
-    expect(local.replace.mock.calls).toEqual([['admin.html#geral']])
+    expect(local.replace.mock.calls).toEqual([['admin.html']])
   })
   it('a atualização falha ou o novo não instala: aviso e botão, sem passar pelo service worker antigo', async () => {
     const novo = operario('installing')
