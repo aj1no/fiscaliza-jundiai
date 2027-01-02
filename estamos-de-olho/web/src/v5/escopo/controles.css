@@ -1,0 +1,318 @@
+/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/controles.css (cópia byte a byte da v5).
+   Não edite: rode `npm run v5:escopo`. Técnica: cada seletor ganha o prefixo :where(.v5), que não
+   soma especificidade, e só vale com a classe `v5` no <html> (telas da v5). :root/html recebem
+   :where(.v5) no próprio composto; .noite (tema, no <html>) vira :where(:root.v5).noite. */
+/* Componentes do mapa */
+:where(.v5) #atlas .marca strong,
+:where(.v5) #atlas h2,
+:where(.v5) dialog h2 {
+  font: 780 var(--lg)/1.08 var(--titulo);
+  letter-spacing: -0.035em;
+}
+:where(.v5) #atlas .marca small {
+  font-size: var(--md);
+  margin-top: 0;
+}
+:where(.v5) #atlas .marca img {
+  width: 56px;
+  height: 48px;
+}
+:where(.v5) #atlas .painel,
+:where(.v5) #atlas #ficha,
+:where(.v5) dialog,
+:where(.v5) #opcoes {
+  border-radius: var(--bloco);
+  padding: var(--s6);
+}
+:where(.v5) #atlas header {
+  gap: var(--passo);
+  margin-bottom: var(--s5);
+}
+:where(.v5) .ferramenta,
+:where(.v5) #gps,
+:where(.v5) .zoom,
+:where(.v5) .actions button,
+:where(.v5) .simbolo,
+:where(.v5) #ficha .simbolo,
+:where(.v5) #mensagem,
+:where(.v5) #aguarde {
+  border-radius: var(--capsula);
+}
+:where(.v5) .item:hover,
+:where(.v5) .ferramenta:hover,
+:where(.v5) .icone:hover,
+:where(.v5) .actions button:hover {
+  color: var(--floresta);
+  background: var(--menta);
+}
+:where(.v5) #atlas .icone {
+  width: 40px;
+  height: 40px;
+}
+:where(.v5) #atlas .ferramenta {
+  width: 48px;
+  height: 48px;
+}
+:where(.v5) #atlas .zoom button {
+  border-radius: 0;
+}
+:where(.v5) #atlas .zoom button:first-child {
+  border-radius: 50% 50% 0 0;
+}
+:where(.v5) #atlas .zoom button:last-child {
+  border-radius: 0 0 50% 50%;
+}
+:where(.v5) #atlas #gps {
+  background: var(--floresta);
+  color: var(--papel);
+  gap: var(--s3);
+  padding: 0 var(--s6);
+  height: 56px;
+  border: 2px solid var(--papel);
+}
+:where(.v5) #atlas #gps svg {
+  color: var(--menta);
+}
+:where(.v5) #atlas #gps:is(:hover, .ativo) {
+  background: var(--menta);
+  border-color: var(--floresta);
+  color: var(--floresta);
+}
+:where(.v5) #atlas #gps:is(:hover, .ativo) svg {
+  color: var(--floresta);
+}
+:where(.v5) #atlas .actions button:first-child,
+:where(.v5) .ferramenta[aria-expanded='true'] {
+  color: var(--floresta);
+  background: var(--menta);
+}
+:where(.v5) #atlas .actions button {
+  min-height: 44px;
+  flex-wrap: wrap;
+}
+:where(.v5) #ficha .titulo {
+  flex-wrap: wrap;
+}
+:where(.v5) #atlas #ficha h2,
+:where(.v5) .item span,
+:where(.v5) #lista h2 {
+  overflow-wrap: anywhere;
+}
+:where(.v5) #atlas #ficha h2 {
+  font-size: var(--lg);
+}
+:where(.v5) #atlas #opcoes {
+  max-height: calc(100dvh - 72px);
+  overflow: auto;
+}
+:where(.v5) #fontes,
+:where(.v5) #ficha a,
+:where(.v5) dialog a {
+  color: var(--link);
+  text-decoration: underline;
+}
+:where(.v5) #atlas footer {
+  font-size: var(--sm);
+  background: var(--fundo);
+  padding-block: 0 env(safe-area-inset-bottom);
+}
+:where(.v5) footer :is(a, button) {
+  display: inline-flex;
+  align-items: center;
+  min-height: 28px;
+  text-decoration: underline;
+}
+:where(:root.v5).noite input[type='checkbox'] {
+  accent-color: var(--menta);
+}
+:where(.v5) #atlas .item,
+:where(.v5) #atlas .actions,
+:where(.v5) #atlas .linha {
+  gap: var(--s2);
+}
+:where(.v5) #atlas .item strong,
+:where(.v5) #atlas #ficha p,
+:where(.v5) dialog p {
+  font-size: var(--md);
+}
+:where(.v5) #atlas .item {
+  padding: var(--s3) var(--s2);
+}
+:where(.v5) #atlas .item:focus-visible {
+  outline-offset: -3px;
+}
+:where(.v5) #mensagem,
+:where(.v5) #aguarde {
+  background: var(--floresta);
+  color: var(--papel);
+  border: 2px solid var(--papel);
+}
+:root:where(.v5) :is(button, a, [tabindex], input[type='checkbox']):focus-visible {
+  outline: 3px solid var(--foco);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 6px var(--papel);
+}
+:root:where(.v5) #atlas :is(.zoom button, .item, .maplibregl-canvas):focus-visible {
+  outline-offset: -4px;
+}
+:root.noite:where(.v5) #atlas .item:focus-visible {
+  outline-color: var(--menta);
+}
+:root:where(.v5) .maplibregl-canvas:focus-visible {
+  outline: 4px solid var(--foco);
+  outline-offset: -4px;
+}
+:where(.v5) #mapa:has(canvas:focus-visible)::after {
+  content: '+';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+  font: 800 var(--xl)/1 var(--leitura);
+  color: var(--floresta);
+  text-shadow: 0 0 4px var(--papel);
+}
+:root:where(.v5) :is(button, a):active {
+  opacity: 0.84;
+}
+:root:where(.v5) :is(button, a):is(:disabled, [aria-disabled='true']) {
+  cursor: not-allowed;
+  color: var(--muted);
+  background: var(--soft);
+}
+:root:where(.v5) [aria-busy='true'] {
+  cursor: progress;
+}
+:root:where(.v5) [aria-invalid='true'] {
+  border: 2px dashed currentColor;
+}
+:where(.v5) #atlas #opcoes label {
+  min-height: 44px;
+}
+@media (max-width: 1150px) {
+  :where(.v5) #atlas #ficha {
+    max-height: min(52dvh, calc(100dvh - 270px));
+  }
+}
+@media (max-width: 740px) {
+  :root:where(.v5) {
+    --gap: 12px;
+  }
+  :where(.v5) #atlas .painel,
+  :where(.v5) #atlas #ficha,
+  :where(.v5) #atlas #opcoes {
+    padding: var(--s3);
+    border-radius: var(--s5);
+  }
+  :where(.v5) #atlas .marca strong {
+    font-size: 20px;
+  }
+  :where(.v5) #atlas .marca small {
+    font-size: var(--sm);
+  }
+  :where(.v5) #atlas .marca img {
+    width: 40px;
+    height: 36px;
+    border-radius: 0;
+  }
+  :where(.v5) #atlas header {
+    margin-bottom: var(--s2);
+    gap: 0;
+  }
+  :where(.v5) #atlas #gps {
+    width: 52px;
+    height: 52px;
+    padding: 0;
+  }
+  :where(.v5) #atlas #topo {
+    top: calc(88px + env(safe-area-inset-top));
+  }
+  :where(.v5) #atlas .ferramenta {
+    width: 44px;
+    height: 44px;
+  }
+  :where(.v5) #atlas #opcoes {
+    top: calc(88px + env(safe-area-inset-top));
+    max-height: calc(100dvh - 228px);
+  }
+  :where(.v5) #atlas #ficha {
+    max-height: 40dvh;
+    bottom: calc(36px + env(safe-area-inset-bottom));
+  }
+  :where(.v5) #atlas:has(#opcoes:not([hidden])) #baixo {
+    display: none;
+  }
+  :where(.v5) #atlas footer {
+    font-size: var(--sm);
+    padding-inline: var(--passo);
+  }
+  :where(.v5) .maplibregl-ctrl-bottom-left {
+    bottom: 28px;
+  }
+}
+@media (max-width: 370px) {
+  :where(.v5) #atlas .marca img {
+    width: 32px;
+  }
+  :where(.v5) #atlas .marca strong {
+    font-size: var(--leitura-lg);
+  }
+  :where(.v5) #atlas .icone {
+    width: 36px;
+  }
+  :where(.v5) #atlas footer {
+    display: flex;
+    align-items: center;
+    justify-content: space-around;
+    left: 0;
+  }
+  :where(.v5) #atlas .actions {
+    flex-wrap: wrap;
+  }
+  :where(.v5) #atlas .actions button {
+    flex-basis: 100%;
+  }
+}
+@media (max-height: 670px) and (max-width: 740px) {
+  :where(.v5) #atlas .zoom {
+    display: none;
+  }
+  :where(.v5) #atlas .direita {
+    gap: var(--passo);
+  }
+}
+@media (max-height: 565px) {
+  :where(.v5) #atlas #topo {
+    display: flex;
+    top: var(--gap);
+  }
+  :where(.v5) #atlas .painel {
+    width: min(calc(100vw - 88px), var(--larg));
+    right: auto;
+  }
+  :where(.v5) #atlas #opcoes {
+    top: var(--gap);
+    max-height: 85dvh;
+  }
+  :where(.v5) #atlas:has(#ficha:not([hidden])) .painel {
+    display: none;
+  }
+  :where(.v5) #atlas #ficha {
+    max-height: 76dvh;
+    right: 76px;
+    width: min(var(--larg), calc(100vw - 88px));
+  }
+  :where(.v5) #atlas .zoom {
+    display: none;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.v5) *,
+  :where(.v5) *::before,
+  :where(.v5) *::after {
+    transition: none !important;
+    animation: none !important;
+    scroll-behavior: auto !important;
+  }
+}

@@ -1,0 +1,155 @@
+{
+ "relogio": "2026-12-22 15:30:00-03",
+ "vezes": 3,
+ "limite_api_ms": 8000,
+ "escritas": [
+  {
+   "nome": "Banir · autora de 2.020 publicações, 967 caem",
+   "acao_ms": 2708,
+   "acao_maior_ms": 3225,
+   "commit_ms": 3090,
+   "commit_maior_ms": 3114,
+   "travado_ms": 5767,
+   "contas": 2255,
+   "travas": 2395,
+   "mudaram": 1017,
+   "outro_esperou_ms": 4424
+  },
+  {
+   "nome": "Reverter · autora de 2.020 publicações",
+   "acao_ms": 1619,
+   "acao_maior_ms": 1627,
+   "commit_ms": 3507,
+   "commit_maior_ms": 3583,
+   "travado_ms": 5134,
+   "contas": 1751,
+   "travas": 2409,
+   "mudaram": 952
+  },
+  {
+   "nome": "Banir · 2.020 consertos caem",
+   "acao_ms": 4277,
+   "acao_maior_ms": 4630,
+   "commit_ms": 5523,
+   "commit_maior_ms": 5545,
+   "travado_ms": 9791,
+   "contas": 3794,
+   "travas": 3934,
+   "mudaram": 2020,
+   "outro_esperou_ms": 8809
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 0 com relato novo",
+   "acao_ms": 2382,
+   "acao_maior_ms": 2524,
+   "commit_ms": 5457,
+   "commit_maior_ms": 5575,
+   "travado_ms": 7839,
+   "contas": 2870,
+   "travas": 3948,
+   "mudaram": 1643
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 200 com relato novo",
+   "acao_ms": 2680,
+   "acao_maior_ms": 2726,
+   "commit_ms": 5826,
+   "commit_maior_ms": 5961,
+   "travado_ms": 8506,
+   "contas": 3035,
+   "travas": 4095,
+   "mudaram": 1470
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 950 com relato novo",
+   "acao_ms": 3802,
+   "acao_maior_ms": 7097,
+   "commit_ms": 5016,
+   "commit_maior_ms": 7361,
+   "travado_ms": 11163,
+   "contas": 3544,
+   "travas": 4533,
+   "mudaram": 823
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 2020 com relato novo",
+   "acao_ms": 5018,
+   "acao_maior_ms": 5466,
+   "commit_ms": 5808,
+   "commit_maior_ms": 5912,
+   "travado_ms": 10930,
+   "contas": 4156,
+   "travas": 5040,
+   "mudaram": 42
+  },
+  {
+   "nome": "Devolver aos moradores · autora de 2.020 publicações",
+   "acao_ms": 1761,
+   "acao_maior_ms": 1779,
+   "commit_ms": 2623,
+   "commit_maior_ms": 2902,
+   "travado_ms": 4384,
+   "contas": 1751,
+   "travas": 2413,
+   "mudaram": 952
+  },
+  {
+   "nome": "Salvar metas · os 12 emblemas",
+   "acao_ms": 17,
+   "acao_maior_ms": 18,
+   "commit_ms": 1,
+   "commit_maior_ms": 1,
+   "travado_ms": 17,
+   "contas": 0,
+   "travas": 55,
+   "mudaram": 0
+  },
+  {
+   "nome": "Conserto com 2 confirmações · até 500 ocorrências se resolvem",
+   "acao_ms": 1466,
+   "acao_maior_ms": 1491,
+   "commit_ms": 1301,
+   "commit_maior_ms": 1362,
+   "travado_ms": 2748,
+   "contas": 913,
+   "travas": 1027,
+   "mudaram": 476
+  },
+  {
+   "nome": "Conserto com 2 confirmações · até 2000 ocorrências se resolvem",
+   "acao_ms": 3699,
+   "acao_maior_ms": 3713,
+   "commit_ms": 4421,
+   "commit_maior_ms": 4490,
+   "travado_ms": 8111,
+   "contas": 3197,
+   "travas": 3311,
+   "mudaram": 1897
+  },
+  {
+   "nome": "Conserto com 2 confirmações · até 3900 ocorrências se resolvem",
+   "acao_ms": 5426,
+   "acao_maior_ms": 5903,
+   "commit_ms": 6265,
+   "commit_maior_ms": 6312,
+   "travado_ms": 11728,
+   "contas": 4571,
+   "travas": 4685,
+   "mudaram": 3014
+  }
+ ],
+ "relatos": [
+  {
+   "nome": "Relatar · em uma ocorrência aberta",
+   "vezes": 1000,
+   "p50": 5.27,
+   "p95": 7.04
+  },
+  {
+   "nome": "Relatar · pelo lugar",
+   "vezes": 1000,
+   "p50": 8.31,
+   "p95": 11.34
+  }
+ ]
+}

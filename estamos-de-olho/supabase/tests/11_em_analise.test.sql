@@ -69,16 +69,16 @@ select is((select em_analise from problemas where id = :'pb'), false, 'marca lim
 
 -- ===== obs_conta_nova_dias = 0 desliga =====
 update config set valor = 0 where chave = 'obs_conta_nova_dias';
-select tests.relatar_em(:'n1', 'arvore', 10000) as pg \gset
-select tests.relatar_em(:'n2', 'arvore', 10000);
-select tests.relatar_em(:'n3', 'arvore', 10000);
+select tests.relatar_em(:'n1', 'arvore', -12500) as pg \gset
+select tests.relatar_em(:'n2', 'arvore', -12500);
+select tests.relatar_em(:'n3', 'arvore', -12500);
 select is((select status::text from problemas where id = :'pg'), 'aberto', 'obs_conta_nova_dias = 0: publica normalmente');
 update config set valor = 7 where chave = 'obs_conta_nova_dias';
 
 -- ===== admin aprova =====
-select tests.relatar_em(:'n4', 'iluminacao', 15000) as pc \gset
-select tests.relatar_em(:'n5', 'iluminacao', 15000);
-select tests.relatar_em(:'n6', 'iluminacao', 15000);
+select tests.relatar_em(:'n4', 'iluminacao', -11500) as pc \gset
+select tests.relatar_em(:'n5', 'iluminacao', -11500);
+select tests.relatar_em(:'n6', 'iluminacao', -11500);
 select tests.como(:'adm');
 select is((select count(*)::int from admin_listar_em_analise() where problema_id = :'pc' and motivo = 'publicacao' and contribuicoes = 3),
           1, 'admin_listar_em_analise lista o problema');
@@ -88,9 +88,9 @@ select is((select em_analise from problemas where id = :'pc'), false, 'aprovar l
 select is((select count(*)::int from eventos where problema_id = :'pc' and tipo = 'publicado'), 1, 'aprovar registra publicado');
 
 -- aprovar com um relator banido antes: só limpa a marca
-select tests.relatar_em(:'n7', 'iluminacao', 20000) as pd \gset
-select tests.relatar_em(:'n8', 'iluminacao', 20000);
-select tests.relatar_em(:'n9', 'iluminacao', 20000);
+select tests.relatar_em(:'n7', 'iluminacao', -10500) as pd \gset
+select tests.relatar_em(:'n8', 'iluminacao', -10500);
+select tests.relatar_em(:'n9', 'iluminacao', -10500);
 update perfis set banido = true where id = :'n9';
 select tests.como(:'adm');
 select is(admin_decidir_analise(:'pd', true)::text, 'pendente', 'aprovar sem limiar atingido mantém pendente');
@@ -98,9 +98,9 @@ select tests.como_admin_db();
 select is((select em_analise from problemas where id = :'pd'), false, 'aprovar sem limiar atingido limpa a marca');
 
 -- ===== admin recusa =====
-select tests.relatar_em(:'n10', 'arvore', 25000) as pe \gset
-select tests.relatar_em(:'n11', 'arvore', 25000);
-select tests.relatar_em(:'n12', 'arvore', 25000);
+select tests.relatar_em(:'n10', 'arvore', -9500) as pe \gset
+select tests.relatar_em(:'n11', 'arvore', -9500);
+select tests.relatar_em(:'n12', 'arvore', -9500);
 select is((select em_analise from problemas where id = :'pe'), true, 'poda em análise');
 select tests.em('2026-12-10 15:10+00');
 select tests.como(:'adm');
@@ -118,7 +118,7 @@ select is((select em_analise from problemas where id = :'pe'), false, 'baixar o 
 -- nova contribuição de conta nova depois da recusa: recoloca em análise
 select tests.em('2026-12-10 15:20+00');
 select tests.criar_usuario('n13') as n13 \gset
-select tests.relatar_em(:'n13', 'arvore', 25000);
+select tests.relatar_em(:'n13', 'arvore', -9500);
 select is((select em_analise from problemas where id = :'pe'), true, 'nova contribuição após a recusa recoloca em análise');
 
 
@@ -151,9 +151,9 @@ select id as m26 from perfis where apelido = 'm26' \gset
 select id as m27 from perfis where apelido = 'm27' \gset
 
 -- pendente com marca 'publicacao': banir um relator derruba abaixo do limiar e limpa a marca
-select tests.relatar_em(:'m14', 'iluminacao', 30000) as ph \gset
-select tests.relatar_em(:'m15', 'iluminacao', 30000);
-select tests.relatar_em(:'m16', 'iluminacao', 30000);
+select tests.relatar_em(:'m14', 'iluminacao', -8500) as ph \gset
+select tests.relatar_em(:'m15', 'iluminacao', -8500);
+select tests.relatar_em(:'m16', 'iluminacao', -8500);
 select is((select em_analise from problemas where id = :'ph'), true, 'pendente em análise antes do ban');
 select tests.como(:'adm');
 select admin_banir(:'m16');
@@ -161,9 +161,9 @@ select tests.como_admin_db();
 select is((select em_analise from problemas where id = :'ph'), false, 'admin_banir limpa a marca de publicação ao cair abaixo do limiar');
 
 -- aberto com marca 'resolucao': banir um confirmador limpa a marca
-select tests.relatar_em(:'p1', 'iluminacao', 35000) as pi \gset
-select tests.relatar_em(:'p2', 'iluminacao', 35000);
-select tests.relatar_em(:'p3', 'iluminacao', 35000);
+select tests.relatar_em(:'p1', 'iluminacao', -7500) as pi \gset
+select tests.relatar_em(:'p2', 'iluminacao', -7500);
+select tests.relatar_em(:'p3', 'iluminacao', -7500);
 select tests.confirmar_em(:'m17', :'pi');
 select tests.confirmar_em(:'m18', :'pi');
 select tests.confirmar_em(:'m19', :'pi');
@@ -175,9 +175,9 @@ select is((select em_analise from problemas where id = :'pi'), false, 'admin_ban
 select is((select status::text from problemas where id = :'pi'), 'aberto', 'problema segue aberto');
 
 -- ===== resolução: aprovar e recusar =====
-select tests.relatar_em(:'p4', 'iluminacao', 45000) as pk \gset
-select tests.relatar_em(:'p5', 'iluminacao', 45000);
-select tests.relatar_em(:'p6', 'iluminacao', 45000);
+select tests.relatar_em(:'p4', 'iluminacao', -5500) as pk \gset
+select tests.relatar_em(:'p5', 'iluminacao', -5500);
+select tests.relatar_em(:'p6', 'iluminacao', -5500);
 select tests.confirmar_em(:'m20', :'pk');
 select tests.confirmar_em(:'m21', :'pk');
 select tests.confirmar_em(:'m22', :'pk');
@@ -186,9 +186,9 @@ select tests.como(:'adm');
 select is(admin_decidir_analise(:'pk', true)::text, 'resolvido', 'aprovar resolução resolve');
 select tests.como_admin_db();
 
-select tests.relatar_em(:'p7', 'iluminacao', 40000) as pj \gset
-select tests.relatar_em(:'p8', 'iluminacao', 40000);
-select tests.relatar_em(:'p9', 'iluminacao', 40000);
+select tests.relatar_em(:'p7', 'iluminacao', -6500) as pj \gset
+select tests.relatar_em(:'p8', 'iluminacao', -6500);
+select tests.relatar_em(:'p9', 'iluminacao', -6500);
 select tests.confirmar_em(:'m23', :'pj');
 select tests.confirmar_em(:'m24', :'pj');
 select tests.confirmar_em(:'m25', :'pj');
@@ -207,8 +207,8 @@ select is((select status::text || '/' || em_analise::text from problemas where i
           'recusado por resolução segue aberto e fora da análise');
 
 -- baixar o limiar de publicação sobre problema só de contas novas: vai para análise, não conta como mudou
-select tests.relatar_em(:'m26', 'iluminacao', 50000) as pm \gset
-select tests.relatar_em(:'m27', 'iluminacao', 50000);
+select tests.relatar_em(:'m26', 'iluminacao', -4500) as pm \gset
+select tests.relatar_em(:'m27', 'iluminacao', -4500);
 select is((select em_analise from problemas where id = :'pm'), false, 'pm abaixo do limiar: sem marca');
 select tests.como(:'adm');
 select is(admin_definir_limiar('relatos_para_publicar', 2), 0, 'baixar limiar de publicação: contagem não inclui os postos em análise');

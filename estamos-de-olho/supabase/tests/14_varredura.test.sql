@@ -19,7 +19,7 @@ begin
   for i in 1..3 loop
     v := pg_temp.rel(
       tests.criar_usuario('mk' || n || '_' || i, true, '2026-10-01 10:00+00'::timestamptz + ((n * 3 + i) || ' days')::interval),
-      n * 3000, '2026-12-01 10:00+00'::timestamptz + ((n * 3 + i) || ' hours')::interval);
+      -12500 + (n - 10) * 800, '2026-12-01 10:00+00'::timestamptz + ((n * 3 + i) || ' hours')::interval);
   end loop;
   return v;
 end $$;
@@ -80,16 +80,16 @@ select tests.criar_usuario('x', true, '2026-11-20 10:00+00') as x \gset
 select tests.criar_usuario('y', true, '2026-11-21 10:00+00') as y \gset
 
 -- A e B: 3 problemas, 5 min de diferença
-select pg_temp.rel(:'a', 30000, '2026-12-10 10:00+00'); select pg_temp.rel(:'b', 30000, '2026-12-10 10:05+00');
-select pg_temp.rel(:'a', 33000, '2026-12-10 11:00+00'); select pg_temp.rel(:'b', 33000, '2026-12-10 11:05+00');
-select pg_temp.rel(:'a', 36000, '2026-12-10 12:00+00'); select pg_temp.rel(:'b', 36000, '2026-12-10 12:05+00');
+select pg_temp.rel(:'a', -12500, '2026-12-10 10:00+00'); select pg_temp.rel(:'b', -12500, '2026-12-10 10:05+00');
+select pg_temp.rel(:'a', -11700, '2026-12-10 11:00+00'); select pg_temp.rel(:'b', -11700, '2026-12-10 11:05+00');
+select pg_temp.rel(:'a', -10900, '2026-12-10 12:00+00'); select pg_temp.rel(:'b', -10900, '2026-12-10 12:05+00');
 -- C e D: só 2 problemas
-select pg_temp.rel(:'c', 39000, '2026-12-10 10:00+00'); select pg_temp.rel(:'d', 39000, '2026-12-10 10:05+00');
-select pg_temp.rel(:'c', 42000, '2026-12-10 11:00+00'); select pg_temp.rel(:'d', 42000, '2026-12-10 11:05+00');
+select pg_temp.rel(:'c', -10100, '2026-12-10 10:00+00'); select pg_temp.rel(:'d', -10100, '2026-12-10 10:05+00');
+select pg_temp.rel(:'c', -9300, '2026-12-10 11:00+00'); select pg_temp.rel(:'d', -9300, '2026-12-10 11:05+00');
 -- E e F: 3 problemas, mas 11 min em um deles
-select pg_temp.rel(:'e', 45000, '2026-12-10 10:00+00'); select pg_temp.rel(:'f', 45000, '2026-12-10 10:05+00');
-select pg_temp.rel(:'e', 48000, '2026-12-10 11:00+00'); select pg_temp.rel(:'f', 48000, '2026-12-10 11:05+00');
-select pg_temp.rel(:'e', 51000, '2026-12-10 12:00+00'); select pg_temp.rel(:'f', 51000, '2026-12-10 12:11+00');
+select pg_temp.rel(:'e', -8500, '2026-12-10 10:00+00'); select pg_temp.rel(:'f', -8500, '2026-12-10 10:05+00');
+select pg_temp.rel(:'e', -7700, '2026-12-10 11:00+00'); select pg_temp.rel(:'f', -7700, '2026-12-10 11:05+00');
+select pg_temp.rel(:'e', -6900, '2026-12-10 12:00+00'); select pg_temp.rel(:'f', -6900, '2026-12-10 12:11+00');
 -- G e H: vistos em 3 problemas abertos e contestações em 3 abertos, tudo em 5 min
 select tests.em('2026-12-10 13:00+00');
 select tests.como(:'g'); select eu_tambem_vi(:'m1'); select eu_tambem_vi(:'m2'); select eu_tambem_vi(:'m3'); select tests.como_admin_db();
@@ -102,45 +102,45 @@ select tests.confirmar_em(:'cb1', :'m4'); select tests.confirmar_em(:'cb2', :'m5
 select tests.em('2026-12-10 13:07+00');
 select tests.contestar_em(:'h', :'m4'); select tests.contestar_em(:'h', :'m5'); select tests.contestar_em(:'h', :'m6');
 -- I (banida) e J: 3 problemas juntos
-select pg_temp.rel(:'i', 54000, '2026-12-10 10:00+00'); select pg_temp.rel(:'j', 54000, '2026-12-10 10:05+00');
-select pg_temp.rel(:'i', 57000, '2026-12-10 11:00+00'); select pg_temp.rel(:'j', 57000, '2026-12-10 11:05+00');
-select pg_temp.rel(:'i', 60000, '2026-12-10 12:00+00'); select pg_temp.rel(:'j', 60000, '2026-12-10 12:05+00');
+select pg_temp.rel(:'i', -6100, '2026-12-10 10:00+00'); select pg_temp.rel(:'j', -6100, '2026-12-10 10:05+00');
+select pg_temp.rel(:'i', -5300, '2026-12-10 11:00+00'); select pg_temp.rel(:'j', -5300, '2026-12-10 11:05+00');
+select pg_temp.rel(:'i', -4500, '2026-12-10 12:00+00'); select pg_temp.rel(:'j', -4500, '2026-12-10 12:05+00');
 update perfis set banido = true where id = :'i';
 -- K e L: juntos em 3 problemas, mas a liberação é posterior
-select pg_temp.rel(:'k', 63000, '2026-12-09 10:00+00'); select pg_temp.rel(:'l', 63000, '2026-12-09 10:05+00');
-select pg_temp.rel(:'k', 66000, '2026-12-09 11:00+00'); select pg_temp.rel(:'l', 66000, '2026-12-09 11:05+00');
-select pg_temp.rel(:'k', 69000, '2026-12-09 12:00+00'); select pg_temp.rel(:'l', 69000, '2026-12-09 12:05+00');
+select pg_temp.rel(:'k', -3700, '2026-12-09 10:00+00'); select pg_temp.rel(:'l', -3700, '2026-12-09 10:05+00');
+select pg_temp.rel(:'k', -2900, '2026-12-09 11:00+00'); select pg_temp.rel(:'l', -2900, '2026-12-09 11:05+00');
+select pg_temp.rel(:'k', -2100, '2026-12-09 12:00+00'); select pg_temp.rel(:'l', -2100, '2026-12-09 12:05+00');
 update perfis set liberada_em = '2026-12-09 18:00+00' where id in (:'k', :'l');
 -- M e N: juntos em 3 problemas, mas há mais de 30 dias
-select pg_temp.rel(:'m', 72000, '2026-10-01 10:00+00'); select pg_temp.rel(:'n', 72000, '2026-10-01 10:05+00');
-select pg_temp.rel(:'m', 75000, '2026-10-01 11:00+00'); select pg_temp.rel(:'n', 75000, '2026-10-01 11:05+00');
-select pg_temp.rel(:'m', 78000, '2026-10-01 12:00+00'); select pg_temp.rel(:'n', 78000, '2026-10-01 12:05+00');
+select pg_temp.rel(:'m', -1300, '2026-10-01 10:00+00'); select pg_temp.rel(:'n', -1300, '2026-10-01 10:05+00');
+select pg_temp.rel(:'m', -500, '2026-10-01 11:00+00'); select pg_temp.rel(:'n', -500, '2026-10-01 11:05+00');
+select pg_temp.rel(:'m', 300, '2026-10-01 12:00+00'); select pg_temp.rel(:'n', 300, '2026-10-01 12:05+00');
 -- S1..S3: criadas em 8 min, mesmo problema em 6 h
-select pg_temp.rel(:'s1', 81000, '2026-12-10 08:00+00');
-select pg_temp.rel(:'s2', 81000, '2026-12-10 11:00+00');
-select pg_temp.rel(:'s3', 81000, '2026-12-10 14:00+00');
+select pg_temp.rel(:'s1', 1100, '2026-12-10 08:00+00');
+select pg_temp.rel(:'s2', 1100, '2026-12-10 11:00+00');
+select pg_temp.rel(:'s3', 1100, '2026-12-10 14:00+00');
 -- T1..T3: criadas em 12 min, mesmo problema em 6 h
-select pg_temp.rel(:'t1', 84000, '2026-12-10 08:00+00');
-select pg_temp.rel(:'t2', 84000, '2026-12-10 11:00+00');
-select pg_temp.rel(:'t3', 84000, '2026-12-10 14:00+00');
+select pg_temp.rel(:'t1', 1900, '2026-12-10 08:00+00');
+select pg_temp.rel(:'t2', 1900, '2026-12-10 11:00+00');
+select pg_temp.rel(:'t3', 1900, '2026-12-10 14:00+00');
 
 -- U1..U4: criadas em 9 min; U1..U3 contribuem em 8 h, U4 três dias antes: só U1..U3 entram
-select pg_temp.rel(:'u4', 87000, '2026-12-07 10:00+00');
-select pg_temp.rel(:'u1', 87000, '2026-12-10 08:00+00');
-select pg_temp.rel(:'u2', 87000, '2026-12-10 12:00+00');
-select pg_temp.rel(:'u3', 87000, '2026-12-10 16:00+00');
+select pg_temp.rel(:'u4', 2700, '2026-12-07 10:00+00');
+select pg_temp.rel(:'u1', 2700, '2026-12-10 08:00+00');
+select pg_temp.rel(:'u2', 2700, '2026-12-10 12:00+00');
+select pg_temp.rel(:'u3', 2700, '2026-12-10 16:00+00');
 -- V1..V3: criadas em 4 min, mas as contribuições se espalham por mais de 24 h: ninguém entra
-select pg_temp.rel(:'v1', 90000, '2026-12-08 08:00+00');
-select pg_temp.rel(:'v2', 90000, '2026-12-09 09:00+00');
-select pg_temp.rel(:'v3', 90000, '2026-12-10 10:00+00');
+select pg_temp.rel(:'v1', 3500, '2026-12-08 08:00+00');
+select pg_temp.rel(:'v2', 3500, '2026-12-09 09:00+00');
+select pg_temp.rel(:'v3', 3500, '2026-12-10 10:00+00');
 -- W1..W3: criadas com exatamente 10 min de diferença: entram (limite inclusivo)
-select pg_temp.rel(:'w1', 93000, '2026-12-10 08:00+00');
-select pg_temp.rel(:'w2', 93000, '2026-12-10 09:00+00');
-select pg_temp.rel(:'w3', 93000, '2026-12-10 10:00+00');
+select pg_temp.rel(:'w1', 4300, '2026-12-10 08:00+00');
+select pg_temp.rel(:'w2', 4300, '2026-12-10 09:00+00');
+select pg_temp.rel(:'w3', 4300, '2026-12-10 10:00+00');
 -- X e Y: 3 problemas, exatamente 10 min de diferença em cada: não entram (limite estrito)
-select pg_temp.rel(:'x', 96000, '2026-12-10 10:00+00'); select pg_temp.rel(:'y', 96000, '2026-12-10 10:10+00');
-select pg_temp.rel(:'x', 99000, '2026-12-10 11:00+00'); select pg_temp.rel(:'y', 99000, '2026-12-10 11:10+00');
-select pg_temp.rel(:'x', 102000, '2026-12-10 12:00+00'); select pg_temp.rel(:'y', 102000, '2026-12-10 12:10+00');
+select pg_temp.rel(:'x', 5100, '2026-12-10 10:00+00'); select pg_temp.rel(:'y', 5100, '2026-12-10 10:10+00');
+select pg_temp.rel(:'x', 5900, '2026-12-10 11:00+00'); select pg_temp.rel(:'y', 5900, '2026-12-10 11:10+00');
+select pg_temp.rel(:'x', 6700, '2026-12-10 12:00+00'); select pg_temp.rel(:'y', 6700, '2026-12-10 12:10+00');
 
 select tests.em('2026-12-11 12:00+00');
 select is(app.varrer_suspeitas(), 11, 'primeira varredura põe 11 contas em observação');

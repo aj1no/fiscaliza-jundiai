@@ -1,0 +1,209 @@
+/* Rodapé da abertura e página institucional. */
+#capa .rodape,
+#projeto,
+.retorno {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+#capa .rodape {
+  padding-block: var(--s5) var(--s8);
+  margin-top: var(--s5);
+  border-top: 1px solid var(--floresta);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+#projeto,
+.retorno {
+  font-weight: 800;
+  min-height: 44px;
+  gap: var(--s2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+#projeto {
+  background: var(--floresta);
+  color: var(--papel);
+  border-radius: var(--capsula);
+  padding: var(--s3) var(--s5);
+}
+#projeto:hover {
+  background: var(--preto);
+}
+#projeto svg {
+  color: var(--menta);
+  height: var(--s5);
+  width: var(--s5);
+}
+.retorno svg {
+  transform: rotate(180deg);
+  width: var(--s4);
+}
+.retorno:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--passo);
+}
+#pagina-projeto {
+  color: var(--floresta);
+  background: var(--papel);
+  color-scheme: light;
+  min-height: 100dvh;
+}
+#pagina-projeto :is(h1, h2, h3) {
+  font-family: var(--titulo);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+#pagina-projeto .largura {
+  max-width: 1220px;
+}
+#pagina-projeto h2 {
+  font-size: clamp(36px, 4vw, 60px);
+  line-height: 1;
+}
+#pagina-projeto h3 {
+  font-size: var(--lg);
+  margin-block: var(--s4) var(--s2);
+}
+#pagina-projeto p {
+  color: inherit;
+  font-size: var(--campo);
+  line-height: 1.55;
+  font-weight: 540;
+  max-width: 51ch;
+  text-wrap: pretty;
+}
+#pagina-projeto p + p {
+  margin-top: var(--s4);
+}
+.historia,
+.transparencia {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s12);
+}
+.historia {
+  align-items: center;
+  padding-block: var(--s8) clamp(48px, 6vw, 96px);
+}
+#titulo-projeto {
+  font-size: clamp(72px, 8vw, 116px);
+  line-height: 0.84;
+  letter-spacing: -0.05em;
+  margin: 0 0 var(--s8);
+}
+#titulo-projeto span {
+  position: relative;
+  isolation: isolate;
+}
+#titulo-projeto span:after {
+  content: '';
+  background: var(--menta);
+  inset: auto 0 16% -1%;
+  height: 17%;
+  position: absolute;
+  transform: rotate(-2deg);
+  border-radius: 50% 12% 47% 9%;
+  z-index: -1;
+}
+#pagina-projeto .historia p {
+  font-size: var(--leitura-lg);
+}
+.parceria {
+  width: 100%;
+  height: auto;
+}
+.etapas {
+  background: var(--menta);
+  padding-block: clamp(40px, 5vw, 76px);
+}
+.etapas ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s12);
+  margin: var(--s10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.etapas li > span {
+  display: grid;
+  place-items: center;
+  background: var(--floresta);
+  color: var(--menta);
+  width: var(--s12);
+  height: var(--s12);
+  border-radius: 50%;
+}
+.etapas svg {
+  height: var(--s6);
+  width: var(--s6);
+}
+.transparencia {
+  padding-block: clamp(48px, 6vw, 96px);
+}
+.transparencia .pilula {
+  margin-top: var(--s6);
+}
+@media (max-width: 780px) {
+  #capa .rodape {
+    margin-top: 0;
+  }
+  #pagina-projeto .cabecalho {
+    grid-template-columns: 1fr auto;
+  }
+  .retorno {
+    font-size: var(--sm);
+    gap: var(--passo);
+  }
+  .historia,
+  .transparencia,
+  .etapas ol {
+    grid-template-columns: 1fr;
+    gap: var(--s6);
+  }
+  #pagina-projeto :is(.historia, .transparencia, .etapas .largura) {
+    width: min(88%, 520px);
+  }
+  #pagina-projeto .historia p {
+    font-size: var(--campo);
+  }
+  #titulo-projeto {
+    font-size: clamp(64px, 16vw, 92px);
+    margin-bottom: var(--s6);
+  }
+  .parceria {
+    margin: auto;
+    width: min(90%, 360px);
+  }
+  .etapas h3 {
+    display: inline-block;
+  }
+  .etapas li > span {
+    display: inline-grid;
+    margin-right: var(--s3);
+    width: 40px;
+    height: 40px;
+    vertical-align: middle;
+  }
+  .etapas ol {
+    margin-top: var(--s6);
+  }
+  #pagina-projeto .etapas h3 {
+    margin: 0;
+    vertical-align: middle;
+  }
+  .etapas p {
+    margin-top: var(--s3);
+  }
+}
+@media (max-width: 365px) {
+  #pagina-projeto .cabecalho {
+    column-gap: var(--passo);
+  }
+  #pagina-projeto .assinatura {
+    font-size: var(--md);
+  }
+  #pagina-projeto .etapas h3 {
+    font-size: 21px;
+  }
+}

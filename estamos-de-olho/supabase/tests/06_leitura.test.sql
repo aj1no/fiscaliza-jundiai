@@ -20,22 +20,24 @@ select tests.criar_usuario('c') as c \gset
 select tests.criar_usuario('d') as d \gset
 select tests.criar_usuario('e') as e \gset
 
+-- fotos de a no bucket (caminho opaco <uuid>.jpg; relatar exige o arquivo e o dono)
+insert into storage.objects (bucket_id, name, owner_id) values ('fotos', 'aaaaaaaa-0000-0000-0000-000000000001.jpg', :'a'), ('fotos', 'aaaaaaaa-0000-0000-0000-000000000002.jpg', :'a');
 -- pendente p: relatado por a no ponto 0, com descrição e foto
 select tests.como(:'a');
-select relatar('buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), 'buraco fundo', :'a' || '/aaaaaaaa-0000-0000-0000-000000000001.jpg') as p \gset
+select relatar('buraco', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), 'buraco fundo', 'aaaaaaaa-0000-0000-0000-000000000001.jpg', p_precisao_m => 12) as p \gset
 -- aberto o: mato_alto a 5 km, relatado por a, b, c
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'mato na praça', :'a' || '/aaaaaaaa-0000-0000-0000-000000000002.jpg') as o \gset
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'mato na praça', 'aaaaaaaa-0000-0000-0000-000000000002.jpg', p_precisao_m => 12) as o \gset
 select tests.como(:'b');
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ofensivo');
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ofensivo', p_precisao_m => 12);
 select tests.como(:'c');
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'muito alto');
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'muito alto', p_precisao_m => 12);
 select tests.como_admin_db();
 update relatos set oculto = true where problema_id = :'o' and usuario_id = :'b';
 -- resolvido r (iluminação a 10 km) e expirado x (lixo a 15 km)
-select tests.relatar_em(u, 'iluminacao', 10000) from (values (:'a'::uuid), (:'b'::uuid), (:'c'::uuid)) us(u);
+select tests.relatar_em(u, 'iluminacao', -12500) from (values (:'a'::uuid), (:'b'::uuid), (:'c'::uuid)) us(u);
 select id as r from problemas where categoria = 'iluminacao' \gset
 select tests.confirmar_em(u, :'r') from (values (:'a'::uuid), (:'b'::uuid), (:'c'::uuid)) us(u);
-select tests.relatar_em(:'a', 'lixo_entulho', 15000) as x \gset
+select tests.relatar_em(:'a', 'lixo_entulho', -11500) as x \gset
 update problemas set status = 'expirado' where id = :'x';
 select is((select status::text from problemas where id=:'p') || (select status::text from problemas where id=:'o')
           || (select status::text from problemas where id=:'r') || (select status::text from problemas where id=:'x'),
@@ -144,7 +146,7 @@ select is((select e->>'apelido' from jsonb_array_elements(detalhe_problema(:'o')
 select is((select e->>'apelido' from jsonb_array_elements(detalhe_problema(:'o')->'descricoes') e where e->>'texto' = 'mato na praça'), 'a');
 select is(detalhe_problema(:'o')->'fotos',
           jsonb_build_array(jsonb_build_object('relato_id', :'rel_a_o'::uuid,
-                                               'path', :'a' || '/aaaaaaaa-0000-0000-0000-000000000002.jpg')),
+                                               'path', 'aaaaaaaa-0000-0000-0000-000000000002.jpg')),
           'fotos do aberto: {relato_id, path}');
 select is((detalhe_problema(:'o'))->>'relatores_total', '3');
 select is((detalhe_problema(:'o'))->>'ja_relatei_ciclo', 'false', 'anon: não relatou');
@@ -183,7 +185,7 @@ select is(((detalhe_problema(:'o'))->>'visto_ultimo')::timestamptz, '2026-03-02 
 -- limite diário: e vê 20 problemas abertos; o 21º falha
 select tests.como_admin_db();
 insert into problemas (categoria, ponto, status)
-select 'outros', ST_SetSRID(ST_MakePoint(tests.lng(), tests.lat(20000 + i * 100)),4326)::geography, 'aberto'
+select 'outros', ST_SetSRID(ST_MakePoint(tests.lng(), tests.lat(-10500 + i * 100)),4326)::geography, 'aberto'
   from generate_series(1, 21) i;
 select array_agg(id order by id) filter (where n <= 20) as vinte, (array_agg(id order by id))[21] as ultimo
   from (select id, row_number() over (order by id) n from problemas where categoria = 'outros') t \gset

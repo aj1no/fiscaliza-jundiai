@@ -46,7 +46,7 @@ describe('recuperacao de senha', () => {
     guardaDeRota('#/mapa')
     expect(emRecuperacaoDeSenha()).toBe(false)
     // sem o modo, a regra normal volta a valer (anonimo + rota protegida)
-    expect(guardaDeRota('#/relatar')).toBe('#/entrar')
+    expect(guardaDeRota('#/relatar')).toBe('#/eu')
   })
 
   it('cancelar (encerrarRecuperacao) desliga o modo', () => {

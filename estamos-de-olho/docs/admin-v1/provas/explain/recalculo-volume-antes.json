@@ -1,0 +1,18 @@
+{
+ "linhas": [
+  {
+   "nome": "Recálculo das metas · metas maiores",
+   "contas": 12000,
+   "lotes": 183,
+   "total_ms": 185724,
+   "maior_lote_ms": 1075
+  },
+  {
+   "nome": "Recálculo das metas · de volta às de antes",
+   "contas": 12000,
+   "lotes": 202,
+   "total_ms": 204961,
+   "maior_lote_ms": 1057
+  }
+ ]
+}

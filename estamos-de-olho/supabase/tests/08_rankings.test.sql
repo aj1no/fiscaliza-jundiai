@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(38);
+select plan(31);
 
 update config set valor = 3 where chave = 'relatos_para_publicar';
 update config set valor = 20 where chave = 'verificado_relatos';
@@ -61,21 +61,9 @@ select tests.criar_usuario('terc') as u3 \gset
 select tests.relatar_em(:'u1', 'lixo_entulho', 5000);
 select tests.relatar_em(:'u2', 'lixo_entulho', 5000);
 select tests.relatar_em(:'u3', 'lixo_entulho', 5000);
-select is((select pontos_total from ranking_cidadaos where id = :'u1'), 15, 'pioneiro: 15 pontos');
-select is((select pontos_mes from ranking_cidadaos where id = :'u1'), 15, 'pontos do mês');
-select is((select pontos from perfil_publico where id = :'u1'), 15, 'perfil: pontos');
-select tests.em('2027-01-05 15:00+00');
-select is((select pontos_mes from ranking_cidadaos where id = :'u1'), 0, 'mês seguinte: pontos_mes 0');
-select is((select pontos_total from ranking_cidadaos where id = :'u1'), 15, 'mês seguinte: total 15');
-select tests.em('2026-12-10 15:00+00');
+select hasnt_column('public', 'perfil_publico', 'pontos', 'perfil público não expõe pontos');
+select hasnt_view('public', 'ranking_cidadaos', 'ranking de pessoas não existe mais');
 
--- mês em horário de SP: 2026-12-01 02:00Z ainda é 30/11 em SP
-select tests.criar_usuario('fuso') as uf \gset
-select tests.lancar(:'uf', 'relato', 1, 7, '2026-12-01 02:00+00');
-select tests.criar_usuario('fuso2') as uf2 \gset
-select tests.lancar(:'uf2', 'relato', 1, 7, '2026-12-01 04:00+00');
-select is((select pontos_mes from ranking_cidadaos where id = :'uf'), 0, 'fuso: 30/11 em SP fica fora do mês');
-select is((select pontos_mes from ranking_cidadaos where id = :'uf2'), 7, 'fuso: 01/12 em SP entra no mês');
 
 -- ===== verificado =====
 select tests.criar_usuario('v29', true, '2026-11-11 15:00+00') as v29 \gset
@@ -87,24 +75,25 @@ select tests.lancar(:'vp', 'relato', 19);
 select is((select verificado from perfil_publico where id = :'v29'), false, '20 relatos, conta de 29 dias: não');
 select is((select verificado from perfil_publico where id = :'v30'), true, '20 relatos, conta de 30 dias: sim');
 select is((select verificado from perfil_publico where id = :'vp'), false, '19 relatos: não');
-select is((select verificado from ranking_cidadaos where id = :'v30'), true, 'ranking: verificado');
 
 -- ===== selos =====
+-- Desde a Tarefa 6 da v5 final, selo = emblema com nível >= 1 (metas de app.metas_especialidades):
+-- caçador 3 buracos, fiscal 5 no mesmo bairro, confirmador 3 problemas confirmados.
 select tests.criar_usuario('s10') as s10 \gset
-select tests.criar_usuario('s9') as s9 \gset
+select tests.criar_usuario('s2') as s2 \gset
 select tests.lancar(:'s10', 'relato', 10);
-select tests.lancar(:'s9', 'relato', 9);
+select tests.lancar(:'s2', 'relato', 2);
 select ok((select selos from perfil_publico where id = :'s10') @> array['cacador_buracos', 'fiscal_do_bairro', 'primeiro_relato'], '10 buracos: caçador, fiscal, primeiro relato');
-select ok(not (select selos from perfil_publico where id = :'s9') @> array['cacador_buracos'] and not (select selos from perfil_publico where id = :'s9') @> array['fiscal_do_bairro'], '9: sem caçador nem fiscal');
+select ok(not (select selos from perfil_publico where id = :'s2') @> array['cacador_buracos'] and not (select selos from perfil_publico where id = :'s2') @> array['fiscal_do_bairro'], '2: sem caçador nem fiscal');
 
-select tests.criar_usuario('conf10') as c10 \gset
-select tests.criar_usuario('conf10e') as c10e \gset
-select tests.lancar(:'c10', 'confirmacao', 10, 3);
-select tests.lancar(:'c10e', 'confirmacao', 10, 3);
+select tests.criar_usuario('conf3') as c3 \gset
+select tests.criar_usuario('conf3e') as c3e \gset
+select tests.lancar(:'c3', 'confirmacao', 3, 3);
+select tests.lancar(:'c3e', 'confirmacao', 3, 3);
 insert into pontos_lancamentos (usuario_id, problema_id, ciclo, tipo, pontos)
-select :'c10e', id, 1, 'estorno_confirmacao', -3 from tests.pool where n = 1;
-select ok((select selos from perfil_publico where id = :'c10') @> array['confirmador'], '10 confirmações: confirmador');
-select ok(not (select selos from perfil_publico where id = :'c10e') @> array['confirmador'], '10 confirmações e 1 estorno: sem selo');
+select :'c3e', id, 1, 'estorno_confirmacao', -3 from tests.pool where n = 1;
+select ok((select selos from perfil_publico where id = :'c3') @> array['confirmador'], '3 confirmações: confirmador');
+select ok(not (select selos from perfil_publico where id = :'c3e') @> array['confirmador'], '3 confirmações e 1 estorno: sem selo');
 
 -- ===== banido e excluído =====
 select tests.criar_usuario('banido1') as bn \gset
@@ -113,12 +102,8 @@ select tests.lancar(:'bn', 'relato', 2);
 select tests.lancar(:'ex', 'relato', 2);
 update perfis set banido = true where id = :'bn';
 update perfis set excluido = true where id = :'ex';
-select is((select count(*)::int from ranking_cidadaos where id in (:'bn', :'ex')), 0, 'banido e excluído fora do ranking');
 select is((select count(*)::int from perfil_publico where id in (:'bn', :'ex')), 0, 'banido e excluído sem perfil público');
 select is((select count(*)::int from app.selos_usuario where usuario_id = :'bn'), 0, 'banido sem selos');
-select tests.criar_usuario(null) as semapelido \gset
-select tests.lancar(:'semapelido', 'relato', 1);
-select is((select count(*)::int from ranking_cidadaos where id = :'semapelido'), 0, 'sem apelido fora do ranking');
 
 -- ===== privacidade e permissões =====
 select is((select count(*)::int from information_schema.columns
@@ -130,11 +115,13 @@ select throws_ok($$select * from app.selos_usuario$$, '42501', null, 'anon não 
 select tests.como_admin_db();
 
 -- ===== storage =====
-select ok(exists(select 1 from storage.buckets where id = 'fotos' and public and file_size_limit = 2097152
-                  and allowed_mime_types = '{image/jpeg}'), 'bucket fotos público, 2 MB, jpeg');
+select ok(exists(select 1 from storage.buckets where id = 'fotos' and not public and file_size_limit = 2097152
+                  and allowed_mime_types = '{image/jpeg}'), 'bucket fotos privado, 2 MB, jpeg');
 select tests.como(:'u1');
-select lives_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, :'u1' || '/a.jpg', :'u1'),
-                'upload na própria pasta');
+select lives_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, gen_random_uuid()::text || '.jpg', :'u1'),
+                'upload com caminho opaco <uuid>.jpg');
+select throws_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, :'u1' || '/' || gen_random_uuid()::text || '.jpg', :'u1'),
+                 '42501', null, 'upload na própria pasta (formato antigo): negado');
 select throws_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('fotos', %L, %L)$$, :'u2' || '/a.jpg', :'u1'),
                  '42501', null, 'upload na pasta de outro: negado');
 select throws_ok(format($$insert into storage.objects (bucket_id, name, owner_id) values ('outro', %L, %L)$$, :'u1' || '/a.jpg', :'u1'),

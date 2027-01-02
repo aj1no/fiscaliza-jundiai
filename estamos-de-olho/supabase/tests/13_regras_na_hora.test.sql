@@ -10,7 +10,7 @@ create function pg_temp.mk(n int) returns uuid language plpgsql as $$
 declare v uuid;
 begin
   for i in 1..3 loop
-    v := tests.relatar_em(tests.criar_usuario('mk' || n || '_' || i), 'buraco', n * 3000);
+    v := tests.relatar_em(tests.criar_usuario('mk' || n || '_' || i), 'buraco', n * 1000);
   end loop;
   return v;
 end $$;
@@ -52,12 +52,12 @@ select tests.criar_usuario('y5') as y5 \gset
 select tests.criar_usuario('y6') as y6 \gset
 
 -- pendentes com 2 relatores (3º relato publica): A, B e C
-select tests.relatar_em(:'y1', 'buraco', 46000) as pa \gset
-select tests.relatar_em(:'y2', 'buraco', 46000);
-select tests.relatar_em(:'y3', 'buraco', 50000) as pb \gset
-select tests.relatar_em(:'y4', 'buraco', 50000);
-select tests.relatar_em(:'y5', 'buraco', 54000) as pc \gset
-select tests.relatar_em(:'y6', 'buraco', 54000);
+select tests.relatar_em(:'y1', 'buraco', -10500) as pa \gset
+select tests.relatar_em(:'y2', 'buraco', -10500);
+select tests.relatar_em(:'y3', 'buraco', -9500) as pb \gset
+select tests.relatar_em(:'y4', 'buraco', -9500);
+select tests.relatar_em(:'y5', 'buraco', -8500) as pc \gset
+select tests.relatar_em(:'y6', 'buraco', -8500);
 
 -- ===== rajada: 4 ações em 3 min não entram; a 5ª em 2 min 59 s entra =====
 select tests.em('2026-12-11 15:00:00+00');
@@ -93,8 +93,8 @@ select is((select em_observacao from perfis where id = :'u2'), false, 'rajada: 5
 -- ===== mistura de tipos: 2 relatos + 2 vistos + 1 contestação em 3 min =====
 select tests.em('2026-12-11 17:00:00+00');
 select tests.confirmar_em(:'x1', :'p6');
-select tests.relatar_em(:'u3', 'buraco', 40000);
-select tests.relatar_em(:'u3', 'buraco', 43000);
+select tests.relatar_em(:'u3', 'buraco', -12500);
+select tests.relatar_em(:'u3', 'buraco', -11500);
 select pg_temp.visto(:'u3', :'p1');
 select pg_temp.visto(:'u3', :'p2');
 select is((select em_observacao from perfis where id = :'u3'), false, 'mistura: 4 ações não entram');
@@ -163,13 +163,13 @@ select is((select count(*)::int from confirmacoes_resolucao where problema_id = 
 
 -- ===== a ação que faz entrar é um relatar: só o problema travado é recalculado na hora =====
 select tests.em('2026-12-11 23:00:00+00');
-select is(tests.relatar_em(:'u8', 'buraco', 46000), :'pa'::uuid, 'relatar: 1ª ação publica A');
+select is(tests.relatar_em(:'u8', 'buraco', -10500), :'pa'::uuid, 'relatar: 1ª ação publica A');
 select tests.em('2026-12-11 23:00:30+00');
 select pg_temp.visto(:'u8', :'p1');
 select pg_temp.visto(:'u8', :'p2');
 select pg_temp.visto(:'u8', :'p3');
 select tests.em('2026-12-11 23:02:00+00');
-select is(tests.relatar_em(:'u8', 'buraco', 50000), :'pb'::uuid, 'relatar: a 5ª ação é aceita e devolve o problema');
+select is(tests.relatar_em(:'u8', 'buraco', -9500), :'pb'::uuid, 'relatar: a 5ª ação é aceita e devolve o problema');
 select is((select em_observacao from perfis where id = :'u8'), true, 'relatar: a conta entrou em observação');
 select is((select status::text from problemas where id = :'pb'), 'pendente', 'relatar: o problema travado foi recalculado na hora');
 select is((select status::text from problemas where id = :'pa'), 'aberto', 'relatar: o outro problema tocado ainda não foi recalculado');
@@ -180,7 +180,7 @@ select is((select recalculo_pendente from perfis where id = :'u8'), false, 'varr
 
 -- ===== a ação que faz entrar é um eu_tambem_vi: trava o problema e é aceita =====
 select tests.em('2026-12-11 23:30:00+00');
-select is(tests.relatar_em(:'u9', 'buraco', 54000), :'pc'::uuid, 'visto: 1ª ação publica C');
+select is(tests.relatar_em(:'u9', 'buraco', -8500), :'pc'::uuid, 'visto: 1ª ação publica C');
 select tests.em('2026-12-11 23:30:30+00');
 select pg_temp.visto(:'u9', :'p1');
 select pg_temp.visto(:'u9', :'p2');

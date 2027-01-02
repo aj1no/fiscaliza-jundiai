@@ -1,0 +1,213 @@
+/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/projeto.css (cópia byte a byte da v5).
+   Não edite: rode `npm run v5:escopo`. Técnica: cada seletor ganha o prefixo :where(.v5), que não
+   soma especificidade, e só vale com a classe `v5` no <html> (telas da v5). :root/html recebem
+   :where(.v5) no próprio composto; .noite (tema, no <html>) vira :where(:root.v5).noite. */
+/* Rodapé da abertura e página institucional. */
+:where(.v5) #capa .rodape,
+:where(.v5) #projeto,
+:where(.v5) .retorno {
+  display: flex;
+  align-items: center;
+  gap: var(--s3);
+}
+:where(.v5) #capa .rodape {
+  padding-block: var(--s5) var(--s8);
+  margin-top: var(--s5);
+  border-top: 1px solid var(--floresta);
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+:where(.v5) #projeto,
+:where(.v5) .retorno {
+  font-weight: 800;
+  min-height: 44px;
+  gap: var(--s2);
+  text-decoration: none;
+  white-space: nowrap;
+}
+:where(.v5) #projeto {
+  background: var(--floresta);
+  color: var(--papel);
+  border-radius: var(--capsula);
+  padding: var(--s3) var(--s5);
+}
+:where(.v5) #projeto:hover {
+  background: var(--preto);
+}
+:where(.v5) #projeto svg {
+  color: var(--menta);
+  height: var(--s5);
+  width: var(--s5);
+}
+:where(.v5) .retorno svg {
+  transform: rotate(180deg);
+  width: var(--s4);
+}
+:where(.v5) .retorno:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--passo);
+}
+:where(.v5) #pagina-projeto {
+  color: var(--floresta);
+  background: var(--papel);
+  color-scheme: light;
+  min-height: 100dvh;
+}
+:where(.v5) #pagina-projeto :is(h1, h2, h3) {
+  font-family: var(--titulo);
+  font-weight: 800;
+  letter-spacing: -0.04em;
+}
+:where(.v5) #pagina-projeto .largura {
+  max-width: 1220px;
+}
+:where(.v5) #pagina-projeto h2 {
+  font-size: clamp(36px, 4vw, 60px);
+  line-height: 1;
+}
+:where(.v5) #pagina-projeto h3 {
+  font-size: var(--lg);
+  margin-block: var(--s4) var(--s2);
+}
+:where(.v5) #pagina-projeto p {
+  color: inherit;
+  font-size: var(--campo);
+  line-height: 1.55;
+  font-weight: 540;
+  max-width: 51ch;
+  text-wrap: pretty;
+}
+:where(.v5) #pagina-projeto p + p {
+  margin-top: var(--s4);
+}
+:where(.v5) .historia,
+:where(.v5) .transparencia {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s12);
+}
+:where(.v5) .historia {
+  align-items: center;
+  padding-block: var(--s8) clamp(48px, 6vw, 96px);
+}
+:where(.v5) #titulo-projeto {
+  font-size: clamp(72px, 8vw, 116px);
+  line-height: 0.84;
+  letter-spacing: -0.05em;
+  margin: 0 0 var(--s8);
+}
+:where(.v5) #titulo-projeto span {
+  position: relative;
+  isolation: isolate;
+}
+:where(.v5) #titulo-projeto span:after {
+  content: '';
+  background: var(--menta);
+  inset: auto 0 16% -1%;
+  height: 17%;
+  position: absolute;
+  transform: rotate(-2deg);
+  border-radius: 50% 12% 47% 9%;
+  z-index: -1;
+}
+:where(.v5) #pagina-projeto .historia p {
+  font-size: var(--leitura-lg);
+}
+:where(.v5) .parceria {
+  width: 100%;
+  height: auto;
+}
+:where(.v5) .etapas {
+  background: var(--menta);
+  padding-block: clamp(40px, 5vw, 76px);
+}
+:where(.v5) .etapas ol {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--s12);
+  margin: var(--s10) 0 0;
+  padding: 0;
+  list-style: none;
+}
+:where(.v5) .etapas li > span {
+  display: grid;
+  place-items: center;
+  background: var(--floresta);
+  color: var(--menta);
+  width: var(--s12);
+  height: var(--s12);
+  border-radius: 50%;
+}
+:where(.v5) .etapas svg {
+  height: var(--s6);
+  width: var(--s6);
+}
+:where(.v5) .transparencia {
+  padding-block: clamp(48px, 6vw, 96px);
+}
+:where(.v5) .transparencia .pilula {
+  margin-top: var(--s6);
+}
+@media (max-width: 780px) {
+  :where(.v5) #capa .rodape {
+    margin-top: 0;
+  }
+  :where(.v5) #pagina-projeto .cabecalho {
+    grid-template-columns: 1fr auto;
+  }
+  :where(.v5) .retorno {
+    font-size: var(--sm);
+    gap: var(--passo);
+  }
+  :where(.v5) .historia,
+  :where(.v5) .transparencia,
+  :where(.v5) .etapas ol {
+    grid-template-columns: 1fr;
+    gap: var(--s6);
+  }
+  :where(.v5) #pagina-projeto :is(.historia, .transparencia, .etapas .largura) {
+    width: min(88%, 520px);
+  }
+  :where(.v5) #pagina-projeto .historia p {
+    font-size: var(--campo);
+  }
+  :where(.v5) #titulo-projeto {
+    font-size: clamp(64px, 16vw, 92px);
+    margin-bottom: var(--s6);
+  }
+  :where(.v5) .parceria {
+    margin: auto;
+    width: min(90%, 360px);
+  }
+  :where(.v5) .etapas h3 {
+    display: inline-block;
+  }
+  :where(.v5) .etapas li > span {
+    display: inline-grid;
+    margin-right: var(--s3);
+    width: 40px;
+    height: 40px;
+    vertical-align: middle;
+  }
+  :where(.v5) .etapas ol {
+    margin-top: var(--s6);
+  }
+  :where(.v5) #pagina-projeto .etapas h3 {
+    margin: 0;
+    vertical-align: middle;
+  }
+  :where(.v5) .etapas p {
+    margin-top: var(--s3);
+  }
+}
+@media (max-width: 365px) {
+  :where(.v5) #pagina-projeto .cabecalho {
+    column-gap: var(--passo);
+  }
+  :where(.v5) #pagina-projeto .assinatura {
+    font-size: var(--md);
+  }
+  :where(.v5) #pagina-projeto .etapas h3 {
+    font-size: 21px;
+  }
+}

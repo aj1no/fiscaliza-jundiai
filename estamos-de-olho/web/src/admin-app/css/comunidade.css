@@ -1,0 +1,77 @@
+/* Tela F · Comunidade e perfil: comunidade.css do kit, sem o que painel.css já tem e com as fotos de verdade. */
+.member-stats .metric>span{font-size:13px}
+.member-stats .metric strong{margin:9px 0 3px}
+.member-name,.medals,.member-kinds,.best-badges,.member-pen,.badge-book article{display:flex;align-items:center;gap:12px}
+.member-name{text-align:left;font-size:14px}
+.member-avatar{display:grid;place-items:center;border-radius:50%;width:42px;height:42px;background:#bbf6cf;color:#005546;font:800 15px M;flex:none}
+.av1{background:#e9deff;color:#623c9c}.av2{background:#ffe4bc;color:#784611}.av3{background:#d6ecff;color:#145087}.av4{background:#ffe0de;color:#8f3428}
+.members .pill{font-size:12px}.members td{font-size:13px}
+.medals{gap:0;font-size:12px}.medals img{width:36px;height:36px;margin-right:-6px;filter:drop-shadow(0 1px 1px #07352e22)}.medals img:last-child{margin-right:7px}
+#member{padding:0;width:min(1040px,96vw);height:min(830px,94dvh);max-height:94dvh;overflow:hidden}
+#member[open]{display:flex;flex-direction:column}
+.member-top{background:var(--card);padding:24px 30px 0}
+.member-top .member-avatar{width:63px;height:63px;font-size:21px}
+.member-top h2{font-size:34px;margin-top:4px}
+.member-top .case-tabs{margin-top:10px;padding:0;gap:32px}
+#member .member-top small,#member .member-footer small,.badge-book small{color:var(--mute);font-size:12px}
+.member-top .pill{margin-left:10px;font-size:12px}
+.member-content{flex:1;overflow:auto;overscroll-behavior:contain;padding:20px 30px;scrollbar-width:thin}
+#member .member-footer{margin:0;flex:none;padding:14px 30px;border-top:1px solid var(--edge)}
+.member-metrics{display:grid;grid-template-columns:repeat(4,1fr);background:var(--mint);color:#044f44;padding:20px 0;border-radius:20px}
+.member-metrics button{display:block;text-align:left;padding:0 23px;border-left:1px solid #095c4d44;font-size:13px}
+.member-metrics button:first-child{border-left:0}
+.member-metrics strong{display:block;font:850 39px S;letter-spacing:-1px}
+.profile-grid{display:grid;grid-template-columns:1.2fr 1fr;gap:30px;margin-top:26px}
+.profile-grid h3{font-size:21px}
+.profile-grid .row>button{color:var(--line);font-size:12px}
+.member-highlights,.member-pen{padding:17px;border-radius:18px;border:1px solid var(--edge)}
+.member-highlights{background:var(--soft);border-color:transparent}
+.best-badges{align-items:start;margin-top:14px}
+.best-badges button{flex:1;flex-direction:column;gap:4px;font-size:12px}
+.best-badges img{width:72px;height:72px}
+.member-pen{width:100%;justify-content:flex-start;font-size:13px}
+.member-pen svg:last-child{margin-left:auto}
+#member progress{appearance:none;height:6px;width:100%;border:none;background:var(--edge);border-radius:12px;overflow:hidden}
+#member progress::-webkit-progress-bar{background:var(--edge)}
+#member progress::-webkit-progress-value{background:var(--line);border-radius:12px}
+.member-kinds{flex-wrap:wrap;gap:7px;margin-bottom:8px}
+.member-kinds button{padding:9px 15px;background:var(--soft);border-radius:24px;font-size:13px}
+.member-kinds [aria-pressed=true]{background:var(--ink);color:var(--card)}
+.badge-book{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}
+.badge-book article{border-radius:18px;padding:12px;border:1px solid var(--edge)}
+.badge-book img{height:70px;width:70px}
+.badge-book .locked img{filter:grayscale(1);opacity:.6}
+.badge-book h4{font-size:14px;margin:3px 0}
+.badge-book article>div{flex:1}
+#member .signal .btn{margin-right:10px}
+#member .geo-activity{height:calc(min(830px,94dvh) - 310px)}
+@media(max-width:900px){.profile-grid{grid-template-columns:1fr}.badge-book{grid-template-columns:1fr 1fr}.member-metrics button{padding:0 12px}.member-top,.member-content,#member .member-footer{padding-inline:15px}}
+@media(max-width:590px){.member-metrics,.badge-book{grid-template-columns:1fr 1fr;gap:12px}.badge-book article{flex-direction:column}.member-top .member-avatar,.member-footer small{display:none}.member-top h2{font-size:23px}.member-top .member-name{flex-wrap:wrap}}
+.member-event{display:flex;width:100%;text-align:left;align-items:center;justify-content:flex-start;gap:11px;padding:13px 4px;border-bottom:1px solid var(--edge);font-size:14px;color:var(--ink)}
+.member-event:hover,.member-event:focus-visible{background:var(--soft);text-decoration:none;border-radius:12px}
+.member-event .act-name{min-width:0;flex:1}
+.member-event small,.member-event time{font-weight:600;color:var(--mute);font-size:12px}
+.member-event time{white-space:nowrap}
+.activity-thumb,.member-event .act-icon{width:45px;height:45px;flex:none;border-radius:13px}
+.profile-grid .member-event{font-size:13px;gap:9px}
+.profile-grid .member-event small,.profile-grid .member-event time{font-size:11px}
+@media(max-width:540px){.member-event{flex-wrap:wrap}.member-event time{font-size:10px}}
+.member-pen,.manage-pen{margin-top:14px}
+/* A foto é o fundo do quadro, como no kit: um <img> por dentro tapa o anel, e o recorte dele muda a suavização das letras da lista. */
+.activity-thumb{background:var(--soft) center/cover no-repeat;box-shadow:inset 0 0 0 1px #0001}
+/* ===== o que o kit não tem ===== */
+.member-stats .metric small{min-height:0}
+/* A nota sobre as contagens, a nota da lista sem ficha e as páginas das atividades. */
+.member-note{font-size:12px;margin:10px 2px 0}
+.member-items .footcase{padding:12px 4px 0}
+div.member-event:hover{background:none}
+.member-avatar svg{width:22px;height:22px}
+#member .ficha-aviso{margin-top:10px}
+#member-title{overflow-wrap:anywhere;outline-offset:4px}
+.member-content .signal p{margin:7px 0 0;font-size:13px;color:var(--ink)}
+.member-content .signal .btn{margin-top:12px}
+.member-content[aria-busy=true]{opacity:.6}
+/* Enquanto a lista nova é lida, as linhas da anterior não respondem ao toque; as setas da página, sim. */
+#directory[aria-busy=true] .members{pointer-events:none}
+/* No celular, o fechar fica ao lado do nome, e não numa linha só dele (também no kit). */
+@media(max-width:590px){.member-top>.row{flex-wrap:nowrap;align-items:flex-start}.member-top .member-name{gap:6px}.member-top .pill{margin-left:0}.member-metrics button:nth-child(odd){border-left:0}}

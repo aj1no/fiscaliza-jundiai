@@ -1,0 +1,84 @@
+/* Cópia de referencia/painel/configuracoes.css do Kit Admin V1, sem mudança. Os acréscimos do produto estão em painel.css. */
+.settings-mode main header>.tools,.settings-mode #filters{display:none}
+.settings-mode header{gap:16px;flex-wrap:wrap}
+.cfg-actions,.cfg-bar,.cfg-tabs,#cfg-state,#settings h2,.cfg-input,.cfg-field,.cfg-list button,.cfg-banner,.cfg-level b,#cfg-prize,#cfg-answer,.cfg-diff{display:flex;align-items:center;gap:10px}
+.cfg-actions{flex-wrap:wrap}
+.cfg-bar,.cfg-field,.cfg-diff{justify-content:space-between}
+.cfg-bar{margin:26px 0 22px;flex-wrap:wrap}
+.cfg-tabs{padding:5px;background:var(--card);border:1px solid var(--edge);border-radius:30px;gap:2px}
+.cfg-tabs button{padding:12px 19px;color:var(--mute);border-radius:25px}
+.cfg-tabs button[aria-pressed=true]{background:var(--mint);color:#063e36}
+#cfg-state,#settings small,.cfg-history p,.cfg-review p{color:var(--mute);font-size:13px;line-height:1.55}
+#cfg-state button,#cfg-original{color:var(--line);font-size:13px}
+.cfg-grid{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(324px,1fr);gap:22px;align-items:start}
+.cfg-stack{display:grid;gap:20px;min-width:0}
+#settings .box{margin:0;padding:24px}
+#settings h2{font-size:26px;letter-spacing:-.8px}
+.cfg-ic{display:grid;place-items:center;background:var(--soft);color:var(--line);border-radius:14px;width:42px;height:42px;flex:none}
+.cfg-ic svg.lucide{width:22px;height:22px}
+.cfg-stack h2{margin-bottom:4px}
+.cfg-field{padding:20px 0;gap:15px}
+.cfg-field+.cfg-field,.cfg-level+.cfg-level{border-top:1px solid var(--edge)}
+.cfg-field:last-child{padding-bottom:2px}
+.cfg-field strong{font-size:15px;font-weight:800}
+#settings small{display:block;margin-top:4px}
+.cfg-input,.cfg-review input{background:var(--paper);border:1px solid var(--edge);border-radius:13px;padding:0 12px;min-height:48px;gap:5px}
+.cfg-input{color:var(--mute);font-size:13px;width:116px;flex-shrink:0}
+.cfg-input input{background:none;cursor:text;border:0;width:100%;min-width:0;color:var(--ink);font:800 18px M;padding:8px 0}
+.cfg-input:focus-within{outline:2px solid var(--line)}
+.cfg-input input:focus{outline:none}
+.cfg-input:has([aria-invalid=true]){border:2px solid #e07653}
+#settings .cfg-sim,#settings .cfg-detail{overflow:hidden;padding:0;position:sticky;top:15px}
+.cfg-top{background:#093e35;color:white;padding:23px 23px 0}
+.cfg-top .row>svg{color:#82eda6}
+#cfg-geo svg{display:block;width:calc(100% + 46px);margin:14px -23px 0;max-height:210px;background:#103f36}
+.cfg-pad{padding:22px 24px}
+#cfg-answer,#cfg-error:not(:empty){border-radius:14px;padding:13px 15px;font-weight:800}
+.cfg-ok{background:var(--soft);color:var(--line)}
+.cfg-no,#cfg-error:not(:empty){background:#ffe4d5;color:#812f19}
+#cfg-error:not(:empty){margin-bottom:18px}
+.cfg-slider{display:grid;grid-template-columns:1fr auto;align-items:center;gap:12px;font-weight:750;margin:21px 0;cursor:pointer}
+.cfg-slider output{color:var(--line);font-weight:850}
+.cfg-slider input{grid-column:1/-1;width:100%;margin:3px 0;height:6px;appearance:none;background:linear-gradient(to right,var(--line) var(--fill),var(--edge) var(--fill));border-radius:9px}
+.cfg-slider input::-webkit-slider-thumb{appearance:none;width:18px;height:18px;background:var(--line);border-radius:50%;border:3px solid var(--card);box-shadow:0 0 0 1px var(--line)}
+#settings details{border-top:1px solid var(--edge);padding:16px 0}
+#settings summary{cursor:pointer;color:var(--line);font-weight:800}
+#cfg-votes{line-height:1.6}
+.cfg-grid.cfg-badges{grid-template-columns:minmax(280px,1fr) minmax(0,2fr)}
+#settings .cfg-list{padding:14px;max-height:calc(100vh - 68px);overflow:auto}
+.cfg-list .row{padding:9px 8px 16px}
+.cfg-list .row b{padding:4px 10px;background:var(--soft);border-radius:20px}
+.cfg-list button{width:100%;padding:10px;text-align:left;justify-content:start;border-radius:16px}
+.cfg-list button:hover,.cfg-list button[aria-pressed=true],.cfg-test{background:var(--soft)}
+.cfg-list button[aria-pressed=true]{box-shadow:inset 0 0 0 1px var(--line)}
+.cfg-list svg{margin-left:auto}
+.cfg-list img,#cfg-prize img{width:50px;height:50px;object-fit:contain}
+#settings .cfg-list small{font-weight:600;margin:0;font-size:12px}
+.cfg-banner{background:#093e35;color:white;padding:24px;gap:22px}
+.cfg-banner img{width:106px;height:110px;object-fit:contain}
+#settings .cfg-banner h2{font-size:32px;color:#82eda6}
+.cfg-banner p{margin-top:8px;line-height:1.55}
+.cfg-level{display:grid;grid-template-columns:1.1fr 1fr 1fr;gap:16px;align-items:center;padding:10px 0}
+.cfg-level:nth-child(2){margin-top:12px;color:var(--mute);font-size:13px}
+.cfg-level img{width:57px;height:57px;object-fit:contain}
+.cfg-level .cfg-input{width:100%;min-width:0}
+.cfg-test{border-radius:18px;padding:20px;margin-top:19px}
+.cfg-test .cfg-slider{margin:14px 0}
+.cfg-test input{--edge:var(--card)}
+#cfg-prize{font-weight:800;color:var(--line)}
+.cfg-history p,.cfg-review p{margin:12px 0}
+.cfg-empty{text-align:center;padding:60px 14px}
+.cfg-empty svg.lucide{width:36px;height:36px;margin-bottom:18px}
+.cfg-diff{padding:13px 0;border-bottom:1px solid var(--edge)}
+.cfg-diff b{white-space:nowrap;color:var(--line)}
+.cfg-review label,.cfg-history details button{display:block;margin-top:20px}
+.cfg-review input{cursor:text}
+.cfg-history details button.btn{display:flex}
+.settings-mode dialog:has(.cfg-review){width:min(530px,94vw)}
+@media(max-width:1120px){.cfg-grid{gap:14px}#settings .cfg-stack .box,.cfg-pad{padding:18px}.cfg-field{gap:10px}.cfg-input{width:100px}.cfg-tabs button{padding:11px 13px}}
+@media(max-width:900px){.cfg-grid,.cfg-grid.cfg-badges{grid-template-columns:1fr}#settings .cfg-list{max-height:300px}.cfg-tabs{flex-wrap:wrap}.cfg-tabs button{font-size:13px;padding:10px}.cfg-banner img{width:70px;height:75px}.cfg-level{gap:7px}.cfg-level img{width:36px;height:40px}.cfg-level b{gap:4px}}
+.cfg-slider input{min-height:6px;padding:0;border:0;margin:8px 0}
+.cfg-input input{border-radius:0}
+#settings .cfg-sim:has(details[open]){position:static}
+.cfg-sim p{color:var(--mute);line-height:1.6}
+#settings .cfg-detail{position:static}

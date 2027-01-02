@@ -1,16 +1,17 @@
 {
-  "name": "Estamos de olho",
-  "short_name": "De olho",
-  "description": "Mapa colaborativo de problemas de zeladoria urbana de Jundiaí.",
+  "id": "/",
+  "name": "Juntos de Olho",
+  "short_name": "Juntos de Olho",
+  "description": "Mapa colaborativo de problemas de zeladoria urbana de Jundiaí. Uma iniciativa independente do Fiscaliza Jundiaí.",
   "lang": "pt-BR",
-  "start_url": "/#/mapa",
-  "scope": "/",
+  "start_url": "./",
+  "scope": "./",
   "display": "standalone",
-  "background_color": "#141414",
-  "theme_color": "#FFCC00",
+  "background_color": "#f9f8f4",
+  "theme_color": "#f9f8f4",
   "icons": [
-    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
-    { "src": "/icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
   ]
 }

@@ -94,7 +94,7 @@ select is((select count(*) from pontos_lancamentos where tipo='estorno_confirmac
 select tests.em('2026-04-11 15:00+00');
 select tests.como(:'c');
 select ok(:'s'::uuid in (select id from problemas_proximos('buraco', tests.lat(3000), tests.lng(), tests.lat(3000), tests.lng())), 'resolvido há 90 dias aparece nos próximos');
-select is(public.relatar('buraco', tests.lat(3000), tests.lng(), tests.lat(3000), tests.lng(), null, null, :'s'), :'s'::uuid, 'relato explícito reabre s');
+select is(public.relatar('buraco', tests.lat(3000), tests.lng(), tests.lat(3000), tests.lng(), null, null, :'s', p_precisao_m => 12), :'s'::uuid, 'relato explícito reabre s');
 select tests.como_admin_db();
 select is((select status::text from problemas where id=:'s'), 'aberto', 's reaberto em 90 dias exatos');
 
@@ -102,7 +102,7 @@ select is((select status::text from problemas where id=:'s'), 'aberto', 's reabe
 select tests.em('2026-04-15 15:00+00');
 select tests.como(:'a');
 select ok(:'r'::uuid not in (select id from problemas_proximos('buraco', tests.lat(2000), tests.lng(), tests.lat(2000), tests.lng())), 'resolvido há 94 dias some dos próximos');
-select throws_ok(format($$select public.relatar('buraco', tests.lat(2000), tests.lng(), tests.lat(2000), tests.lng(), null, null, %L)$$, :'r'),
+select throws_ok(format($$select public.relatar('buraco', tests.lat(2000), tests.lng(), tests.lat(2000), tests.lng(), null, null, %L, p_precisao_m => 12)$$, :'r'),
   'problema_incompativel', 'relato explícito em resolvido há 94 dias é recusado');
 select tests.como_admin_db();
 select tests.relatar_em(:'a','buraco',2000) as r2 \gset

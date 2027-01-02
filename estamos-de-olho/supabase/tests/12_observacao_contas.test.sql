@@ -90,12 +90,12 @@ select tests.criar_usuario('z1') as uz1 \gset
 select tests.criar_usuario('z2') as uz2 \gset
 select tests.criar_usuario('z3') as uz3 \gset
 select tests.criar_usuario('z4') as uz4 \gset
-select tests.relatar_em(:'uy', 'iluminacao', 12000) as s1 \gset
-select tests.relatar_em(:'uz1', 'iluminacao', 12000);
-select tests.relatar_em(:'uz2', 'iluminacao', 12000);
-select tests.relatar_em(:'uy', 'iluminacao', 15000) as s2 \gset
-select tests.relatar_em(:'uz3', 'iluminacao', 15000);
-select tests.relatar_em(:'uz4', 'iluminacao', 15000);
+select tests.relatar_em(:'uy', 'iluminacao', -12500) as s1 \gset
+select tests.relatar_em(:'uz1', 'iluminacao', -12500);
+select tests.relatar_em(:'uz2', 'iluminacao', -12500);
+select tests.relatar_em(:'uy', 'iluminacao', -11500) as s2 \gset
+select tests.relatar_em(:'uz3', 'iluminacao', -11500);
+select tests.relatar_em(:'uz4', 'iluminacao', -11500);
 select app.colocar_em_observacao(:'uy', 'rajada', '{}', :'s1');
 select is((select status::text from problemas where id = :'s1'), 'pendente', 'problema travado recalculado');
 select is((select status::text from problemas where id = :'s2'), 'aberto', 'outro problema ainda não recalculado');

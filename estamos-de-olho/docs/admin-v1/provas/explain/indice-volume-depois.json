@@ -1,0 +1,42 @@
+{
+ "relogio": "2026-12-22 15:30:00-03",
+ "indice": "public.confirmacoes_resolucao_problema",
+ "linhas": [
+  {
+   "nome": "Banir · 2.020 consertos caem",
+   "indice": false,
+   "vezes": [
+    {
+     "acao_ms": 26942,
+     "commit_ms": 5382
+    },
+    {
+     "acao_ms": 26385,
+     "commit_ms": 5345
+    },
+    {
+     "acao_ms": 27381,
+     "commit_ms": 5383
+    }
+   ]
+  },
+  {
+   "nome": "Banir · 2.020 consertos caem",
+   "indice": true,
+   "vezes": [
+    {
+     "acao_ms": 4378,
+     "commit_ms": 5443
+    },
+    {
+     "acao_ms": 4341,
+     "commit_ms": 5464
+    },
+    {
+     "acao_ms": 4229,
+     "commit_ms": 5865
+    }
+   ]
+  }
+ ]
+}

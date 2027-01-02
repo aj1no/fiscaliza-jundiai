@@ -74,7 +74,7 @@ select is((select count(*) from pg_constraint
           0::bigint, 'nenhuma FK de public para auth.users');
 select tests.como(:'ec');
 select throws_ok($$select definir_apelido('volta')$$, 'conta_excluida', 'excluída não define apelido');
-select throws_ok($$select relatar('mato_alto', tests.lat(0), tests.lng(), tests.lat(0), tests.lng())$$,
+select throws_ok($$select relatar('mato_alto', tests.lat(0), tests.lng(), tests.lat(0), tests.lng(), p_precisao_m => 12)$$,
                  'conta_excluida', 'excluída não relata');
 -- conta excluída vê o mapa como anon: sem pendentes
 select is((select count(*) from problemas_no_mapa() where status = 'pendente'), 0::bigint, 'excluída não vê pendentes no mapa');
@@ -101,7 +101,7 @@ select is((select count(*) from denuncias where relato_id = :'rel_ea' and usuari
 
 -- ===== ocultar relato =====
 select tests.como(:'ea');
-select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ruim') as po \gset
+select relatar('mato_alto', tests.lat(5000), tests.lng(), tests.lat(5000), tests.lng(), 'texto ruim', p_precisao_m => 12) as po \gset
 select tests.como_admin_db();
 select tests.n_relatos('mato_alto', 5000, 2);
 select id as rel_ruim from relatos where problema_id = :'po' and usuario_id = :'ea' \gset

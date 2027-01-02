@@ -56,7 +56,7 @@ select lives_ok(format($$select tests.confirmar_em(%L,%L)$$, :'r1', :'q'), 'quem
 select throws_ok(format($$select tests.confirmar_em(%L,%L)$$, :'x', gen_random_uuid()), 'nao_encontrado', 'problema inexistente');
 select throws_ok(format($$select tests.contestar_em(%L,%L)$$, :'x', gen_random_uuid()), 'nao_encontrado', 'problema inexistente (contestar)');
 select tests.como_anon();
-select throws_ok(format($$select public.confirmar_resolucao(%L, 0, 0)$$, :'q'), 'nao_autenticado', 'anon recebe nao_autenticado');
+select throws_ok(format($$select public.confirmar_resolucao(%L, 0, 0, p_precisao_m => 12)$$, :'q'), 'nao_autenticado', 'anon recebe nao_autenticado');
 select tests.como_admin_db();
 
 -- conta banida não conta para o limiar

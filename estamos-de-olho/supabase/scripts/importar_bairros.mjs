@@ -1,7 +1,8 @@
 // Gera a migration de dados dos bairros de Jundiaí a partir do OpenStreetMap (Overpass API).
 // Uso: node supabase/scripts/importar_bairros.mjs > supabase/migrations/20261210000310_bairros_dados.sql
-// Opcional: node importar_bairros.mjs arquivo.geojson  (GeoJSON oficial local, propriedade "nome"/"name"/"NOME")
-// Dados: © colaboradores do OpenStreetMap, licença ODbL (exige atribuição).
+// Com um arquivo: node importar_bairros.mjs arquivo.geojson <osm|geojundiai> > migração nova, depois da 20261222000555
+//   (GeoJSON local, propriedade "nome"/"name"/"NOME"). A fonte é obrigatória: é ela que o painel credita.
+// Os dados do OpenStreetMap são © dos colaboradores dele, licença ODbL (exige atribuição).
 import { readFileSync } from 'node:fs';
 
 const ENDPOINTS = [
@@ -10,6 +11,11 @@ const ENDPOINTS = [
   'https://overpass.private.coffee/api/interpreter',
 ];
 const UA = 'estamos-de-olho-import';
+// Como a 0555 (public.bairros.fonte). Só diz de onde o dado vem: não afirma licença nem permissão.
+const CREDITOS = {
+  osm: 'OpenStreetMap, © colaboradores do OpenStreetMap, licença ODbL (https://www.openstreetmap.org/copyright)',
+  geojundiai: 'GeoJundiaí (Prefeitura de Jundiaí)',
+};
 const log = (m) => process.stderr.write(m + '\n');
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
@@ -142,8 +148,10 @@ const q = (s) => "'" + String(s).replace(/'/g, "''") + "'";
 
 async function main() {
   let poligonos = [], pontos = [];
-  if (process.argv[2]) {
-    ({ poligonos, pontos } = lerGeoJSON(process.argv[2]));
+  const [arquivo, fonte] = process.argv.slice(2);
+  if (arquivo) {
+    if (!Object.hasOwn(CREDITOS, fonte ?? '')) throw new Error('diga a fonte do arquivo: osm ou geojundiai');
+    ({ poligonos, pontos } = lerGeoJSON(arquivo));
   } else {
     const els = await consultar();
     for (const el of els) {
@@ -166,16 +174,18 @@ async function main() {
 
   const out = [];
   out.push('-- GERADO por supabase/scripts/importar_bairros.mjs — não editar à mão.');
-  out.push('-- Fonte: OpenStreetMap, © colaboradores do OpenStreetMap, licença ODbL (https://www.openstreetmap.org/copyright).');
-  out.push('insert into public.bairros (nome, geom, centro) values');
+  out.push(`-- Fonte: ${CREDITOS[fonte ?? 'osm']}.`);
+  // A 0310 é anterior à coluna `fonte`, e a 0555 marca os bairros dela como do OpenStreetMap.
+  out.push(`insert into public.bairros (nome, geom, centro${arquivo ? ', fonte' : ''}) values`);
+  const fim = arquivo ? `, ${q(fonte)}` : '';
   const linhas = [];
   for (const p of polFinal) {
     const gj = q(JSON.stringify(p.geom));
     const g = `ST_Multi(ST_CollectionExtract(ST_MakeValid(ST_SetSRID(ST_GeomFromGeoJSON(${gj}), 4326)), 3))`;
-    linhas.push(`  (${q(p.nome)}, ${g}, ST_PointOnSurface(${g})::geography)`);
+    linhas.push(`  (${q(p.nome)}, ${g}, ST_PointOnSurface(${g})::geography${fim})`);
   }
   for (const p of ptsFinal) {
-    linhas.push(`  (${q(p.nome)}, null, ST_SetSRID(ST_MakePoint(${p.lon}, ${p.lat}), 4326)::geography)`);
+    linhas.push(`  (${q(p.nome)}, null, ST_SetSRID(ST_MakePoint(${p.lon}, ${p.lat}), 4326)::geography${fim})`);
   }
   if (!linhas.length) throw new Error("nenhum bairro obtido");
   out.push(linhas.join(',\n') + ';');

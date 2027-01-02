@@ -1,0 +1,391 @@
+/* GERADO por scripts/v5/escopo-css.mjs a partir de web/src/v5/verde.css (cópia byte a byte da v5).
+   Não edite: rode `npm run v5:escopo`. Técnica: cada seletor ganha o prefixo :where(.v5), que não
+   soma especificidade, e só vale com a classe `v5` no <html> (telas da v5). :root/html recebem
+   :where(.v5) no próprio composto; .noite (tema, no <html>) vira :where(:root.v5).noite. */
+@import '@fontsource-variable/league-spartan/index.css';
+@font-face {
+  font-family: 'BN Dime Display Regular';
+  src: local('BN Dime Display Regular'), local('BN Dime Display');
+  font-weight: 400 900;
+  font-display: swap;
+}
+:root:where(.v5) {
+  --floresta: #03594d;
+  --menta: #82eda6;
+  --papel: #f9f8f4;
+  --preto: #000;
+  --foco: #0000ee;
+  --titulo:
+    'BN Dime Display Regular', 'League Spartan Variable', Arial, sans-serif;
+  --leitura: 'Manrope Variable', Arial, sans-serif;
+  --passo: 4px;
+  --s2: 8px;
+  --s3: 12px;
+  --s4: 16px;
+  --s5: 20px;
+  --s6: 24px;
+  --s8: 32px;
+  --s10: 40px;
+  --s12: 48px;
+  --sm: 12px;
+  --md: 14px;
+  --campo: 16px;
+  --leitura-lg: 18px;
+  --lg: 25px;
+  --xl: 32px;
+  --display: clamp(100px, 9.3vw, 140px);
+  --capsula: 100px;
+  --bloco: 28px;
+  --acao: var(--menta);
+  --fundo: var(--papel);
+  --ink: var(--floresta);
+  --muted: #385e53;
+  --soft: #e5f1e7;
+  --borda: #b6cfc0;
+  --sombra: 0 4px 20px #003f3524;
+  --gap: 24px;
+  --larg: 368px;
+  --link: var(--foco);
+  --tempo: 160ms;
+}
+:root.noite:where(.v5) {
+  --fundo: #092f2a;
+  --ink: var(--papel);
+  --muted: #c4ded0;
+  --soft: #16483d;
+  --borda: #386b5f;
+  --link: var(--menta);
+  --sombra: 0 4px 20px #00191244;
+}
+:where(.v5) body {
+  font-family: var(--leitura);
+}
+:where(.v5) body.em-mapa {
+  overflow: hidden;
+}
+:where(.v5) #atlas[inert] {
+  visibility: hidden;
+}
+:where(.v5) #capa {
+  background: var(--menta);
+  color: var(--floresta);
+  color-scheme: light;
+}
+:where(.v5) .abertura {
+  background: var(--papel);
+  position: relative;
+  padding-bottom: clamp(56px, 5.4vw, 96px);
+}
+:where(.v5) .largura {
+  width: min(87.5%, 1440px);
+  margin-inline: auto;
+}
+:where(.v5) .cabecalho,
+:where(.v5) .assinatura,
+:where(.v5) .pilula,
+:where(.v5) #atalhos a {
+  display: flex;
+  align-items: center;
+}
+:where(.v5) .cabecalho {
+  gap: var(--s10);
+  padding-block: var(--s8);
+}
+:where(.v5) .assinatura {
+  gap: var(--s3);
+  font: 800 var(--lg)/1 var(--titulo);
+  letter-spacing: -0.045em;
+  margin-right: auto;
+}
+:where(.v5) .assinatura img {
+  transform: translateY(-2px);
+}
+:where(.v5) .pilula {
+  background: var(--floresta);
+  color: var(--papel);
+  border-radius: var(--capsula);
+  text-decoration: none;
+  justify-content: center;
+  gap: var(--s3);
+  font-size: var(--campo);
+  font-weight: 800;
+  width: fit-content;
+  padding: var(--s4) var(--s6);
+  min-height: 56px;
+  line-height: 1.25;
+  transition:
+    background var(--tempo),
+    transform var(--tempo);
+}
+:where(.v5) #perto {
+  color: var(--floresta);
+  background: var(--menta);
+  min-height: 48px;
+  font-size: var(--md);
+  padding: var(--s3) var(--s5);
+  gap: var(--s2);
+}
+:where(.v5) .pilula:is(:hover, :focus-visible),
+:where(.v5) #perto:hover {
+  background: var(--preto);
+  color: var(--papel);
+}
+:where(.v5) .pilula:active {
+  transform: scale(0.97);
+}
+:where(.v5) .destaque {
+  display: grid;
+  grid-template-columns: 44fr 56fr;
+  align-items: center;
+  min-height: min(69svh, 800px);
+  padding-block: var(--s6) var(--s10);
+}
+:where(.v5) .chamada {
+  padding-left: 3%;
+  z-index: 1;
+}
+:where(.v5) #nome {
+  font: 820 var(--display)/0.8 var(--titulo);
+  letter-spacing: -0.043em;
+  margin: 0 0 var(--s4) -0.035em;
+}
+:where(.v5) .pingo {
+  color: var(--floresta);
+}
+:where(.v5) #capa .lema {
+  font: 750 var(--xl)/1.2 var(--titulo);
+  color: inherit;
+  letter-spacing: -0.04em;
+  position: relative;
+  width: fit-content;
+}
+:where(.v5) .lema:after {
+  content: '';
+  position: absolute;
+  inset: auto -1% 1% -1%;
+  height: 32%;
+  background: var(--menta);
+  z-index: -1;
+  border-radius: 45% 17% 53% 19%;
+  transform: rotate(-2deg);
+}
+:where(.v5) #capa .apoio {
+  max-width: 35ch;
+  color: inherit;
+  margin-block: var(--s6) var(--s8);
+  font-size: var(--leitura-lg);
+  line-height: 1.5;
+  font-weight: 550;
+  letter-spacing: -0.02em;
+}
+:where(.v5) .abrir {
+  gap: var(--s6);
+  padding-inline: var(--s8) var(--s6);
+  min-height: 64px;
+}
+:where(.v5) .abrir svg {
+  width: var(--s6);
+  height: var(--s6);
+  color: var(--menta);
+  stroke-width: 2.5;
+}
+:where(.v5) .arte {
+  display: block;
+  width: 105%;
+  max-width: none;
+  height: auto;
+  margin-left: -3%;
+}
+:where(.v5) .onda {
+  display: block;
+  position: absolute;
+  bottom: -1px;
+  left: 0;
+  width: 100%;
+  height: clamp(48px, 5.4vw, 96px);
+  fill: var(--menta);
+  pointer-events: none;
+}
+:where(.v5) #atalhos {
+  padding-block: var(--s12) var(--s6);
+}
+:where(.v5) #atalhos h2 {
+  font: 800 clamp(40px, 4.4vw, 72px)/1 var(--titulo);
+  letter-spacing: -0.05em;
+  margin-bottom: var(--s8);
+}
+:where(.v5) #atalhos h3 {
+  font: 750 var(--lg)/1.2 var(--titulo);
+  margin-block: var(--s12) var(--s4);
+}
+:where(.v5) #tipos,
+:where(.v5) #destinos {
+  display: grid;
+  gap: var(--s3);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+:where(.v5) #atalhos a {
+  gap: var(--s4);
+  font-weight: 800;
+  min-height: 64px;
+  padding: var(--s3) var(--s6);
+  border: 2px solid var(--floresta);
+  border-radius: var(--capsula);
+  font-size: var(--campo);
+  text-decoration: none;
+}
+:where(.v5) #atalhos a svg {
+  flex: none;
+  width: var(--s6);
+  height: var(--s6);
+}
+:where(.v5) #atalhos a span {
+  flex: 1;
+  overflow-wrap: anywhere;
+}
+:where(.v5) #atalhos #destinos a {
+  border: none;
+  border-bottom: 1px solid var(--floresta);
+  padding-inline: var(--passo);
+  border-radius: 0;
+  min-height: 48px;
+  font-size: var(--md);
+}
+:where(.v5) #atalhos #destinos svg {
+  width: var(--s5);
+}
+:where(.v5) #tipos a:hover {
+  background: var(--floresta);
+  color: var(--menta);
+}
+:where(.v5) #destinos a:hover {
+  text-decoration: underline;
+  text-underline-offset: var(--passo);
+}
+:where(.v5) #atalhos a:active {
+  background: var(--papel);
+  color: var(--floresta);
+}
+:where(.v5) .rodape {
+  margin-top: 64px;
+  font-size: var(--md);
+  font-weight: 650;
+}
+@media (max-width: 1060px) {
+  :where(.v5) .largura {
+    width: 91%;
+  }
+  :where(.v5) .cabecalho {
+    gap: var(--s6);
+  }
+  :where(.v5) #nome {
+    font-size: 9.9vw;
+  }
+  :where(.v5) #capa .apoio {
+    font-size: var(--campo);
+  }
+  :where(.v5) #tipos,
+  :where(.v5) #destinos {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 780px) {
+  :where(.v5) .cabecalho {
+    gap: var(--s3);
+    padding-block: var(--s5);
+    flex-wrap: wrap;
+    justify-content: space-around;
+  }
+  :where(.v5) .assinatura {
+    font-size: 20px;
+    gap: var(--s2);
+  }
+  :where(.v5) .assinatura img {
+    width: 40px;
+    height: 36px;
+  }
+  :where(.v5) #perto {
+    font-size: var(--sm);
+    padding: var(--s3);
+    gap: var(--passo);
+    min-height: 44px;
+  }
+  :where(.v5) #perto svg {
+    width: 18px;
+    height: 18px;
+  }
+  :where(.v5) .destaque {
+    grid-template-columns: 1fr;
+    text-align: center;
+    padding-block: var(--s8) 0;
+    gap: var(--s3);
+  }
+  :where(.v5) .chamada {
+    padding: 0;
+  }
+  :where(.v5) #nome {
+    font-size: clamp(72px, 20vw, 108px);
+    letter-spacing: -0.042em;
+    margin-bottom: var(--s3);
+  }
+  :where(.v5) #capa .lema {
+    margin-inline: auto;
+    font-size: var(--lg);
+  }
+  :where(.v5) #capa .apoio {
+    margin: var(--s4) auto var(--s5);
+    max-width: min(33ch, 93%);
+    font-size: var(--md);
+  }
+  :where(.v5) .abrir {
+    min-height: 52px;
+    margin-inline: auto;
+    font-size: var(--md);
+    padding: var(--s3) var(--s5);
+  }
+  :where(.v5) .arte {
+    width: min(100%, 450px);
+    margin-inline: auto;
+  }
+  :where(.v5) #atalhos {
+    padding-block: var(--s8);
+  }
+  :where(.v5) #atalhos a {
+    font-size: var(--md);
+    gap: var(--s2);
+    padding: var(--s3) var(--s4);
+  }
+}
+@media (max-width: 780px) {
+  :where(.v5) .cabecalho {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    row-gap: var(--s2);
+    padding-bottom: 0;
+  }
+  :where(.v5) .cabecalho .assinatura {
+    white-space: nowrap;
+  }
+  :where(.v5) #tipos,
+  :where(.v5) #destinos {
+    grid-template-columns: 1fr;
+  }
+  :where(.v5) #atalhos a {
+    min-height: 52px;
+  }
+}
+@media (max-width: 365px) {
+  :where(.v5) .cabecalho {
+    gap: var(--passo);
+  }
+  :where(.v5) .assinatura {
+    font-size: var(--campo);
+    gap: var(--passo);
+  }
+  :where(.v5) .assinatura img {
+    width: 32px;
+  }
+  :where(.v5) #perto {
+    padding-inline: var(--s2);
+  }
+}

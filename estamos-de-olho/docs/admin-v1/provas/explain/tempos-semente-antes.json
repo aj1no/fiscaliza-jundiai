@@ -1,0 +1,951 @@
+{
+ "relogio": "2026-12-22 15:30:00-03",
+ "base": {
+  "ocorrencias": 12818,
+  "relatos": 12818,
+  "contas": 1864,
+  "pendencias": 150,
+  "funcoes_novas": false
+ },
+ "tempos": [
+  {
+   "nome": "Visão geral · indicadores · ano",
+   "funcao": "admin_painel_geral",
+   "p50": 108,
+   "p95": 116,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.9
+  },
+  {
+   "nome": "Visão geral · série por dia · ano",
+   "funcao": "admin_painel_serie",
+   "p50": 45,
+   "p95": 48,
+   "vezes": 20,
+   "linhas": 365,
+   "kb": 40.6
+  },
+  {
+   "nome": "Visão geral · últimas · ano",
+   "funcao": "admin_painel_ultimas",
+   "p50": 51,
+   "p95": 67,
+   "vezes": 20,
+   "linhas": 5,
+   "kb": 1.5
+  },
+  {
+   "nome": "Mapa · pontos · ano",
+   "funcao": "admin_mapa_pontos",
+   "p50": 275,
+   "p95": 350,
+   "vezes": 20,
+   "linhas": 12818,
+   "kb": 1937.8
+  },
+  {
+   "nome": "Mapa · bairros · ano",
+   "funcao": "admin_mapa_bairros",
+   "p50": 78,
+   "p95": 109,
+   "vezes": 20,
+   "linhas": 521,
+   "kb": 75.3
+  },
+  {
+   "nome": "Mapa · matriz · ano",
+   "funcao": "admin_matriz_bairro_categoria",
+   "p50": 45,
+   "p95": 56,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 3.1
+  },
+  {
+   "nome": "Estatísticas · painel · ano",
+   "funcao": "admin_estatisticas",
+   "p50": 309,
+   "p95": 440,
+   "vezes": 20,
+   "linhas": 53,
+   "kb": 25.1
+  },
+  {
+   "nome": "Estatísticas · horários · ano",
+   "funcao": "admin_estatisticas_horarios",
+   "p50": 60,
+   "p95": 70,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 4.3
+  },
+  {
+   "nome": "Recorrências · raio 50 m · ano",
+   "funcao": "admin_recorrencias",
+   "p50": 328,
+   "p95": 356,
+   "vezes": 20,
+   "linhas": 40,
+   "kb": 29.9
+  },
+  {
+   "nome": "Recorrências · raio 100 m · ano",
+   "funcao": "admin_recorrencias",
+   "p50": 291,
+   "p95": 352,
+   "vezes": 20,
+   "linhas": 40,
+   "kb": 29.9
+  },
+  {
+   "nome": "Relatórios · todas as seções · ano",
+   "funcao": "admin_relatorio_dados",
+   "p50": 484,
+   "p95": 648,
+   "vezes": 20,
+   "linhas": 12818,
+   "kb": 361
+  },
+  {
+   "nome": "Visão geral · indicadores · 30 dias",
+   "funcao": "admin_painel_geral",
+   "p50": 75,
+   "p95": 220,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 2
+  },
+  {
+   "nome": "Visão geral · série por dia · 30 dias",
+   "funcao": "admin_painel_serie",
+   "p50": 43,
+   "p95": 53,
+   "vezes": 20,
+   "linhas": 30,
+   "kb": 3.3
+  },
+  {
+   "nome": "Visão geral · últimas · 30 dias",
+   "funcao": "admin_painel_ultimas",
+   "p50": 38,
+   "p95": 50,
+   "vezes": 20,
+   "linhas": 5,
+   "kb": 1.5
+  },
+  {
+   "nome": "Mapa · pontos · 30 dias",
+   "funcao": "admin_mapa_pontos",
+   "p50": 50,
+   "p95": 66,
+   "vezes": 20,
+   "linhas": 1336,
+   "kb": 201.9
+  },
+  {
+   "nome": "Mapa · bairros · 30 dias",
+   "funcao": "admin_mapa_bairros",
+   "p50": 46,
+   "p95": 52,
+   "vezes": 20,
+   "linhas": 521,
+   "kb": 75.3
+  },
+  {
+   "nome": "Mapa · matriz · 30 dias",
+   "funcao": "admin_matriz_bairro_categoria",
+   "p50": 43,
+   "p95": 52,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 3
+  },
+  {
+   "nome": "Estatísticas · painel · 30 dias",
+   "funcao": "admin_estatisticas",
+   "p50": 293,
+   "p95": 375,
+   "vezes": 20,
+   "linhas": 5,
+   "kb": 15.9
+  },
+  {
+   "nome": "Estatísticas · horários · 30 dias",
+   "funcao": "admin_estatisticas_horarios",
+   "p50": 46,
+   "p95": 53,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 4.1
+  },
+  {
+   "nome": "Recorrências · raio 50 m · 30 dias",
+   "funcao": "admin_recorrencias",
+   "p50": 390,
+   "p95": 431,
+   "vezes": 20,
+   "linhas": 40,
+   "kb": 30
+  },
+  {
+   "nome": "Recorrências · raio 100 m · 30 dias",
+   "funcao": "admin_recorrencias",
+   "p50": 281,
+   "p95": 316,
+   "vezes": 20,
+   "linhas": 40,
+   "kb": 29.9
+  },
+  {
+   "nome": "Relatórios · todas as seções · 30 dias",
+   "funcao": "admin_relatorio_dados",
+   "p50": 213,
+   "p95": 235,
+   "vezes": 20,
+   "linhas": 1336,
+   "kb": 50.1
+  },
+  {
+   "nome": "Mapa · contornos",
+   "funcao": "admin_bairros_contornos",
+   "p50": 50,
+   "p95": 61,
+   "vezes": 20,
+   "linhas": 75,
+   "kb": 151.6
+  },
+  {
+   "nome": "Recorrências · todas, perto, última página · ano",
+   "funcao": "admin_recorrencias",
+   "p50": 418,
+   "p95": 578,
+   "vezes": 20,
+   "linhas": 14,
+   "kb": 10.7
+  },
+  {
+   "nome": "Recorrências · candidatos de uma",
+   "funcao": "admin_recorrencia_candidatos",
+   "p50": 15,
+   "p95": 29,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.3
+  },
+  {
+   "nome": "Relatórios · só bairros · ano",
+   "funcao": "admin_relatorio_dados",
+   "p50": 156,
+   "p95": 174,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 2.7
+  },
+  {
+   "nome": "Ocorrências · ano",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 201,
+   "p95": 216,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 15.5
+  },
+  {
+   "nome": "Ocorrências · 30 dias",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 62,
+   "p95": 71,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 15.5
+  },
+  {
+   "nome": "Ocorrências · ano, última página",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 179,
+   "p95": 199,
+   "vezes": 20,
+   "linhas": 18,
+   "kb": 5.7
+  },
+  {
+   "nome": "Ocorrências · ano, por apoios",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 267,
+   "p95": 418,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 15.6
+  },
+  {
+   "nome": "Ocorrências · ano, por duracao",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 175,
+   "p95": 222,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 15.6
+  },
+  {
+   "nome": "Ocorrências · ano, busca por texto",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 494,
+   "p95": 523,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Ocorrências · ano, busca sem resultado",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 492,
+   "p95": 527,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Ocorrências · 30 dias, busca por texto",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 91,
+   "p95": 107,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Ocorrências · busca por protocolo",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 45,
+   "p95": 55,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0.4
+  },
+  {
+   "nome": "Ocorrências · ano, com_foto",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 389,
+   "p95": 550,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 15.5
+  },
+  {
+   "nome": "Ocorrências · ano, sinalizadas",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 147,
+   "p95": 170,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 16.6
+  },
+  {
+   "nome": "Ocorrências · ano, quem não lê a Moderação",
+   "funcao": "admin_ocorrencias_listar",
+   "p50": 221,
+   "p95": 249,
+   "vezes": 20,
+   "linhas": 50,
+   "kb": 15.4
+  },
+  {
+   "nome": "Ocorrências · vizinhas · ano",
+   "funcao": "admin_ocorrencia_vizinhas",
+   "p50": 189,
+   "p95": 208,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0.2
+  },
+  {
+   "nome": "Ficha · fora da fila",
+   "funcao": "admin_ocorrencia_ficha",
+   "p50": 32,
+   "p95": 87,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 4.8
+  },
+  {
+   "nome": "Ficha · na fila",
+   "funcao": "admin_ocorrencia_ficha",
+   "p50": 37,
+   "p95": 52,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 2.7
+  },
+  {
+   "nome": "Ficha · quem não lê a Moderação",
+   "funcao": "admin_ocorrencia_ficha",
+   "p50": 30,
+   "p95": 32,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.1
+  },
+  {
+   "nome": "Moderação · fila",
+   "funcao": "admin_fila_listar",
+   "p50": 31,
+   "p95": 34,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.7
+  },
+  {
+   "nome": "Moderação · fila, última página",
+   "funcao": "admin_fila_listar",
+   "p50": 30,
+   "p95": 32,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.9
+  },
+  {
+   "nome": "Moderação · fila, busca",
+   "funcao": "admin_fila_listar",
+   "p50": 30,
+   "p95": 33,
+   "vezes": 20,
+   "linhas": 8,
+   "kb": 4.1
+  },
+  {
+   "nome": "Moderação · histórico · ano",
+   "funcao": "admin_fila_listar",
+   "p50": 16,
+   "p95": 19,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Moderação · histórico · ano, última página",
+   "funcao": "admin_fila_listar",
+   "p50": 15,
+   "p95": 19,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Moderação · histórico · ano, busca",
+   "funcao": "admin_fila_listar",
+   "p50": 16,
+   "p95": 19,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Moderação · contagem do menu",
+   "funcao": "admin_fila_contagem",
+   "p50": 15,
+   "p95": 17,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0
+  },
+  {
+   "nome": "Moderação · contas em observação",
+   "funcao": "admin_contas_em_observacao",
+   "p50": 15,
+   "p95": 17,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Moderação · detalhe · problema",
+   "funcao": "admin_sinal_detalhe",
+   "p50": 30,
+   "p95": 34,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.5
+  },
+  {
+   "nome": "Moderação · detalhe · conta",
+   "funcao": "admin_sinal_detalhe",
+   "p50": 30,
+   "p95": 34,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.8
+  },
+  {
+   "nome": "Moderação · detalhe · denuncia",
+   "funcao": "admin_sinal_detalhe",
+   "p50": 31,
+   "p95": 32,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.5
+  },
+  {
+   "nome": "Moderação · atividade da conta grande",
+   "funcao": "admin_conta_atividade",
+   "p50": 43,
+   "p95": 49,
+   "vezes": 20,
+   "linhas": 56,
+   "kb": 27.6
+  },
+  {
+   "nome": "Moderação · trechos de um dia",
+   "funcao": "admin_conta_trechos",
+   "p50": 30,
+   "p95": 32,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.3
+  },
+  {
+   "nome": "Penalidades · ativas",
+   "funcao": "admin_penalidades_listar",
+   "p50": 28,
+   "p95": 36,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.2
+  },
+  {
+   "nome": "Penalidades · encerradas",
+   "funcao": "admin_penalidades_listar",
+   "p50": 16,
+   "p95": 32,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.2
+  },
+  {
+   "nome": "Penalidades · encerradas, busca",
+   "funcao": "admin_penalidades_listar",
+   "p50": 20,
+   "p95": 42,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.2
+  },
+  {
+   "nome": "Ficha · devolução",
+   "funcao": "admin_devolucao_ocorrencia",
+   "p50": 15,
+   "p95": 16,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0
+  },
+  {
+   "nome": "Comunidade · lista",
+   "funcao": "admin_comunidade_listar",
+   "p50": 198,
+   "p95": 250,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.1
+  },
+  {
+   "nome": "Comunidade · lista, última página",
+   "funcao": "admin_comunidade_listar",
+   "p50": 79,
+   "p95": 96,
+   "vezes": 20,
+   "linhas": 4,
+   "kb": 1.1
+  },
+  {
+   "nome": "Comunidade · lista, por participativos",
+   "funcao": "admin_comunidade_listar",
+   "p50": 176,
+   "p95": 204,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.3
+  },
+  {
+   "nome": "Comunidade · busca",
+   "funcao": "admin_comunidade_listar",
+   "p50": 180,
+   "p95": 212,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.1
+  },
+  {
+   "nome": "Comunidade · um bairro",
+   "funcao": "admin_comunidade_listar",
+   "p50": 242,
+   "p95": 343,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.2
+  },
+  {
+   "nome": "Comunidade · só em_analise",
+   "funcao": "admin_comunidade_listar",
+   "p50": 31,
+   "p95": 36,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0.1
+  },
+  {
+   "nome": "Comunidade · resumo",
+   "funcao": "admin_comunidade_resumo",
+   "p50": 30,
+   "p95": 34,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0.1
+  },
+  {
+   "nome": "Comunidade · bairros",
+   "funcao": "admin_comunidade_bairros",
+   "p50": 43,
+   "p95": 61,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 1.1
+  },
+  {
+   "nome": "Comunidade · distribuição de emblemas",
+   "funcao": "admin_distribuicao_emblemas",
+   "p50": 61,
+   "p95": 79,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 33.1
+  },
+  {
+   "nome": "Comunidade · perfil da conta grande",
+   "funcao": "admin_perfil",
+   "p50": 51,
+   "p95": 62,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.8
+  },
+  {
+   "nome": "Comunidade · perfil comum",
+   "funcao": "admin_perfil",
+   "p50": 48,
+   "p95": 63,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.8
+  },
+  {
+   "nome": "Comunidade · perfil, quem não lê a Moderação",
+   "funcao": "admin_perfil",
+   "p50": 47,
+   "p95": 50,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.7
+  },
+  {
+   "nome": "Comunidade · atividades da conta grande, última página",
+   "funcao": "admin_perfil_atividades",
+   "p50": 25,
+   "p95": 33,
+   "vezes": 20,
+   "linhas": 16,
+   "kb": 4.4
+  },
+  {
+   "nome": "Comunidade · emblemas da conta grande",
+   "funcao": "admin_perfil_emblemas",
+   "p50": 32,
+   "p95": 38,
+   "vezes": 20,
+   "linhas": 13,
+   "kb": 1.2
+  },
+  {
+   "nome": "Histórico · tudo",
+   "funcao": "admin_auditoria_listar",
+   "p50": 15,
+   "p95": 17,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.3
+  },
+  {
+   "nome": "Histórico · tudo, última página",
+   "funcao": "admin_auditoria_listar",
+   "p50": 15,
+   "p95": 17,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.3
+  },
+  {
+   "nome": "Histórico · 30 dias",
+   "funcao": "admin_auditoria_listar",
+   "p50": 15,
+   "p95": 17,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.4
+  },
+  {
+   "nome": "Histórico · aprovações e recusas",
+   "funcao": "admin_auditoria_listar",
+   "p50": 16,
+   "p95": 27,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Histórico · busca por texto",
+   "funcao": "admin_auditoria_listar",
+   "p50": 29,
+   "p95": 36,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Histórico · busca sem resultado",
+   "funcao": "admin_auditoria_listar",
+   "p50": 29,
+   "p95": 35,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Histórico · busca por protocolo",
+   "funcao": "admin_auditoria_listar",
+   "p50": 15,
+   "p95": 20,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Histórico · busca por conta",
+   "funcao": "admin_auditoria_listar",
+   "p50": 17,
+   "p95": 31,
+   "vezes": 20,
+   "linhas": 10,
+   "kb": 4.2
+  },
+  {
+   "nome": "Histórico · sequência das decisões",
+   "funcao": "admin_auditoria_decisoes",
+   "p50": 16,
+   "p95": 28,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Histórico · sequência, com busca",
+   "funcao": "admin_auditoria_decisoes",
+   "p50": 15,
+   "p95": 18,
+   "vezes": 20,
+   "linhas": 0,
+   "kb": 0
+  },
+  {
+   "nome": "Configurações · ler",
+   "funcao": "admin_config_ler",
+   "p50": 15,
+   "p95": 29,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.8
+  },
+  {
+   "nome": "Configurações · metas",
+   "funcao": "admin_metas_ler",
+   "p50": 16,
+   "p95": 29,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 1.6
+  },
+  {
+   "nome": "Configurações · histórico",
+   "funcao": "admin_config_historico",
+   "p50": 15,
+   "p95": 26,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 2.1
+  },
+  {
+   "nome": "Configurações · métricas das perguntas",
+   "funcao": "admin_metricas_perguntas",
+   "p50": 15,
+   "p95": 22,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0.1
+  },
+  {
+   "nome": "Configurações · impacto de um emblema",
+   "funcao": "admin_config_impacto",
+   "p50": 120,
+   "p95": 181,
+   "vezes": 20,
+   "linhas": 3,
+   "kb": 0.2
+  },
+  {
+   "nome": "Configurações · impacto dos 12 emblemas",
+   "funcao": "admin_config_impacto",
+   "p50": 461,
+   "p95": 747,
+   "vezes": 20,
+   "linhas": 36,
+   "kb": 2.4
+  },
+  {
+   "nome": "Configurações · prévia do conserto com 2",
+   "funcao": "admin_config_previa_conserto",
+   "p50": 70,
+   "p95": 168,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0
+  },
+  {
+   "nome": "Equipe · listar",
+   "funcao": "admin_equipe_listar",
+   "p50": 45,
+   "p95": 54,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 5
+  },
+  {
+   "nome": "Entrada · sessão",
+   "funcao": "admin_sessao",
+   "p50": 17,
+   "p95": 30,
+   "vezes": 20,
+   "linhas": 1,
+   "kb": 0.7
+  },
+  {
+   "nome": "Exportação · geral · all",
+   "funcao": "admin_exportar",
+   "p50": 194,
+   "p95": 216,
+   "vezes": 20,
+   "linhas": 1000,
+   "kb": 265.1,
+   "paginas": 13,
+   "arquivo_inteiro_s": 2.6
+  },
+  {
+   "nome": "Exportação · geral · matrix",
+   "funcao": "admin_exportar",
+   "p50": 55,
+   "p95": 62,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 3.4
+  },
+  {
+   "nome": "Exportação · geral · b",
+   "funcao": "admin_exportar",
+   "p50": 126,
+   "p95": 278,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 3.1
+  },
+  {
+   "nome": "Exportação · lista · all",
+   "funcao": "admin_exportar",
+   "p50": 636,
+   "p95": 698,
+   "vezes": 20,
+   "linhas": 1000,
+   "kb": 336.2,
+   "paginas": 13,
+   "arquivo_inteiro_s": 7.6
+  },
+  {
+   "nome": "Exportação · lista · matrix",
+   "funcao": "admin_exportar",
+   "p50": 225,
+   "p95": 243,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 3.4
+  },
+  {
+   "nome": "Exportação · lista · b",
+   "funcao": "admin_exportar",
+   "p50": 240,
+   "p95": 271,
+   "vezes": 20,
+   "linhas": 12,
+   "kb": 3.1
+  },
+  {
+   "nome": "Exportação · comunidade · diretorio",
+   "funcao": "admin_exportar",
+   "p50": 75,
+   "p95": 81,
+   "vezes": 20,
+   "linhas": 1000,
+   "kb": 260.2,
+   "paginas": 2,
+   "arquivo_inteiro_s": 0.1
+  },
+  {
+   "nome": "Exportação · moderacao · fila",
+   "funcao": "admin_exportar",
+   "p50": 30,
+   "p95": 37,
+   "vezes": 20,
+   "linhas": 150,
+   "kb": 37.1
+  },
+  {
+   "nome": "Exportação · estatisticas · insight-points",
+   "funcao": "admin_exportar",
+   "p50": 379,
+   "p95": 410,
+   "vezes": 20,
+   "linhas": 1000,
+   "kb": 278,
+   "paginas": 4,
+   "arquivo_inteiro_s": 1.5
+  },
+  {
+   "nome": "Exportação · estatisticas · all",
+   "funcao": "admin_exportar",
+   "p50": 169,
+   "p95": 187,
+   "vezes": 20,
+   "linhas": 1000,
+   "kb": 265.1,
+   "paginas": 13,
+   "arquivo_inteiro_s": 2.3
+  },
+  {
+   "nome": "Exportação · relatorios · ocorrencias",
+   "funcao": "admin_exportar",
+   "p50": 390,
+   "p95": 510,
+   "vezes": 20,
+   "linhas": 10000,
+   "kb": 2113.2,
+   "paginas": 2,
+   "arquivo_inteiro_s": 0.6
+  }
+ ]
+}

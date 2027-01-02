@@ -123,7 +123,7 @@ select is((select count(*)::int from eventos where problema_id = :'p4' and tipo 
 select is((select ciclo from relatos where problema_id = :'p4' and usuario_id = :'ob'), 1, 'relato dela no ciclo atual');
 select tests.como(:'ob');
 select is(detalhe_problema(:'p4')->>'status', 'resolvido', 'resolvido para ela também');
-select throws_ok(format($$select public.relatar('calcada', %s, %s, %s, %s)$$,
+select throws_ok(format($$select public.relatar('calcada', %s, %s, %s, %s, p_precisao_m => 12)$$,
                         tests.lat(0), tests.lng(), tests.lat(0), tests.lng()),
                  'ja_relatou', 'segundo relato dela: ja_relatou (o front trata como sucesso)');
 select tests.como_admin_db();

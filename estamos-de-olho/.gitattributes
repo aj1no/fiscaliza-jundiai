@@ -1,0 +1,3 @@
+web/src/v5/** -text
+web/public/juntos/** -text
+web/src/admin-app/vendor/** -text

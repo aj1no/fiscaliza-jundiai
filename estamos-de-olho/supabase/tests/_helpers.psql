@@ -3,6 +3,14 @@ create schema tests;
 grant usage on schema tests to anon, authenticated;
 alter default privileges in schema tests grant execute on functions to anon, authenticated;
 
+-- Os níveis guardados (app.emblemas_nivel) são recalculados no commit (fila adiada). Os testes rodam
+-- numa transação só e conferem o nível logo depois de cada comando: aqui o recálculo roda no fim de
+-- cada comando. O modo adiado é testado em 37_emblemas_nivel.test.sql.
+set constraints app.emblemas_drenar immediate;
+
+-- Testes antigos seguem a regra antiga (relatos publicam); os do sorteio ligam a chave.
+update config set valor = 0 where chave = 'validacao_sorteio';
+
 create function tests.lng() returns float8 language sql immutable as $$ select -46.8978::float8 $$;
 
 create function tests.lat(p_norte_m float8) returns float8
@@ -29,12 +37,18 @@ begin
 end;
 $$;
 
-create function tests.como(p_uid uuid) returns void language plpgsql as $$
+-- Por padrão a sessão de teste já tem a segunda etapa (aal2), para os testes de admin;
+-- tests.como_aal1 simula quem entrou só com a senha.
+create function tests.como(p_uid uuid, p_aal text default 'aal2') returns void language plpgsql as $$
 begin
   execute 'set local role authenticated';
   perform set_config('request.jwt.claims',
-    json_build_object('sub', p_uid, 'role', 'authenticated')::text, true);
+    json_build_object('sub', p_uid, 'role', 'authenticated', 'aal', p_aal)::text, true);
 end;
+$$;
+
+create function tests.como_aal1(p_uid uuid) returns void language sql as $$
+  select tests.como(p_uid, 'aal1')
 $$;
 
 create function tests.como_anon() returns void language plpgsql as $$
@@ -68,7 +82,7 @@ declare
 begin
   perform tests.como(p_uid);
   v_id := public.relatar(p_cat, tests.lat(p_norte_m), tests.lng(),
-                         tests.lat(p_norte_m + p_dist_usuario_m), tests.lng());
+                         tests.lat(p_norte_m + p_dist_usuario_m), tests.lng(), p_precisao_m => 12);
   perform tests.como_admin_db();
   return v_id;
 end;
@@ -76,13 +90,16 @@ $$;
 
 -- Cria 3 usuários, relata até abrir (usa relatos_para_publicar) e devolve o id do problema aberto.
 -- Os usuários ficam com apelidos aleatórios; use tests.relatores(p) para obtê-los se precisar.
+-- Abre pela regra antiga mesmo com validacao_sorteio ligada (e devolve a chave como estava).
 create function tests.problema_aberto(p_cat public.categoria default 'buraco') returns uuid
 language plpgsql as $$
 declare
   v_id uuid;
   v_i int := 0;
   v_u uuid;
+  v_chave numeric := app.cfg('validacao_sorteio');
 begin
+  update public.config set valor = 0 where chave = 'validacao_sorteio';
   while v_id is null or (select status from public.problemas where id = v_id) <> 'aberto' loop
     v_i := v_i + 1;
     if v_i > 100 then
@@ -91,6 +108,7 @@ begin
     v_u := tests.criar_usuario('pa_' || substr(gen_random_uuid()::text, 1, 8));
     v_id := tests.relatar_em(v_u, p_cat, 0);
   end loop;
+  update public.config set valor = v_chave where chave = 'validacao_sorteio';
   return v_id;
 end;
 $$;
@@ -105,7 +123,7 @@ declare
 begin
   select ponto::geometry into v_pino from public.problemas where id = p_problema;
   perform tests.como(p_uid);
-  v_status := public.confirmar_resolucao(p_problema, ST_Y(v_pino) + p_dist_m / 111320.0, ST_X(v_pino));
+  v_status := public.confirmar_resolucao(p_problema, coalesce(ST_Y(v_pino), tests.lat(0)) + p_dist_m / 111320.0, coalesce(ST_X(v_pino), tests.lng()), p_precisao_m => 12);
   perform tests.como_admin_db();
   return v_status;
 end;
@@ -119,7 +137,7 @@ declare
 begin
   select ponto::geometry into v_pino from public.problemas where id = p_problema;
   perform tests.como(p_uid);
-  perform public.contestar_resolucao(p_problema, ST_Y(v_pino) + p_dist_m / 111320.0, ST_X(v_pino));
+  perform public.contestar_resolucao(p_problema, coalesce(ST_Y(v_pino), tests.lat(0)) + p_dist_m / 111320.0, coalesce(ST_X(v_pino), tests.lng()));
   perform tests.como_admin_db();
 end;
 $$;

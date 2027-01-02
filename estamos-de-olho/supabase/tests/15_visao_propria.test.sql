@@ -16,7 +16,7 @@ returns uuid language plpgsql as $$
 declare v uuid;
 begin
   perform tests.como(p_u);
-  v := public.relatar(p_cat, tests.lat(p_norte), tests.lng(), tests.lat(p_norte), tests.lng(), p_txt, p_foto);
+  v := public.relatar(p_cat, tests.lat(p_norte), tests.lng(), tests.lat(p_norte), tests.lng(), p_txt, p_foto, p_precisao_m => 12);
   perform tests.como_admin_db();
   return v;
 end $$;
@@ -42,10 +42,11 @@ select is((select count(*)::int from meus_relatos() where problema_id = :'p1'), 
 select tests.como_admin_db();
 
 -- ===== aberto: relatores, descrições, fotos, mapa =====
+insert into storage.objects (bucket_id, name, owner_id) values ('fotos', 'aaaaaaaa-0000-0000-0000-000000000001.jpg', :'ua');
 select pg_temp.relatar_txt(:'ub', 'mato_alto', 5000, 'texto de b');
 select pg_temp.relatar_txt(:'uc', 'mato_alto', 5000, 'texto de c');
 select pg_temp.relatar_txt(:'ud', 'mato_alto', 5000, 'texto de d');
-select pg_temp.relatar_txt(:'ua', 'mato_alto', 5000, 'texto de a', :'ua' || '/aaaaaaaa-0000-0000-0000-000000000001.jpg') as p2 \gset
+select pg_temp.relatar_txt(:'ua', 'mato_alto', 5000, 'texto de a', 'aaaaaaaa-0000-0000-0000-000000000001.jpg') as p2 \gset
 select is((select status::text from problemas where id = :'p2'), 'aberto', 'p2 aberto sem contar A');
 select tests.como(:'ua');
 select is((detalhe_problema(:'p2')->>'relatores_total')::int, 4, 'A vê 4 relatores (inclui ela)');
