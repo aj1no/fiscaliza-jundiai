@@ -230,11 +230,7 @@ Toda função de administração exige, além do login, um código de 6 dígitos
 
 - No primeiro acesso ao painel (`#/admin`), a tela mostra um QR code para cadastrar o aplicativo. Nos acessos seguintes, pede só o código.
 - No Supabase de produção, confirme em **Authentication > Multi-Factor** que **TOTP** está ativado.
-- **Perdeu o celular?** Outro admin, ou o dono pelo SQL Editor, apaga o fator. Na próxima vez, a pessoa cadastra de novo:
-
-```sql
-delete from auth.mfa_factors where user_id = (select id from perfis where apelido = 'fulano');
-```
+- **Perdeu o celular?** Siga "Celular perdido" em `docs/admin-v1/implantacao.md`. Não apague só o fator: quem está com o aparelho, com a conta aberta, poderia cadastrar o próprio autenticador.
 
 - **Emergência** (nenhum admin consegue entrar): `update config set valor = 0 where chave = 'admin_exige_mfa';` desliga a exigência. Volte para 1 assim que resolver.
 

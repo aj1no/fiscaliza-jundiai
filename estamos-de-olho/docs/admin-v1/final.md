@@ -31,7 +31,7 @@ As tabelas de requisitos estão em `levantamento.md`, seção 3.
 | Requisito | Resultado |
 |---|---|
 | Capturas 01 a 38, no tema do kit | 38 iguais fora das regiões declaradas em `divergencias.json` |
-| As mesmas no outro tema | 30 iguais; 01, 05, 06 e 35 nunca tiveram par aprovado; as quatro restantes já são do tema escuro e têm o par claro na própria lista |
+| As mesmas no outro tema | 34 iguais. 01, 05, 06 e 35 não têm par aprovado: a prova ainda não tem os ajustes delas (`pendencias.md`) |
 | Cenários E1 a E8 | passaram |
 | T1 a T10, requisitos transversais | cobertos pelos testes indicados no levantamento |
 | T11, licenças | parcial: falta listar o que vem dentro do ExcelJS |
@@ -52,8 +52,8 @@ Rodadas em 01 e 02/01/2027 na pilha descartável, com a semente do kit e o reló
 | `admin-v1:e1` a `e8` | 1.871, 129, 170, 158, 88, 53, 1.368 e 242 conferências, 0 falhas |
 | Concorrência: nota, decisão, equipe, penalidade, metas | passaram |
 
-- Na execução da reversão, o pgTAP que ela roda no fim reprovou no teste 71, por um erro do próprio teste. Corrigido, e o pgTAP inteiro foi repetido; o ciclo de reversão, não.
-- A prova de penalidades falhou uma vez, e a causa era a própria prova (`pendencias.md`, lote 11).
+- A reversão foi repetida no fim, com o pgTAP inteiro dentro dela, e passou.
+- A prova de penalidades falhou uma vez, e a causa era a própria prova (`pendencias.md`, lote 11). Corrigida, passou: 61 conferências.
 
 ### Desempenho
 
@@ -61,7 +61,16 @@ Com 100 mil ocorrências, 300 mil relatos e 12 mil contas, no computador de dese
 
 ### App do morador
 
-AGUARDA_CIDADAO
+Rodado em 02/01/2027 no banco local de uso, na migração `1000`; as contagens de contas, ocorrências e relatos ficaram como antes.
+
+| Comando, em `web/` | Resultado |
+|---|---|
+| `v5:conferir-kit` | 87 arquivos conferidos |
+| `v5:estados`, `v5:fluxo` | 40 e 27 conferências, todas passaram |
+| `v5:final` | 253 conferências passaram; **15 pares passam do teto de imagem**, os mesmos de 31/12/2026, por diferença de suavização de letra (`pendencias.md`, R106) |
+| `teste:presenca`, `mapa`, `fotos`, `emblemas`, `admin-mfa` | passaram |
+
+Com as migrações do lote 11, o app do morador foi provado só pelo pgTAP, na pilha descartável.
 
 ### Tamanho, comprimido
 

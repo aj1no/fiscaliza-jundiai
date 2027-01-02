@@ -209,3 +209,6 @@ A prova `admin-v1:e8` aceita só estes; qualquer outro reprova.
 - **Referência da v5 (R106):** as imagens de 22/12 têm outra suavização de letra que a deste computador, e 15 pares do app passam do teto. Não é mudança do app: o código antigo dá as mesmas imagens. Refazer a referência pede a aprovação do proprietário.
 - **Alvos de toque menores que 44 px** no painel: é a medida do kit, feito para computador.
 - **Não testado:** leitor de tela e comando de voz reais; arquivos abertos no Microsoft Excel e num leitor de PDF instalado; prévia de conserto com número diferente de zero no navegador; qualquer coisa num servidor remoto.
+- **Da revisão final, para a próxima migração** (sem risco hoje, porque a tela nunca faz isso):
+  - `admin_perfil` com a conta nula devolve, desde a `1120`, alguém com hífen no apelido, em vez de `nao_encontrado`. Só quem já lê a Comunidade consegue chamar.
+  - `admin_equipe_salvar` e `admin_equipe_ativar`, com uma operação repetida e outros dados, devolvem o resultado antigo em vez de `operacao_reutilizada`. Nada é gravado.
