@@ -5,6 +5,8 @@
 // As ocorrências travadas pela ação ficam assim até o fim das duas partes: quem relata ou confirma nelas espera a soma.
 // O preparo (o banimento que vai ser revertido, os relatos novos) roda na mesma transação e não entra na conta.
 // Também mede o relato de um morador, o gasto que um índice novo aumenta. Grava docs/admin-v1/provas/explain/escritas-<rótulo>.json
+// --espera mede só o que acontece com um morador que relata, no papel e com o limite da API, numa das ocorrências travadas: espera-<rótulo>.json.
+// --indice mede só o maior banimento, sem e com o índice das confirmações: indice-<rótulo>.json.
 // "-- --so=texto|outro" limita os casos e --vezes=1 as repetições (são 3). --recalculo mede só o recálculo das metas, que não dá para desfazer (um commit por
 // lote): muda as metas, recalcula, e faz o caminho de volta. Ficam duas versões a mais no histórico das regras.
 import { spawn } from 'node:child_process'
@@ -44,11 +46,11 @@ select pr.id, pr.ciclo_atual, u.id, pr.categoria, pr.ponto, 'O problema voltou.'
 const caso = (nome, alvo, prepara, chama, o = {}) => ({ nome, alvo, prepara, chama, ...o })
 function casos() {
   return [
-    caso('Banir · 2.020 publicações caem', CONTA_GRANDE, '', banir(), { espera: true }),
-    caso('Reverter · 2.020 publicações voltam', CONTA_GRANDE, depoisDeBanir, reverter),
-    caso('Banir · 2.020 consertos caem', CONTA_CONSERTOS, '', banir(), { espera: true }),
+    caso('Banir · autora de 2.020 publicações, 967 caem', CONTA_GRANDE, '', banir()),
+    caso('Reverter · autora de 2.020 publicações', CONTA_GRANDE, depoisDeBanir, reverter),
+    caso('Banir · 2.020 consertos caem', CONTA_CONSERTOS, '', banir()),
     ...[0, 200, 950, 2020].map((n) => caso(`Reverter · 2.020 consertos, ${n} com relato novo`, CONTA_CONSERTOS, depoisDeBanir + '\n' + (n ? relatosNovos(n) : ''), reverter)),
-    caso('Devolver aos moradores · 2.020 publicações', CONTA_GRANDE, `${depoisDeBanir}
+    caso('Devolver aos moradores · autora de 2.020 publicações', CONTA_GRANDE, `${depoisDeBanir}
 update public.perfis set excluido = true, apelido = null where id = :'alvo';
 set constraints all immediate; set constraints all deferred;
 select problema_id as problema from app.penalidade_quedas where parte = 'publicacao' order by problema_id limit 1 \\gset
@@ -63,12 +65,14 @@ select c.problema_id, 1, u.id, c.criado_em from (select c.problema_id, min(c.cri
   ]
 }
 
+const COMECOU = 'a ação começou'
 const numero = (x) => Math.round(Number(x))
 function transacao(c, metas) {
   return `\\set metas ${lit(JSON.stringify(metas))}
 select usuario_id as dono from app.admin_equipe where email = 'dono_teste@teste.local' \\gset
 ${c.alvo ? `select ${conta(c.alvo)} as alvo \\gset` : ''}
 begin;
+${c.antes ?? ''}
 ${MORADORES}
 select app.config_versao_atual() as cfg \\gset
 ${dono()}
@@ -76,6 +80,7 @@ ${c.prepara.includes('insert into') && !c.alvo ? 'reset role;' : ''}
 ${c.prepara}
 reset role;
 ${dono()}
+\\echo ${COMECOU}
 select clock_timestamp() as t0 \\gset
 ${c.chama} as r \\gset
 select clock_timestamp() as t1 \\gset
@@ -88,25 +93,48 @@ select json_build_object('acao', extract(epoch from :'t1'::timestamptz - :'t0'::
 rollback;`
 }
 
-// Quem tenta mexer em uma das ocorrências enquanto isso: quanto espera.
-function quemEspera(alvo) {
-  const p = spawn('docker', ['exec', '-i', exigirContainerDescartavel(CONTAINER_DB), 'psql', '-U', 'postgres', '-d', 'postgres', '-At', '-q'], { stdio: ['pipe', 'pipe', 'inherit'] })
-  let saida = ''
-  p.stdout.on('data', (d) => { saida += d })
-  p.stdin.end(`select r.problema_id as p from public.relatos r where r.usuario_id = ${conta(alvo)} or exists (select 1 from public.confirmacoes_resolucao c where c.problema_id = r.problema_id and c.usuario_id = ${conta(alvo)}) order by 1 limit 1 \\gset
-select pg_sleep(1.5) \\g /dev/null
+// O relato de um morador, com o papel e o limite de tempo de quem chama pela API, numa transação desfeita. "travada": numa ocorrência da conta
+// que está sendo banida ou devolvida (a primeira que o banimento trava). "livre": noutra, aberta, da mesma categoria da travada.
+// A escolha vem antes da medida: ela sozinha leva segundos.
+function escolher(alvo, onde) {
+  const travada = `(select pr.id from public.problemas pr where app.agrupavel(pr.status, pr.resolvido_em) and not pr.em_analise
+    and (exists (select 1 from public.relatos r where r.problema_id = pr.id and r.usuario_id = ${conta(alvo)}) or exists (select 1 from public.confirmacoes_resolucao c where c.problema_id = pr.id and c.usuario_id = ${conta(alvo)}))
+    order by pr.id limit 1)`
+  const livre = `(select pr.id from public.problemas pr where pr.status = 'aberto' and not pr.em_analise and pr.categoria = (select t.categoria from public.problemas t where t.id = ${travada})
+    and not exists (select 1 from public.relatos r where r.problema_id = pr.id and r.usuario_id in (${conta(CONTA_GRANDE)}, ${conta(CONTA_CONSERTOS)}))
+    and not exists (select 1 from public.confirmacoes_resolucao c where c.problema_id = pr.id and c.usuario_id in (${conta(CONTA_GRANDE)}, ${conta(CONTA_CONSERTOS)}))
+    order by pr.id limit 1)`
+  return JSON.parse(sqlDescartavel(`select json_build_object('p', pr.id, 'cat', pr.categoria, 'lat', st_y(pr.ponto::geometry), 'lng', st_x(pr.ponto::geometry), 'quem',
+  (select pf.id from public.perfis pf where app.conta_valida(pf.id) and pf.apelido like 'morador\\_%' and not exists (select 1 from public.relatos r where r.usuario_id = pf.id and (r.problema_id = pr.id or r.criado_em > app.agora() - interval '2 days'))
+     order by md5(pf.id::text || ${lit(onde)}) limit 1),
+  'limite', (select split_part(x, '=', 2) from pg_roles r cross join unnest(r.rolconfig) x where r.rolname = 'authenticated' and x like 'statement_timeout=%'))
+  from public.problemas pr where pr.id = ${onde === 'travada' ? travada : livre}`))
+}
+// Responde quanto levou e o código do erro (00000 é sucesso; 57014, o limite de tempo).
+async function relatoDeMorador({ p, cat, lat, lng, quem, limite }) {
+  const saida = await psql(`\\set ON_ERROR_STOP off
 begin;
+set local session_replication_role = replica; -- a conta do volume não tem login: aqui ganha um, sem o gatilho que cria o perfil
+insert into auth.users (id, aud, role, email, email_confirmed_at, created_at, updated_at) values (${lit(quem)}, 'authenticated', 'authenticated', ${lit(quem + '@teste.local')}, now(), now(), now()) on conflict do nothing;
+set local session_replication_role = origin;
+select set_config('request.jwt.claims', json_build_object('sub', ${lit(quem)}, 'role', 'authenticated')::text, true) \\g /dev/null
+set local statement_timeout = ${lit(limite)};
+set local role authenticated;
 select clock_timestamp() as t0 \\gset
-select 1 from public.problemas where id = :'p' for update \\g /dev/null
-select extract(epoch from clock_timestamp() - :'t0'::timestamptz) * 1000;
-rollback;\n`)
-  return new Promise((ok) => p.on('close', () => ok(numero(saida.trim()))))
+select public.relatar(${lit(cat)}, ${lat}, ${lng}, ${lat}, ${lng}, 'Relato da medida.', null, ${lit(p)}, null, 5) \\g /dev/null
+\\set estado :SQLSTATE
+rollback;
+select json_build_object('ms', round(extract(epoch from clock_timestamp() - :'t0'::timestamptz) * 1000), 'codigo', :'estado', 'limite', ${lit(limite)});`)
+  return JSON.parse(saida.split('\n').at(-1))
 }
 // Roda sem travar o processo, para a outra sessão correr junto.
-function psql(texto) {
+function psql(texto, aoComecar) {
   const p = spawn('docker', ['exec', '-i', exigirContainerDescartavel(CONTAINER_DB), 'psql', '-U', 'postgres', '-d', 'postgres', '-At', '-q', '-X', '-v', 'ON_ERROR_STOP=1'], { stdio: ['pipe', 'pipe', 'pipe'] })
   let [saida, erros] = ['', '']
-  p.stdout.on('data', (d) => { saida += d })
+  p.stdout.on('data', (d) => {
+    saida += d
+    if (aoComecar && saida.includes(COMECOU)) { aoComecar(); aoComecar = null }
+  })
   p.stderr.on('data', (d) => { erros += d })
   p.stdin.end(texto + '\n')
   return new Promise((ok, falha) => p.on('close', (cod) => (cod ? falha(new ErroCurto(erros.trim().split('\n')[0])) : ok(saida.trim()))))
@@ -161,16 +189,14 @@ async function medir(rotulo, filtro) {
     const medidas = []
     for (let i = 0; i < VEZES; i++) {
       limpar()
-      const espera = c.espera && i === 0 ? quemEspera(c.alvo) : null
-      const r = JSON.parse((await psql(transacao(c, metas))).split('\n').at(-1))
-      medidas.push({ ...r, esperou: espera && await espera })
+      medidas.push(JSON.parse((await psql(transacao(c, metas))).split('\n').at(-1)))
     }
     const meio = (k) => numero(percentil(medidas.map((m) => Number(m[k])), 0.5))
     const maior = (k) => numero(Math.max(...medidas.map((m) => Number(m[k]))))
     const r = medidas[0].resposta
     const linha = { nome: c.nome, acao_ms: meio('acao'), acao_maior_ms: maior('acao'), commit_ms: meio('commit'), commit_maior_ms: maior('commit'),
       travado_ms: numero(percentil(medidas.map((m) => m.acao + m.commit), 0.5)), contas: meio('contas'), travas: meio('travas'),
-      mudaram: r.problemas_mudaram ?? r.ocorrencias_mudaram ?? r.resolvidos, ...(medidas[0].esperou ? { outro_esperou_ms: medidas[0].esperou } : {}) }
+      mudaram: r.problemas_mudaram ?? r.ocorrencias_mudaram ?? r.resolvidos }
     linhas.push(linha)
     console.log(JSON.stringify(linha))
   }
@@ -179,6 +205,48 @@ async function medir(rotulo, filtro) {
   mkdirSync(PASTA, { recursive: true })
   writeFileSync(join(PASTA, `escritas-${rotulo}.json`), JSON.stringify({ relogio: AGORA_FIXA, vezes: VEZES, limite_api_ms: 8000, escritas: linhas, relatos }, null, 1) + '\n')
   limpar()
+}
+
+// Um morador relata 0,3 s depois de a ação começar; outro, 1 s depois do começo, em ocorrência livre da mesma categoria.
+async function espera(rotulo, filtro) {
+  const linhas = []
+  for (const c of casos().filter((x) => x.alvo && filtro(x))) {
+    const quem = { travada: escolher(c.alvo, 'travada'), livre: escolher(c.alvo, 'livre') }
+    const livre = await relatoDeMorador(quem.travada)
+    if (livre.codigo !== '00000') throw new ErroCurto(`O relato de prova devia passar sem ninguém travando: ${livre.codigo}`)
+    const vezes = []
+    for (let i = 0; i < VEZES; i++) {
+      limpar()
+      let relatos
+      const r = JSON.parse((await psql(transacao(c, []), () => {
+        relatos = Promise.all([['travada', 300], ['livre', 1000]].map(async ([onde, ms]) => { await new Promise((ok) => setTimeout(ok, ms)); return relatoDeMorador(quem[onde]) }))
+      })).split('\n').at(-1))
+      const [travada, naCategoria] = await relatos
+      vezes.push({ acao_ms: numero(r.acao), commit_ms: numero(r.commit), travada, mesma_categoria: naCategoria })
+    }
+    linhas.push({ nome: c.nome, sem_trava_ms: livre.ms, limite: livre.limite, vezes })
+    console.log(JSON.stringify(linhas.at(-1)))
+  }
+  limpar()
+  writeFileSync(join(PASTA, `espera-${rotulo}.json`), JSON.stringify({ relogio: AGORA_FIXA, papel: 'authenticated', linhas }, null, 1) + '\n')
+}
+
+// O mesmo banimento com e sem o índice das confirmações, com as funções que estiverem instaladas. O índice volta com a transação.
+async function indice(rotulo) {
+  const c = casos().find((x) => x.nome === 'Banir · 2.020 consertos caem')
+  const linhas = []
+  for (const com of [false, true]) {
+    const vezes = []
+    for (let i = 0; i < VEZES; i++) {
+      limpar()
+      const r = JSON.parse((await psql(transacao({ ...c, antes: com ? '' : 'drop index public.confirmacoes_resolucao_problema;' }, []))).split('\n').at(-1))
+      vezes.push({ acao_ms: numero(r.acao), commit_ms: numero(r.commit) })
+    }
+    linhas.push({ nome: c.nome, indice: com, vezes })
+    console.log(JSON.stringify(linhas.at(-1)))
+  }
+  limpar()
+  writeFileSync(join(PASTA, `indice-${rotulo}.json`), JSON.stringify({ relogio: AGORA_FIXA, indice: 'public.confirmacoes_resolucao_problema', linhas }, null, 1) + '\n')
 }
 
 // O recálculo de verdade, na outra ponta: a tarefa do cron sai enquanto isso, para não dividir os lotes com a medida.
@@ -212,13 +280,15 @@ if (ehPrincipal(import.meta.url)) {
   rodar(async () => {
     const [rotulo] = process.argv.slice(2).filter((x) => !x.startsWith('--'))
     const so = process.argv.find((x) => x.startsWith('--so='))?.slice(5).split('|')
-    if (!/^[\w-]+$/.test(rotulo ?? '')) throw new ErroCurto('Uso: admin-v1:escritas -- <rótulo> [--so=texto|outro] [--vezes=n] [--recalculo]')
+    if (!/^[\w-]+$/.test(rotulo ?? '')) throw new ErroCurto('Uso: admin-v1:escritas -- <rótulo> [--so=texto|outro] [--vezes=n] [--recalculo | --espera | --indice]')
     lerAmbiente()
     if (!comVolume()) throw new ErroCurto('Estas medidas precisam do volume: rode antes admin-v1:volume.')
     const hora = relogioFixado()
     await comLimpeza(async () => {
       await porRelogio(AGORA_FIXA)
-      await (process.argv.includes('--recalculo') ? recalculo(rotulo) : medir(rotulo, (c) => !so || so.some((s) => c.nome.includes(s))))
+      const filtro = (c) => !so || so.some((s) => c.nome.includes(s))
+      const modo = { '--recalculo': recalculo, '--espera': espera, '--indice': indice }[process.argv.find((x) => ['--recalculo', '--espera', '--indice'].includes(x))] ?? medir
+      await modo(rotulo, filtro)
     }, () => porRelogio(hora))
   })
 }

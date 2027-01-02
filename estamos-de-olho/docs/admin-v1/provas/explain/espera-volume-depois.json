@@ -1,0 +1,398 @@
+{
+ "relogio": "2026-12-22 15:30:00-03",
+ "papel": "authenticated",
+ "linhas": [
+  {
+   "nome": "Banir · autora de 2.020 publicações, 967 caem",
+   "sem_trava_ms": 55,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 2863,
+     "commit_ms": 3035,
+     "travada": {
+      "ms": 5494,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 4793,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 3014,
+     "commit_ms": 3184,
+     "travada": {
+      "ms": 5800,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 5120,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 2726,
+     "commit_ms": 3105,
+     "travada": {
+      "ms": 5431,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 4755,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Reverter · autora de 2.020 publicações",
+   "sem_trava_ms": 50,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 1750,
+     "commit_ms": 3412,
+     "travada": {
+      "ms": 4764,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 4084,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 1678,
+     "commit_ms": 4143,
+     "travada": {
+      "ms": 5424,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 4746,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 1688,
+     "commit_ms": 3343,
+     "travada": {
+      "ms": 4626,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 3950,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Banir · 2.020 consertos caem",
+   "sem_trava_ms": 51,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 4349,
+     "commit_ms": 5444,
+     "travada": {
+      "ms": 8002,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7338,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 4184,
+     "commit_ms": 5333,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7330,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 4281,
+     "commit_ms": 5190,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7329,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 0 com relato novo",
+   "sem_trava_ms": 55,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 2531,
+     "commit_ms": 5394,
+     "travada": {
+      "ms": 7539,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 6863,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 2487,
+     "commit_ms": 5572,
+     "travada": {
+      "ms": 7658,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 6991,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 2519,
+     "commit_ms": 6298,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7325,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 200 com relato novo",
+   "sem_trava_ms": 51,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 2786,
+     "commit_ms": 5840,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7313,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 2824,
+     "commit_ms": 5671,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7314,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 2937,
+     "commit_ms": 5811,
+     "travada": {
+      "ms": 8002,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7343,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 950 com relato novo",
+   "sem_trava_ms": 54,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 3826,
+     "commit_ms": 5154,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7330,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 3850,
+     "commit_ms": 4947,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7318,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 3980,
+     "commit_ms": 4997,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7332,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Reverter · 2.020 consertos, 2020 com relato novo",
+   "sem_trava_ms": 55,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 5176,
+     "commit_ms": 5783,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7344,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 5847,
+     "commit_ms": 5811,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7302,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 5167,
+     "commit_ms": 5884,
+     "travada": {
+      "ms": 8001,
+      "codigo": "57014",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 7326,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  },
+  {
+   "nome": "Devolver aos moradores · autora de 2.020 publicações",
+   "sem_trava_ms": 49,
+   "limite": "8s",
+   "vezes": [
+    {
+     "acao_ms": 1762,
+     "commit_ms": 2593,
+     "travada": {
+      "ms": 3962,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 3277,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 2210,
+     "commit_ms": 2612,
+     "travada": {
+      "ms": 4341,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 3711,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    },
+    {
+     "acao_ms": 1749,
+     "commit_ms": 2571,
+     "travada": {
+      "ms": 3923,
+      "codigo": "00000",
+      "limite": "8s"
+     },
+     "mesma_categoria": {
+      "ms": 3251,
+      "codigo": "00000",
+      "limite": "8s"
+     }
+    }
+   ]
+  }
+ ]
+}

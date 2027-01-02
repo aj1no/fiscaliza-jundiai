@@ -5,7 +5,7 @@
   "relatos": 300000,
   "contas": 12000,
   "pendencias": 9000,
-  "migracao": "20261222001000"
+  "funcoes_novas": false
  },
  "tempos": [
   {

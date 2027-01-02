@@ -2,8 +2,8 @@
 // 9.000 pendências na fila e 100.000 linhas de auditoria (20.000 delas decisões).
 // - Parte da semente (admin-v1:semear) e das contas de teste (admin-v1:contas). Cada ocorrência nova copia o bairro, a
 //   categoria, a situação, as datas e a duração de uma da semente, com o ponto deslocado até uns 400 m: a distribuição é a dela.
-// - Duas contas grandes: conta_grande, autora em 2.020 ocorrências publicadas no mínimo (banir derruba todas), e
-//   conta_consertos, que confirmou 2.020 consertos no mínimo (banir derruba todos).
+// - Duas contas grandes: conta_grande, autora em 2.020 ocorrências publicadas no mínimo (banir derruba 967: as outras já
+//   foram resolvidas), e conta_consertos, que confirmou 2.020 consertos no mínimo (banir derruba todos).
 // - Determinística: partindo da mesma semente, duas execuções dão as mesmas linhas (o acaso é um md5 do número da linha).
 // - Fixa o relógio da pilha em 22/12/2026 15h30, o da semente, e o deixa assim.
 // - Não mexe na semente. Para voltar a ela: admin-v1:ambiente -- recriar, admin-v1:semear -- --aplicar e admin-v1:contas

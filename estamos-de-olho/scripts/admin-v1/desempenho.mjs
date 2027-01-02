@@ -263,7 +263,7 @@ async function medir(rotulo, filtro) {
     tempos.push(linha)
     console.log(`${linha.nome}: ${linha.erro ?? `p50 ${linha.p50} ms, p95 ${linha.p95} ms, ${linha.linhas} linhas, ${linha.kb} KB${linha.paginas ? `, ${linha.paginas} páginas em ${linha.arquivo_inteiro_s} s` : ''}`}`)
   }
-  const dados = JSON.parse(sqlDescartavel("select json_build_object('ocorrencias', (select count(*) from public.problemas), 'relatos', (select count(*) from public.relatos), 'contas', (select count(*) from public.perfis), 'pendencias', (select count(*) from app.fila_itens()), 'migracao', (select max(version) from supabase_migrations.schema_migrations))"))
+  const dados = JSON.parse(sqlDescartavel("select json_build_object('ocorrencias', (select count(*) from public.problemas), 'relatos', (select count(*) from public.relatos), 'contas', (select count(*) from public.perfis), 'pendencias', (select count(*) from app.fila_itens()), 'funcoes_novas', to_regprocedure('app.admin_lista_posicoes(jsonb,uuid,text,int)') is not null)"))
   mkdirSync(PASTA, { recursive: true })
   writeFileSync(join(PASTA, `tempos-${rotulo}.json`), JSON.stringify({ relogio: AGORA_FIXA, base: dados, tempos }, null, 1) + '\n')
   const acima = tempos.filter((t) => t.erro || t.p95 >= 500)
@@ -351,17 +351,30 @@ function resumo() {
   const tempo = (t) => (!t ? 'não medido' : t.erro ? 'passou do limite' : ms(t.p95))
   const b = depois.tempos.base
   const tabela = (cabecalho, linhas) => [`| ${cabecalho.join(' | ')} |`, `|${cabecalho.map((_, i) => (i ? '---:' : '---')).join('|')}|`, ...linhas.map((l) => `| ${l.join(' | ')} |`)]
-  const escrita = (e) => (e ? `${ms(e.acao_ms)} + ${ms(e.commit_ms)}` : 'não medido')
+  const escrita = (e, maior) => (e ? `${ms(e[`acao_${maior}ms`])} + ${ms(e[`commit_${maior}ms`])}` : 'não medido')
+  const [espera, indice] = [ler('espera-volume-depois').linhas, ler('indice-volume-depois').linhas]
+  // Estas chamadas foram medidas de novo depois do último ajuste de app.recorrencia_pares.
+  const outraCarga = (nome) => /^Recorrências|^Relatórios · |insight-points/.test(nome)
+  const relato = (r) => (r.codigo === '00000' ? `${ms(r.ms)}, passou` : r.codigo === '57014' ? `${ms(r.ms)}, falhou (57014)` : `${ms(r.ms)}, erro ${r.codigo}`)
+  const dasVezes = (vezes, k) => vezes.map((v) => relato(v[k])).join('; ')
   writeFileSync(join(PASTA, 'resumo.md'), [
     '# Desempenho do painel com volume (lote 11A)', '',
     `Gerado por \`admin-v1:desempenho -- resumo\`. Base: ${ms(b.ocorrencias)} ocorrências, ${ms(b.relatos)} relatos, ${ms(b.contas)} contas e ${ms(b.pendencias)} pendências. Tempos em ms, no computador de desenvolvimento, pela API. "Ano" é o período inteiro da base. O limite da API é de 8.000 ms; o do impacto das metas e o da prévia do conserto, de 5.000 ms.`, '',
+    'Nos JSON já gravados, dois ajustes foram feitos à mão, sem tocar em nenhuma medida: o campo `migracao` dos `tempos-*.json`, que saía trocado, virou `funcoes_novas` (se as funções da 1110 estavam instaladas), e três nomes de `escritas-*.json` passaram a dizer o que de fato cai.', '',
     '## Leituras, p95', '',
-    ...tabela(['Chamada', 'Antes', 'Depois', 'Linhas', 'KB'], depois.tempos.tempos.map((t) => [t.nome, tempo(de(antes.tempos.tempos, t.nome)), tempo(t), ms(t.linhas ?? 0), ms(t.kb ?? 0)])), '',
+    `As ${depois.tempos.tempos.filter((t) => outraCarga(t.nome)).length} chamadas com ¹ (Recorrências, Relatórios e \`insight-points\`) têm o "depois" medido em outra carga do mesmo volume, depois do último ajuste das Recorrências. As demais são da carga anterior.`, '',
+    ...tabela(['Chamada', 'Antes', 'Depois', 'Linhas', 'KB'], depois.tempos.tempos.map((t) => [t.nome + (outraCarga(t.nome) ? '¹' : ''), tempo(de(antes.tempos.tempos, t.nome)), tempo(t), ms(t.linhas ?? 0), ms(t.kb ?? 0)])), '',
     '## Exportações, arquivo inteiro, em segundos', '',
-    ...tabela(['Exportação', 'Antes', 'Depois', 'Páginas'], depois.tempos.tempos.filter((t) => t.paginas).map((t) => [t.nome, de(antes.tempos.tempos, t.nome)?.arquivo_inteiro_s?.toLocaleString('pt-BR') ?? 'não terminou', t.arquivo_inteiro_s.toLocaleString('pt-BR'), t.paginas])), '',
+    ...tabela(['Exportação', 'Antes', 'Depois', 'Páginas'], depois.tempos.tempos.filter((t) => t.paginas).map((t) => [t.nome + (outraCarga(t.nome) ? '¹' : ''), de(antes.tempos.tempos, t.nome)?.arquivo_inteiro_s?.toLocaleString('pt-BR') ?? 'não terminou', t.arquivo_inteiro_s.toLocaleString('pt-BR'), t.paginas])), '',
     `## Escritas, ação + emblemas no fim da transação`, '',
-    `Cada parte tem o seu limite de 8.000 ms. As ocorrências ficam travadas pela soma. Mediana de ${antes.escritas.vezes} medida antes e ${depois.escritas.vezes} depois.`, '',
-    ...tabela(['Escrita', 'Antes', 'Depois', 'Contas refeitas', 'Travas'], depois.escritas.escritas.map((e) => [e.nome, escrita(de(antes.escritas.escritas, e.nome)), escrita(e), ms(e.contas), ms(e.travas)])), '',
+    `Cada parte tem o seu limite de 8.000 ms. As ocorrências ficam travadas pela soma. Antes, ${antes.escritas.vezes} medida; depois, a mediana e a maior de ${depois.escritas.vezes} (a maior de cada parte).`, '',
+    ...tabela(['Escrita', 'Antes', 'Depois, mediana', 'Depois, maior', 'Contas refeitas', 'Travas'], depois.escritas.escritas.map((e) => [e.nome, escrita(de(antes.escritas.escritas, e.nome), ''), escrita(e, ''), escrita(e, 'maior_'), ms(e.contas), ms(e.travas)])), '',
+    '## O morador que relata enquanto isso', '',
+    `Papel \`${ler('espera-volume-depois').papel}\` e limite de ${espera[0].limite}, como na API. Cada medida repete a ação inteira. "Na ocorrência travada": uma das que a ação mexe. "Noutra, da mesma categoria": uma ocorrência que a ação não mexe, com o primeiro morador ainda esperando. Sem ninguém travando, de ${Math.min(...espera.map((l) => l.sem_trava_ms))} a ${Math.max(...espera.map((l) => l.sem_trava_ms))} ms.`, '',
+    ...tabela(['Durante', 'Ação + emblemas', 'Na ocorrência travada', 'Noutra, da mesma categoria'], espera.map((l) => [l.nome, l.vezes.map((v) => `${ms(v.acao_ms)} + ${ms(v.commit_ms)}`).join('; '), dasVezes(l.vezes, 'travada'), dasVezes(l.vezes, 'mesma_categoria')])), '',
+    '## O índice das confirmações no maior banimento', '',
+    ...tabela(['Índice', 'Ação + emblemas'], indice.map((l) => [l.indice ? 'com' : 'sem', l.vezes.map((v) => `${ms(v.acao_ms)} + ${ms(v.commit_ms)}`).join('; ')])), '',
+    '## O relato de um morador sem ninguém travando', '',
     ...tabela(['Relato de um morador', 'Antes, p50 e p95', 'Depois, p50 e p95'], depois.escritas.relatos.map((e) => [e.nome, ...[de(antes.escritas.relatos, e.nome), e].map((x) => `${ms(x.p50)} e ${ms(x.p95)}`)])), '',
     ...tabela(['Recálculo das metas, em lotes de até 1 s', 'Antes', 'Depois'], depois.recalculo.map((r) => [r.nome, ...[de(antes.recalculo, r.nome), r].map((x) => `${ms(x.total_ms)} em ${x.lotes} lotes`)])), '',
   ].join('\n'))
