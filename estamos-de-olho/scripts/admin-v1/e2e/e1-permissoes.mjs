@@ -1017,7 +1017,7 @@ async function outrosCaminhos({ contas, contexto, base }) {
 
   const visita = await contexto(null)
   await visita.page.goto(`${base}#/admin`)
-  await visita.page.waitForURL('**/admin.html#geral')
+  await visita.page.waitForURL('**/admin.html') // sem sessão nenhuma área é escolhida: o endereço fica sem #
   await visita.page.locator('#work > .estado-visitante a').click()
   await visita.page.locator('input[type=email]').first().waitFor()
   igual('#/admin sem sessão: a entrada, e dela ao login do app', new URL(visita.page.url()).hash, '#/entrar')
