@@ -57,7 +57,8 @@
     "admin-v1:penalidade-concorrencia": "node ../scripts/admin-v1/penalidade-concorrencia.mjs",
     "admin-v1:metas-concorrencia": "node ../scripts/admin-v1/metas-concorrencia.mjs",
     "admin-v1:equipe-concorrencia": "node ../scripts/admin-v1/equipe-concorrencia.mjs",
-    "admin-v1:conferir-kit": "node ../scripts/admin-v1/conferir-kit.mjs"
+    "admin-v1:conferir-kit": "node ../scripts/admin-v1/conferir-kit.mjs",
+    "admin-v1:sem-atalhos": "node ../scripts/admin-v1/sem-atalhos.mjs"
   },
   "devDependencies": {
     "axe-core": "4.14.1",
