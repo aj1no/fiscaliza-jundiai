@@ -1,6 +1,7 @@
 // A aba Histórico da ficha: relatos, eventos do app e decisões da equipe, em ordem.
 import { no } from '../../dom.js'
 import { data, hora, rotuloSituacao } from '../formato.js'
+import { nomeDoTipo } from './decisao.js'
 
 export const quando = (t) => `${data(t)} · ${hora(t)}`
 export const nomeDoAutor = (a) => (a.excluida ? 'conta excluída' : `Conta #${a.conta_id.slice(0, 8)}`)
@@ -41,7 +42,7 @@ export function linhaDoTempo(f) {
   }
   // Os sinais que esperam revisão (só vêm para quem vê a moderação). A análise pendente já é o último item.
   for (const i of f.moderacao?.itens ?? []) {
-    if (i.tipo !== 'validacao') itens.push({ em: i.data_fila, titulo: 'Sinalizado para revisão', sub: quando(i.data_fila), texto: i.causa_rotulo + '.' })
+    if (i.tipo !== 'validacao') itens.push({ em: i.data_fila, titulo: 'Sinalizado para revisão', sub: quando(i.data_fila), texto: (i.causa_rotulo ?? nomeDoTipo(i.tipo)) + '.' })
   }
   itens.sort((a, b) => Date.parse(a.em) - Date.parse(b.em))
   if (f.em_analise) itens.push({ titulo: 'Em análise', sub: 'Agora', texto: 'Aguardando análise da equipe.' })

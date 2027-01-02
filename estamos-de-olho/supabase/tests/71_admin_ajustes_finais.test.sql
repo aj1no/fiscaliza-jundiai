@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(15);
+select plan(13);
 
 -- Lote 11B: consertos pequenos do servidor. As corridas (dois donos, mesmo e-mail) estão em scripts/admin-v1/equipe-concorrencia.mjs.
 select tests.em('2026-12-22 15:30-03');
@@ -18,14 +18,6 @@ select admin_exportacao_registrar('71000000-0000-4000-8000-000000000002', 'lista
 select lives_ok($$ select admin_exportar('71000000-0000-4000-8000-000000000001', 'lista', 'all', 1, 10000) $$, 'lista, detalhadas: página de 10.000');
 select throws_ok($$ select admin_exportar('71000000-0000-4000-8000-000000000001', 'lista', 'all', 1, 10001) $$, 'P0001', 'parametros_invalidos', 'lista, detalhadas: 10.001 não');
 select throws_ok($$ select admin_exportar('71000000-0000-4000-8000-000000000002', 'lista', 'matrix', 1, 1001) $$, 'P0001', 'parametros_invalidos', 'lista, agregadas: continuam em 1.000');
-
--- ===== A5: o pedido que nunca termina vence =====
-select tests.como_admin_db();
-update app.admin_operacoes set criado_em = app.agora() - interval '6 days' where operacao_id = '71000000-0000-4000-8000-000000000001';
-update app.admin_operacoes set criado_em = app.agora() - interval '8 days' where operacao_id = '71000000-0000-4000-8000-000000000002';
-select app.limpar_exportacoes();
-select is((select resultado->>'fim' from app.admin_operacoes where operacao_id = '71000000-0000-4000-8000-000000000001'), null, 'limpeza: sem texto de busca, seis dias ainda valem');
-select is((select resultado->>'fim' from app.admin_operacoes where operacao_id = '71000000-0000-4000-8000-000000000002'), 'abandonada', 'limpeza: com mais de sete, vence');
 
 -- ===== A3: "#fada" é apelido e é número de conta =====
 create temp table c as select tests.criar_usuario('fada') as apelido, 'fada0000-0000-4000-8000-000000000071'::uuid as numero, tests.criar_usuario('bruxa_71') as fora;

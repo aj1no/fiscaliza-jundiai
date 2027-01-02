@@ -192,4 +192,4 @@ As diferenças que já existem estão em `divergencias.md`.
 - **Não feito (não investigado):** B10, teste de que todo `data-icone` usado existe no mapa de ícones.
 - **Não feito (não investigado):** B11, `projeto-html.test.js` falha num clone Windows com autocrlf.
 - **Não feito (não investigado):** B12, conta de teste que lê Configurações e não altera, no fixture de permissões e no E1.
-- **Pedido de exportação que nunca termina:** com texto de busca possível, vence em um dia; nas outras áreas, em sete dias.
+- **Pedido de exportação que nunca termina:** sem texto de busca, não vence; não guarda apelido nem atrapalha nada.

@@ -1,6 +1,6 @@
 begin;
 \ir _helpers.psql
-select plan(414);
+select plan(413);
 
 -- Relatórios (lote 08): os dados do editor e a lista de ocorrências do arquivo. Tudo sai das funções das Estatísticas e da Visão geral; aqui se
 -- prova que os mesmos filtros dão os mesmos números, que cada soma fecha com o total e que cada letra mostra só o que pode.
@@ -195,7 +195,7 @@ select is((select array_agg(l->>'protocolo' order by o) from jsonb_array_element
 select is(tests.exp('{}', 9)->'linhas', '[]'::jsonb, 'ocorrências: além do fim, vazia');
 select is((x->'paginas', jsonb_array_length(x->'linhas'))::text, format('(1,%s)', x->>'total'), 'ocorrências: até 10.000 linhas numa página') from (select tests.exp('{"de":"2026-10-25"}', 1, 10000) as x) t where (x->>'total')::int > 1000;
 select throws_ok($$ select tests.exp('{}', 1, 10001) $$, 'P0001', 'parametros_invalidos', 'ocorrências: 10.001 não');
-select throws_ok(format('select tests.exp(%L, 1, 1001, %L, %L)', '{}', a, t), 'P0001', 'parametros_invalidos', format('%s, %s: continua em 1.000', a, t)) from (values ('geral', 'all'), ('lista', 'all'), ('estatisticas', 'all')) v(a, t);
+select throws_ok(format('select tests.exp(%L, 1, 1001, %L, %L)', '{}', a, t), 'P0001', 'parametros_invalidos', format('%s, %s: continua em 1.000', a, t)) from (values ('geral', 'all'), ('estatisticas', 'all')) v(a, t);
 -- o dia e a hora são os de Jundiaí
 savepoint horas;
 insert into problemas (categoria, ponto, bairro_id, status, criado_em, publicado_em) values ('buraco', app.ponto_de(tests.lat(1), tests.lng()), null, 'aberto', '2026-12-20 23:59:59-03', '2026-12-20 23:59:59-03');

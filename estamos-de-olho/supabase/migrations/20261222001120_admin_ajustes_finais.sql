@@ -283,26 +283,6 @@ AS $function$
 $function$
 ;
 
-CREATE OR REPLACE FUNCTION app.limpar_exportacoes(p_idade interval DEFAULT '1 day'::interval)
- RETURNS integer
- LANGUAGE plpgsql
- SECURITY DEFINER
- SET search_path TO 'public', 'app', 'extensions', 'pg_temp'
-AS $function$
-declare
-  v_n int;
-begin
-  update app.admin_operacoes o
-     set resultado = (o.resultado - case when app.exportacao_com_busca(o.resultado->>'area') then 'pedido' else '' end) || jsonb_build_object('fim', 'abandonada', 'filtros', app.exportacao_filtros_guardados(o.resultado->>'area', o.resultado->'filtros'))
-   where o.acao = 'exportacao' and not o.resultado ? 'fim'
-     -- com texto de busca, vence em p_idade; as outras, que não guardam apelido, em sete dias
-     and o.criado_em <= app.agora() - case when app.exportacao_com_busca(o.resultado->>'area') then p_idade else greatest(p_idade, interval '7 days') end;
-  get diagnostics v_n = row_count;
-  return v_n;
-end;
-$function$
-;
-
 CREATE OR REPLACE FUNCTION public.admin_exportar(p_operacao uuid, p_area text, p_tipo text, p_pagina integer, p_tamanho integer DEFAULT 1000)
  RETURNS jsonb
  LANGUAGE plpgsql
