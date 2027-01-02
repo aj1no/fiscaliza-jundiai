@@ -7,6 +7,7 @@
 // - O cron que encerra suspensões não espera quem está com a conta travada.
 // O pgTAP não prova isto: cada arquivo é uma conexão só. Cria contas e ocorrências próprias e as apaga no fim, no Ctrl+C
 // e, se a execução foi morta, no começo da seguinte. A auditoria fica (é imutável) até recriar a pilha.
+// A varredura de 15 em 15 minutos para durante a prova: na hora cheia, poria B e C em observação no meio de um caso.
 // Uso (em web/, com a pilha de pé): npm run admin-v1:penalidade-concorrencia
 import { spawn } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
@@ -43,6 +44,8 @@ function sessao(nome) {
   }
 }
 
+const ligarVarredura = (ligada) => sqlDescartavel(`select cron.alter_job(jobid, active := ${ligada}) from cron.job where jobname = 'varrer-suspeitas'`)
+
 function limpar() {
   sqlDescartavel(`
 select pg_terminate_backend(pid) from pg_stat_activity where application_name = ${lit(APP)};
@@ -71,11 +74,12 @@ async function paradas(n) {
 async function main() {
   lerAmbiente()
   const filtro = process.argv[2] ?? ''
-  const interromper = () => { limpar(); process.exit(130) }
+  const interromper = () => { limpar(); ligarVarredura(true); process.exit(130) }
   process.once('SIGINT', interromper)
   process.once('SIGTERM', interromper)
   limpar()
   try {
+    ligarVarredura(false)
     const N = 4
     let c, problemas, sinal
     // contas e ocorrências novas a cada caso: publicadas com os relatos de A, B e C, no mínimo de contribuições exato
@@ -371,6 +375,7 @@ select app.avaliar_pendente(${uuid(problemas[0])});\ncommit;`)
     }
   } finally {
     limpar()
+    ligarVarredura(true)
     process.off('SIGINT', interromper)
     process.off('SIGTERM', interromper)
   }
