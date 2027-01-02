@@ -1,0 +1,131 @@
+import { supabase } from '../supabase.js'
+import { mensagemDe } from '../erros.js'
+import { emRecuperacaoDeSenha, encerrarRecuperacao } from '../sessao.js'
+
+export function mensagemAuth(error) {
+  switch (error?.code) {
+    case 'invalid_credentials': return 'E-mail ou senha incorretos.'
+    case 'email_not_confirmed': return mensagemDe('email_nao_confirmado')
+    case 'weak_password': return 'Senha muito fraca. Use pelo menos 6 caracteres.'
+    case 'over_email_send_rate_limit':
+    case 'over_request_rate_limit': return 'Muitas tentativas. Espere um pouco e tente de novo.'
+    case 'signup_disabled': return 'Novos cadastros estão desativados no momento.'
+    case 'same_password': return 'A nova senha precisa ser diferente da atual.'
+    default: return mensagemDe('desconhecido')
+  }
+}
+
+const campoEmail = `
+  <label for="email">E-mail</label>
+  <input id="email" name="email" type="email" autocomplete="email" required>`
+const campoSenha = (auto) => `
+  <label for="senha">Senha</label>
+  <input id="senha" name="senha" type="password" minlength="6" autocomplete="${auto}" required>`
+
+export function montar(el) {
+  let ativo = true
+  let aba = 'entrar'
+  const raiz = document.createElement('section')
+  raiz.className = 'cartao-form'
+  el.replaceChildren(raiz)
+
+  const msg = (texto, tipo = 'erro') => {
+    const p = raiz.querySelector('#msg')
+    if (!p) return
+    p.textContent = texto
+    p.className = tipo
+    p.setAttribute('role', tipo === 'erro' ? 'alert' : 'status')
+  }
+
+  function telaNovaSenha() {
+    raiz.innerHTML = `
+      <h1>Nova senha</h1>
+      <form novalidate>
+        <label for="senha">Nova senha</label>
+        <input id="senha" type="password" minlength="6" autocomplete="new-password" required>
+        <p id="msg"></p>
+        <button type="submit">Salvar nova senha</button>
+        <button type="button" id="cancelar" class="secundario">Cancelar</button>
+      </form>`
+    raiz.querySelector('#cancelar').addEventListener('click', () => {
+      encerrarRecuperacao()
+      window.dispatchEvent(new CustomEvent('perfil-atualizado'))
+    })
+    raiz.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const senha = raiz.querySelector('#senha').value
+      if (senha.length < 6) return msg('Use pelo menos 6 caracteres.')
+      const { error } = await supabase.auth.updateUser({ password: senha })
+      if (!ativo) return
+      if (error) return msg(mensagemAuth(error))
+      encerrarRecuperacao()
+      window.dispatchEvent(new CustomEvent('perfil-atualizado'))
+    })
+  }
+
+  function telaPrincipal() {
+    const criar = aba === 'criar'
+    raiz.innerHTML = `
+      <h1>${criar ? 'Criar conta' : 'Entrar'}</h1>
+      <button type="button" id="google" class="secundario">Entrar com Google</button>
+      <p class="separador">ou use seu e-mail</p>
+      <div class="abas-form" role="tablist">
+        <button type="button" role="tab" id="aba-entrar" aria-selected="${!criar}" class="${criar ? 'secundario' : ''}">Entrar</button>
+        <button type="button" role="tab" id="aba-criar" aria-selected="${criar}" class="${criar ? '' : 'secundario'}">Criar conta</button>
+      </div>
+      <form novalidate>
+        ${campoEmail}
+        ${campoSenha(criar ? 'new-password' : 'current-password')}
+        <p id="msg"></p>
+        <button type="submit" id="enviar">${criar ? 'Criar conta' : 'Entrar'}</button>
+      </form>
+      ${criar ? '' : '<button type="button" id="esqueci" class="link">Esqueci a senha</button>'}`
+
+    raiz.querySelector('#aba-entrar').addEventListener('click', () => { aba = 'entrar'; telaPrincipal() })
+    raiz.querySelector('#aba-criar').addEventListener('click', () => { aba = 'criar'; telaPrincipal() })
+
+    raiz.querySelector('#google').addEventListener('click', async () => {
+      const { error } = await supabase.auth.signInWithOAuth({
+        provider: 'google',
+        options: { redirectTo: location.origin },
+      })
+      if (ativo && error) msg(mensagemAuth(error))
+    })
+
+    raiz.querySelector('form').addEventListener('submit', async (e) => {
+      e.preventDefault()
+      const email = raiz.querySelector('#email').value.trim()
+      const senha = raiz.querySelector('#senha').value
+      if (!email || senha.length < 6) return msg('Informe o e-mail e uma senha de pelo menos 6 caracteres.')
+      const botao = raiz.querySelector('#enviar')
+      botao.disabled = true
+      msg('')
+      if (criar) {
+        const { error } = await supabase.auth.signUp({
+          email, password: senha, options: { emailRedirectTo: location.origin },
+        })
+        if (!ativo) return
+        if (error) { botao.disabled = false; return msg(mensagemAuth(error)) }
+        raiz.innerHTML = '<h1>Quase lá</h1><p class="ok" role="status">Enviamos um link de confirmação para seu e-mail.</p>'
+      } else {
+        const { error } = await supabase.auth.signInWithPassword({ email, password: senha })
+        if (!ativo) return
+        if (error) { botao.disabled = false; return msg(mensagemAuth(error)) }
+        window.dispatchEvent(new CustomEvent('perfil-atualizado'))
+      }
+    })
+
+    raiz.querySelector('#esqueci')?.addEventListener('click', async () => {
+      const email = raiz.querySelector('#email').value.trim()
+      if (!email) return msg('Digite seu e-mail acima e toque em "Esqueci a senha" de novo.')
+      const { error } = await supabase.auth.resetPasswordForEmail(email, { redirectTo: location.origin })
+      if (!ativo) return
+      if (error) return msg(mensagemAuth(error))
+      msg('Se este e-mail tiver conta, enviamos um link para criar uma nova senha.', 'ok')
+    })
+  }
+
+  if (emRecuperacaoDeSenha()) telaNovaSenha()
+  else telaPrincipal()
+  return () => { ativo = false }
+}
