@@ -2,8 +2,8 @@
 
 Painel administrativo do Juntos de Olho, feito a partir do Kit Administrativo V1 e ligado ao banco real.
 
-- **Branch:** `feat/app-simples`. Os lotes 01 a 05 já estão no GitHub (`e30abe9`); do lote 06 em diante, só no computador.
-- **Nada foi publicado**, e nenhum banco remoto foi alterado. As migrações `1100`, `1110` e `1120` só rodaram na pilha descartável; o banco local de uso está na `1000`.
+- **Branch:** `feat/app-simples`. Os lotes 01 a 05 foram ao GitHub em 25/12/2026 (`e30abe9`), e os lotes 06 a 11, em 02/01/2027, no PR 3.
+- **O painel não está no ar**, e nenhum banco remoto foi alterado. O banco local de uso recebeu `1100`, `1110` e `1120` em 02/01/2027, com cópia antes, e está na `1120`; os dados não mudaram.
 - **Companheiros deste documento:** `levantamento.md` (decisões D1 a D24), `divergencias.md` (o que é diferente do kit, e por quê), `pendencias.md` (o que falta) e `implantacao.md` (como pôr no ar).
 
 ## O que foi feito
@@ -92,7 +92,7 @@ O morador não baixa nada do painel, e o painel não fica guardado no aparelho.
 - permissão da Prefeitura para publicar o mapa;
 - licenças do que vem dentro do ExcelJS;
 - três achados de acessibilidade, com proposta;
-- as migrações do lote 11 no banco local de uso;
+- o app do morador, de novo, no banco local de uso depois das migrações do lote 11;
 - a referência de imagens da v5;
 - os consertos pequenos listados como não feitos, em `pendencias.md`.
 
@@ -114,4 +114,4 @@ npm run admin-v1:contas
 
 A URL e a chave anônima dessa pilha ficam em `scripts/admin-v1/.ambiente.json`, e as contas de teste, em `scripts/admin-v1/.contas.json`; nenhum dos dois vai para o repositório. Abra o site com esses valores em `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY`, e entre em `/admin.html`. Para desligar: `npm run admin-v1:ambiente -- derrubar`.
 
-Com o banco local de uso, o painel também abre, em `/admin.html`. Enquanto a `1120` não estiver nele, a exportação de ocorrências detalhadas falha.
+Com o banco local de uso, o painel também abre, em `/admin.html`. A exportação de ocorrências detalhadas precisa da `1120`, que já está nele: conferida direto no banco, devolveu as 25 ocorrências do recorte padrão.
